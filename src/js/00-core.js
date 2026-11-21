@@ -405,21 +405,11 @@ function assessEntryDifficulty(entry) {
 }
 
 function assessBankDifficulty(item) {
-  var prior = normalizeStars(item && (item.baseDifficulty || item.difficulty) || 2);
-  var score = prior === 1 ? 1.0 : prior === 2 ? 2.3 : prior === 3 ? 3.6 : prior === 4 ? 4.2 : 4.6;
-  var question = String((item && item.question) || '').length;
-  var solution = String((item && item.standardSolution) || '').length + String((item && item.detailedAnalysis) || '').length;
-  var steps = ((item && item.solution) || []).length;
-  var pitfalls = ((item && item.pitfalls) || []).length;
-  if (question >= 220) score += 0.18;
-  if (question >= 520) score += 0.18;
-  if (solution >= 500) score += 0.18;
-  if (solution >= 1400) score += 0.22;
-  if (steps >= 3) score += 0.18;
-  if (steps >= 6) score += 0.18;
-  if (pitfalls >= 2) score += 0.14;
-  if (pitfalls >= 4) score += 0.14;
-  return normalizeStars(Math.round(score));
+  // The bank stores a calibrated 1-5 difficulty (rebalanced by chapter/type from
+  // question length, sub-questions, reasoning keywords and solution depth).
+  // The card star, filters and exam quotas must all read that same number, so
+  // never re-derive a second, divergent value here.
+  return normalizeStars(item && item.difficulty || 2);
 }
 
 var REVIEW_BASE_PLANS = {

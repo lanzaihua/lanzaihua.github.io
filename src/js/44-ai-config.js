@@ -12,7 +12,9 @@ var AI_PROTOCOL_PRESETS = {
   xai: { label: 'xAI Grok', baseUrl: 'https://api.x.ai/v1', model: 'grok-4.7' },
   qwen: { label: '通义千问', baseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1', model: 'qwen3.8-max-prime' },
   moonshot: { label: 'Moonshot Kimi', baseUrl: 'https://api.moonshot.cn/v1', model: 'kimi-k3.1-pro' },
-  dsh: { label: 'DeepSeek Harness', baseUrl: 'https://api.deepseek.com/anthropic/v1/messages', model: 'deepseek-flash' }
+  dsh: { label: 'DeepSeek Harness', baseUrl: 'https://api.deepseek.com/anthropic/v1/messages', model: 'deepseek-flash' },
+  custom: { label: '自定义（OpenAI 兼容）', baseUrl: '', model: '' },
+  'custom-anthropic': { label: '自定义（Anthropic 兼容）', baseUrl: '', model: '' }
 };
 
 var AI_MODEL_PRESETS = {
@@ -300,6 +302,7 @@ function aiModelCanChat(protocol, model) {
 }
 
 function aiModelPresets(protocol) {
+  if (protocol === 'custom' || protocol === 'custom-anthropic') return [];
   return (AI_MODEL_PRESETS[protocol] || AI_MODEL_PRESETS.openai).filter(function (m) { return aiModelCanChat(protocol, m) && !aiModelIsBlacklisted(protocol, m); }).sort(function (a, b) {
     var da = AI_MODEL_RELEASED[a] || '';
     var db = AI_MODEL_RELEASED[b] || '';
@@ -459,7 +462,7 @@ function setAiModelPicker(protocol, model) {
 }
 
 function aiIsOpenAiProtocol(protocol) {
-  return protocol !== 'anthropic' && protocol !== 'dsh';
+  return protocol !== 'anthropic' && protocol !== 'dsh' && protocol !== 'custom-anthropic';
 }
 
 var AI_DEFAULT_CONFIG = {

@@ -1,0 +1,87 @@
+'use strict';
+const { launchChromium } = require('./browser');
+const WIDTHS = [390, 1440];
+const failures = [];
+function check(ok, msg) { if (!ok) failures.push(msg); }
+
+async function run(width) {
+  const browser = await launchChromium();
+  const ctx = await browser.newContext({ viewport: { width, height: width < 700 ? 900 : 900 } });
+  const now = Date.now();
+  const mk = (i, kind, title, body) => ({ id: 'n' + i, title, body, kind, read: false, time: new Date(now - i * 60000).toISOString() });
+  const seed = { version: 1, rev: 1, updatedAt: new Date().toISOString(), activeSubject: 'gaodai', activeView: 'overview',
+    entries: { gaodai: [], shufen: [], jieji: [], xijing: [] }, notes: { gaodai: [], shufen: [], jieji: [], xijing: [] },
+    notifications: [
+      mk(1, 'review', '复习提醒 · D1', '高等代数有 2 道题到期'),
+      mk(2, 'tip', '已保存', '已保存 1 条错题'),
+      mk(3, 'warn', '操作未完成', '存储空间不足，请先导出备份'),
+      mk(4, 'review', '复习提醒 · D3', '数学分析有 1 道题到期'),
+      mk(5, 'update', '网页已更新 · 2026-11-22 · 通知与难度', '版本：2026-11-22 · 通知与难度\n公式 $\\frac{x_n-x_1}{n}<\\varepsilon$、$\\begin{vmatrix}1&2\\\\3&4\\end{vmatrix}$ 与数字 13423 题。')
+    ],
+    userTemplates: { gaodai: [], shufen: [], jieji: [], xijing: [] }, userBank: { gaodai: [], shufen: [], jieji: [], xijing: [] },
+    prefs: { theme: 'auto', autoAi: false, userName: '', lang: 'zh-CN', apiNoticeDismissed: true, finalSection: 'plan', lastRoute: '' } };
+  await ctx.addInitScript((s) => { if (!localStorage.getItem('sanke-cuotiben-v1')) localStorage.setItem('sanke-cuotiben-v1', JSON.stringify(s)); }, seed);
+  await ctx.route('**/api/state', r => r.abort());
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', e => errors.push(String(e)));
+  await page.goto('http://127.0.0.1:4173/#/', { waitUntil: 'domcontentloaded' });
+  await page.waitForTimeout(1000);
+  await page.locator('[data-act="open-notifications"]').first().click();
+  await page.waitForTimeout(350);
+
+  const initial = await page.evaluate(() => {
+    const f = document.querySelector('#notifFilters');
+    return { y: f.getBoundingClientRect().y, h: f.getBoundingClientRect().height, buttons: document.querySelectorAll('.notif-filter').length, panel: document.querySelector('#notifPanel').getBoundingClientRect().height };
+  });
+  check(initial.buttons === 4, width + ' 四类筛选没有全部显示');
+  check(initial.h > 30, width + ' 筛选栏高度异常');
+  check(initial.panel >= 300, width + ' 通知面板高度不稳定');
+
+  for (const key of ['learning', 'operation', 'system', 'all']) {
+    await page.locator('.notif-filter[data-filter="' + key + '"]').click();
+    await page.waitForTimeout(180);
+    const state = await page.evaluate(() => {
+      const f = document.querySelector('#notifFilters').getBoundingClientRect();
+      return { y: f.y, active: document.querySelector('.notif-filter.is-on')?.getAttribute('data-filter'), count: document.querySelectorAll('.notif-item').length, panel: document.querySelector('#notifPanel').getBoundingClientRect().height };
+    });
+    check(state.active === key, width + ' 筛选 ' + key + ' 未激活');
+    check(Math.abs(state.y - initial.y) <= 1, width + ' 筛选 ' + key + ' 后筛选栏位置跳动 ' + (state.y - initial.y).toFixed(1) + 'px');
+    check(Math.abs(state.panel - initial.panel) <= 1, width + ' 筛选 ' + key + ' 后面板高度跳动');
+  }
+
+  await page.locator('.notif-item').filter({ hasText: '网页已更新' }).locator('.notif-item-title').first().click();
+  await page.waitForTimeout(250);
+  const expanded = await page.evaluate(() => {
+    const f = document.querySelector('#notifFilters').getBoundingClientRect();
+    const full = document.querySelector('.notif-full');
+    const list = document.querySelector('#notifList').getBoundingClientRect();
+    return { y: f.y, fullW: full ? full.getBoundingClientRect().width : 0, listW: list.width, hasMath: !!document.querySelector('.notif-full math'), panel: document.querySelector('#notifPanel').getBoundingClientRect().height, scroll: document.querySelector('#notifList').scrollHeight, client: document.querySelector('#notifList').clientHeight, raw: document.querySelectorAll('.notif-full .math-raw,.notif-full .temml-error,.notif-full merror').length, dollars: ((document.querySelector('.notif-full').innerText.match(/\$/g)||[]).length) };
+  });
+  check(Math.abs(expanded.y - initial.y) <= 1, width + ' 展开详细通知后筛选栏跳动');
+  check(Math.abs(expanded.panel - initial.panel) <= 1, width + ' 展开详细通知后面板高度跳动');
+  check(expanded.fullW <= expanded.listW + 1, width + ' 展开内容超出列表宽度');
+  check(expanded.hasMath, width + ' 更新通知中的公式没有渲染');
+  check(expanded.raw === 0, width + ' 更新通知出现未渲染公式');
+  check(expanded.dollars === 0, width + ' 更新通知残留美元定界符');
+  check(expanded.scroll > expanded.client, width + ' 展开后列表没有独立滚动');
+
+  await page.locator('.notif-item').filter({ hasText: '网页已更新' }).locator('.notif-delete').first().click();
+  await page.waitForTimeout(300);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForTimeout(900);
+  await page.locator('[data-act="open-notifications"]').first().click();
+  await page.waitForTimeout(300);
+  const restored = await page.evaluate(() => [...document.querySelectorAll('.notif-item-title')].some(n => n.textContent.includes('网页已更新')));
+  check(restored, width + ' 删除更新通知后再次访问没有重新提醒');
+  check(errors.length === 0, width + ' 页面错误：' + errors.join('; '));
+  await page.screenshot({ path: 'debug/audit-notif-' + width + '.png' });
+  await ctx.close(); await browser.close();
+}
+
+(async () => {
+  for (const w of WIDTHS) await run(w);
+  require('fs').writeFileSync('debug/qa-notifications.json', JSON.stringify({ widths: WIDTHS, failures }, null, 2));
+  if (failures.length) { console.error(failures.join('\n')); process.exit(1); }
+  console.log('notification QA passed: filters, expansion and update reminders are stable on ' + WIDTHS.join('/') + '.');
+})().catch(e => { console.error(e); process.exit(1); });

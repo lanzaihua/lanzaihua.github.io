@@ -385,7 +385,11 @@ function initNotifications() {
   var alreadyNotified = !!(state.notifications || []).some(function (n) {
     return n && n.kind === 'update' && n.updateSignature === versionKey;
   });
+  var hasUpdateEdition = !!(state.notifications || []).some(function (n) {
+    return n && n.kind === 'update' && String(n.title || '').indexOf(String(latest && latest.date || '')) >= 0;
+  });
   var contentChanged = !!latest && state.notifVersion !== versionKey;
+  var missingUpdateNotice = !!latest && !alreadyNotified && !hasUpdateEdition;
   var lastUpdate = (state.notifications || []).filter(function (n) { return n && n.kind === 'update'; })[0] || null;
   var previousItems = Array.isArray(state.notifUpdateItems) && state.notifUpdateItems.length
     ? state.notifUpdateItems
@@ -416,7 +420,7 @@ function initNotifications() {
   }
   var hasNewContent = delta.items.length > 0 || (!sameEdition && delta.summaryChanged && !!delta.summary);
   var isSameDateRefresh = !!(sameEdition && lastUpdate);
-  if (latest && contentChanged && !alreadyNotified && (hasNewContent || isSameDateRefresh)) {
+  if (latest && (missingUpdateNotice || (contentChanged && !alreadyNotified && (hasNewContent || isSameDateRefresh)))) {
     var bodyItems = isSameDateRefresh ? (latest.notifyItems || []) : delta.items;
     var bodySummary = isSameDateRefresh
       ? String(latest.notifySummary || latest.summary || '')

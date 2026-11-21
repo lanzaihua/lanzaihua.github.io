@@ -12,7 +12,7 @@
     "qa": "node tools/qa2.js",
     "shots": "node tools/shots2.js",
     "test": "node --test tests/*.test.js",
-    "check": "node tools/verify-release.js --self-test && node tools/check-bank-baseline.js && npm test && node tools/qa-bank-latex.js && npm run qa:bank-consistency && node tools/qa-bank-strict.js --strict-difficulty && node tools/qa-site-consistency.js && node tools/check_repo_languages.js && python tools/audit_bank.py --strict-difficulty && node tools/audit-rendered-bank.js && node tools/audit-math-language.js && npm run qa:memory",
+    "check": "node tools/verify-release.js --self-test && node tools/check-bank-baseline.js && npm test && node tools/qa-bank-latex.js && npm run qa:bank-consistency && node tools/qa-bank-strict.js --strict-difficulty && npm run qa:difficulty && node tools/qa-site-consistency.js && node tools/check_repo_languages.js && python tools/audit_bank.py --strict-difficulty && node tools/audit-rendered-bank.js && node tools/audit-math-language.js && npm run qa:memory",
     "prepare:pages": "node tools/publish-pages.js",
     "verify:pages": "node tools/publish-pages.js --check",
     "qa:py": "python tools/audit_bank.py --strict-difficulty",
@@ -39,7 +39,9 @@
     "qa:latex": "node tools/qa-bank-latex.js",
     "qa:bank-consistency": "node tools/qa-bank-consistency.js",
     "qa:resume": "node tools/qa-resume.js",
-    "qa:search": "node tools/qa-search.js"
+    "qa:search": "node tools/qa-search.js",
+    "qa:difficulty": "node tools/audit-bank-difficulty.js",
+    "qa:notif": "node tools/qa-notifications.js"
   },
   "devDependencies": {
     "axe-core": "^4.14.0",

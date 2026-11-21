@@ -9,7 +9,7 @@
 <a href="https://github.com/lanzaihua/lanzaihua.github.io"><img src="https://img.shields.io/badge/SOURCE-MIT-C2410C?style=for-the-badge&labelColor=7C2D12" alt="Source MIT"></a>
 <a href="https://lanzaihua.github.io/"><img src="https://img.shields.io/badge/LIVE-ONLINE-B91C1C?style=for-the-badge&labelColor=7F1D1D" alt="Live"></a>
 <a href="https://github.com/lanzaihua/lanzaihua.github.io/releases"><img src="https://img.shields.io/badge/RELEASE-v2026.11.22-15803D?style=for-the-badge&labelColor=14532D" alt="Release"></a>
-<a href="#更新记录"><img src="https://img.shields.io/badge/VERSION-2026.11.22--7c89ecb9-1D4ED8?style=for-the-badge&labelColor=1E3A8A" alt="Version"></a>
+<a href="#更新记录"><img src="https://img.shields.io/badge/VERSION-2026.11.22--02670634-1D4ED8?style=for-the-badge&labelColor=1E3A8A" alt="Version"></a>
 <a href="#隐私与限制"><img src="https://img.shields.io/badge/DATA-local%20first-B45309?style=for-the-badge&labelColor=78350F" alt="Local first"></a>
 <a href="#技术说明"><img src="https://img.shields.io/badge/MODE-single%20%2B%20split-6D28D9?style=for-the-badge&labelColor=4C1D95" alt="Single file"></a>
 <a href="https://github.com/lanzaihua/lanzaihua.github.io"><img src="https://img.shields.io/badge/HOST-GitHub%20Pages-A21CAF?style=for-the-badge&labelColor=701A75" alt="GitHub Pages"></a>
@@ -151,18 +151,21 @@
 
 ## 更新记录
 
-### 2026-11-22 · 吉米多维奇四卷补录
+### 2026-11-22 · 通知、难度与四卷补录
 
-**2 项 · 2 组**
+**5 项 · 5 组**
 
-题库扩至 13423 题：补入吉米多维奇第 3–4 卷 1502 道，四卷累计 2445 道。155 项测试通过。
+题库 13423 题；修复通知四类筛选与更新提醒，按内容重标定全库难度星级，新增自定义 AI 协议，吉米多维奇第 3–4 卷 1502 道入库。158 项测试通过。
 
 | 分组 | 本次更新 |
 |---|---|
 | **四卷补录** | 吉米多维奇第 3–4 卷按 300dpi 页图逐题核对，补入 1502 道（第 3 卷 915、第 4 卷 587），四卷累计 2445 道；每卷标明卷次与题号，重复题 0，原书印误在解析中注明。 |
-| **防复发** | 新增 Jimi 卷次回归：1502 条逐条检查科目、题型、来源、标准解答前缀、公式定界符与控制字符；全库 13423 题渲染审计、严格 QA、LaTeX 与数学语言审计保持 0 问题，155 项测试通过。 |
+| **通知修复** | 通知面板四类筛选固定在顶部，不再因列表变短跳到屏幕底部；展开长通知时面板高度不跳。更新通知被删除或旧版缺失时，下次打开会重新提醒，不再出现网页更新却不发通知。 |
+| **难度星级** | 全库 13423 题按内容重新标定 1–5 星，同一章同一题型按题干、子问、关键词与解答长度排序，每星至少 10 题；卡片星级、难度筛选与组卷读取同一个数字，不再由旧字数先验二次推导。 |
+| **自定义协议** | 设置里新增“自定义（OpenAI 兼容）”和“自定义（Anthropic 兼容）”协议：Base URL 与模型名手填，模型列表留空避免套用别家型号；厂商新增兼容接口时不再需要改代码。 |
+| **防复发** | 新增通知面板与更新提醒的真实浏览器门禁、难度分布审计和 158 项回归；全库 13423 题渲染、严格 QA、LaTeX 与数学语言审计保持 0 问题，通知内公式也必须完整渲染且不横向溢出。 |
 
-<img src="assets/v2/20261122-changelog.png" alt="网页内吉米多维奇四卷补录更新记录" width="820">
+<img src="assets/v2/20261122-changelog.png" alt="网页内通知、难度与四卷补录更新记录" width="820">
 
 <details>
 <summary>历史更新 · 2026-11-21 及更早 · 29 个版本</summary>
@@ -1035,7 +1038,7 @@ AI 排程完成后按钮改为「AI 已排程」，不再和「恢复本地排�
 | `src/styles.css` · `src/index.template.html` | 全站样式与页面模板 |
 | `build.js` · `server.js` · `skills.js` | 构建、局域网同步服务与技能索引 |
 | `tools/` | 题库 QA、站点一致性、构建/技能包校验、8 视口交互与性能测试、发布与源码打包脚本 |
-| `tests/` | 155 项回归测试，覆盖数据保护、公式渲染、通知、进度、界面、模拟考、存储降级、题库拆包、IndexedDB 回退、深链兜底、复习队列与接口安全 |
+| `tests/` | 158 项回归测试，覆盖数据保护、公式渲染、通知、进度、界面、模拟考、存储降级、题库拆包、IndexedDB 回退、深链兜底、复习队列与接口安全 |
 
 仓库内的 `src/` 不含 `src/data/` 题库数据，单独克隆仓库不能直接构建单文件网页；完整构建请先解压 `source.zip`。
 

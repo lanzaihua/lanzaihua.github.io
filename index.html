@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>四科错题本</title>
-<script>window.__BUILD_ID__="2026.11.22-7c89ecb9";</script>
+<script>window.__BUILD_ID__="2026.11.22-02670634";</script>
   <meta name="application-name" content="四科错题本">
 <meta name="description" content="高等代数、数学分析、解析几何、西方经济学四科错题本合一的在线复习台：掌握标记、考研同型题库、AI 智能录入、期末复习、随时编辑。">
 <meta name="theme-color" content="#f4f1e9">
@@ -10258,6 +10258,16 @@ table.data tbody tr:hover { background: var(--wa3-tint); }
   font-size: 0.92em !important;
 }
 
+/* notification panel: keep the four category filters visible and stable */
+.notif-panel { height: min(72vh, 620px); }
+.notif-list { flex: 1 1 auto; min-height: 0; }
+@media (max-width: 640px) { .notif-panel { height: 78dvh; } }
+@media (min-width: 641px) and (max-height: 760px) { .notif-panel { height: min(82vh, 620px); } }
+
+.notif-update-text .math-inline-scroll, .notif-update-text .math-tail, .notif-full .math-inline-scroll, .notif-full .math-tail { max-width: 100%; }
+.notif-update-text math, .notif-full math { max-width: 100%; }
+.notif-update-text .math-display, .notif-full .math-display { max-width: 100%; overflow-x: auto; overflow-y: hidden; }
+
 </style>
 </head>
 <body>
@@ -14306,21 +14316,11 @@ function assessEntryDifficulty(entry) {
 }
 
 function assessBankDifficulty(item) {
-  var prior = normalizeStars(item && (item.baseDifficulty || item.difficulty) || 2);
-  var score = prior === 1 ? 1.0 : prior === 2 ? 2.3 : prior === 3 ? 3.6 : prior === 4 ? 4.2 : 4.6;
-  var question = String((item && item.question) || '').length;
-  var solution = String((item && item.standardSolution) || '').length + String((item && item.detailedAnalysis) || '').length;
-  var steps = ((item && item.solution) || []).length;
-  var pitfalls = ((item && item.pitfalls) || []).length;
-  if (question >= 220) score += 0.18;
-  if (question >= 520) score += 0.18;
-  if (solution >= 500) score += 0.18;
-  if (solution >= 1400) score += 0.22;
-  if (steps >= 3) score += 0.18;
-  if (steps >= 6) score += 0.18;
-  if (pitfalls >= 2) score += 0.14;
-  if (pitfalls >= 4) score += 0.14;
-  return normalizeStars(Math.round(score));
+  // The bank stores a calibrated 1-5 difficulty (rebalanced by chapter/type from
+  // question length, sub-questions, reasoning keywords and solution depth).
+  // The card star, filters and exam quotas must all read that same number, so
+  // never re-derive a second, divergent value here.
+  return normalizeStars(item && item.difficulty || 2);
 }
 
 var REVIEW_BASE_PLANS = {
@@ -21122,7 +21122,9 @@ var AI_PROTOCOL_PRESETS = {
   xai: { label: 'xAI Grok', baseUrl: 'https://api.x.ai/v1', model: 'grok-4.7' },
   qwen: { label: '通义千问', baseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1', model: 'qwen3.8-max-prime' },
   moonshot: { label: 'Moonshot Kimi', baseUrl: 'https://api.moonshot.cn/v1', model: 'kimi-k3.1-pro' },
-  dsh: { label: 'DeepSeek Harness', baseUrl: 'https://api.deepseek.com/anthropic/v1/messages', model: 'deepseek-flash' }
+  dsh: { label: 'DeepSeek Harness', baseUrl: 'https://api.deepseek.com/anthropic/v1/messages', model: 'deepseek-flash' },
+  custom: { label: '自定义（OpenAI 兼容）', baseUrl: '', model: '' },
+  'custom-anthropic': { label: '自定义（Anthropic 兼容）', baseUrl: '', model: '' }
 };
 
 var AI_MODEL_PRESETS = {
@@ -21410,6 +21412,7 @@ function aiModelCanChat(protocol, model) {
 }
 
 function aiModelPresets(protocol) {
+  if (protocol === 'custom' || protocol === 'custom-anthropic') return [];
   return (AI_MODEL_PRESETS[protocol] || AI_MODEL_PRESETS.openai).filter(function (m) { return aiModelCanChat(protocol, m) && !aiModelIsBlacklisted(protocol, m); }).sort(function (a, b) {
     var da = AI_MODEL_RELEASED[a] || '';
     var db = AI_MODEL_RELEASED[b] || '';
@@ -21569,7 +21572,7 @@ function setAiModelPicker(protocol, model) {
 }
 
 function aiIsOpenAiProtocol(protocol) {
-  return protocol !== 'anthropic' && protocol !== 'dsh';
+  return protocol !== 'anthropic' && protocol !== 'dsh' && protocol !== 'custom-anthropic';
 }
 
 var AI_DEFAULT_CONFIG = {
@@ -24447,17 +24450,28 @@ function autoAiPendingCount() {
    ========================================================= */
 var __BUILD_DAY_MATCH = String((typeof window !== 'undefined' && window.__BUILD_ID__) || '').match(/^(\d{4})\.(\d{2})\.(\d{2})/);
 var __BUILD_DAY = __BUILD_DAY_MATCH ? __BUILD_DAY_MATCH[1] + '-' + __BUILD_DAY_MATCH[2] + '-' + __BUILD_DAY_MATCH[3] : '';
-var UPDATE_LOG = [
-  {
+var UPDATE_LOG = [  {
     "date": "2026-11-22",
-    "title": "吉米多维奇四卷补录",
-    "historyTitle": "吉米多维奇四卷补录",
-    "summary": "题库扩至 13423 题：补入吉米多维奇第 3–4 卷 1502 道，四卷累计 2445 道。155 项测试通过。",
-    "notifySummary": "题库扩至 13423 题：吉米多维奇第 3–4 卷 1502 道，四卷累计 2445 道。155 项测试通过。",
+    "title": "通知、难度与四卷补录",
+    "historyTitle": "通知、难度与四卷补录",
+    "summary": "题库 13423 题；修复通知四类筛选与更新提醒，按内容重标定全库难度星级，新增自定义 AI 协议，吉米多维奇第 3–4 卷 1502 道入库。158 项测试通过。",
+    "notifySummary": "修复通知四类筛选与更新提醒；全库难度按内容重标定；设置新增自定义 AI 协议；吉米多维奇第 3–4 卷 1502 道入库。158 项测试通过。",
     "notifyItems": [
       {
         "group": "四卷补录",
         "text": "吉米多维奇第 3–4 卷按 300dpi 页图逐题核对，补入 1502 道（第 3 卷 915、第 4 卷 587），四卷累计 2445 道；每卷标明卷次与题号，重复题 0，原书印误在解析中注明。"
+      },
+      {
+        "group": "通知修复",
+        "text": "通知面板四类筛选固定在顶部，不再因列表变短跳到屏幕底部；展开长通知时面板高度不跳。更新通知被删除或旧版缺失时，下次打开会重新提醒，不再出现网页更新却不发通知。"
+      },
+      {
+        "group": "难度星级",
+        "text": "全库 13423 题按内容重新标定 1–5 星，同一章同一题型按题干、子问、关键词与解答长度排序，每星至少 10 题；卡片星级、难度筛选与组卷读取同一个数字，不再由旧字数先验二次推导。"
+      },
+      {
+        "group": "自定义协议",
+        "text": "设置里新增“自定义（OpenAI 兼容）”和“自定义（Anthropic 兼容）”协议：Base URL 与模型名手填，模型列表留空避免套用别家型号；厂商新增兼容接口时不再需要改代码。"
       }
     ],
     "items": [
@@ -24466,8 +24480,20 @@ var UPDATE_LOG = [
         "text": "吉米多维奇第 3–4 卷按 300dpi 页图逐题核对，补入 1502 道（第 3 卷 915、第 4 卷 587），四卷累计 2445 道；每卷标明卷次与题号，重复题 0，原书印误在解析中注明。"
       },
       {
+        "group": "通知修复",
+        "text": "通知面板四类筛选固定在顶部，不再因列表变短跳到屏幕底部；展开长通知时面板高度不跳。更新通知被删除或旧版缺失时，下次打开会重新提醒，不再出现网页更新却不发通知。"
+      },
+      {
+        "group": "难度星级",
+        "text": "全库 13423 题按内容重新标定 1–5 星，同一章同一题型按题干、子问、关键词与解答长度排序，每星至少 10 题；卡片星级、难度筛选与组卷读取同一个数字，不再由旧字数先验二次推导。"
+      },
+      {
+        "group": "自定义协议",
+        "text": "设置里新增“自定义（OpenAI 兼容）”和“自定义（Anthropic 兼容）”协议：Base URL 与模型名手填，模型列表留空避免套用别家型号；厂商新增兼容接口时不再需要改代码。"
+      },
+      {
         "group": "防复发",
-        "text": "新增 Jimi 卷次回归：1502 条逐条检查科目、题型、来源、标准解答前缀、公式定界符与控制字符；全库 13423 题渲染审计、严格 QA、LaTeX 与数学语言审计保持 0 问题，155 项测试通过。"
+        "text": "新增通知面板与更新提醒的真实浏览器门禁、难度分布审计和 158 项回归；全库 13423 题渲染、严格 QA、LaTeX 与数学语言审计保持 0 问题，通知内公式也必须完整渲染且不横向溢出。"
       }
     ]
   },
@@ -33966,7 +33992,11 @@ function initNotifications() {
   var alreadyNotified = !!(state.notifications || []).some(function (n) {
     return n && n.kind === 'update' && n.updateSignature === versionKey;
   });
+  var hasUpdateEdition = !!(state.notifications || []).some(function (n) {
+    return n && n.kind === 'update' && String(n.title || '').indexOf(String(latest && latest.date || '')) >= 0;
+  });
   var contentChanged = !!latest && state.notifVersion !== versionKey;
+  var missingUpdateNotice = !!latest && !alreadyNotified && !hasUpdateEdition;
   var lastUpdate = (state.notifications || []).filter(function (n) { return n && n.kind === 'update'; })[0] || null;
   var previousItems = Array.isArray(state.notifUpdateItems) && state.notifUpdateItems.length
     ? state.notifUpdateItems
@@ -33997,7 +34027,7 @@ function initNotifications() {
   }
   var hasNewContent = delta.items.length > 0 || (!sameEdition && delta.summaryChanged && !!delta.summary);
   var isSameDateRefresh = !!(sameEdition && lastUpdate);
-  if (latest && contentChanged && !alreadyNotified && (hasNewContent || isSameDateRefresh)) {
+  if (latest && (missingUpdateNotice || (contentChanged && !alreadyNotified && (hasNewContent || isSameDateRefresh)))) {
     var bodyItems = isSameDateRefresh ? (latest.notifyItems || []) : delta.items;
     var bodySummary = isSameDateRefresh
       ? String(latest.notifySummary || latest.summary || '')
