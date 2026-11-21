@@ -65,19 +65,19 @@
 
 ## 5. DOCX / PDF 导出
 
-样例：`tools/make-export-sample.js` 从题库取 4 道主观题 + 3 道客观题，生成 `debug/export-verify.docx`。
+样例：tools/_make_ma_export.js 从数学分析题库取 8 道主观题，生成 debug/export-verify.docx。
 
 | 工具 | 页数 | 字数 | 结果 |
 |---|---:|---:|---|
-| Microsoft Word (COM) | 5 | 2691 | PDF 5 页，2691 字符 |
-| WPS Writer (COM) | 5 | 2484 | PDF 5 页，2484 字符 |
+| Microsoft Word (COM) | 7 | 8335 | PDF 7 页，8335 字符 |
+| WPS Writer (COM) | 7 | 8108 | PDF 7 页，8108 字符 |
 
 逐页检查（PyMuPDF + 页面渲染）：
 
-- 无 `\frac`、`$$`、U+FFFD、裸 `mid`、重复“B．B．”。
-- “标准解答 / 详细解析 / 解题要点 / 易错点”各出现 7 次。
-- 本轮新修 `\deg` 被渲染成“° 前缀”的问题，改为文本“deg r<deg g”；回归断言已加入 `tests/fixes.test.js`。
-- WPS 在公式两侧会插入略宽的空格（字体回退差异），Word 正常；不影响内容正确性。
+- 无 frac 命令、根式命令、美元定界符、裸 mid、重复“B．B．”；Word 文本 0 个 U+FFFD。
+- “标准解答 / 详细解析 / 解题要点 / 易错点”齐全，题面矩阵、分式、立方根与关系符正常。
+- 本轮修复嵌套分式与根式、分式简写：先解析平衡花括号，再递归转换分子分母；立方根转实心根号，ne 转不等号；回归断言加入 tests/fixes.test.js。
+- WPS 的 PDF 文本层仍有 50 个 U+FFFD（字体 ToUnicode 映射缺失），但页面渲染正常，公式与中文均可见；Word 文本层无此问题。
 
 ## 6. 本机存储扩容
 

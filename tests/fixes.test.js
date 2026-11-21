@@ -98,6 +98,12 @@ test('paper DOCX renders relation symbols and does not duplicate answer letters'
   assert.equal(ctx.finalDocxLatexToText('f\\mid g').includes('mid'), false, '\\mid 不应残留为文本 mid');
   assert.equal(ctx.finalDocxLatexToText('A\\subseteq B'), 'A⊆ B');
   assert.equal(ctx.finalDocxLatexToText('\\deg r<\\deg g'), 'deg r<deg g', '\\deg 不应渲染成 ° 前缀');
+  var nested = ctx.finalDocxLatexToText('\\frac{x-\\sqrt{x^2-a^2}}{x}');
+  assert.equal(/\\frac|\\sqrt/.test(nested), false, '嵌套分式与根式不能残留 LaTeX 命令');
+  assert.equal(nested.includes('√'), true, '嵌套根式应转成 √');
+  assert.equal(ctx.finalDocxLatexToText('\\frac\\pi4'), 'π/4', '\\frac\\pi4 应转成 π/4');
+  assert.equal(ctx.finalDocxLatexToText('\\sqrt[3]{1+x}').includes('∛'), true, '立方根应转成 ∛');
+  assert.equal(ctx.finalDocxLatexToText('a\\ne 0'), 'a≠ 0', '\\ne 应转成 ≠');
   const xml = ctx.finalPaperDocxDocumentXml({ title: '测试卷', duration: 120, items: [
     { score: 3, title: '选择题', question: '下列说法正确的是（ ）', answer: 'B．正确项', correct: 'B', options: [{ key: 'A', text: '错项一' }, { key: 'B', text: '正确项' }, { key: 'C', text: '错项二' }, { key: 'D', text: '错项三' }], standardSolution: '解：\n\n因为定义如此。', detailedAnalysis: '按定义判断。' }
   ] });

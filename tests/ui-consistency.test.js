@@ -36,11 +36,12 @@ test('latest update block and README share the same date, counts and current fac
   const latestText = JSON.stringify(latest);
   assert.strictEqual(latest.date, '2026-11-22');
   assert.strictEqual(latest.title, '通知、难度与四卷补录');
-  assert.strictEqual(latest.items.length, 5);
+  assert.strictEqual(latest.items.length, 6);
   assert.ok(latest.items.some((row) => row.group === '四卷补录'), '最新更新块缺少四卷补录');
   assert.ok(latest.items.some((row) => row.group === '防复发'), '最新更新块缺少防复发');
   assert.ok(latest.items.some((row) => row.group === '通知修复'), '最新更新块缺少通知修复');
   assert.ok(latest.items.some((row) => row.group === '自定义协议'), '最新更新块缺少自定义协议');
+  assert.ok(latest.items.some((row) => row.group === '导出修复'), '最新更新块缺少导出修复');
   assert.ok(latest.items.some((row) => row.group === '难度星级'), '最新更新块缺少难度星级');
   assert.ok(String(latest.summary).length <= 180, '最近更新摘要过长，应压成一段');
   assert.ok(String(latest.notifySummary).length <= 160, '通知摘要过长，应压成一段');
@@ -50,7 +51,7 @@ test('latest update block and README share the same date, counts and current fac
   const readme = read('README.md');
   assert.ok(readme.includes('### 2026-11-22 · 通知、难度与四卷补录'), 'README 最新更新块日期或标题不一致');
   assert.ok(readme.includes('### 2026-11-19 · 排程状态收口'), 'README 缺少 11-19 更新块');
-  assert.ok(readme.includes('**5 项 · 5 组**'), 'README 最新更新块计数不一致');
+  assert.ok(readme.includes('**6 项 · 6 组**'), 'README 最新更新块计数不一致');
   assert.ok(readme.includes('assets/v2/20261122-home.png'), 'README 首页截图未更新到当前版本');
   assert.ok(!readme.includes('assets/v2/20261118-home.png'), 'README 仍引用旧首页截图');
   assert.ok(readme.includes(latest.summary), 'README 最新更新摘要与网页不一致');
@@ -62,7 +63,7 @@ test('latest update block and README share the same date, counts and current fac
   assert.strictEqual(sandbox.__UPDATE_LOG__.filter((b) => b.date === '2026-11-15').length, 1, '11-15 更新块只能有一块');
   assert.ok(readme.includes('默认 IndexedDB'), 'README 数据方式仍写 localStorage');
   const changelogMd = read('CHANGELOG.md');
-  assert.ok(changelogMd.includes('## 通知、难度与四卷补录\n\n2026-11-22\n\n**5 项 · 5 组**'), 'CHANGELOG 最新块未同步');
+  assert.ok(changelogMd.includes('## 通知、难度与四卷补录\n\n2026-11-22\n\n**6 项 · 6 组**'), 'CHANGELOG 最新块未同步');
   assert.ok(changelogMd.includes('## 排程状态收口\n\n2026-11-19\n\n**2 项 · 2 组**'), 'CHANGELOG 缺少 11-18 块');
   assert.ok(changelogMd.includes('## 复习计划与记录收口\n\n2026-11-17\n\n**6 项 · 6 组**'), 'CHANGELOG 缺少 11-17 块');
   assert.ok(changelogMd.includes('## 题库扩充与稳定性加固\n\n2026-11-15\n\n**32 项 · 32 组**'), 'CHANGELOG 缺少 11-15 更新块');

@@ -1533,8 +1533,83 @@ function finalDocxRuns(text) {
 }
 function finalDocxSup(ch){var m={"0":"⁰","1":"¹","2":"²","3":"³","4":"⁴","5":"⁵","6":"⁶","7":"⁷","8":"⁸","9":"⁹","+":"⁺","-":"⁻","=":"⁼","(":"⁽",")":"⁾","n":"ⁿ","i":"ⁱ"};return m[ch]||"";}
 function finalDocxSub(ch){var m={"0":"₀","1":"₁","2":"₂","3":"₃","4":"₄","5":"₅","6":"₆","7":"₇","8":"₈","9":"₉","+":"₊","-":"₋","=":"₌","(":"₍",")":"₎","a":"ₐ","e":"ₑ","i":"ᵢ","j":"ⱼ","n":"ₙ","o":"ₒ","p":"ₚ","r":"ᵣ","s":"ₛ","t":"ₜ","u":"ᵤ","v":"ᵥ","x":"ₓ"};return m[ch]||"";}
+function finalDocxReadGroup(s, at) {
+  if (String(s || '').charAt(at) !== '{') return null;
+  var depth = 0;
+  for (var i = at; i < s.length; i++) {
+    var c = s.charAt(i);
+    if (c === '{') depth++;
+    else if (c === '}') {
+      depth--;
+      if (depth === 0) return { body: s.slice(at + 1, i), end: i + 1 };
+    }
+  }
+  return null;
+}
+function finalDocxReplaceSqrtFrac(s) {
+  var guard = 0, m, g, body, indexText, pos, g2;
+  // Root with optional index: \sqrt[3]{...}
+  while (guard++ < 60) {
+    m = /\\sqrt\s*/.exec(s);
+    if (!m) break;
+    pos = m.index + m[0].length;
+    indexText = '';
+    if (s.charAt(pos) === '[') {
+      var close = s.indexOf(']', pos + 1);
+      if (close < 0) break;
+      indexText = s.slice(pos + 1, close).trim();
+      pos = close + 1;
+    }
+    g = finalDocxReadGroup(s, pos);
+    if (!g) break;
+    body = finalDocxLatexToText(g.body);
+    s = s.slice(0, m.index) + (indexText === '3' ? '∛' : indexText ? indexText + '√' : '√') + '(' + body + ')' + s.slice(g.end);
+  }
+  guard = 0;
+  while (guard++ < 60) {
+    m = /\\(?:dfrac|frac|tfrac)\s*/.exec(s);
+    if (!m) break;
+    pos = m.index + m[0].length;
+    g = finalDocxReadGroup(s, pos);
+    if (!g) break;
+    pos = g.end;
+    while (/\s/.test(s.charAt(pos))) pos++;
+    g2 = finalDocxReadGroup(s, pos);
+    if (!g2) break;
+    body = finalDocxLatexToText(g.body);
+    var den = finalDocxLatexToText(g2.body);
+    var clean = function (v) { return String(v).replace(/^\s*\(([^{}]*)\)\s*$/, '$1').trim(); };
+    var na = clean(body), db = clean(den);
+    var rep = (/^[-+]?\d+$/.test(na) && /^[-+]?\d+$/.test(db)) || (/^[-+]?[A-Za-z0-9]+$/.test(na) && /^[-+]?[A-Za-z0-9]+$/.test(db))
+      ? na + '/' + db : '(' + na + ')/(' + db + ')';
+    s = s.slice(0, m.index) + rep + s.slice(g2.end);
+  }
+  // TeX shorthand: \frac12, \frac1x, \frac\pi4, \frac1{2}
+  guard = 0;
+  while (guard++ < 60) {
+    m = /\\(?:dfrac|frac|tfrac)\s*/.exec(s);
+    if (!m) break;
+    var arg = function (at) {
+      var grp = finalDocxReadGroup(s, at);
+      if (grp) return { text: finalDocxLatexToText(grp.body), end: grp.end };
+      if (s.charAt(at) === '\\') {
+        var cmd = /^\\[A-Za-z]+/.exec(s.slice(at));
+        if (!cmd) return null;
+        return { text: finalDocxLatexToText(cmd[0]), end: at + cmd[0].length };
+      }
+      return { text: s.charAt(at), end: at + 1 };
+    };
+    var first = arg(m.index + m[0].length);
+    if (!first) break;
+    var second = arg(first.end);
+    if (!second) break;
+    s = s.slice(0, m.index) + first.text + '/' + second.text + s.slice(second.end);
+  }
+  return s;
+}
 function finalDocxLatexToText(x){
  var s=String(x||"");
+ s=finalDocxReplaceSqrtFrac(s);
  s=s.replace(/\\boldsymbol\s*\{([^{}]*)\}/g,function(_,v){return v+"\u20D7";}).replace(/\\boldsymbol\s*([A-Za-z])/g,function(_,v){return v+"\u20D7";});
  s=s.replace(/\\vec\s*\{([^{}]*)\}/g,function(_,v){return v+"\u20D7";}).replace(/\\vec\s*([A-Za-z])/g,function(_,v){return v+"\u20D7";}).replace(/\\overrightarrow\s*\{([^{}]*)\}/g,function(_,v){return v+"\u20D7";}).replace(/\\overrightarrow\s*([A-Za-z])/g,function(_,v){return v+"\u20D7";}).replace(/\\bar\s*\{([^{}]*)\}/g,function(_,v){return v+"\u0304";});
  s=s.replace(/\\begin\{(p|b|v)matrix\}([\s\S]*?)\\end\{\1matrix\}/g,function(_,t,b){var rows=String(b).split(/\\\\/).map(function(r){return r.split("&").map(function(c){return c.trim();}).join("  ");});var inner=rows.join(" ; ");return t==="v"?"|"+inner+"|":t==="b"?"["+inner+"]":"("+inner+")";});
@@ -1547,7 +1622,7 @@ function finalDocxLatexToText(x){
  s=s.replace(/\\sqrt\s*\{([^{}]*)\}/g,"√($1)").replace(/\\sqrt\s*([A-Za-z0-9])/g,"√$1");
  s=s.replace(/\\(?:mathbb|mathbf|mathrm|text|operatorname)\s*\{([^{}]*)\}/g,"$1");
  s=s.replace(/\\left|\\right|\\displaystyle|\\limits/g,"");
- s=s.replace(/\\(lambda|alpha|beta|gamma|delta|theta|xi|zeta|eta|kappa|chi|pi|sigma|omega|mu|nu|phi|psi|rho|tau|epsilon|varepsilon|infty|partial|nabla|sum|prod|int|pm|mp|times|cdot|div|leqslant|geqslant|neq|nmid|mid|leq|le|geq|ge|to|rightarrow|Rightarrow|mapsto|iff|implies|in|notin|subseteq|subset|supseteq|supset|cup|cap|setminus|emptyset|varnothing|forall|exists|land|lor|neg|circ|deg|angle|triangle|because|therefore|langle|rangle)/g,function(_,n){var m={lambda:"λ",alpha:"α",beta:"β",gamma:"γ",delta:"δ",theta:"θ",xi:"ξ",zeta:"ζ",eta:"η",kappa:"κ",chi:"χ",pi:"π",sigma:"σ",omega:"ω",mu:"μ",nu:"ν",phi:"φ",psi:"ψ",rho:"ρ",tau:"τ",epsilon:"ε",varepsilon:"ε",nmid:"∤",mid:"∣",ne:"≠",infty:"∞",partial:"∂",nabla:"∇",sum:"Σ",prod:"Π",int:"∫",pm:"±",mp:"∓",times:"×",cdot:"·",div:"÷",le:"≤",leq:"≤",leqslant:"≤",ge:"≥",geq:"≥",geqslant:"≥",neq:"≠",to:"→",rightarrow:"→",Rightarrow:"⇒",mapsto:"↦",iff:"⇔",implies:"⇒",in:"∈",notin:"∉",subset:"⊂",subseteq:"⊆",supset:"⊃",supseteq:"⊇",cup:"∪",cap:"∩",setminus:"∖",emptyset:"∅",varnothing:"∅",forall:"∀",exists:"∃",land:"∧",lor:"∨",neg:"¬",circ:"∘",deg:"deg",angle:"∠",triangle:"△",because:"∵",therefore:"∴",langle:"⟨",rangle:"⟩"};return m[n]||n;});
+ s=s.replace(/\\(lambda|alpha|beta|gamma|delta|theta|xi|zeta|eta|kappa|chi|pi|sigma|omega|mu|nu|phi|psi|rho|tau|epsilon|varepsilon|infty|partial|nabla|sum|prod|int|pm|mp|times|cdot|div|leqslant|geqslant|neq|nmid|mid|ne|neq|leq|le|geq|ge|to|rightarrow|Rightarrow|mapsto|iff|implies|in|notin|subseteq|subset|supseteq|supset|cup|cap|setminus|emptyset|varnothing|forall|exists|land|lor|neg|circ|deg|angle|triangle|because|therefore|langle|rangle)/g,function(_,n){var m={lambda:"λ",alpha:"α",beta:"β",gamma:"γ",delta:"δ",theta:"θ",xi:"ξ",zeta:"ζ",eta:"η",kappa:"κ",chi:"χ",pi:"π",sigma:"σ",omega:"ω",mu:"μ",nu:"ν",phi:"φ",psi:"ψ",rho:"ρ",tau:"τ",epsilon:"ε",varepsilon:"ε",nmid:"∤",mid:"∣",ne:"≠",infty:"∞",partial:"∂",nabla:"∇",sum:"Σ",prod:"Π",int:"∫",pm:"±",mp:"∓",times:"×",cdot:"·",div:"÷",le:"≤",leq:"≤",leqslant:"≤",ge:"≥",geq:"≥",geqslant:"≥",neq:"≠",to:"→",rightarrow:"→",Rightarrow:"⇒",mapsto:"↦",iff:"⇔",implies:"⇒",in:"∈",notin:"∉",subset:"⊂",subseteq:"⊆",supset:"⊃",supseteq:"⊇",cup:"∪",cap:"∩",setminus:"∖",emptyset:"∅",varnothing:"∅",forall:"∀",exists:"∃",land:"∧",lor:"∨",neg:"¬",circ:"∘",deg:"deg",angle:"∠",triangle:"△",because:"∵",therefore:"∴",langle:"⟨",rangle:"⟩"};return m[n]||n;});
  s=s.replace(/\\[,;:!]/g," ").replace(/\\/g," ");
  s=s.replace(/\^\{\*\}/g,"*").replace(/\^\*/g,"*");
  s=s.replace(/\^\{([^{}]+)\}/g,function(_,v){var o="";for(var i=0;i<v.length;i++)o+=finalDocxSup(v.charAt(i));return o||("^("+v+")");});
