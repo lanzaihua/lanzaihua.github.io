@@ -22,25 +22,26 @@ def api(path, method='GET', data=None, ctype='application/json'):
     with urllib.request.urlopen(req, timeout=300) as r:
         raw = r.read()
         return json.loads(raw.decode('utf-8')) if raw else {}
-body = r'''## 四科错题本 v2026.11.22 · 通知、难度与四卷补录
+body = r'''## 四科错题本 v2026.11.22 · 通知、难度与全库复核
 
-**6 项 · 6 组**
+**7 项 · 7 组**
 
-题库 13423 题；修复通知四类筛选与更新提醒，按内容重标定全库难度星级，吉米多维奇第 3–4 卷 1502 道入库，并修复 DOCX 嵌套公式。158 项测试通过。
+题库 14737 题，吉米多维奇六卷累计 3759 道；通知四类筛选恢复完整，难度星级、自定义 AI 协议与 DOCX 公式已修；解析几何与西经逐题复核完成。161 项测试通过。
 
 ### 本轮更新
-- 四卷补录：吉米多维奇第 3–4 卷按 300dpi 页图逐题核对，补入 1502 道（第 3 卷 915、第 4 卷 587），四卷累计 2445 道；每卷标明卷次与题号，重复题 0，原书印误在解析中注明。
-- 通知修复：四类筛选固定在顶部，列表变短不再跳到底部；展开长通知时面板高度不跳；更新通知被删除或旧版缺失时，下次打开会重新提醒。
-- 难度星级：全库 13423 题按内容重新标定 1–5 星，同一章同一题型按题干、子问、关键词与解答长度排序，每星至少 10 题；卡片、筛选与组卷读同一个数字。
+- 六卷补录：吉米多维奇第 5–6 卷按 300dpi 页图逐题核对，补入 1314 道（第 5 卷 753、第 6 卷 561），六卷累计 3759 道；重复题跳过，原书印误在解析中注明。
+- 通知修复：四类筛选独立成固定一行，不再被长列表压扁或裁掉；筛选、展开和删除时筛选位置都不跳。更新通知被删除或旧版缺失时，下次打开会重新提醒。
+- 难度星级：全库 14737 题按内容重新标定 1–5 星，同一章同一题型按题干、子问、关键词与解答长度排序，每星至少 10 题；卡片、筛选与组卷读同一个数字。
+- 全库复核：解析几何 1241 道与西方经济学 2988 道逐题独立复核完成，修正错答、错选项与含糊解析；其余科目按分片继续复核。
 - 自定义协议：设置新增“自定义（OpenAI 兼容）”和“自定义（Anthropic 兼容）”，Base URL 与模型名手填，厂商新增兼容接口时无需改代码。
 - 导出修复：DOCX 导出现在能处理嵌套分式与根式、分式简写、立方根和不等号；Word 与 WPS 各 7 页复核，没有残留的 LaTeX 命令、美元定界符或替换符。
-- 防复发：新增通知、难度、自定义协议与 DOCX 公式的真实浏览器/单元门禁；全库渲染、严格 QA、LaTeX、数学语言与 158 项回归全部通过。
+- 防复发：新增通知面板真实浏览器门禁（四类筛选完整可见、不被裁切）、难度分布审计和 161 项回归；全库渲染、严格 QA、LaTeX、数学语言审计保持 0 问题。
 
 ### 验证
-- 回归测试 158 项通过；严格题库 QA 13423 唯一、problems 0 / warnings 0；教材课后 1873、习题集 3200。
-- 全库渲染审计 13423 题 0 失败；数学语言审计 149118 字段 0；574 点记忆/考场用法审计 0 失败。
-- 公式、模拟卷、筛选、期末复习、搜索、通知、自定义协议、8 视口浏览器、无障碍、性能、拆包、尺寸与发布一致性门禁通过。
-- BUILD_ID 2026.11.22-678a7beb；GitHub Pages 与 Release 以同一提交构建。
+- 回归测试 161 项通过；严格题库 QA 14737 唯一、problems 0 / warnings 0；教材课后 1873、习题集 4514。
+- 全库渲染审计 14737 题 0 失败；数学语言审计 163357 字段 0；574 点记忆/考场用法审计 0 失败。
+- 公式、模拟卷、筛选、期末复习、搜索、通知、8 视口浏览器、无障碍、性能、拆包、尺寸与发布一致性门禁通过。
+- BUILD_ID 2026.11.22-0fb93003；GitHub Pages 与 Release 以同一提交构建。
 
 完整记录见仓库 docs/VERIFICATION.md、docs/audit/BANK-INGEST-COVERAGE.md 与 docs/reports/。'''
 try:
@@ -48,7 +49,7 @@ try:
 except urllib.error.HTTPError as e:
     if e.code != 404:
         raise
-    rel = api('/releases', method='POST', data={'tag_name': TAG, 'name': '四科错题本 v2026.11.22 · 吉米多维奇四卷补录', 'body': body, 'draft': False, 'prerelease': False})
+    rel = api('/releases', method='POST', data={'tag_name': TAG, 'name': '四科错题本 v2026.11.22 · 通知、难度与全库复核', 'body': body, 'draft': False, 'prerelease': False})
     print('created release', rel['id'])
 for a in rel.get('assets', []):
     if a['name'] in ('source.zip', 'SHA256SUMS', STATIC):
@@ -60,5 +61,5 @@ for name in ['source.zip', STATIC, 'SHA256SUMS']:
     with urllib.request.urlopen(req, timeout=600) as r:
         a = json.loads(r.read().decode('utf-8'))
     print('uploaded', a['name'], a['size'])
-api('/releases/%d' % rel['id'], method='PATCH', data={'body': body, 'name': '四科错题本 v2026.11.22 · 吉米多维奇四卷补录', 'target_commitish': 'main'})
+api('/releases/%d' % rel['id'], method='PATCH', data={'body': body, 'name': '四科错题本 v2026.11.22 · 通知、难度与全库复核', 'target_commitish': 'main'})
 print('body updated')

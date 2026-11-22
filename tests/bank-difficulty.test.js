@@ -18,7 +18,7 @@ test('every bank item has a calibrated 1-5 star that matches content complexity'
       assert.ok(Number.isInteger(q.difficulty) && q.difficulty >= 1 && q.difficulty <= 5, q.id + ' difficulty=' + q.difficulty);
     }
   }
-  assert.equal(total, 13423);
+  assert.equal(total, 14737);
   const core = fs.readFileSync(path.join(root, 'src', 'js', '00-core.js'), 'utf8');
   assert.match(core, /function assessBankDifficulty\(item\)[\s\S]*?return normalizeStars\(item && item\.difficulty \|\| 2\);/);
   const library = fs.readFileSync(path.join(root, 'src', 'js', '30-library.js'), 'utf8');

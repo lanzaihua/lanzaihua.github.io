@@ -20,7 +20,7 @@ for (const f of FILES) {
 function fail(id, msg) { issues.push(id + ' · ' + msg); }
 // 1. global shape
 if (baseItems.length < 8350) fail('GLOBAL', '基础题库 ' + baseItems.length + ' < 8350');
-if (all.length < 13423) fail('GLOBAL', '题库总数 ' + all.length + ' < 13423');
+if (all.length < 14737) fail('GLOBAL', '题库总数 ' + all.length + ' < 14737');
 if (all.filter(q => q.examOrigin === '教材课后习题').length < 1873) fail('GLOBAL', '教材课后题 ' + all.filter(q => q.examOrigin === '教材课后习题').length + ' < 1873');
 if (all.filter(q => q.examOrigin === '习题集').length < 926) fail('GLOBAL', '习题集题 ' + all.filter(q => q.examOrigin === '习题集').length + ' < 926');
 const chapters = new Set(all.map(q => q.subject + '|' + q.chapter));
@@ -80,6 +80,9 @@ for (const q of all) {
   if (!Array.isArray(q.options)) fail(q.id, 'options 缺失或为 null（统一用空数组）');
   if (!Array.isArray(q.points) || !q.points.length) fail(q.id, 'points 为空');
   if (!Array.isArray(q.pitfalls) || !q.pitfalls.length) fail(q.id, 'pitfalls 为空');
+  ['pointKeys','points','pitfalls','tags','solution','relatedEntries'].forEach(function (f) {
+    if (q[f] != null && !Array.isArray(q[f])) fail(q.id, f + ' 必须是数组，不能是 JSON 字符串');
+  });
   if (!/考研|真题|同型|教材课后|习题集/.test(String(q.source || ''))) fail(q.id, '来源既不是考研/真题/同型/教材课后/习题集');
   if (/\\cdot\s+2(?![\^0-9A-Za-z])|·\s+2(?![\^0-9A-Za-z])/.test(String(q.question))) fail(q.id, '题干残留公式突变 · 2');
   if (/证明过程见标准解答/.test(String(q.answer))) fail(q.id, '答案只指向标准解答，没有结论');

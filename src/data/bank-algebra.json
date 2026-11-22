@@ -103875,7 +103875,7 @@
       ],
       "relatedEntries": [],
       "difficulty": 3,
-      "verification": "用 sympy 验证 $(A-E)^2=O$、$A-E\ne O$，以及 $B^2=O$、$B\ne O$；并计算特征多项式分别为 $(\\lambda-1)^3$ 与 $\\lambda^4$。"
+      "verification": "用 sympy 验证 $(A-E)^2=O$、$A-E\\ne O$，以及 $B^2=O$、$B\\ne O$；并计算特征多项式分别为 $(\\lambda-1)^3$ 与 $\\lambda^4$。"
     },
     {
       "id": "GA-B2140",

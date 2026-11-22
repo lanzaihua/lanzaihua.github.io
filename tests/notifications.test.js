@@ -45,5 +45,7 @@ test('notification categories keep the four filters meaningful and always render
   const css = fs.readFileSync(path.join(__dirname, '..', 'src', 'styles.css'), 'utf8');
   assert.match(css, /\.notif-panel\s*\{\s*height:\s*min\(72vh,\s*620px\)/);
   assert.match(css, /\.notif-list\s*\{[^}]*flex:\s*1 1 auto[^}]*min-height:\s*0/);
+  assert.match(css, /\.notif-head,\.notif-toolbar,\.notif-filters\{flex:0 0 auto;?\}/);
+  assert.match(css, /\.notif-filters\{[^}]*min-height:46px[^}]*\}/);
   assert.match(css, /@media \(max-width: 640px\) \{\s*\.notif-panel \{ height: 78dvh; \}/);
 });

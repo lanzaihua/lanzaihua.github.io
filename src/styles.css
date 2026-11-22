@@ -10244,3 +10244,9 @@ table.data tbody tr:hover { background: var(--wa3-tint); }
 .notif-update-text .math-inline-scroll, .notif-update-text .math-tail, .notif-full .math-inline-scroll, .notif-full .math-tail { max-width: 100%; }
 .notif-update-text math, .notif-full math { max-width: 100%; }
 .notif-update-text .math-display, .notif-full .math-display { max-width: 100%; overflow-x: auto; overflow-y: hidden; }
+
+/* 2026-11-22: filters are a fixed row; only the list may shrink/scroll. */
+.notif-head,.notif-toolbar,.notif-filters{flex:0 0 auto;}
+.notif-filters{align-items:center;min-height:46px;padding-bottom:8px;}
+.notif-filters .notif-filter{flex:0 0 auto;}
+@media (max-width:760px){.notif-filters{min-height:50px;padding-bottom:8px;}}

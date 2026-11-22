@@ -32,10 +32,13 @@ async function run(width) {
 
   const initial = await page.evaluate(() => {
     const f = document.querySelector('#notifFilters');
-    return { y: f.getBoundingClientRect().y, h: f.getBoundingClientRect().height, buttons: document.querySelectorAll('.notif-filter').length, panel: document.querySelector('#notifPanel').getBoundingClientRect().height };
+    const fr = f.getBoundingClientRect(); const tb = document.querySelector('.notif-toolbar').getBoundingClientRect(); const chips = [...document.querySelectorAll('.notif-filter')].map(b => { const r = b.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, right: r.right, h: r.height }; }); return { y: fr.y, h: fr.height, bottom: fr.bottom, toolbarBottom: tb.bottom, chips, buttons: chips.length, panel: document.querySelector('#notifPanel').getBoundingClientRect().height };
   });
   check(initial.buttons === 4, width + ' 四类筛选没有全部显示');
-  check(initial.h > 30, width + ' 筛选栏高度异常');
+  check(initial.h >= 40, width + ' 筛选栏高度不足 ' + initial.h.toFixed(1) + 'px');
+  check(initial.y >= initial.toolbarBottom - 1, width + ' 筛选栏被工具栏遮住');
+  check(initial.chips.every(c => c.top >= initial.y - 1 && c.bottom <= initial.bottom + 1), width + ' 分类按钮被筛选栏裁切');
+  check(initial.chips.every(c => c.h >= 30), width + ' 分类按钮高度不足');
   check(initial.panel >= 300, width + ' 通知面板高度不稳定');
 
   for (const key of ['learning', 'operation', 'system', 'all']) {

@@ -28,7 +28,7 @@ function scan(id,field,text){
   if(badCmd) problems.push(id+' '+field+' 双反斜杠命令 \\'+badCmd);
   const math=text.match(/\$\$[\s\S]*?\$\$|\$[^$\n]*\$/g)||[];
   for(const seg of math){
-    const brace=/(?:\\in|\\ne|=)\{(?!\\?(?:begin|end|frac|dfrac|sqrt|operatorname|text|mathrm|mathbb|left|right)\b)([^{}]*)\}/;
+    const brace=/(?:\\in|\\ne|=)\{(?!\\?(?:begin|end|frac|dfrac|sqrt|operatorname|text|mathrm|mathbb|left|right)\b)([^{}]+)\}/;
     if(brace.test(seg)) problems.push(id+' '+field+' 集合花括号未转义 '+seg.slice(0,80));
   }
 }

@@ -305,10 +305,12 @@ function knowledgeSearchClose(restoreFocus) {
   if (ui.kbTimer) { clearTimeout(ui.kbTimer); ui.kbTimer = null; }
   render();
   if (had && restoreFocus) {
-    setTimeout(function () {
+    var restore = function () {
       var el = document.getElementById('searchInput');
       if (el) { el.focus(); try { el.setSelectionRange(el.value.length, el.value.length); } catch (e) {} }
-    }, 0);
+    };
+    restore();
+    setTimeout(restore, 0);
   }
 }
 

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>四科错题本</title>
-<script>window.__BUILD_ID__="2026.11.22-678a7beb";</script>
+<script>window.__BUILD_ID__="2026.11.22-0fb93003";</script>
   <meta name="application-name" content="四科错题本">
 <meta name="description" content="高等代数、数学分析、解析几何、西方经济学四科错题本合一的在线复习台：掌握标记、考研同型题库、AI 智能录入、期末复习、随时编辑。">
 <meta name="theme-color" content="#f4f1e9">
@@ -10267,6 +10267,12 @@ table.data tbody tr:hover { background: var(--wa3-tint); }
 .notif-update-text .math-inline-scroll, .notif-update-text .math-tail, .notif-full .math-inline-scroll, .notif-full .math-tail { max-width: 100%; }
 .notif-update-text math, .notif-full math { max-width: 100%; }
 .notif-update-text .math-display, .notif-full .math-display { max-width: 100%; overflow-x: auto; overflow-y: hidden; }
+
+/* 2026-11-22: filters are a fixed row; only the list may shrink/scroll. */
+.notif-head,.notif-toolbar,.notif-filters{flex:0 0 auto;}
+.notif-filters{align-items:center;min-height:46px;padding-bottom:8px;}
+.notif-filters .notif-filter{flex:0 0 auto;}
+@media (max-width:760px){.notif-filters{min-height:50px;padding-bottom:8px;}}
 
 </style>
 </head>
@@ -24450,61 +24456,70 @@ function autoAiPendingCount() {
    ========================================================= */
 var __BUILD_DAY_MATCH = String((typeof window !== 'undefined' && window.__BUILD_ID__) || '').match(/^(\d{4})\.(\d{2})\.(\d{2})/);
 var __BUILD_DAY = __BUILD_DAY_MATCH ? __BUILD_DAY_MATCH[1] + '-' + __BUILD_DAY_MATCH[2] + '-' + __BUILD_DAY_MATCH[3] : '';
-var UPDATE_LOG = [  {
-    "date": "2026-11-22",
-    "title": "通知、难度与四卷补录",
-    "historyTitle": "通知、难度与四卷补录",
-    "summary": "题库 13423 题；修复通知四类筛选与更新提醒，按内容重标定全库难度星级，新增自定义 AI 协议，补录吉米多维奇第 3–4 卷 1502 道，并修复 DOCX 嵌套公式。158 项测试通过。",
-    "notifySummary": "修复通知四类筛选与更新提醒；全库难度按内容重标定；新增自定义 AI 协议；吉米多维奇第 3–4 卷 1502 道入库并修复 DOCX 嵌套公式。158 项测试通过。",
-    "notifyItems": [
-      {
-        "group": "四卷补录",
-        "text": "吉米多维奇第 3–4 卷按 300dpi 页图逐题核对，补入 1502 道（第 3 卷 915、第 4 卷 587），四卷累计 2445 道；每卷标明卷次与题号，重复题 0，原书印误在解析中注明。"
-      },
-      {
-        "group": "通知修复",
-        "text": "通知面板四类筛选固定在顶部，不再因列表变短跳到屏幕底部；展开长通知时面板高度不跳。更新通知被删除或旧版缺失时，下次打开会重新提醒，不再出现网页更新却不发通知。"
-      },
-      {
-        "group": "难度星级",
-        "text": "全库 13423 题按内容重新标定 1–5 星，同一章同一题型按题干、子问、关键词与解答长度排序，每星至少 10 题；卡片星级、难度筛选与组卷读取同一个数字，不再由旧字数先验二次推导。"
-      },
-      {
-        "group": "自定义协议",
-        "text": "设置里新增“自定义（OpenAI 兼容）”和“自定义（Anthropic 兼容）”协议：Base URL 与模型名手填，模型列表留空避免套用别家型号；厂商新增兼容接口时不再需要改代码。"
-      },
-      {
-        "group": "导出修复",
-        "text": "DOCX 导出现在能处理嵌套分式与根式、分式简写、立方根和不等号；Word 与 WPS 各 7 页逐页复核，没有残留的 LaTeX 命令、美元定界符或替换符，矩阵与关系符正常。"
-      }
-    ],
-    "items": [
-      {
-        "group": "四卷补录",
-        "text": "吉米多维奇第 3–4 卷按 300dpi 页图逐题核对，补入 1502 道（第 3 卷 915、第 4 卷 587），四卷累计 2445 道；每卷标明卷次与题号，重复题 0，原书印误在解析中注明。"
-      },
-      {
-        "group": "通知修复",
-        "text": "通知面板四类筛选固定在顶部，不再因列表变短跳到屏幕底部；展开长通知时面板高度不跳。更新通知被删除或旧版缺失时，下次打开会重新提醒，不再出现网页更新却不发通知。"
-      },
-      {
-        "group": "难度星级",
-        "text": "全库 13423 题按内容重新标定 1–5 星，同一章同一题型按题干、子问、关键词与解答长度排序，每星至少 10 题；卡片星级、难度筛选与组卷读取同一个数字，不再由旧字数先验二次推导。"
-      },
-      {
-        "group": "自定义协议",
-        "text": "设置里新增“自定义（OpenAI 兼容）”和“自定义（Anthropic 兼容）”协议：Base URL 与模型名手填，模型列表留空避免套用别家型号；厂商新增兼容接口时不再需要改代码。"
-      },
-      {
-        "group": "导出修复",
-        "text": "DOCX 导出现在能处理嵌套分式与根式、分式简写、立方根和不等号；Word 与 WPS 各 7 页逐页复核，没有残留的 LaTeX 命令、美元定界符或替换符，矩阵与关系符正常。"
-      },
-      {
-        "group": "防复发",
-        "text": "新增通知面板与更新提醒的真实浏览器门禁、难度分布审计和 158 项回归；全库 13423 题渲染、严格 QA、LaTeX 与数学语言审计保持 0 问题，通知内公式也必须完整渲染且不横向溢出。"
-      }
-    ]
-  },
+var UPDATE_LOG = [
+{
+  "date": "2026-11-22",
+  "title": "通知、难度与全库复核",
+  "historyTitle": "通知、难度与全库复核",
+  "summary": "题库 14737 题，吉米多维奇六卷累计 3759 道；通知四类筛选恢复完整，难度星级、自定义 AI 协议与 DOCX 公式已修；解析几何与西经逐题复核完成。161 项测试通过。",
+  "notifySummary": "题库 14737 题，吉米多维奇六卷 3759 道；通知筛选、难度星级、AI 协议与 DOCX 公式修复；解析几何与西经逐题复核完成。161 项测试。",
+  "notifyItems": [
+    {
+      "group": "六卷补录",
+      "text": "吉米多维奇第 5–6 卷按页图逐题核对，补入 1314 道（第 5 卷 753、第 6 卷 561），六卷累计 3759 道；重复题跳过，原书印误在解析中注明。"
+    },
+    {
+      "group": "通知修复",
+      "text": "通知面板的四类筛选独立成固定一行，不再被长列表压扁或裁掉；筛选、展开和删除时筛选位置都不跳。更新通知被删除或旧版缺失时，下次打开会重新提醒。"
+    },
+    {
+      "group": "难度星级",
+      "text": "全库 14737 题按内容重新标定 1–5 星，同一章同一题型按题干、子问、关键词与解答长度排序，每星至少 10 题；卡片星级、难度筛选与组卷读取同一个数字。"
+    },
+    {
+      "group": "全库复核",
+      "text": "解析几何 1241 道与西方经济学 2988 道逐题独立复核完成，修正错答、错选项与含糊解析；其余科目按分片继续复核，结果合并前不改动题库。"
+    },
+    {
+      "group": "自定义协议",
+      "text": "设置里新增“自定义（OpenAI 兼容）”和“自定义（Anthropic 兼容）”协议：Base URL 与模型名手填，模型列表留空避免套用别家型号；厂商新增兼容接口时不再需要改代码。"
+    },
+    {
+      "group": "导出修复",
+      "text": "DOCX 导出现在能处理嵌套分式与根式、分式简写、立方根和不等号；Word 与 WPS 各 7 页逐页复核，没有残留的 LaTeX 命令、美元定界符或替换符。"
+    }
+  ],
+  "items": [
+    {
+      "group": "六卷补录",
+      "text": "吉米多维奇第 5–6 卷按页图逐题核对，补入 1314 道（第 5 卷 753、第 6 卷 561），六卷累计 3759 道；重复题跳过，原书印误在解析中注明。"
+    },
+    {
+      "group": "通知修复",
+      "text": "通知面板的四类筛选独立成固定一行，不再被长列表压扁或裁掉；筛选、展开和删除时筛选位置都不跳。更新通知被删除或旧版缺失时，下次打开会重新提醒。"
+    },
+    {
+      "group": "难度星级",
+      "text": "全库 14737 题按内容重新标定 1–5 星，同一章同一题型按题干、子问、关键词与解答长度排序，每星至少 10 题；卡片星级、难度筛选与组卷读取同一个数字。"
+    },
+    {
+      "group": "全库复核",
+      "text": "解析几何 1241 道与西方经济学 2988 道逐题独立复核完成，修正错答、错选项与含糊解析；其余科目按分片继续复核，结果合并前不改动题库。"
+    },
+    {
+      "group": "自定义协议",
+      "text": "设置里新增“自定义（OpenAI 兼容）”和“自定义（Anthropic 兼容）”协议：Base URL 与模型名手填，模型列表留空避免套用别家型号；厂商新增兼容接口时不再需要改代码。"
+    },
+    {
+      "group": "导出修复",
+      "text": "DOCX 导出现在能处理嵌套分式与根式、分式简写、立方根和不等号；Word 与 WPS 各 7 页逐页复核，没有残留的 LaTeX 命令、美元定界符或替换符。"
+    },
+    {
+      "group": "防复发",
+      "text": "新增通知面板与更新提醒的真实浏览器门禁（四类筛选完整可见、不被裁切）、难度分布审计和 161 项回归；全库 14737 题渲染、严格 QA、LaTeX 与数学语言审计保持 0 问题。"
+    }
+  ]
+},
   {
     "date": "2026-11-21",
     "title": "题库补录与导出修复",
@@ -34436,10 +34451,12 @@ function knowledgeSearchClose(restoreFocus) {
   if (ui.kbTimer) { clearTimeout(ui.kbTimer); ui.kbTimer = null; }
   render();
   if (had && restoreFocus) {
-    setTimeout(function () {
+    var restore = function () {
       var el = document.getElementById('searchInput');
       if (el) { el.focus(); try { el.setSelectionRange(el.value.length, el.value.length); } catch (e) {} }
-    }, 0);
+    };
+    restore();
+    setTimeout(restore, 0);
   }
 }
 
