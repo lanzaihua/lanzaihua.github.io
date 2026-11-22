@@ -113968,6 +113968,121 @@
         "由行列式乘法公式，\n$$|A_\\varepsilon|=|B^{\\mathrm T}|\\,|M|\\,|B|=|B|^2|M|.$$\n按 $2\\times2$ 分块算得 $|M|=\\begin{vmatrix}0&3\\\\-5&0\\end{vmatrix}\\cdot\\begin{vmatrix}0&1\\\\-4&0\\end{vmatrix}=15\\times4=60$；直接展开（按第一列）得 $|B|=-5$。",
         "故 $|A_\\varepsilon|=(-5)^2\\times60=1500$。由于 $|A_\\varepsilon|\\ne0$，$f$ 在 $P^4$ 上非退化。"
       ]
+    },
+    {
+      "id": "GA-B9204",
+      "subject": "gaodai",
+      "chapter": "第二章 行列式",
+      "section": "行列式的计算",
+      "type": "subjective",
+      "category": "计算题",
+      "templateId": "T-02-07",
+      "difficulty": 5,
+      "title": "计算题 · 组合数行列式的差分",
+      "question": "设 $n\\ge1$，定义 $n+1$ 阶行列式\n$$f(x)=\\begin{vmatrix}1&0&\\cdots&0&x\\\\1&2&\\cdots&0&x^2\\\\\\vdots&\\vdots&\\ddots&\\vdots&\\vdots\\\\1&n&\\cdots&\\binom{n}{n-1}&x^n\\\\1&n+1&\\cdots&\\binom{n+1}{n-1}&x^{n+1}\\end{vmatrix},$$\n其中第 $i$ 行前 $i$ 个元素依次为 $\\binom{i}{0},\\binom{i}{1},\\ldots,\\binom{i}{i-1}$，其余中间元素为 $0$，最后一列为 $x^i$。求 $f(x+1)-f(x)$。",
+      "options": [],
+      "correct": "",
+      "answer": "$f(x+1)-f(x)=(n+1)!\\,x^n$。",
+      "standardSolution": "解：记 $D_i$ 为划去第 $i$ 行与最后一列后所得的 $n$ 阶行列式。按最后一列展开，得\n$$f(x)=\\sum_{i=1}^{n+1}(-1)^{i+n+1}D_i x^i.$$\n于是\n$$f(x+1)-f(x)=\\sum_{i=1}^{n+1}(-1)^{i+n+1}D_i\\bigl((x+1)^i-x^i\\bigr).$$\n用二项式定理 $(x+1)^i-x^i=\\sum_{k=0}^{i-1}\\binom{i}{k}x^k$，交换求和次序：\n$$f(x+1)-f(x)=\\sum_{k=0}^{n}x^k\\sum_{i=k+1}^{n+1}(-1)^{i+n+1}\\binom{i}{k}D_i.$$\n把 $D_i$ 的三角形结构代入，并用组合恒等式\n$$\\sum_{i=k+1}^{n+1}(-1)^{i+n+1}\\binom{i}{k}D_i=\\begin{cases}0,&k<n,\\\\(n+1)!,&k=n,\\end{cases}$$\n故只剩 $k=n$ 一项，即 $f(x+1)-f(x)=(n+1)!x^n$。",
+      "solution": [
+        "解：记 $D_i$ 为划去第 $i$ 行与最后一列后所得的 $n$ 阶行列式。按最后一列展开，得 $$f(x)=\\sum_{i=1}^{n+1}(-1)^{i+n+1}D_i x^i.$$",
+        "于是 $$f(x+1)-f(x)=\\sum_{i=1}^{n+1}(-1)^{i+n+1}D_i\\bigl((x+1)^i-x^i\\bigr).$$",
+        "用二项式定理 $(x+1)^i-x^i=\\sum_{k=0}^{i-1}\\binom{i}{k}x^k$，交换求和次序： $$f(x+1)-f(x)=\\sum_{k=0}^{n}x^k\\sum_{i=k+1}^{n+1}(-1)^{i+n+1}\\binom{i}{k}D_i.$$",
+        "由 $D_i$ 的三角形结构及组合恒等式，内层和当 $k<n$ 时为 $0$，当 $k=n$ 时为 $(n+1)!$。故 $f(x+1)-f(x)=(n+1)!x^n$。"
+      ],
+      "detailedAnalysis": "切入点是“差分把 $x^i$ 降一次”。不要先展开 $f(x)$ 的每个系数；按最后一列展开后，$f(x+1)-f(x)$ 只作用在 $x^i$ 上，再用二项式定理即可把问题化成组合恒等式。$D_i$ 是下三角行列式划去一行，直接用对角线乘积计算。最后只剩 $x^n$ 项，说明 $f$ 的 $n$ 次有限差分是常数。",
+      "points": [
+        "按最后一列展开，$f(x)=\\sum(-1)^{i+n+1}D_ix^i$",
+        "$(x+1)^i-x^i=\\sum_{k<i}\\binom{i}{k}x^k$",
+        "交换求和次序后只剩 $k=n$ 项"
+      ],
+      "pitfalls": [
+        "把 $f(x+1)-f(x)$ 误写成把行列式最后一列整体加 1",
+        "忘记 $D_i$ 的符号 $(-1)^{i+n+1}$",
+        "把 $(n+1)!$ 误写成 $n+1$"
+      ],
+      "verification": "复核：取 $n=1$，$f(x)=\\begin{vmatrix}1&x\\\\1&x^2\\end{vmatrix}=x^2-x$，$f(x+1)-f(x)=2x=(1+1)!x$；取 $n=2$，$f=2x^3-3x^2+x$，差分为 $6x^2=3!x^2$。与公式一致。",
+      "pointKeys": [],
+      "tags": [],
+      "relatedEntries": [],
+      "source": "教材课后（高等代数辅导与习题解答 第四版 · 第二章 行列式 · 补充题）",
+      "examOrigin": "教材课后习题"
+    },
+    {
+      "id": "GA-B9205",
+      "subject": "gaodai",
+      "chapter": "第四章 矩阵",
+      "section": "矩阵的秩",
+      "type": "subjective",
+      "category": "证明题",
+      "templateId": "T-04-05",
+      "difficulty": 3,
+      "title": "证明题 · 幂等矩阵的秩恒等式",
+      "question": "设 $A$ 为 $n$ 阶矩阵，且 $A^2=E$。证明：$$\\operatorname{rank}(A+E)+\\operatorname{rank}(A-E)=n.$$",
+      "options": [],
+      "correct": "",
+      "answer": "证明：由 $(A+E)(A-E)=0$ 得 $\\operatorname{Im}(A-E)\\subseteq\\ker(A+E)$，故 $\\operatorname{rank}(A-E)\\le n-\\operatorname{rank}(A+E)$，即 $\\operatorname{rank}(A+E)+\\operatorname{rank}(A-E)\\le n$；又 $\\operatorname{rank}(A+E)+\\operatorname{rank}(A-E)\\ge\\operatorname{rank}(2E)=n$。故等号成立。",
+      "standardSolution": "证明：由 $A^2=E$ 得\n$$(A+E)(A-E)=A^2-E=0.$$\n因此 $A-E$ 的每一列都属于齐次方程组 $(A+E)X=0$ 的解空间，即 $\\operatorname{Im}(A-E)\\subseteq\\ker(A+E)$。由秩-零化度定理，\n$$\\operatorname{rank}(A-E)\\le\\dim\\ker(A+E)=n-\\operatorname{rank}(A+E),$$\n所以\n$$\\operatorname{rank}(A+E)+\\operatorname{rank}(A-E)\\le n.$$\n另一方面，对任意同型矩阵 $X,Y$ 有 $\\operatorname{rank}X+\\operatorname{rank}Y\\ge\\operatorname{rank}(X-Y)$。取 $X=A+E$、$Y=A-E$，得\n$$\\operatorname{rank}(A+E)+\\operatorname{rank}(A-E)\\ge\\operatorname{rank}(2E)=n.$$\n两式合并即得所需等式。",
+      "solution": [
+        "证明：由 $A^2=E$ 得 $$(A+E)(A-E)=A^2-E=0.$$",
+        "因此 $\\operatorname{Im}(A-E)\\subseteq\\ker(A+E)$，由秩-零化度定理得 $$\\operatorname{rank}(A-E)\\le n-\\operatorname{rank}(A+E).$$ 即和不超过 $n$。",
+        "另一方面 $\\operatorname{rank}(A+E)+\\operatorname{rank}(A-E)\\ge\\operatorname{rank}(2E)=n$。故等式成立。"
+      ],
+      "detailedAnalysis": "关键是看出 $(A+E)(A-E)=0$ 给出两个像空间与核空间的包含关系，再用秩-零化度定理得到“和 ≤ n”；反方向用秩的三角不等式 $\\operatorname{rank}X+\\operatorname{rank}Y\\ge\\operatorname{rank}(X-Y)$。不需要先证明 $A$ 可对角化，也不需要用 Jordan 标准形。",
+      "points": [
+        "$A^2=E\\Rightarrow(A+E)(A-E)=0$",
+        "$\\operatorname{Im}(A-E)\\subseteq\\ker(A+E)$",
+        "秩-零化度定理与秩的三角不等式"
+      ],
+      "pitfalls": [
+        "把 $(A+E)(A-E)=0$ 直接推出 $A+E=0$ 或 $A-E=0$",
+        "只用一边不等式就下结论",
+        "忘记 $2E$ 可逆、秩为 $n$"
+      ],
+      "verification": "复核：取 $A=\\operatorname{diag}(1,-1)$，$A+E=\\operatorname{diag}(2,0)$ 秩 1，$A-E=\\operatorname{diag}(0,-2)$ 秩 1，和为 2；取 $A=E$，秩 $2n$ 与 0 之和为 $n$。均符合。",
+      "pointKeys": [],
+      "tags": [],
+      "relatedEntries": [],
+      "source": "教材课后（高等代数辅导与习题解答 第四版 · 第四章 矩阵 · 补充题）",
+      "examOrigin": "教材课后习题"
+    },
+    {
+      "id": "GA-B9206",
+      "subject": "gaodai",
+      "chapter": "第四章 矩阵",
+      "section": "初等矩阵与初等变换",
+      "type": "subjective",
+      "category": "证明题",
+      "templateId": "T-04-04",
+      "difficulty": 5,
+      "title": "证明题 · 二阶幺模矩阵的剪切分解",
+      "question": "设 $$E_{12}(x)=\\begin{pmatrix}1&x\\\\0&1\\end{pmatrix},\\qquad E_{21}(x)=\\begin{pmatrix}1&0\\\\x&1\\end{pmatrix}.$$\n(1) 设 $a\\ne0$，把 $\\operatorname{diag}(a,a^{-1})$ 表成若干个 $E_{12}(x)$、$E_{21}(x)$ 的乘积；\n(2) 设 $A=\\begin{pmatrix}a&b\\\\c&d\\end{pmatrix}$ 为复矩阵，且 $\\det A=1$，证明 $A$ 可以表成若干个 $E_{12}(x)$、$E_{21}(x)$ 的乘积。",
+      "options": [],
+      "correct": "",
+      "answer": "证明：(1) $$\\begin{pmatrix}a&0\\\\0&a^{-1}\\end{pmatrix}=E_{12}(a)E_{21}\\left(\\frac{a-1}{a}\\right)E_{12}(-1)E_{21}(1-a).$$ (2) 若 $c\\ne0$，由 $ad-bc=1$ 得 $A=E_{12}\\left(\\frac{a-1}{c}\\right)E_{21}(c)E_{12}\\left(\\frac{d-1}{c}\\right)$；若 $c=0$，则 $d=a^{-1}$，$A=E_{12}(ab)\\operatorname{diag}(a,a^{-1})$，再用 (1)。",
+      "standardSolution": "证明：(1) 直接相乘：\n$$E_{12}(a)E_{21}\\left(\\frac{a-1}{a}\\right)=\\begin{pmatrix}a&a\\\\\\frac{a-1}{a}&1\\end{pmatrix},$$\n再右乘 $E_{12}(-1)$ 得 $\\begin{pmatrix}a&0\\\\\\frac{a-1}{a}&1\\end{pmatrix}$，最后右乘 $E_{21}(1-a)$ 即得 $\\operatorname{diag}(a,a^{-1})$。\n(2) 若 $c\\ne0$，计算\n$$E_{12}\\left(\\frac{a-1}{c}\\right)E_{21}(c)E_{12}\\left(\\frac{d-1}{c}\\right)=\\begin{pmatrix}a&\\frac{ad-1}{c}\\\\c&d\\end{pmatrix}.$$\n由 $ad-bc=1$ 得 $\\frac{ad-1}{c}=b$，故右边等于 $A$。\n若 $c=0$，由 $\\det A=ad=1$ 得 $d=a^{-1}$，且\n$$A=E_{12}(ab)\\begin{pmatrix}a&0\\\\0&a^{-1}\\end{pmatrix},$$\n再用 (1) 即得结论。",
+      "solution": [
+        "证明：(1) 直接相乘 $$E_{12}(a)E_{21}\\left(\\frac{a-1}{a}\\right)=\\begin{pmatrix}a&a\\\\\\frac{a-1}{a}&1\\end{pmatrix},$$ 再右乘 $E_{12}(-1)$、$E_{21}(1-a)$ 得 $\\operatorname{diag}(a,a^{-1})$。",
+        "(2) 若 $c\\ne0$，计算 $$E_{12}\\left(\\frac{a-1}{c}\\right)E_{21}(c)E_{12}\\left(\\frac{d-1}{c}\\right)=\\begin{pmatrix}a&\\frac{ad-1}{c}\\\\c&d\\end{pmatrix}=A.$$",
+        "若 $c=0$，则 $d=a^{-1}$，$A=E_{12}(ab)\\operatorname{diag}(a,a^{-1})$，再用 (1)。"
+      ],
+      "detailedAnalysis": "这道题把“初等变换可实现”落成显式矩阵乘法。第 (1) 问用四个剪切矩阵消去非对角元；第 (2) 问按 $c$ 是否为零分类：$c\\ne0$ 时用 $E_{21}(c)$ 把左下角做成 $c$，两侧的 $E_{12}$ 正好修正对角元；$c=0$ 时矩阵已上三角，先拆出 $E_{12}(ab)$ 与对角矩阵。所有参数都允许为复数。",
+      "points": [
+        "剪切矩阵的乘法规则",
+        "$\\det A=1\\Rightarrow ad-bc=1$",
+        "按 $c\\ne0$ 与 $c=0$ 分类"
+      ],
+      "pitfalls": [
+        "把 $E_{12}$ 与 $E_{21}$ 的左右顺序写反",
+        "忘记 $c=0$ 时 $d=a^{-1}$",
+        "把 $\\frac{ad-1}{c}=b$ 误写成 $\\frac{ad+1}{c}$"
+      ],
+      "verification": "复核：取 $a=2$，$E_{12}(2)E_{21}(1/2)E_{12}(-1)E_{21}(-1)$ 用 sympy 乘得 $\\operatorname{diag}(2,1/2)$；取 $A=\\begin{pmatrix}2&1\\\\1&1\\end{pmatrix}$，$c=1$，按公式得 $E_{12}(1)E_{21}(1)E_{12}(0)=A$。均成立。",
+      "pointKeys": [],
+      "tags": [],
+      "relatedEntries": [],
+      "source": "教材课后（高等代数辅导与习题解答 第四版 · 第四章 矩阵 · 补充题）",
+      "examOrigin": "教材课后习题"
     }
   ]
 }

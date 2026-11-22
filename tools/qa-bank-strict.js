@@ -20,8 +20,8 @@ for (const f of FILES) {
 function fail(id, msg) { issues.push(id + ' · ' + msg); }
 // 1. global shape
 if (baseItems.length < 8350) fail('GLOBAL', '基础题库 ' + baseItems.length + ' < 8350');
-if (all.length < 14905) fail('GLOBAL', '题库总数 ' + all.length + ' < 14905');
-if (all.filter(q => q.examOrigin === '教材课后习题').length < 1873) fail('GLOBAL', '教材课后题 ' + all.filter(q => q.examOrigin === '教材课后习题').length + ' < 1873');
+if (all.length < 14908) fail('GLOBAL', '题库总数 ' + all.length + ' < 14908');
+if (all.filter(q => q.examOrigin === '教材课后习题').length < 1876) fail('GLOBAL', '教材课后题 ' + all.filter(q => q.examOrigin === '教材课后习题').length + ' < 1876');
 if (all.filter(q => q.examOrigin === '习题集').length < 926) fail('GLOBAL', '习题集题 ' + all.filter(q => q.examOrigin === '习题集').length + ' < 926');
 const chapters = new Set(all.map(q => q.subject + '|' + q.chapter));
 if (chapters.size !== 55) fail('GLOBAL', 'chapters ' + chapters.size + ' != 55');

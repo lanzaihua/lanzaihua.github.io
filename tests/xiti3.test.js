@@ -7,7 +7,7 @@ const ROOT = path.join(__dirname, '..');
 const bank = JSON.parse(fs.readFileSync(path.join(ROOT, 'src/data/bank-algebra.json'), 'utf8')).items;
 
 test('the third xiti batch stays complete and deduplicated', function () {
-  assert.equal(bank.length, 2426);
+  assert.equal(bank.length, 2429);
   const added = bank.filter(function (q) {
     const m = /^GA-B(\d+)$/.exec(q.id);
     return m && Number(m[1]) >= 9036 && Number(m[1]) <= 9203;
