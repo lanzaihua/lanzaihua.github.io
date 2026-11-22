@@ -104,6 +104,18 @@ test('paper DOCX renders relation symbols and does not duplicate answer letters'
   assert.equal(ctx.finalDocxLatexToText('\\frac\\pi4'), 'π/4', '\\frac\\pi4 应转成 π/4');
   assert.equal(ctx.finalDocxLatexToText('\\sqrt[3]{1+x}').includes('∛'), true, '立方根应转成 ∛');
   assert.equal(ctx.finalDocxLatexToText('a\\ne 0'), 'a≠ 0', '\\ne 应转成 ≠');
+  assert.equal(ctx.finalDocxLatexToText('\\mathscr{A}\\alpha=0').includes('mathscr'), false, '\\mathscr 不应残留');
+  assert.equal(ctx.finalDocxLatexToText('\\sqrt\\pi').includes('sqrt'), false, '\\sqrt\\pi 应转成根式');
+  assert.equal(ctx.finalDocxLatexToText('\\sqrt3x').includes('sqrt'), false, '\\sqrt3x 应转成根式');
+  assert.equal(ctx.finalDocxLatexToText('\\dfrac{(-1)^{n-1}}{n}').includes('dfrac'), false, '嵌套分式不应残留');
+  assert.equal(ctx.finalDocxLatexToText('x\\leftrightarrow y').includes('rightarrow'), false, '\\leftrightarrow 不应被拆成 rightarrow');
+  assert.equal(ctx.finalDocxLatexToText('x\\leftrightarrow y'), 'x↔ y');
+  assert.equal(ctx.finalDocxLatexToText('\\varphi').includes('varphi'), false, '\\varphi 应转成 φ');
+  assert.equal(ctx.finalDocxLatexToText('\\binom n{n-1}').includes('binom'), false, '组合数不应残留');
+  assert.equal(ctx.finalDocxLatexToText('P^{s+t}').includes('s+t'), true, '多字符上标不能只保留加号');
+  assert.equal(ctx.finalDocxLatexToText('a\\dots b').includes('\u0307'), false, '\\dots 不应被误读成 \\dot');
+  assert.equal(ctx.finalDocxLatexToText('\\Big(x\\Big)').includes('Big'), false, '\\Big 应清除');
+  assert.equal(ctx.finalDocxLatexToText('\\overline{\\lambda}').includes('overline'), false, '\\overline 不应残留');
   const xml = ctx.finalPaperDocxDocumentXml({ title: '测试卷', duration: 120, items: [
     { score: 3, title: '选择题', question: '下列说法正确的是（ ）', answer: 'B．正确项', correct: 'B', options: [{ key: 'A', text: '错项一' }, { key: 'B', text: '正确项' }, { key: 'C', text: '错项二' }, { key: 'D', text: '错项三' }], standardSolution: '解：\n\n因为定义如此。', detailedAnalysis: '按定义判断。' }
   ] });

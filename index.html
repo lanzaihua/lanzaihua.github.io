@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>四科错题本</title>
-<script>window.__BUILD_ID__="2026.11.22-b3027edc";</script>
+<script>window.__BUILD_ID__="2026.11.22-7e1913ea";</script>
   <meta name="application-name" content="四科错题本">
 <meta name="description" content="高等代数、数学分析、解析几何、西方经济学四科错题本合一的在线复习台：掌握标记、考研同型题库、AI 智能录入、期末复习、随时编辑。">
 <meta name="theme-color" content="#f4f1e9">
@@ -24492,7 +24492,7 @@ var UPDATE_LOG = [
       },
       {
         "group": "导出修复",
-        "text": "DOCX 导出现在能处理嵌套分式与根式、分式简写、立方根和不等号；Word 与 WPS 各 7 页逐页复核，没有残留的 LaTeX 命令、美元定界符或替换符。"
+        "text": "DOCX 导出补齐花体字母、双向箭头、组合数、重音与大型运算符，修正多字符上标被截断；新增 71 题全章分层样本，Word 与 WPS 各 68 页逐页复核，页数一致，0 残留 LaTeX 命令、0 越界。"
       }
     ],
     "items": [
@@ -24522,7 +24522,7 @@ var UPDATE_LOG = [
       },
       {
         "group": "导出修复",
-        "text": "DOCX 导出现在能处理嵌套分式与根式、分式简写、立方根和不等号；Word 与 WPS 各 7 页逐页复核，没有残留的 LaTeX 命令、美元定界符或替换符。"
+        "text": "DOCX 导出补齐花体字母、双向箭头、组合数、重音与大型运算符，修正多字符上标被截断；新增 71 题全章分层样本，Word 与 WPS 各 68 页逐页复核，页数一致，0 残留 LaTeX 命令、0 越界。"
       },
       {
         "group": "防复发",
@@ -36253,88 +36253,134 @@ function finalDocxReadGroup(s, at) {
   }
   return null;
 }
+function finalDocxReadArg(s, at) {
+  var i = at;
+  while (i < s.length && /\s/.test(s.charAt(i))) i++;
+  if (s.charAt(i) === '{') { var g = finalDocxReadGroup(s, i); return g ? { text: g.body, end: g.end } : null; }
+  if (s.charAt(i) === '\\') { var m = /^\\[A-Za-z]+/.exec(s.slice(i)); if (m) return { text: m[0], end: i + m[0].length }; }
+  if (i < s.length) return { text: s.charAt(i), end: i + 1 };
+  return null;
+}
+function finalDocxNormalizeWrappers(s) {
+  var style = { mathbb: 1, mathbf: 1, mathrm: 1, mathcal: 1, mathscr: 1, mathfrak: 1, mathsf: 1, mathtt: 1, mathnormal: 1, Bbb: 1, text: 1, operatorname: 1 };
+  var accent = { overline: '\u0305', underline: '\u0332', widehat: '\u0302', widetilde: '\u0303', hat: '\u0302', tilde: '\u0303', dot: '\u0307', ddot: '\u0308', bar: '\u0304' };
+  var re = /\\(mathbb|mathbf|mathrm|mathcal|mathscr|mathfrak|mathsf|mathtt|mathnormal|Bbb|text|operatorname|overline|underline|widehat|widetilde|hat|tilde|dot|ddot|bar|boldsymbol|vec|overrightarrow|tag|pmod|xrightarrow|xleftarrow|underbrace|overbrace|substack)(?![A-Za-z])\s*/;
+  var guard = 0, m;
+  while (guard++ < 500) {
+    re.lastIndex = 0; m = re.exec(s); if (!m) break;
+    var cmd = m[1], arg = finalDocxReadArg(s, m.index + m[0].length);
+    if (!arg) break;
+    var body = finalDocxNormalizeWrappers(arg.text), rep;
+    if (cmd === 'tag') rep = '(' + body + ')';
+    else if (cmd === 'pmod') rep = ' (mod ' + body + ') ';
+    else if (cmd === 'xrightarrow') rep = '\u2192' + body;
+    else if (cmd === 'xleftarrow') rep = '\u2190' + body;
+    else if (accent[cmd]) rep = body + accent[cmd];
+    else if (cmd === 'boldsymbol' || cmd === 'vec' || cmd === 'overrightarrow') rep = body + '\u20D7';
+    else if (cmd === 'substack') rep = body.replace(/\\\\/g, ', ');
+    else if (cmd === 'underbrace' || cmd === 'overbrace') rep = body;
+    else rep = body;
+    s = s.slice(0, m.index) + rep + s.slice(arg.end);
+  }
+  return s;
+}
 function finalDocxReplaceSqrtFrac(s) {
-  var guard = 0, m, g, body, indexText, pos, g2;
-  // Root with optional index: \sqrt[3]{...}
-  while (guard++ < 60) {
-    m = /\\sqrt\s*/.exec(s);
+  var guard = 0, start = 0, m, at, pos, g, g2, indexText, fallback, body, endAt, a1, a2, rep;
+  function fmt(a, b) {
+    var clean = function (v) { return String(v).replace(/^\s*\(([^{}]*)\)\s*$/, '$1').trim(); };
+    var na = clean(a), db = clean(b);
+    var simple = function (v) { return v.length > 0 && v.length <= 6 && !/[\s+\-*/()]/.test(v); };
+    if (simple(na) && simple(db)) return na + '/' + db;
+    return '(' + na + ')/(' + db + ')';
+  }
+  while (guard++ < 300) {
+    m = /\\sqrt\s*/.exec(s.slice(start));
     if (!m) break;
-    pos = m.index + m[0].length;
-    indexText = '';
+    at = start + m.index; pos = at + m[0].length; indexText = '';
     if (s.charAt(pos) === '[') {
       var close = s.indexOf(']', pos + 1);
-      if (close < 0) break;
-      indexText = s.slice(pos + 1, close).trim();
-      pos = close + 1;
+      if (close < 0) { start = at + m[0].length; continue; }
+      indexText = s.slice(pos + 1, close).trim(); pos = close + 1;
     }
-    g = finalDocxReadGroup(s, pos);
-    if (!g) break;
-    body = finalDocxLatexToText(g.body);
-    s = s.slice(0, m.index) + (indexText === '3' ? '∛' : indexText ? indexText + '√' : '√') + '(' + body + ')' + s.slice(g.end);
+    g = finalDocxReadGroup(s, pos); fallback = null;
+    if (!g) {
+      fallback = finalDocxReadArg(s, pos);
+      if (!fallback) { start = at + m[0].length; continue; }
+    }
+    body = finalDocxLatexToText(g ? g.body : fallback.text);
+    endAt = g ? g.end : fallback.end;
+    s = s.slice(0, at) + (indexText === '3' ? '\u221b' : indexText ? indexText + '\u221a' : '\u221a') + '(' + body + ')' + s.slice(endAt);
+    start = at;
   }
-  guard = 0;
-  while (guard++ < 60) {
-    m = /\\(?:dfrac|frac|tfrac)\s*/.exec(s);
+  start = 0; guard = 0;
+  while (guard++ < 600) {
+    m = /\\(?:dfrac|frac|tfrac)\s*/.exec(s.slice(start));
     if (!m) break;
-    pos = m.index + m[0].length;
+    at = start + m.index; pos = at + m[0].length;
     g = finalDocxReadGroup(s, pos);
-    if (!g) break;
-    pos = g.end;
-    while (/\s/.test(s.charAt(pos))) pos++;
-    g2 = finalDocxReadGroup(s, pos);
-    if (!g2) break;
-    body = finalDocxLatexToText(g.body);
-    var den = finalDocxLatexToText(g2.body);
-    var clean = function (v) { return String(v).replace(/^\s*\(([^{}]*)\)\s*$/, '$1').trim(); };
-    var na = clean(body), db = clean(den);
-    var rep = (/^[-+]?\d+$/.test(na) && /^[-+]?\d+$/.test(db)) || (/^[-+]?[A-Za-z0-9]+$/.test(na) && /^[-+]?[A-Za-z0-9]+$/.test(db))
-      ? na + '/' + db : '(' + na + ')/(' + db + ')';
-    s = s.slice(0, m.index) + rep + s.slice(g2.end);
-  }
-  // TeX shorthand: \frac12, \frac1x, \frac\pi4, \frac1{2}
-  guard = 0;
-  while (guard++ < 60) {
-    m = /\\(?:dfrac|frac|tfrac)\s*/.exec(s);
-    if (!m) break;
-    var arg = function (at) {
-      var grp = finalDocxReadGroup(s, at);
-      if (grp) return { text: finalDocxLatexToText(grp.body), end: grp.end };
-      if (s.charAt(at) === '\\') {
-        var cmd = /^\\[A-Za-z]+/.exec(s.slice(at));
-        if (!cmd) return null;
-        return { text: finalDocxLatexToText(cmd[0]), end: at + cmd[0].length };
+    if (g) {
+      pos = g.end;
+      while (pos < s.length && /\s/.test(s.charAt(pos))) pos++;
+      g2 = finalDocxReadGroup(s, pos);
+      if (g2) {
+        body = finalDocxLatexToText(g.body);
+        rep = fmt(body, finalDocxLatexToText(g2.body));
+        s = s.slice(0, at) + rep + s.slice(g2.end);
+        start = at;
+        continue;
       }
-      return { text: s.charAt(at), end: at + 1 };
-    };
-    var first = arg(m.index + m[0].length);
-    if (!first) break;
-    var second = arg(first.end);
-    if (!second) break;
-    s = s.slice(0, m.index) + first.text + '/' + second.text + s.slice(second.end);
+    }
+    a1 = finalDocxReadArg(s, pos);
+    if (!a1) { start = at + m[0].length; continue; }
+    a2 = finalDocxReadArg(s, a1.end);
+    if (!a2) { start = at + m[0].length; continue; }
+    body = finalDocxLatexToText(a1.text);
+    rep = fmt(body, finalDocxLatexToText(a2.text));
+    s = s.slice(0, at) + rep + s.slice(a2.end);
+    start = at;
   }
   return s;
 }
 function finalDocxLatexToText(x){
  var s=String(x||"");
  s=finalDocxReplaceSqrtFrac(s);
+ s=finalDocxNormalizeWrappers(s);
+ s=s.replace(/\\leftrightarrow/g,"↔").replace(/\\Leftrightarrow/g,"⇔").replace(/\\leftarrow/g,"←");
  s=s.replace(/\\boldsymbol\s*\{([^{}]*)\}/g,function(_,v){return v+"\u20D7";}).replace(/\\boldsymbol\s*([A-Za-z])/g,function(_,v){return v+"\u20D7";});
  s=s.replace(/\\vec\s*\{([^{}]*)\}/g,function(_,v){return v+"\u20D7";}).replace(/\\vec\s*([A-Za-z])/g,function(_,v){return v+"\u20D7";}).replace(/\\overrightarrow\s*\{([^{}]*)\}/g,function(_,v){return v+"\u20D7";}).replace(/\\overrightarrow\s*([A-Za-z])/g,function(_,v){return v+"\u20D7";}).replace(/\\bar\s*\{([^{}]*)\}/g,function(_,v){return v+"\u0304";});
  s=s.replace(/\\begin\{(p|b|v)matrix\}([\s\S]*?)\\end\{\1matrix\}/g,function(_,t,b){var rows=String(b).split(/\\\\/).map(function(r){return r.split("&").map(function(c){return c.trim();}).join("  ");});var inner=rows.join(" ; ");return t==="v"?"|"+inner+"|":t==="b"?"["+inner+"]":"("+inner+")";});
  s=s.replace(/\\begin\{cases\}([\s\S]*?)\\end\{cases\}/g,function(_,b){return "{ "+String(b).split(/\\\\/).map(function(r){return r.trim();}).join(" ; ")+" }";});
  s=s.replace(/\\dots|\\ldots/g,"…").replace(/\\cdots/g,"⋯").replace(/\\vdots/g,"⋮").replace(/\\ddots/g,"⋱");
+ s=s.replace(/\\(?:Bigg|bigg|Big|big)[lrm]?(?![A-Za-z])/g,"").replace(/\\hline/g,"");
+ s=s.replace(/\\(equiv|approx|propto|ast|bigcup|bigcap|iddots|lfloor|rfloor|lceil|rceil|lvert|rvert|vert|square|blacksquare|prime|ell|asymp|vee|frown|gtrless|longmapsto|liminf|limsup|varliminf|varlimsup|idotsint)(?![A-Za-z])/g,function(_,n){var m={equiv:"≡",approx:"≈",propto:"∝",ast:"∗",bigcup:"⋃",bigcap:"⋂",iddots:"⋰",lfloor:"⌊",rfloor:"⌋",lceil:"⌈",rceil:"⌉",lvert:"|",rvert:"|",vert:"|",square:"□",blacksquare:"■",prime:"′",ell:"ℓ",asymp:"≈",vee:"∨",frown:"⌢",gtrless:"≷",longmapsto:"⟼",liminf:"lim inf",limsup:"lim sup",varliminf:"lim inf",varlimsup:"lim sup",idotsint:"∫⋯∫"};return m[n]||n;});
+ var bstart = 0, bguard = 0, bm, ba1, ba2;
+ while (bguard++ < 200) {
+   bm = /\\[dD]?binom\s*/.exec(s.slice(bstart));
+   if (!bm) break;
+   var bat = bstart + bm.index;
+   ba1 = finalDocxReadArg(s, bat + bm[0].length);
+   if (!ba1) { bstart = bat + bm[0].length; continue; }
+   ba2 = finalDocxReadArg(s, ba1.end);
+   if (!ba2) { bstart = bat + bm[0].length; continue; }
+   s = s.slice(0, bat) + 'C(' + finalDocxLatexToText(ba1.text) + ',' + finalDocxLatexToText(ba2.text) + ')' + s.slice(ba2.end);
+   bstart = bat;
+ }
+ s=s.replace(/\\underbrace\s*\{([^{}]*)\}/g,"$1").replace(/\\overbrace\s*\{([^{}]*)\}/g,"$1");
+ s=s.replace(/\\overset\s*\{([^{}]*)\}\s*\{([^{}]*)\}/g,function(_,a,b){return b+"^("+a+")";});
+ s=s.replace(/\\substack\s*\{([^{}]*)\}/g,function(_,v){return String(v).replace(/\\\\/g,", ");});
  s=s.replace(/\\(?:quad|qquad|,|;|!|:)/g," ").replace(/\\(?:bigl|bigr|Bigl|Bigr|biggl|biggr|left|right)\.?/g,"");
- s=s.replace(/\\parallel/g,"∥").replace(/\\perp/g,"⊥").replace(/\\cong/g,"≅").replace(/\\sim/g,"∼").replace(/\\oplus/g,"⊕").replace(/\\otimes/g,"⊗").replace(/\\subseteq/g,"⊆").replace(/\\supseteq/g,"⊇").replace(/\\supset/g,"⊃");
- s=s.replace(/\\(?:mathbb|mathbf|mathrm|mathcal|text|operatorname)\s+([A-Za-z])/g,"$1"); s=s.replace(/\\begin\{[^}]+\}(?:\{[^{}]*\})?/g,"").replace(/\\end\{[^}]+\}/g,"");
+ s=s.replace(/\\Longleftrightarrow/g,"⇔").replace(/\\Longleftarrow/g,"⟸").replace(/\\Longrightarrow/g,"⟹").replace(/\\Leftarrow/g,"⇐").replace(/\\Rightarrow/g,"⇒").replace(/\\leftrightarrow/g,"↔").replace(/\\longrightarrow/g,"⟶").replace(/\\longleftarrow/g,"⟵").replace(/\\uparrow/g,"↑").replace(/\\downarrow/g,"↓").replace(/\\not(?![A-Za-z])/g,"¬").replace(/\\bmod(?![A-Za-z])/g," mod ").replace(/\\parallel/g,"∥").replace(/\\perp/g,"⊥").replace(/\\cong/g,"≅").replace(/\\sim/g,"∼").replace(/\\oplus/g,"⊕").replace(/\\otimes/g,"⊗").replace(/\\subseteq/g,"⊆").replace(/\\supseteq/g,"⊇").replace(/\\supset/g,"⊃");
+ s=s.replace(/\\(?:mathbb|mathbf|mathrm|mathcal|mathscr|mathfrak|mathsf|mathtt|mathnormal|Bbb|text|operatorname)\s+([A-Za-z])/g,"$1"); s=s.replace(/\\begin\{[^}]+\}(?:\{[^{}]*\})?/g,"").replace(/\\end\{[^}]+\}/g,"");
  s=s.replace(/\\(?:dfrac|frac)\s*\{([^{}]*)\}\s*\{([^{}]*)\}/g,function(_,a,b){var clean=function(v){return String(v).replace(/^\s*\(([^{}]*)\)\s*$/,'$1').trim();};var na=clean(a),db=clean(b);if(/^[-+]?\d+$/.test(na) && /^[-+]?\d+$/.test(db)) return na + '/' + db; if(/^[-+]?[A-Za-z0-9]+$/.test(na) && /^[-+]?[A-Za-z0-9]+$/.test(db)) return na + '/' + db; return '(' + na + ')/(' + db + ')';});
  s=s.replace(/\\sqrt\s*\{([^{}]*)\}/g,"√($1)").replace(/\\sqrt\s*([A-Za-z0-9])/g,"√$1");
- s=s.replace(/\\(?:mathbb|mathbf|mathrm|text|operatorname)\s*\{([^{}]*)\}/g,"$1");
- s=s.replace(/\\left|\\right|\\displaystyle|\\limits/g,"");
- s=s.replace(/\\(lambda|alpha|beta|gamma|delta|theta|xi|zeta|eta|kappa|chi|pi|sigma|omega|mu|nu|phi|psi|rho|tau|epsilon|varepsilon|infty|partial|nabla|sum|prod|int|pm|mp|times|cdot|div|leqslant|geqslant|neq|nmid|mid|ne|neq|leq|le|geq|ge|to|rightarrow|Rightarrow|mapsto|iff|implies|in|notin|subseteq|subset|supseteq|supset|cup|cap|setminus|emptyset|varnothing|forall|exists|land|lor|neg|circ|deg|angle|triangle|because|therefore|langle|rangle)/g,function(_,n){var m={lambda:"λ",alpha:"α",beta:"β",gamma:"γ",delta:"δ",theta:"θ",xi:"ξ",zeta:"ζ",eta:"η",kappa:"κ",chi:"χ",pi:"π",sigma:"σ",omega:"ω",mu:"μ",nu:"ν",phi:"φ",psi:"ψ",rho:"ρ",tau:"τ",epsilon:"ε",varepsilon:"ε",nmid:"∤",mid:"∣",ne:"≠",infty:"∞",partial:"∂",nabla:"∇",sum:"Σ",prod:"Π",int:"∫",pm:"±",mp:"∓",times:"×",cdot:"·",div:"÷",le:"≤",leq:"≤",leqslant:"≤",ge:"≥",geq:"≥",geqslant:"≥",neq:"≠",to:"→",rightarrow:"→",Rightarrow:"⇒",mapsto:"↦",iff:"⇔",implies:"⇒",in:"∈",notin:"∉",subset:"⊂",subseteq:"⊆",supset:"⊃",supseteq:"⊇",cup:"∪",cap:"∩",setminus:"∖",emptyset:"∅",varnothing:"∅",forall:"∀",exists:"∃",land:"∧",lor:"∨",neg:"¬",circ:"∘",deg:"deg",angle:"∠",triangle:"△",because:"∵",therefore:"∴",langle:"⟨",rangle:"⟩"};return m[n]||n;});
+ s=s.replace(/\\(?:mathbb|mathbf|mathrm|mathcal|mathscr|mathfrak|mathsf|mathtt|mathnormal|Bbb|text|operatorname)\s*\{([^{}]*)\}/g,"$1");
+ s=s.replace(/\\left|\\right|\\displaystyle|\\textstyle|\\limits/g,"");
+ s=s.replace(/\\(iiint|iint|oint|oiint|lambda|alpha|beta|gamma|delta|theta|xi|zeta|eta|kappa|chi|pi|sigma|omega|mu|nu|phi|varphi|psi|rho|tau|epsilon|varepsilon|Gamma|Delta|Theta|Lambda|Xi|Pi|Sigma|Phi|Psi|Omega|infty|partial|nabla|sum|prod|int|pm|mp|times|cdot|div|leqslant|geqslant|neq|nmid|mid|ne|neq|leq|le|geq|ge|to|rightarrow|Rightarrow|mapsto|iff|implies|in|notin|subseteq|subset|supseteq|supset|cup|cap|setminus|emptyset|varnothing|forall|exists|land|lor|neg|circ|deg|angle|triangle|because|therefore|langle|rangle)/g,function(_,n){var m={lambda:"λ",alpha:"α",beta:"β",gamma:"γ",delta:"δ",theta:"θ",xi:"ξ",zeta:"ζ",eta:"η",kappa:"κ",chi:"χ",pi:"π",sigma:"σ",omega:"ω",mu:"μ",nu:"ν",phi:"φ",varphi:"φ",psi:"ψ",rho:"ρ",tau:"τ",epsilon:"ε",varepsilon:"ε",Gamma:"Γ",Delta:"Δ",Theta:"Θ",Lambda:"Λ",Xi:"Ξ",Pi:"Π",Sigma:"Σ",Phi:"Φ",Psi:"Ψ",Omega:"Ω",iiint:"∭",iint:"∬",oint:"∮",oiint:"∯",nmid:"∤",mid:"∣",ne:"≠",infty:"∞",partial:"∂",nabla:"∇",sum:"Σ",prod:"Π",int:"∫",pm:"±",mp:"∓",times:"×",cdot:"·",div:"÷",le:"≤",leq:"≤",leqslant:"≤",ge:"≥",geq:"≥",geqslant:"≥",neq:"≠",to:"→",rightarrow:"→",Rightarrow:"⇒",mapsto:"↦",iff:"⇔",implies:"⇒",in:"∈",notin:"∉",subset:"⊂",subseteq:"⊆",supset:"⊃",supseteq:"⊇",cup:"∪",cap:"∩",setminus:"∖",emptyset:"∅",varnothing:"∅",forall:"∀",exists:"∃",land:"∧",lor:"∨",neg:"¬",circ:"∘",deg:"deg",angle:"∠",triangle:"△",because:"∵",therefore:"∴",langle:"⟨",rangle:"⟩"};return m[n]||n;});
  s=s.replace(/\\[,;:!]/g," ").replace(/\\/g," ");
  s=s.replace(/\^\{\*\}/g,"*").replace(/\^\*/g,"*");
- s=s.replace(/\^\{([^{}]+)\}/g,function(_,v){var o="";for(var i=0;i<v.length;i++)o+=finalDocxSup(v.charAt(i));return o||("^("+v+")");});
+ s=s.replace(/\^\{([^{}]+)\}/g,function(_,v){var o="",ok=true;for(var i=0;i<v.length;i++){var c=finalDocxSup(v.charAt(i));if(!c){ok=false;break;}o+=c;}return ok?o:("^("+v+")");});
  s=s.replace(/\^([A-Za-z0-9+\-=()])/g,function(_,v){return finalDocxSup(v)||("^"+v);});
- s=s.replace(/_\{([^{}]+)\}/g,function(_,v){var o="";for(var i=0;i<v.length;i++)o+=finalDocxSub(v.charAt(i));return o||("_("+v+")");});
+ s=s.replace(/_\{([^{}]+)\}/g,function(_,v){var o="",ok=true;for(var i=0;i<v.length;i++){var c=finalDocxSub(v.charAt(i));if(!c){ok=false;break;}o+=c;}return ok?o:("_("+v+")");});
  s=s.replace(/_([A-Za-z0-9+\-=()])/g,function(_,v){return finalDocxSub(v)||("_"+v);});
  s=s.replace(/[{}]/g,"").replace(/\$/g,"").replace(/&/g," ");
  return s;

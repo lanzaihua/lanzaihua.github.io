@@ -64,19 +64,22 @@
 
 ## 5. DOCX / PDF 导出
 
-样例：tools/_make_ma_export.js 从数学分析题库取 8 道主观题，生成 debug/export-verify.docx。
+样例 A：tools/_make_ma_export.js 从数学分析题库取 8 道主观题，生成 debug/export-verify.docx；Word 与 WPS 各 7 页（Word 8335 字符、WPS 8108 字符）。
 
-| 工具 | 页数 | 字数 | 结果 |
+样例 B：71 道全章分层样本，覆盖 55 章（高等代数 10 章 20 题、数学分析 23 章 23 题、解析几何 6 章 12 题、西方经济学 16 章 16 题）。每章取最长解答与最短解答各一类，专门覆盖矩阵、分式、根式、花体字母、上下标、组合数、箭头与大型运算符。
+
+| 工具 | 页数 | 字数 | 分科页数 |
 |---|---:|---:|---|
-| Microsoft Word (COM) | 7 | 8335 | PDF 7 页，8335 字符 |
-| WPS Writer (COM) | 7 | 8108 | PDF 7 页，8108 字符 |
+| Microsoft Word (COM) | 68 | 77669 | 20 / 26 / 13 / 9 |
+| WPS Writer (COM) | 68 | 75328 | 20 / 26 / 13 / 9 |
 
-逐页检查（PyMuPDF + 页面渲染）：
+逐页检查（PyMuPDF 文本层 + 每页渲染成图）：
 
-- 无 frac 命令、根式命令、美元定界符、裸 mid、重复“B．B．”；Word 文本 0 个 U+FFFD。
-- “标准解答 / 详细解析 / 解题要点 / 易错点”齐全，题面矩阵、分式、立方根与关系符正常。
-- 本轮修复嵌套分式与根式、分式简写：先解析平衡花括号，再递归转换分子分母；立方根转实心根号，ne 转不等号；回归断言加入 tests/fixes.test.js。
-- WPS 的 PDF 文本层仍有 50 个 U+FFFD（字体 ToUnicode 映射缺失），但页面渲染正常，公式与中文均可见；Word 文本层无此问题。
+- 题面与答案各 20 / 23 / 12 / 16 条，答案区起始页 7 / 8 / 5 / 4，84 / 93 / 48 / 64 个“标准解答 / 详细解析 / 解题要点 / 易错点”标签齐全。
+- Word 与 WPS 页数完全一致；0 个残留 LaTeX 命令、0 个美元定界符、0 个页面越界、0 个完全空白页。
+- 本轮修复：花体字母（mathscr）被写成 mathscrA、根式简写（sqrtπ、sqrt3x）未转换、嵌套分式因一次失败而整段停转、leftrightarrow 被 left 规则截成 rightarrow、varphi / 大写希腊字母 / 三重积分未映射、binom 第二个参数带花括号未解析、dots 被 dot 规则误读、上下标含未映射字符时只保留部分字符。
+- 全库文本层门禁：tools/audit-docx-export.js 遍历 133204 个字段，0 反斜杠 / 美元符 / 残留命令；tools/_scan_docx_leaks2.js 对全部源命令做泄漏扫描，0 命中。回归断言加入 tests/fixes.test.js（8/8 通过）。
+- WPS 的 PDF 文本层仍有 U+FFFD（分科 134 / 287 / 62 / 0，字体 ToUnicode 映射缺失），但同页渲染图与 Word 一致，公式与中文均可见；Word 文本层为 0 个 U+FFFD。该差异属 WPS 导出字体映射，不是题库内容缺失。
 
 ## 6. 本机存储扩容
 

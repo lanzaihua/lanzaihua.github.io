@@ -19,6 +19,7 @@ function check(id,field,text){
  if(/\^\{|_\{/.test(out)) issues.push('scripts');
  if(/\uFFFD/.test(out)) issues.push('replacement');
  if(/[\x00-\x08\x0B\x0C\x0E-\x1F]/.test(out)) issues.push('control');
+ if(/(?<![A-Za-z])(?:mathscr|mathcal|mathbb|mathbf|mathrm|mathfrak|mathsf|mathtt|mathnormal|Bbb|boldsymbol|overline|underline|widehat|widetilde|overrightarrow|frac|dfrac|tfrac|sqrt|begin|end|quad|qquad|textstyle|displaystyle|limits|tag|pmod|bmod|xrightarrow|Longleftarrow|Longrightarrow|binom|dbinom|vert|frown|underbrace|substack)(?![A-Za-z])/i.test(out)) issues.push('latex-command');
  if(issues.length) bad.push({id,field,issues,out:out.slice(0,160)});
 }
 for(const f of files){const d=JSON.parse(read('src/data/'+f+'.json')).items;for(const it of d){for(const k of ['question','answer','standardSolution','detailedAnalysis']) check(it.id,k,it[k]);for(const k of ['points','pitfalls']) for(const v of (it[k]||[])) check(it.id,k,v);for(const o of (it.options||[])) check(it.id,'option',typeof o==='string'?o:o.text);}}

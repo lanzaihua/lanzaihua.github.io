@@ -9,7 +9,7 @@
 <a href="https://github.com/lanzaihua/lanzaihua.github.io"><img src="https://img.shields.io/badge/SOURCE-MIT-C2410C?style=for-the-badge&labelColor=7C2D12" alt="Source MIT"></a>
 <a href="https://lanzaihua.github.io/"><img src="https://img.shields.io/badge/LIVE-ONLINE-B91C1C?style=for-the-badge&labelColor=7F1D1D" alt="Live"></a>
 <a href="https://github.com/lanzaihua/lanzaihua.github.io/releases"><img src="https://img.shields.io/badge/RELEASE-v2026.11.22-15803D?style=for-the-badge&labelColor=14532D" alt="Release"></a>
-<a href="#更新记录"><img src="https://img.shields.io/badge/VERSION-2026.11.22--b3027edc-1D4ED8?style=for-the-badge&labelColor=1E3A8A" alt="Version"></a>
+<a href="#更新记录"><img src="https://img.shields.io/badge/VERSION-2026.11.22--7e1913ea-1D4ED8?style=for-the-badge&labelColor=1E3A8A" alt="Version"></a>
 <a href="#隐私与限制"><img src="https://img.shields.io/badge/DATA-local%20first-B45309?style=for-the-badge&labelColor=78350F" alt="Local first"></a>
 <a href="#技术说明"><img src="https://img.shields.io/badge/MODE-single%20%2B%20split-6D28D9?style=for-the-badge&labelColor=4C1D95" alt="Single file"></a>
 <a href="https://github.com/lanzaihua/lanzaihua.github.io"><img src="https://img.shields.io/badge/HOST-GitHub%20Pages-A21CAF?style=for-the-badge&labelColor=701A75" alt="GitHub Pages"></a>
@@ -165,7 +165,7 @@
 | **难度星级** | 全库 14905 题按内容重新标定 1–5 星，同一章同一题型按题干、子问、关键词与解答长度排序，每星至少 10 题；卡片星级、难度筛选与组卷读取同一个数字。 |
 | **全库复核** | 全库 14905 题按分片独立复核完成，修正错答、错选项与含糊解析；148 条选项或设问歧义在复核记录中单列，不冒充无错。 |
 | **自定义协议** | 设置里新增“自定义（OpenAI 兼容）”和“自定义（Anthropic 兼容）”协议：Base URL 与模型名手填，模型列表留空避免套用别家型号；厂商新增兼容接口时不再需要改代码。 |
-| **导出修复** | DOCX 导出现在能处理嵌套分式与根式、分式简写、立方根和不等号；Word 与 WPS 各 7 页逐页复核，没有残留的 LaTeX 命令、美元定界符或替换符。 |
+| **导出修复** | DOCX 导出补齐花体字母、双向箭头、组合数、重音与大型运算符，修正多字符上标被截断；71 题全章分层样本在 Word 与 WPS 各导出 68 页，逐页复核页数一致、0 残留 LaTeX 命令、0 越界。 |
 | **防复发** | 新增通知面板与更新提醒的真实浏览器门禁（四类筛选完整可见、不被裁切）、难度分布审计和 230 项回归；全库 14905 题渲染、严格 QA、LaTeX 与数学语言审计保持 0 问题。 |
 
 <img src="assets/v2/20261122-changelog.png" alt="网页内通知、难度与题库收口更新记录" width="820">
