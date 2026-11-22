@@ -418,7 +418,7 @@ function initNotifications() {
   if (delta.summaryChanged && previousSummaryText && deltaSummaryText.indexOf(previousSummaryText) === 0) {
     delta.summary = deltaSummaryText.slice(previousSummaryText.length).replace(/^[\s；;，,。、:：\-—]+/, '');
   }
-  var hasNewContent = delta.items.length > 0 || (!sameEdition && delta.summaryChanged && !!delta.summary);
+  var hasNewContent = delta.items.length > 0 || (delta.summaryChanged && !!delta.summary && !alreadyNotified);
   var isSameDateRefresh = !!(sameEdition && lastUpdate);
   if (latest && (missingUpdateNotice || (contentChanged && !alreadyNotified && (hasNewContent || isSameDateRefresh)))) {
     var bodyItems = isSameDateRefresh ? (latest.notifyItems || []) : delta.items;
@@ -448,12 +448,11 @@ function initNotifications() {
         var line = '【' + (it.group || '更新') + '】' + it.text;
         return String(lastUpdate.body || '').indexOf(line) < 0;
       });
-      if (addItems.length) {
-        var addLines = ['', '同日补充 · ' + String(nowIso()).slice(11, 16)];
-        addItems.forEach(function (it, i) {
-          addLines.push((i + 1) + '. 【' + (it.group || '更新') + '】' + it.text);
-        });
-        lastUpdate.body = String(lastUpdate.body || '').replace(/\s+$/, '') + '\n' + addLines.join('\n');
+      if (hasNewContent || addItems.length) {
+        // 同一天内容有变化时只保留这一条，但正文换成当前版本，并重新标为未读。
+        lastUpdate.body = upLines.join('\n');
+        lastUpdate.read = false;
+        lastUpdate.time = nowIso();
       }
       lastUpdate.kind = 'update';
       Object.assign(lastUpdate, updateExtra);

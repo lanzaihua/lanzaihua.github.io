@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>四科错题本</title>
-<script>window.__BUILD_ID__="2026.11.22-1e337f4e";</script>
+<script>window.__BUILD_ID__="2026.11.22-b3027edc";</script>
   <meta name="application-name" content="四科错题本">
 <meta name="description" content="高等代数、数学分析、解析几何、西方经济学四科错题本合一的在线复习台：掌握标记、考研同型题库、AI 智能录入、期末复习、随时编辑。">
 <meta name="theme-color" content="#f4f1e9">
@@ -19181,7 +19181,7 @@ function syncEntryToLibraries(e) {
 }
 
 function exportLibraryPayload() {
-  // 备份只导出用户自己新增的模板/题库题；内置 9651 题由页面代码随身携带，
+  // 备份只导出用户自己新增的模板/题库题；内置 14905 题由页面代码随身携带，
   // 写进备份会从数 MB 膨胀到十几 MB，导入时还会把旧内置题库回滚覆盖新版本。
   var templates = {};
   var bank = {};
@@ -24463,8 +24463,8 @@ var UPDATE_LOG = [
     "date": "2026-11-22",
     "title": "通知、难度与题库收口",
     "historyTitle": "通知、难度与题库收口",
-    "summary": "题库扩至 14905 题：补入高代习题精选 168 道、吉米六卷 3759 道；通知筛选、难度星级、AI 协议与 DOCX 公式修复；全库逐题复核完成。230 项测试通过。",
-    "notifySummary": "题库扩至 14905 题：高代习题精选 168 道、吉米六卷 3759 道；通知、难度、AI 协议与 DOCX 修复；全库逐题复核完成。230 项测试。",
+    "summary": "题库扩至 14905 题：补入高代习题精选 168 道、吉米第 5–6 卷 1314 道（六卷累计 3759 道）；通知筛选、难度星级、AI 协议与 DOCX 修复；全库逐题复核完成。230 项测试通过。",
+    "notifySummary": "题库扩至 14905 题：高代习题精选 168 道、吉米第 5–6 卷 1314 道（六卷累计 3759 道）；通知、难度、AI 协议与 DOCX 修复；全库逐题复核完成。230 项测试。",
     "notifyItems": [
       {
         "group": "六卷补录",
@@ -34058,7 +34058,7 @@ function initNotifications() {
   if (delta.summaryChanged && previousSummaryText && deltaSummaryText.indexOf(previousSummaryText) === 0) {
     delta.summary = deltaSummaryText.slice(previousSummaryText.length).replace(/^[\s；;，,。、:：\-—]+/, '');
   }
-  var hasNewContent = delta.items.length > 0 || (!sameEdition && delta.summaryChanged && !!delta.summary);
+  var hasNewContent = delta.items.length > 0 || (delta.summaryChanged && !!delta.summary && !alreadyNotified);
   var isSameDateRefresh = !!(sameEdition && lastUpdate);
   if (latest && (missingUpdateNotice || (contentChanged && !alreadyNotified && (hasNewContent || isSameDateRefresh)))) {
     var bodyItems = isSameDateRefresh ? (latest.notifyItems || []) : delta.items;
@@ -34088,12 +34088,11 @@ function initNotifications() {
         var line = '【' + (it.group || '更新') + '】' + it.text;
         return String(lastUpdate.body || '').indexOf(line) < 0;
       });
-      if (addItems.length) {
-        var addLines = ['', '同日补充 · ' + String(nowIso()).slice(11, 16)];
-        addItems.forEach(function (it, i) {
-          addLines.push((i + 1) + '. 【' + (it.group || '更新') + '】' + it.text);
-        });
-        lastUpdate.body = String(lastUpdate.body || '').replace(/\s+$/, '') + '\n' + addLines.join('\n');
+      if (hasNewContent || addItems.length) {
+        // 同一天内容有变化时只保留这一条，但正文换成当前版本，并重新标为未读。
+        lastUpdate.body = upLines.join('\n');
+        lastUpdate.read = false;
+        lastUpdate.time = nowIso();
       }
       lastUpdate.kind = 'update';
       Object.assign(lastUpdate, updateExtra);

@@ -787,13 +787,13 @@ test('same-date update reuses one notification and removes earlier duplicates',(
   const updates=r.ctx.state.notifications.filter(n=>n.kind==='update');
   assert.equal(updates.length,1,'同一天只能保留一条更新通知');
   assert.equal(updates[0].id,'u1','保留最早那条通知的时间与已读状态');
-  assert.equal(updates[0].read,true);
+  assert.equal(updates[0].read,false,'同日内容变化后必须重新标为未读');
   assert.equal(updates[0].title,'网页已更新 · 2026-11-15 · 新标题');
   assert.match(updates[0].body,/新通知/);
   assert.doesNotMatch(updates[0].title,/补充/);
 });
 
-test('same-date update appends only newly added notification items',()=>{
+test('same-date update refreshes one notification without duplicating items',()=>{
   const r=runtime();r.run('55-notifications.js');
   r.ctx.renderNotifications=()=>{};r.ctx.renderNotificationBadge=()=>{};r.ctx.markDirty=()=>{};
   const oldItem={group:'A',text:'已经发过的内容'};
@@ -811,8 +811,9 @@ test('same-date update appends only newly added notification items',()=>{
   const updates=r.ctx.state.notifications.filter(n=>n.kind==='update');
   assert.equal(updates.length,1,'同一天只能保留一条更新通知');
   assert.equal(updates[0].body.match(/已经发过的内容/g).length,1,'已经发过的内容不能重复');
-  assert.match(updates[0].body,/同日补充/,'同日补充必须标出');
+  assert.match(updates[0].body,/新摘要/,'同日更新必须换成当前摘要');
   assert.match(updates[0].body,/本次新增的内容/,'本次新增必须进入通知');
+  assert.equal(updates[0].read,false,'同日更新必须重新标为未读');
 });
 
 test('home restores warm 2ea palette, daily greeting and welcome dialog',()=>{
@@ -1895,13 +1896,13 @@ test('same-date update reuses one notification and removes earlier duplicates',(
   const updates=r.ctx.state.notifications.filter(n=>n.kind==='update');
   assert.equal(updates.length,1,'同一天只能保留一条更新通知');
   assert.equal(updates[0].id,'u1','保留最早那条通知的时间与已读状态');
-  assert.equal(updates[0].read,true);
+  assert.equal(updates[0].read,false,'同日内容变化后必须重新标为未读');
   assert.equal(updates[0].title,'网页已更新 · 2026-11-15 · 新标题');
   assert.match(updates[0].body,/新通知/);
   assert.doesNotMatch(updates[0].title,/补充/);
 });
 
-test('same-date update appends only newly added notification items',()=>{
+test('same-date update refreshes one notification without duplicating items',()=>{
   const r=runtime();r.run('55-notifications.js');
   r.ctx.renderNotifications=()=>{};r.ctx.renderNotificationBadge=()=>{};r.ctx.markDirty=()=>{};
   const oldItem={group:'A',text:'已经发过的内容'};
@@ -1919,8 +1920,9 @@ test('same-date update appends only newly added notification items',()=>{
   const updates=r.ctx.state.notifications.filter(n=>n.kind==='update');
   assert.equal(updates.length,1,'同一天只能保留一条更新通知');
   assert.equal(updates[0].body.match(/已经发过的内容/g).length,1,'已经发过的内容不能重复');
-  assert.match(updates[0].body,/同日补充/,'同日补充必须标出');
+  assert.match(updates[0].body,/新摘要/,'同日更新必须换成当前摘要');
   assert.match(updates[0].body,/本次新增的内容/,'本次新增必须进入通知');
+  assert.equal(updates[0].read,false,'同日更新必须重新标为未读');
 });
 
 test('home restores warm 2ea palette, daily greeting and welcome dialog',()=>{

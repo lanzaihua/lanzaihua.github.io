@@ -12,11 +12,11 @@ async function run(width) {
   const seed = { version: 1, rev: 1, updatedAt: new Date().toISOString(), activeSubject: 'gaodai', activeView: 'overview',
     entries: { gaodai: [], shufen: [], jieji: [], xijing: [] }, notes: { gaodai: [], shufen: [], jieji: [], xijing: [] },
     notifications: [
-      mk(1, 'review', '复习提醒 · D1', '高等代数有 2 道题到期'),
+      mk(1, 'review', '复习提醒 · D1', '高等代数有 2 道题到期，注意 $\\frac{x_n-x_1}{n}<\\varepsilon$。'),
       mk(2, 'tip', '已保存', '已保存 1 条错题'),
       mk(3, 'warn', '操作未完成', '存储空间不足，请先导出备份'),
       mk(4, 'review', '复习提醒 · D3', '数学分析有 1 道题到期'),
-      mk(5, 'update', '网页已更新 · 2026-11-22 · 通知与难度', '版本：2026-11-22 · 通知与难度\n公式 $\\frac{x_n-x_1}{n}<\\varepsilon$、$\\begin{vmatrix}1&2\\\\3&4\\end{vmatrix}$ 与数字 13423 题。')
+      Object.assign(mk(5, 'update', '网页已更新 · 2026-11-22 · 通知与难度', '版本：2026-11-22 · 通知与难度\n旧摘要与数字 13423 题。'), { read: true })
     ],
     userTemplates: { gaodai: [], shufen: [], jieji: [], xijing: [] }, userBank: { gaodai: [], shufen: [], jieji: [], xijing: [] },
     prefs: { theme: 'auto', autoAi: false, userName: '', lang: 'zh-CN', apiNoticeDismissed: true, finalSection: 'plan', lastRoute: '' } };
@@ -41,6 +41,13 @@ async function run(width) {
   check(initial.chips.every(c => c.h >= 30), width + ' 分类按钮高度不足');
   check(initial.panel >= 300, width + ' 通知面板高度不稳定');
 
+  const refreshed = await page.evaluate(() => {
+    const item = [...document.querySelectorAll('.notif-item')].find(n => n.textContent.includes('网页已更新'));
+    return { unread: !!item && item.classList.contains('is-unread'), text: item ? item.innerText : '', count: document.querySelectorAll('.notif-item').length };
+  });
+  check(refreshed.unread, width + ' 同日更新没有重新标为未读');
+  check(refreshed.text.includes('14905') && refreshed.text.includes('1314'), width + ' 同日更新正文没有刷新到当前摘要');
+
   for (const key of ['learning', 'operation', 'system', 'all']) {
     await page.locator('.notif-filter[data-filter="' + key + '"]').click();
     await page.waitForTimeout(180);
@@ -64,10 +71,18 @@ async function run(width) {
   check(Math.abs(expanded.y - initial.y) <= 1, width + ' 展开详细通知后筛选栏跳动');
   check(Math.abs(expanded.panel - initial.panel) <= 1, width + ' 展开详细通知后面板高度跳动');
   check(expanded.fullW <= expanded.listW + 1, width + ' 展开内容超出列表宽度');
-  check(expanded.hasMath, width + ' 更新通知中的公式没有渲染');
   check(expanded.raw === 0, width + ' 更新通知出现未渲染公式');
   check(expanded.dollars === 0, width + ' 更新通知残留美元定界符');
   check(expanded.scroll > expanded.client, width + ' 展开后列表没有独立滚动');
+
+  await page.locator('.notif-item').filter({ hasText: '复习提醒 · D1' }).locator('.notif-item-title').first().click();
+  await page.waitForTimeout(220);
+  const reviewMath = await page.evaluate(() => {
+    const item = [...document.querySelectorAll('.notif-item')].find(n => n.textContent.includes('复习提醒 · D1'));
+    return { math: !!item.querySelector('.notif-full math'), raw: item.querySelectorAll('.notif-full .math-raw,.notif-full .temml-error,.notif-full merror').length, dollars: ((item.querySelector('.notif-full').innerText.match(/\$/g) || []).length) };
+  });
+  check(reviewMath.math, width + ' 通知正文中的公式没有渲染');
+  check(reviewMath.raw === 0 && reviewMath.dollars === 0, width + ' 通知正文残留未渲染公式');
 
   await page.locator('.notif-item').filter({ hasText: '网页已更新' }).locator('.notif-delete').first().click();
   await page.waitForTimeout(300);
