@@ -276,6 +276,8 @@ function mathifyPlainText(src) {
   s = s.replace(/\{([^{}\\]*)\}/g, function (m, inner, offset, whole) {
     var pre = whole.slice(0, offset);
     if (/\\[A-Za-z]+\s*$/.test(pre)) return m;
+    // 紧跟在 _ 或 ^ 后面的花括号是上下标参数，不是集合；\sum_{k=0}^{n} 不能被拆成集合。
+    if (/[_^]\s*$/.test(pre)) return m;
     if (!/_[A-Za-z0-9]|[,\uFF0C]|(^|[^0-9])0($|[^0-9])/.test(inner)) return m;
     sets.push('$\\{' + inner + '\\}$');
     return '\uE000S' + (sets.length - 1) + '\uE001';

@@ -124,6 +124,8 @@ async function visibleBox(page, selector) {
       const dismissHome = page.locator('#apiWelcomeDialog [data-act="dismiss-api-welcome"], #apiWelcomeDialog [data-act="close-dialog"], #apiWelcomeDialog .dlg-close').first();
       if (await dismissHome.count()) await dismissHome.click({ force: true });
     }
+    await page.waitForSelector('.hw-bottom', { timeout: 5000 }).catch(function () {});
+    await page.waitForSelector('.hw-recent-list', { timeout: 3000 }).catch(function () {});
     item.homeLayout = await page.evaluate(function () {
       var bottom = document.querySelector('.hw-bottom');
       if (!bottom) return { missing: true };
