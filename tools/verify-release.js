@@ -96,16 +96,39 @@ async function api(token, p) {
         if (!Array.from(assets.keys()).some(function (n) { return /static.*\.zip$/.test(n); })) problems.push('Release ' + tag + ' 缺少静态站 zip');
         const sumsAsset = assets.get('SHA256SUMS');
         if (sumsAsset) {
-          const sumsRes = await fetch(sumsAsset.browser_download_url, { headers: { 'User-Agent': 'dsh-release-check' } });
-          if (!sumsRes.ok) problems.push('SHA256SUMS 下载失败 ' + sumsRes.status);
-          else {
-            const sums = new Map((await sumsRes.text()).split(/\r?\n/).filter(Boolean).map(function (line) {
+          // 发布资产在 release-assets.githubusercontent.com；部分网络访问不了这个域名。
+          // 本地发布目录已有同一份 SHA256SUMS 时，用 API digest 对齐远端后直接读本地内容。
+          const localSums = path.join(process.env.RELEASE_ASSETS_DIR || path.join('D:', 'dsh-tmp', 'release'), 'SHA256SUMS');
+          let sumsText = '';
+          if (fs.existsSync(localSums)) {
+            sumsText = fs.readFileSync(localSums, 'utf8');
+            const localDigest = 'sha256:' + require('crypto').createHash('sha256').update(fs.readFileSync(localSums)).digest('hex');
+            if (sumsAsset.digest && String(sumsAsset.digest).toLowerCase() !== localDigest) {
+              problems.push('SHA256SUMS 远端摘要与本地发布目录不一致');
+            } else {
+              notes.push('SHA256SUMS local digest OK');
+            }
+          } else {
+            const sumsRes = await fetch(sumsAsset.browser_download_url, { headers: { 'User-Agent': 'dsh-release-check' } });
+            if (!sumsRes.ok) problems.push('SHA256SUMS 下载失败 ' + sumsRes.status);
+            else sumsText = await sumsRes.text();
+          }
+          if (sumsText) {
+            const sums = new Map(sumsText.split(/\r?\n/).filter(Boolean).map(function (line) {
               const m = line.trim().match(/^([0-9a-f]{64})\s+\*?(.+)$/i);
               return m ? [m[2], m[1].toLowerCase()] : null;
             }).filter(Boolean));
             for (const [name, expected] of sums) {
               const asset = assets.get(name);
               if (!asset) { problems.push('SHA256SUMS 列出的资产不存在：' + name); continue; }
+              // GitHub API 已返回资产 sha256；优先用它，避免为了一个摘要再下载几十 MB，
+              // 也能绕开 release-assets.githubusercontent.com 在部分网络下不可达的问题。
+              if (asset.digest && /^sha256:[0-9a-f]{64}$/i.test(asset.digest)) {
+                const actual = asset.digest.slice(7).toLowerCase();
+                if (actual !== expected) problems.push('资产摘要不一致：' + name + ' 期望 ' + expected.slice(0, 12) + ' 实际 ' + actual.slice(0, 12));
+                else notes.push('asset sha256 OK ' + name + ' (api digest)');
+                continue;
+              }
               const got = await fetch(asset.browser_download_url, { headers: { 'User-Agent': 'dsh-release-check' } });
               if (!got.ok) { problems.push('资产下载失败 ' + name + ' ' + got.status); continue; }
               const actual = require('crypto').createHash('sha256').update(Buffer.from(await got.arrayBuffer())).digest('hex');
