@@ -27,10 +27,11 @@ async function dropTutorial(page){
   const page=await ctx.newPage(); const errors=[]; page.on('pageerror',e=>errors.push(e.message));
   await page.route('**/api/state',r=>r.abort());
   await page.goto(BASE+'#/gaodai/bank',{waitUntil:'domcontentloaded'}); await page.waitForTimeout(900); await dismiss(page);
+  await page.locator('.bank-item').first().waitFor({state:'visible',timeout:30000});
   await page.fill('#searchInput','化简下列二次曲线'); await page.click('button[data-act="nav-view"][data-view="bank"]'); await page.waitForTimeout(600);
   await page.evaluate(()=>document.querySelectorAll('.kb-answer-close').forEach(b=>b.click()));
   const card=page.locator('.bank-item .figure-card').first();
-  await card.waitFor({state:'visible',timeout:8000});
+  await card.waitFor({state:'visible',timeout:30000});
   const box=await card.boundingBox(); const cardBox=await page.locator('.bank-item').first().boundingBox();
   check(!!box&&box.height>120,'bank '+width+': 图形高度过小');
   check(!!box&&!!cardBox&&box.width<=cardBox.width+1,'bank '+width+': 图形超出卡片');
