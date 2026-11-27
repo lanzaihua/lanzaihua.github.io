@@ -1,6 +1,18 @@
 'use strict';
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
 const { launchChromium } = require('./browser');
 const WIDTHS = [390, 1440];
+
+// 更新通知的正文必须跟当前更新块一致；从源文件读取，避免每次发版手改测试。
+function latestUpdateSummary() {
+  const box = { console, document: { addEventListener() {}, querySelector() { return null; }, querySelectorAll() { return []; }, getElementById() { return null; } }, window: {} };
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'src', 'js', '48-changelog.js'), 'utf8') + ';globalThis.L=UPDATE_LOG;', box);
+  const latest = (box.L && box.L[0]) || {};
+  return String(latest.notifySummary || latest.summary || '').replace(/\s+/g, '');
+}
+const LATEST_SUMMARY = latestUpdateSummary();
 const failures = [];
 function check(ok, msg) { if (!ok) failures.push(msg); }
 
@@ -46,7 +58,7 @@ async function run(width) {
     return { unread: !!item && item.classList.contains('is-unread'), text: item ? item.innerText : '', count: document.querySelectorAll('.notif-item').length };
   });
   check(refreshed.unread, width + ' 同日更新没有重新标为未读');
-  check(refreshed.text.includes('15010') && refreshed.text.includes('273'), width + ' 同日更新正文没有刷新到当前摘要');
+  check(!!LATEST_SUMMARY && refreshed.text.replace(/\s+/g, '').includes(LATEST_SUMMARY), width + ' 同日更新正文没有刷新到当前摘要');
 
   for (const key of ['learning', 'operation', 'system', 'all']) {
     await page.locator('.notif-filter[data-filter="' + key + '"]').click();
