@@ -22,22 +22,23 @@ def api(path, method='GET', data=None, ctype='application/json'):
     with urllib.request.urlopen(req, timeout=300) as r:
         raw = r.read()
         return json.loads(raw.decode('utf-8')) if raw else {}
-body = r'''## 四科错题本 v2026.11.28 · 分享链接与图形板
+body = r'''## 四科错题本 v2026.11.28 · 分享图形与知识图谱
 
-**2 项 · 2 组**
+**3 项 · 3 组**
 
-题库、错题、模板、模拟卷、模拟考记录、手写笔记与知识笔记支持只读分享链接，换设备、换浏览器也能打开；新增四科通用图形板，题目与解答都能配图，DOCX 与分享链接一并带图。首批 11 道典型作图题已配好并校验，更多作图题仍在校对。240 项测试通过。
+七类内容支持只读分享链接，换设备、换浏览器也能打开；新增四科通用图形板，题目与解答都能配图，DOCX 与分享链接一并带图。知识笔记关系图谱按正文科目、章节、知识点、标签与显式双链自动推断，只在可复核依据上连线。首批 11 道典型作图题已配好并校验，更多作图题仍在校对。245 项测试通过。
 
 ### 本轮更新
 - 分享链接：题库题、错题、模板、模拟卷、模拟考记录、手写笔记与知识笔记新增「复制链接」；内容压缩进 URL，打开后只读展示题目、解答、试卷或笔记页，不依赖分享者的本机 IndexedDB，也不写入查看者的数据。手写笔记最多带 40 页压缩图；链接超过浏览器可处理长度时明确提示，不静默截断；用 file:// 打开的本机文件会提示链接不能跨设备，不复制假链接。
 - 图形板：四科新增点、线段、直线、圆、多边形、向量、函数、参数曲线、圆锥曲线、区域与文字工具；题目、标准解答、详细解析、错题、模拟卷、模拟考和分享链接都能配图，DOCX 导出写入 word/media PNG。首次使用有三步提示，设置里可恢复。首批 11 道作图题（解析几何二次曲线、数学分析函数图像、西经 IS-LM）已配图并核对残差；3D 曲面与其余作图题仍在校对，不冒充全部完成。
+- 关系图谱：知识笔记正文里的科目、章节、574 个知识点与标签参与匹配，显式 [[双链]] 保留方向；共同知识点、同章、同标签或正文高度相近才连线，只表示科目的宽泛标签不单独连线。节点自动布局并避让标签，可拖动、滚轮缩放；点节点显示完整依据，双击打开笔记。
 
 ### 验证
-- 回归测试 240 项通过；新增 4 项分享单元测试与 4 项图形单元测试（表达式白名单、SVG 转义、全部图形规范渲染、7 类入口接线）。
-- qa:share：七类内容生成链接并在全新浏览器上下文以 390/768/1440 打开；qa:figure：390/768/1440 验证题库图、错题插入、模拟卷配图、教程重置与横向溢出，0 failures。
+- 回归测试 245 项通过；新增 4 项分享、4 项图形与 5 项关系图谱单元测试（含链接往返与白名单、表达式白名单、SVG 转义、严格关系与双链方向）。
+- qa:share：七类内容生成链接并在全新浏览器上下文打开；qa:figure：390/768/1440 验证题库图、错题插入、模拟卷配图、教程重置与横向溢出；qa:kb-graph：390/768/1440 验证 13 条笔记、22 条关系、知识点命中、回链与缩放，0 failures。
 - 严格题库 QA 15010 唯一、problems 0 / warnings 0；教材课后 1876、习题集 4784；全库渲染审计 0 失败。
 - 公式、模拟卷、筛选、期末复习、搜索、通知、8 视口浏览器、无障碍、性能、拆包、尺寸与发布一致性门禁继续通过。
-- BUILD_ID 2026.11.28-440f978a；GitHub Pages 与 Release 以同一提交构建。
+- BUILD_ID 2026.11.28-60265e2d；GitHub Pages 与 Release 以同一提交构建。
 
 完整记录见仓库 docs/VERIFICATION.md、docs/audit/BANK-INGEST-COVERAGE.md 与 docs/reports/。'''
 try:
@@ -45,7 +46,7 @@ try:
 except urllib.error.HTTPError as e:
     if e.code != 404:
         raise
-    rel = api('/releases', method='POST', data={'tag_name': TAG, 'name': '四科错题本 v2026.11.28 · 分享链接与图形板', 'body': body, 'draft': False, 'prerelease': False})
+    rel = api('/releases', method='POST', data={'tag_name': TAG, 'name': '四科错题本 v2026.11.28 · 分享图形与知识图谱', 'body': body, 'draft': False, 'prerelease': False})
     print('created release', rel['id'])
 for a in rel.get('assets', []):
     if a['name'] in ('source.zip', 'SHA256SUMS', STATIC):
@@ -57,5 +58,5 @@ for name in ['source.zip', STATIC, 'SHA256SUMS']:
     with urllib.request.urlopen(req, timeout=600) as r:
         a = json.loads(r.read().decode('utf-8'))
     print('uploaded', a['name'], a['size'])
-api('/releases/%d' % rel['id'], method='PATCH', data={'body': body, 'name': '四科错题本 v2026.11.28 · 分享链接与图形板', 'target_commitish': 'main'})
+api('/releases/%d' % rel['id'], method='PATCH', data={'body': body, 'name': '四科错题本 v2026.11.28 · 分享图形与知识图谱', 'target_commitish': 'main'})
 print('body updated')

@@ -45,7 +45,8 @@
     "qa:docx": "node tools/audit-docx-export.js",
     "qa:ai-entry": "node tools/qa-ai-entry.js",
     "qa:share": "node tools/qa-share.js",
-    "qa:figure": "node tools/qa-figure.js"
+    "qa:figure": "node tools/qa-figure.js",
+    "qa:kb-graph": "node tools/qa-kb-graph.js"
   },
   "devDependencies": {
     "axe-core": "^4.14.0",

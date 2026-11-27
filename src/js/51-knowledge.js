@@ -179,8 +179,330 @@ function kbEditorHtml(note) {
   '</section>';
 }
 
+var KB_GRAPH = { tax: null, cache: null, layout: null, view: { k: 1, x: 0, y: 0 }, hover: '', resizeBound: false };
+var KB_GRAPH_STOP = {
+  '我们': 1, '你们': 1, '他们': 1, '可以': 1, '这个': 1, '那个': 1, '就是': 1, '不是': 1, '没有': 1, '一个': 1,
+  '以及': 1, '如果': 1, '因为': 1, '所以': 1, '但是': 1, '然后': 1, '进行': 1, '通过': 1, '需要': 1, '注意': 1,
+  '方法': 1, '问题': 1, '公式': 1, '结论': 1, '定理': 1, '定义': 1, '性质': 1, '计算': 1, '证明': 1, '例题': 1,
+  '题目': 1, '笔记': 1, '内容': 1, '相关': 1, '使用': 1, '时候': 1, '这些': 1, '那些': 1, '什么': 1, '怎么': 1,
+  '如何': 1, '比较': 1, '其中': 1, '对于': 1, '关于': 1, '根据': 1, '得到': 1, '一定': 1, '所有': 1, '每个': 1,
+  '还有': 1, '并且': 1, '或者': 1, '而是': 1, '不会': 1, '可能': 1, '应该': 1, '必须': 1, '看作': 1, '称为': 1
+};
+var KB_GRAPH_GENERIC_TAGS = { '笔记': 1, '开始': 1, '复习': 1, '方法': 1, '公式': 1, '推导': 1 };
+var KB_GRAPH_GENERIC_POINTS = { '矩阵': 1, '向量': 1, '函数': 1, '极限': 1, '方程': 1, '曲线': 1, '曲面': 1, '平面': 1, '直线': 1, '空间': 1, '变换': 1, '线性': 1, '等价': 1, '相似': 1, '特征': 1, '需求': 1, '供给': 1, '弹性': 1, '成本': 1, '市场': 1, '价格': 1, '效用': 1, '积分': 1, '导数': 1, '级数': 1, '排列': 1, '坐标': 1, '基': 1 };
+
+function kbGraphNorm(s) {
+  return String(s == null ? '' : s).toLowerCase()
+    .replace(/[\s\u3000，。；：、！？（）()《》“”‘’"'·,.;:!?<>\[\]{}]/g, '');
+}
+
+function kbGraphReadable(text) {
+  var greek = { lambda:'λ', alpha:'α', beta:'β', gamma:'γ', delta:'δ', epsilon:'ε', varepsilon:'ε', theta:'θ', mu:'μ', pi:'π', sigma:'σ', phi:'φ', omega:'ω', Delta:'Δ', Omega:'Ω', infty:'∞', cdot:'·', times:'×', pm:'±', le:'≤', ge:'≥', ne:'≠', approx:'≈', to:'→', rightarrow:'→', Rightarrow:'⇒', sum:'Σ', prod:'Π', int:'∫', sqrt:'√', det:'det', dim:'dim', ker:'ker' };
+  return String(text == null ? '' : text)
+    .replace(/\\([a-zA-Z]+)/g, function (m, name) { return greek[name] != null ? greek[name] : ''; })
+    .replace(/[{}]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function kbGraphPointAliases(name) {
+  var raw = String(name == null ? '' : name).trim();
+  var noParen = raw.replace(/（[^）]*）|\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim();
+  var out = [], seen = {};
+  function add(v) {
+    v = String(v == null ? '' : v).trim();
+    var k = kbGraphNorm(v);
+    if (!k || k.length < 2 || seen[k]) return;
+    if (/^[a-z]{1,3}$/.test(k)) return;
+    if (k.length === 2 && KB_GRAPH_GENERIC_POINTS[k]) return;
+    seen[k] = 1; out.push(k);
+  }
+  add(raw);
+  add(noParen);
+  (noParen.match(/[\u4e00-\u9fa5]{3,}/g) || []).forEach(add);
+  var only = noParen.match(/^[\u4e00-\u9fa5]{2}$/);
+  if (only && !KB_GRAPH_GENERIC_POINTS[only[0]]) add(only[0]);
+  return out;
+}
+
+function kbGraphTaxonomy() {
+  if (KB_GRAPH.tax) return KB_GRAPH.tax;
+  var pack = (typeof window !== 'undefined' && window.__FINAL_PLAN_KNOWLEDGE__) || {};
+  var subs = (pack && pack.subjects) || {};
+  var points = [], chapters = [], bySubject = {};
+  Object.keys(subs).forEach(function (sid) {
+    var sub = subs[sid] || {};
+    var info = { id: sid, name: (typeof SUBJ_BY_ID !== 'undefined' && SUBJ_BY_ID[sid] && SUBJ_BY_ID[sid].name) || sid, book: sub.book || '', chapters: [] };
+    bySubject[sid] = info;
+    (sub.chapters || []).forEach(function (ch) {
+      var c = { subject: sid, chapter: String(ch.chapter || ''), no: Number(ch.chapterNo) || 0, points: [] };
+      chapters.push(c); info.chapters.push(c);
+      (ch.points || []).forEach(function (p) {
+        var pt = { subject: sid, chapter: c.chapter, name: String(p.name || ''), section: String(p.section || ''), source: String(p.source || ''), aliases: kbGraphPointAliases(p.name) };
+        points.push(pt); c.points.push(pt);
+      });
+    });
+  });
+  KB_GRAPH.tax = { points: points, chapters: chapters, bySubject: bySubject, subjects: Object.keys(subs) };
+  return KB_GRAPH.tax;
+}
+
+function kbGraphPlain(note) {
+  return String((note && note.title) || '') + '\n' + String((note && note.body) || '')
+    .replace(/!\[[^\]]*\](\([^)]*\))/g, ' ')
+    .replace(/\[\[([^\]|#]+)(?:#[^\]|]+)?(?:\|([^\]]+))?\]\]/g, ' $1 $2 ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/[#>*_~]+/g, ' ');
+}
+
+function kbGraphTerms(text, title) {
+  var clean = String(text || '').toLowerCase().replace(/[^\u4e00-\u9fa5a-z0-9]+/g, ' ');
+  var counts = {};
+  function add(term, weight) {
+    if (!term || term.length < 2 || KB_GRAPH_STOP[term]) return;
+    counts[term] = (counts[term] || 0) + (weight || 1);
+  }
+  clean.split(/\s+/).forEach(function (run) {
+    (run.match(/[\u4e00-\u9fa5]+/g) || []).forEach(function (s) {
+      for (var n = 2; n <= 3; n++) for (var i = 0; i + n <= s.length; i++) add(s.slice(i, i + n), 1);
+    });
+    (run.match(/[a-z][a-z0-9]{2,}/g) || []).forEach(function (w) { add(w, 1); });
+  });
+  var titleText = String(title || '').toLowerCase().replace(/[^\u4e00-\u9fa5a-z0-9]+/g, ' ');
+  (titleText.match(/[\u4e00-\u9fa5]+/g) || []).forEach(function (s) {
+    for (var n = 2; n <= 3; n++) for (var i = 0; i + n <= s.length; i++) add(s.slice(i, i + n), 2);
+  });
+  var out = {};
+  Object.keys(counts).forEach(function (k) { out[k] = 1 + Math.log(counts[k]); });
+  return out;
+}
+
+function kbGraphCosine(a, b) {
+  var dot = 0, na = 0, nb = 0;
+  Object.keys(a).forEach(function (k) { na += a[k] * a[k]; if (b[k]) dot += a[k] * b[k]; });
+  Object.keys(b).forEach(function (k) { nb += b[k] * b[k]; });
+  if (!na || !nb) return 0;
+  return dot / Math.sqrt(na * nb);
+}
+
+function kbGraphAnalyzeNote(note, tax) {
+  var plain = kbGraphPlain(note);
+  var key = kbGraphNorm(plain);
+  var tags = kbTagsOf(note.body || '');
+  var pointHits = [], subjScore = {};
+  function bump(sid, n) { subjScore[sid] = (subjScore[sid] || 0) + n; }
+  (tax.points || []).forEach(function (p) {
+    var best = 0;
+    p.aliases.forEach(function (a) {
+      if (a.length >= 2 && key.indexOf(a) >= 0 && a.length > best) best = a.length;
+    });
+    if (best) { pointHits.push({ point: p, score: best }); bump(p.subject, 1 + Math.min(2, best / 5)); }
+  });
+  var chapters = [];
+  (tax.chapters || []).forEach(function (c) {
+    var ck = kbGraphNorm(c.chapter);
+    if (ck && key.indexOf(ck) >= 0) { chapters.push(c); bump(c.subject, 3); }
+  });
+  if (typeof SUBJECTS !== 'undefined') {
+    SUBJECTS.forEach(function (s) {
+      var nm = kbGraphNorm(s.name), sh = kbGraphNorm(s.short);
+      if (nm && key.indexOf(nm) >= 0) bump(s.id, 4);
+      if (sh && sh.length >= 2 && key.indexOf(sh) >= 0) bump(s.id, 1.5);
+    });
+  }
+  var subject = '', subjectScore = 0;
+  Object.keys(subjScore).forEach(function (sid) {
+    if (subjScore[sid] > subjectScore) { subjectScore = subjScore[sid]; subject = sid; }
+  });
+  if (subject) {
+    pointHits = pointHits.filter(function (h) { return h.point.subject === subject; });
+    chapters = chapters.filter(function (c) { return c.subject === subject; });
+  }
+  var seenPoint = {};
+  var points = pointHits.filter(function (h) {
+    var k = h.point.subject + '|' + h.point.name;
+    if (seenPoint[k]) return false;
+    seenPoint[k] = 1; return true;
+  }).sort(function (a, b) { return b.score - a.score || b.point.name.length - a.point.name.length; }).slice(0, 12);
+  if (subject) {
+    points.forEach(function (h) {
+      if (h.point.subject !== subject) return;
+      var exists = chapters.some(function (c) { return c.subject === subject && c.chapter === h.point.chapter; });
+      if (!exists) {
+        var found = (tax.chapters || []).filter(function (c) { return c.subject === subject && c.chapter === h.point.chapter; })[0];
+        if (found) chapters.push(found);
+      }
+    });
+  }
+  var seenChapter = {};
+  chapters = chapters.filter(function (c) {
+    var k = c.subject + '|' + c.chapter;
+    if (seenChapter[k]) return false;
+    seenChapter[k] = 1; return true;
+  }).sort(function (a, b) { return a.no - b.no; });
+  return {
+    note: note, plain: plain, key: key, tags: tags, points: points, chapters: chapters,
+    subject: subject, subjectScore: (subject ? (subjScore[subject] || 0) : 0), terms: kbGraphTerms(plain, note.title)
+  };
+}
+
+function kbGraphPrimaryKind(e) {
+  if (e.kinds.link) return 'link';
+  if (e.kinds.point) return 'point';
+  if (e.kinds.tag) return 'tag';
+  if (e.kinds.chapter) return 'chapter';
+  return 'text';
+}
+
+function kbGraphModel(force) {
+  var notes = kbNotes();
+  var sig = notes.map(function (n) {
+    return [n.id, n.updatedAt || '', String(n.title || '').length, String(n.body || '').length].join(':');
+  }).join('|');
+  if (!force && KB_GRAPH.cache && KB_GRAPH.cache.sig === sig) return KB_GRAPH.cache.model;
+  var tax = kbGraphTaxonomy();
+  var analyses = notes.map(function (n) { return kbGraphAnalyzeNote(n, tax); });
+  var model = { nodes: [], edges: [], analyses: analyses, counts: { link: 0, tag: 0, point: 0, chapter: 0, text: 0 }, sig: sig, pointHits: 0 };
+  if (!analyses.length) { KB_GRAPH.cache = { sig: sig, model: model }; return model; }
+  var edgeMap = {}, byTitle = {};
+  analyses.forEach(function (a) { if (a.note.title) byTitle[kbGraphNorm(a.note.title)] = a; });
+  function addEdge(a, b, kind, label, weight) {
+    if (!a || !b || a === b) return null;
+    var key = [a.note.id, b.note.id].sort().join('|');
+    var e = edgeMap[key];
+    if (!e) {
+      e = { a: a, b: b, weight: 0, reasons: [], kinds: {}, links: [] };
+      edgeMap[key] = e; model.edges.push(e);
+    }
+    var rk = kind + '|' + label;
+    if (!e.reasons.some(function (r) { return r.kind + '|' + r.label === rk; })) {
+      e.reasons.push({ kind: kind, label: label });
+    }
+    e.kinds[kind] = 1;
+    e.weight += weight;
+    return e;
+  }
+  analyses.forEach(function (a) {
+    kbLinksOf(a.note.body || '').forEach(function (title) {
+      var b = byTitle[kbGraphNorm(title)];
+      if (b && b !== a) {
+        var e = addEdge(a, b, 'link', '双链：' + (a.note.title || '未命名') + ' → ' + (b.note.title || '未命名'), 3);
+        if (e) e.links.push({ from: a.note.id, to: b.note.id });
+      }
+    });
+  });
+  function buckets(items, keyFn, kind, labelFn, weightFn) {
+    var map = {};
+    items.forEach(function (a) {
+      (a._bucket || []).forEach(function (v) {
+        var k = keyFn(v);
+        if (!k) return;
+        (map[k] = map[k] || []).push({ a: a, v: v });
+      });
+    });
+    Object.keys(map).forEach(function (k) {
+      var list = map[k];
+      for (var i = 0; i < list.length; i++) for (var j = i + 1; j < list.length; j++) {
+        if (list[i].a === list[j].a) continue;
+        addEdge(list[i].a, list[j].a, kind, labelFn(list[i].v, list[j].v), weightFn(list[i].v, list[j].v));
+      }
+    });
+  }
+  function usefulTag(tag) {
+    var k = kbGraphNorm(tag);
+    if (!k || k.length < 2 || KB_GRAPH_GENERIC_TAGS[tag]) return false;
+    if (typeof SUBJECTS !== 'undefined' && SUBJECTS.some(function (s) {
+      return kbGraphNorm(s.name) === k || kbGraphNorm(s.short) === k;
+    })) return false;
+    return true;
+  }
+  analyses.forEach(function (a) { a._bucket = a.tags.filter(usefulTag); });
+  buckets(analyses, function (t) { return t; }, 'tag', function (t) { return '同标签 #' + t; }, function (t) { return KB_GRAPH_GENERIC_TAGS[t] ? 0.9 : 1.3; });
+  analyses.forEach(function (a) { a._bucket = a.points; });
+  buckets(analyses, function (h) { return h.point.subject + '|' + h.point.name; }, 'point', function (h) { return '同知识点「' + kbGraphReadable(h.point.name) + '」'; }, function (h) { return 1.4 + Math.min(1.4, h.score / 5); });
+  analyses.forEach(function (a) { a._bucket = a.chapters; });
+  buckets(analyses, function (c) { return c.subject + '|' + c.chapter; }, 'chapter', function (c) { return '同章「' + c.chapter + '」'; }, function () { return 1.2; });
+  if (analyses.length <= 160) {
+    for (var i = 0; i < analyses.length; i++) for (var j = i + 1; j < analyses.length; j++) {
+      var a = analyses[i], b = analyses[j];
+      if (!a.subject || a.subject !== b.subject) continue;
+      if (a.key.length < 60 || b.key.length < 60) continue;
+      var shared = 0;
+      Object.keys(a.terms).forEach(function (k) { if (b.terms[k]) shared++; });
+      if (shared < 4) continue;
+      var sim = kbGraphCosine(a.terms, b.terms);
+      if (sim >= 0.34) addEdge(a, b, 'text', '正文相近 ' + Math.round(sim * 100) + '%', 0.8 + sim);
+    }
+  }
+  model.edges.forEach(function (e) {
+    e.kind = kbGraphPrimaryKind(e);
+    var dirs = e.links.map(function (l) { return l.from === e.a.note.id ? 1 : -1; });
+    e.directed = dirs.length && dirs.every(function (d) { return d === dirs[0]; }) ? dirs[0] : 0;
+    Object.keys(e.kinds).forEach(function (k) { model.counts[k]++; });
+    e.weight = Math.round(e.weight * 10) / 10;
+  });
+  model.pointHits = analyses.reduce(function (n, a) { return n + a.points.length; }, 0);
+  var degree = {};
+  model.edges.forEach(function (e) { degree[e.a.note.id] = (degree[e.a.note.id] || 0) + 1; degree[e.b.note.id] = (degree[e.b.note.id] || 0) + 1; });
+  model.nodes = analyses.map(function (a) {
+    var d = degree[a.note.id] || 0;
+    return { id: a.note.id, a: a, title: a.note.title || '未命名笔记', degree: d, r: 7 + Math.min(7, Math.sqrt(d) * 2.2) };
+  });
+  model.nodes.forEach(function (n) { delete n.a._bucket; });
+  KB_GRAPH.cache = { sig: sig, model: model };
+  return model;
+}
+
+function kbGraphFact(label, value) {
+  return '<span class="kb-graph-fact"><b>' + esc(label) + '</b>' + (value ? value : '<i>未识别</i>') + '</span>';
+}
+
+function kbGraphDetailHtml(model) {
+  var node = model.nodes.filter(function (n) { return n.id === ui.kbGraphSel; })[0] || model.nodes[0];
+  if (!node) return '<div class="kb-graph-detail-empty">还没有知识笔记。</div>';
+  ui.kbGraphSel = node.id;
+  var a = node.a;
+  var subject = a.subject ? ((typeof SUBJ_BY_ID !== 'undefined' && SUBJ_BY_ID[a.subject] && SUBJ_BY_ID[a.subject].name) || a.subject) : '';
+  var chapterText = a.chapters.filter(function (c) { return c.subject === a.subject; }).map(function (c) { return c.chapter; }).join('、');
+  var pointText = a.points.slice(0, 4).map(function (h) { return esc(kbGraphReadable(h.point.name)); }).join('、');
+  var tagText = a.tags.map(function (t) { return '#' + t; }).join(' ');
+  var rels = model.edges.filter(function (e) { return e.a === a || e.b === a; }).sort(function (x, y) { return y.weight - x.weight; });
+  var relHtml = rels.slice(0, 10).map(function (e) {
+    var other = e.a === a ? e.b : e.a;
+    var why = e.reasons.map(function (r) { return r.label; }).join('；');
+    return '<li><span class="kb-rel-node is-' + e.kind + '"></span><button class="kb-rel-title" data-act="kb-note" data-id="' + attr(other.note.id) + '" type="button">' + esc(other.note.title || '未命名笔记') + '</button><span class="kb-rel-why">' + esc(why) + '</span></li>';
+  }).join('');
+  if (!relHtml) relHtml = '<li class="kb-graph-no-rel">暂未发现可复核的关系。补上章节名、知识点或 <b>#标签</b> 后会出现在这里。</li>';
+  else if (rels.length > 10) relHtml += '<li class="kb-graph-more">另有 ' + (rels.length - 10) + ' 条关系，图中按权重显示。</li>';
+  return '<div class="kb-graph-detail-head"><div><span class="kb-graph-detail-kicker">当前节点</span><h3>' + esc(node.title) + '</h3></div><button class="btn btn-xs btn-primary" data-act="kb-note" data-id="' + attr(node.id) + '" type="button">打开笔记</button></div>' +
+    '<div class="kb-graph-facts">' +
+      kbGraphFact('科目', subject ? esc(subject) : '') +
+      kbGraphFact('章节', chapterText ? esc(chapterText) : '') +
+      kbGraphFact('知识点', pointText ? esc(pointText) : '') +
+      kbGraphFact('标签', tagText ? esc(tagText) : '') +
+    '</div>' +
+    '<div class="kb-graph-rel-head"><span>关系依据</span><span>' + rels.length + ' 条</span></div>' +
+    '<ul class="kb-graph-rel-list">' + relHtml + '</ul>';
+}
+
 function kbGraphHtml() {
-  return '<section class="kb-main kb-graph-main"><div class="kb-graph-head"><div><h2>关系图谱</h2><p>知识笔记之间的 [[双链]]；点节点打开笔记。</p></div><button class="btn btn-xs" data-act="kb-mode" type="button">返回编辑</button></div><canvas id="kbGraphCanvas" aria-label="笔记库关系图谱"></canvas></section>';
+  var model = kbGraphModel();
+  if (!ui.kbGraphSel || !model.nodes.some(function (n) { return n.id === ui.kbGraphSel; })) ui.kbGraphSel = ui.kbId || (model.nodes[0] && model.nodes[0].id) || '';
+  var c = model.counts;
+  var legend = [
+    ['link', '双链', c.link], ['point', '共同知识点', c.point], ['tag', '共同标签', c.tag],
+    ['chapter', '同章', c.chapter], ['text', '正文相近', c.text]
+  ].map(function (x) {
+    return '<span class="kb-graph-legend-item is-' + x[0] + '"><i></i>' + x[1] + ' <b>' + x[2] + '</b></span>';
+  }).join('');
+  return '<section class="kb-main kb-graph-main"><div class="kb-graph-head"><div><h2>关系图谱</h2>' +
+    '<p>自动识别正文里的科目、章节、知识点、标签与正文要点；只有明确双链、共同知识点/标签/章节或高度相近的正文才连线，不做猜测。点节点看依据，双击打开笔记。</p></div>' +
+    '<button class="btn btn-xs" data-act="kb-mode" type="button">返回编辑</button></div>' +
+    '<div class="kb-graph-toolbar"><div class="kb-graph-stats"><b>' + model.nodes.length + '</b> 条笔记 · <b>' + model.edges.length + '</b> 条关系 · <b>' + model.pointHits + '</b> 个知识点命中</div>' +
+      '<button class="btn btn-xs" id="kbGraphReset" type="button">重新排布</button></div>' +
+    '<div class="kb-graph-legend">' + legend + '</div>' +
+    '<div class="kb-graph-canvas-wrap"><canvas id="kbGraphCanvas" tabindex="0" aria-label="知识笔记关系图谱；点节点查看关系，双击打开笔记"></canvas></div>' +
+    '<div class="kb-graph-detail" id="kbGraphDetail">' + kbGraphDetailHtml(model) + '</div></section>';
 }
 
 function viewKnowledge() {
@@ -194,58 +516,255 @@ function viewKnowledge() {
     '<div class="kb-layout">' + kbSidebarHtml() + (ui.kbGraph ? kbGraphHtml() : kbEditorHtml(note)) + '</div>';
 }
 
-function kbDrawGraph() {
+function kbGraphSelect(id) {
+  ui.kbGraphSel = id;
+  var model = kbGraphModel();
+  var detail = qs('#kbGraphDetail');
+  if (detail) detail.innerHTML = kbGraphDetailHtml(model);
+  kbDrawGraph();
+}
+
+function kbGraphEdgeColor(kind, vars) {
+  if (kind === 'link') return vars.accent;
+  if (kind === 'point') return vars.ok;
+  if (kind === 'tag') return vars.warn;
+  if (kind === 'chapter') return vars.line;
+  return vars.muted;
+}
+
+function kbGraphLayout(model, W, H) {
+  var nodes = model.nodes.map(function (n) { return { id: n.id, r: n.r, a: n.a, degree: n.degree, x: 0, y: 0 }; });
+  if (!nodes.length) return { nodes: nodes, W: W, H: H, sig: model.sig };
+  var seed = 2166136261;
+  model.nodes.forEach(function (n) { for (var i = 0; i < n.id.length; i++) { seed ^= n.id.charCodeAt(i); seed = Math.imul(seed, 16777619) >>> 0; } });
+  function rnd() { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; }
+  var cx = W / 2, cy = H / 2, radius = Math.min(W, H) * 0.33;
+  nodes.forEach(function (n, i) {
+    var a = (i / nodes.length) * Math.PI * 2 - Math.PI / 2 + (rnd() - 0.5) * 0.4;
+    n.x = cx + Math.cos(a) * radius * (0.7 + rnd() * 0.5);
+    n.y = cy + Math.sin(a) * radius * (0.7 + rnd() * 0.5);
+  });
+  var byId = {}; nodes.forEach(function (n) { byId[n.id] = n; });
+  var pairs = model.edges.map(function (e) { return { a: byId[e.a.note.id], b: byId[e.b.note.id], w: e.weight }; }).filter(function (e) { return e.a && e.b; });
+  var k = Math.sqrt((W * H) / Math.max(1, nodes.length)) * 0.52;
+  for (var iter = 0; iter < 340; iter++) {
+    var disp = {}; nodes.forEach(function (n) { disp[n.id] = { x: 0, y: 0 }; });
+    for (var i = 0; i < nodes.length; i++) for (var j = i + 1; j < nodes.length; j++) {
+      var a = nodes[i], b = nodes[j], dx = b.x - a.x, dy = b.y - a.y, d = Math.max(1, Math.hypot(dx, dy));
+      var rep = (k * k) / d;
+      var min = a.r + b.r + 24;
+      if (d < min) rep += (min - d) * 0.9;
+      var fx = (dx / d) * rep, fy = (dy / d) * rep;
+      disp[a.id].x -= fx; disp[a.id].y -= fy; disp[b.id].x += fx; disp[b.id].y += fy;
+    }
+    pairs.forEach(function (e) {
+      var dx = e.b.x - e.a.x, dy = e.b.y - e.a.y, d = Math.max(1, Math.hypot(dx, dy));
+      var rest = Math.max(76, Math.min(170, 152 - e.w * 7));
+      var f = (d - rest) * 0.018 * Math.min(2.2, e.w);
+      var fx = (dx / d) * f, fy = (dy / d) * f;
+      disp[e.a.id].x += fx; disp[e.a.id].y += fy; disp[e.b.id].x -= fx; disp[e.b.id].y -= fy;
+    });
+    nodes.forEach(function (n) {
+      disp[n.id].x += (cx - n.x) * 0.008;
+      disp[n.id].y += (cy - n.y) * 0.008;
+      var len = Math.hypot(disp[n.id].x, disp[n.id].y), cap = 9;
+      if (len > cap) { disp[n.id].x *= cap / len; disp[n.id].y *= cap / len; }
+      n.x += disp[n.id].x; n.y += disp[n.id].y;
+      n.x = Math.max(24, Math.min(W - 24, n.x));
+      n.y = Math.max(24, Math.min(H - 24, n.y));
+    });
+  }
+  var minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  nodes.forEach(function (n) { minX = Math.min(minX, n.x); maxX = Math.max(maxX, n.x); minY = Math.min(minY, n.y); maxY = Math.max(maxY, n.y); });
+  var pad = 54, bw = Math.max(1, maxX - minX), bh = Math.max(1, maxY - minY);
+  var fit = Math.min(1, (W - pad * 2) / bw, (H - pad * 2) / bh);
+  var ox = (W - bw * fit) / 2 - minX * fit, oy = (H - bh * fit) / 2 - minY * fit;
+  nodes.forEach(function (n) { n.x = n.x * fit + ox; n.y = n.y * fit + oy; });
+  return { nodes: nodes, W: W, H: H, sig: model.sig };
+}
+
+function kbGraphLabelLayout(ctx, nodes, W, H) {
+  var placed = [], order = nodes.slice().sort(function (a, b) { return b.degree - a.degree || String(a.a.note.id).localeCompare(String(b.a.note.id)); });
+  ctx.font = '11px system-ui, -apple-system, "Segoe UI", "Noto Sans SC", sans-serif';
+  order.forEach(function (n) {
+    var text = String(n.a.note.title || '未命名笔记').trim() || '未命名笔记';
+    if (text.length > 14) text = text.slice(0, 13) + '…';
+    var tw = ctx.measureText(text).width, bw = tw + 12, bh = 19;
+    var cands = [
+      [n.x - bw / 2, n.y + n.r + 7],
+      [n.x - bw / 2, n.y - n.r - 7 - bh],
+      [n.x + n.r + 7, n.y - bh / 2],
+      [n.x - n.r - 7 - bw, n.y - bh / 2],
+      [n.x - bw / 2, n.y + n.r + 24],
+      [n.x - bw / 2, n.y - n.r - 24 - bh]
+    ];
+    for (var i = 0; i < cands.length; i++) {
+      var box = { x: cands[i][0], y: cands[i][1], w: bw, h: bh };
+      if (box.x < 4 || box.y < 4 || box.x + box.w > W - 4 || box.y + box.h > H - 4) continue;
+      var hit = false;
+      for (var j = 0; j < placed.length; j++) {
+        var p = placed[j];
+        if (box.x < p.x + p.w + 3 && box.x + box.w + 3 > p.x && box.y < p.y + p.h + 3 && box.y + box.h + 3 > p.y) { hit = true; break; }
+      }
+      if (hit) continue;
+      for (var k = 0; k < nodes.length; k++) {
+        var o = nodes[k];
+        if (o === n) continue;
+        var nx = Math.max(box.x, Math.min(o.x, box.x + box.w)), ny = Math.max(box.y, Math.min(o.y, box.y + box.h));
+        if (Math.hypot(o.x - nx, o.y - ny) < o.r + 4) { hit = true; break; }
+      }
+      if (hit) continue;
+      n.label = { text: text, box: box };
+      placed.push(box);
+      return;
+    }
+    if (n.id === ui.kbGraphSel || n.degree >= 4) {
+      var fallback = { x: Math.max(4, Math.min(W - bw - 4, n.x - bw / 2)), y: Math.max(4, Math.min(H - bh - 4, n.y + n.r + 7)), w: bw, h: bh };
+      n.label = { text: text, box: fallback };
+      placed.push(fallback);
+    }
+  });
+}
+
+function kbDrawGraph(reset) {
   var canvas = qs('#kbGraphCanvas');
   if (!canvas) return;
   var host = canvas.parentNode;
   var W = Math.max(300, host.clientWidth - 2);
-  var H = Math.max(340, Math.min(640, window.innerHeight * 0.6));
+  var H = Math.max(360, Math.min(680, window.innerHeight * 0.62));
   var dpr = window.devicePixelRatio || 1;
   canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
   canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
   var ctx = canvas.getContext('2d');
+  var model = kbGraphModel();
+  if (!KB_GRAPH.layout || KB_GRAPH.layout.sig !== model.sig || KB_GRAPH.layout.W !== W || KB_GRAPH.layout.H !== H || reset) {
+    KB_GRAPH.layout = kbGraphLayout(model, W, H);
+    if (reset) KB_GRAPH.view = { k: 1, x: 0, y: 0 };
+  }
+  var nodes = KB_GRAPH.layout.nodes;
+  if (!nodes.length) { ctx.clearRect(0, 0, canvas.width, canvas.height); return; }
+  var byId = {}; nodes.forEach(function (n) { byId[n.id] = n; });
+  var css = getComputedStyle(document.documentElement);
+  var vars = {
+    accent: (css.getPropertyValue('--accent') || '#b23a26').trim(),
+    ok: (css.getPropertyValue('--ok') || '#2f6b4f').trim(),
+    warn: (css.getPropertyValue('--warn') || '#9a5b2d').trim(),
+    muted: (css.getPropertyValue('--muted') || '#6b7167').trim(),
+    line: (css.getPropertyValue('--line-strong') || '#c7c0ae').trim(),
+    ink: (css.getPropertyValue('--ink') || '#1d211c').trim(),
+    surface: (css.getPropertyValue('--surface') || '#fffdf8').trim()
+  };
+  var v = KB_GRAPH.view;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, W, H);
-  var notes = kbNotes();
-  if (!notes.length) return;
-  var accent = (getComputedStyle(document.documentElement).getPropertyValue('--accent') || '#b23a26').trim();
-  var ink = (getComputedStyle(document.documentElement).getPropertyValue('--ink') || '#2a241c').trim();
-  var line = (getComputedStyle(document.documentElement).getPropertyValue('--line-strong') || '#d7d0c2').trim();
-  var nodes = notes.map(function (n, i) {
-    var a = (i / Math.max(1, notes.length)) * Math.PI * 2 - Math.PI / 2;
-    var r = Math.min(W, H) * 0.33;
-    return { n: n, x: W / 2 + Math.cos(a) * r, y: H / 2 + Math.sin(a) * r };
+  ctx.save();
+  ctx.translate(v.x, v.y); ctx.scale(v.k, v.k);
+  var activeId = ui.kbGraphSel || ui.kbId;
+  model.edges.forEach(function (e) {
+    var a = byId[e.a.note.id], b = byId[e.b.note.id];
+    if (!a || !b) return;
+    var dx = b.x - a.x, dy = b.y - a.y, d = Math.max(1, Math.hypot(dx, dy));
+    var ux = dx / d, uy = dy / d;
+    var x1 = a.x + ux * (a.r + 2), y1 = a.y + uy * (a.r + 2);
+    var x2 = b.x - ux * (b.r + 4), y2 = b.y - uy * (b.r + 4);
+    var on = e.a.note.id === activeId || e.b.note.id === activeId || e.a.note.id === KB_GRAPH.hover || e.b.note.id === KB_GRAPH.hover;
+    ctx.globalAlpha = on ? 0.95 : (e.kind === 'text' ? 0.34 : 0.5);
+    ctx.strokeStyle = kbGraphEdgeColor(e.kind, vars);
+    ctx.lineWidth = on ? 2 : Math.max(1, Math.min(2.2, 0.9 + e.weight * 0.18));
+    if (e.kind === 'text') ctx.setLineDash([4, 4]); else ctx.setLineDash([]);
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+    if (e.directed) {
+      var ax = e.directed > 0 ? x2 : x1, ay = e.directed > 0 ? y2 : y1;
+      var bx = e.directed > 0 ? x1 : x2, by = e.directed > 0 ? y1 : y2;
+      var ang = Math.atan2(ay - by, ax - bx), size = 6;
+      ctx.setLineDash([]); ctx.fillStyle = kbGraphEdgeColor(e.kind, vars);
+      ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(ax - Math.cos(ang - 0.5) * size, ay - Math.sin(ang - 0.5) * size); ctx.lineTo(ax - Math.cos(ang + 0.5) * size, ay - Math.sin(ang + 0.5) * size); ctx.closePath(); ctx.fill();
+    }
   });
-  var byTitle = {};
-  nodes.forEach(function (o) { byTitle[String(o.n.title).trim().toLowerCase()] = o; });
-  var edges = [];
-  nodes.forEach(function (o) {
-    kbLinksOf(o.n.body).forEach(function (t) {
-      var target = byTitle[String(t).trim().toLowerCase()];
-      if (target && target !== o) edges.push([o, target]);
-    });
+  ctx.globalAlpha = 1; ctx.setLineDash([]);
+  nodes.forEach(function (n) {
+    var active = n.id === activeId, hover = n.id === KB_GRAPH.hover;
+    var r = n.r + (active ? 2.5 : 0) + (hover ? 1.5 : 0);
+    if (active || hover) {
+      ctx.beginPath(); ctx.arc(n.x, n.y, r + 6, 0, Math.PI * 2);
+      ctx.globalAlpha = 0.18; ctx.fillStyle = vars.accent; ctx.fill(); ctx.globalAlpha = 1;
+    }
+    ctx.beginPath(); ctx.arc(n.x, n.y, r, 0, Math.PI * 2);
+    ctx.fillStyle = active ? vars.accent : vars.ink; ctx.fill();
+    ctx.strokeStyle = vars.surface; ctx.lineWidth = 2; ctx.stroke();
   });
-  ctx.lineWidth = 1;
-  edges.forEach(function (e) {
-    ctx.strokeStyle = line; ctx.globalAlpha = .8;
-    ctx.beginPath(); ctx.moveTo(e[0].x, e[0].y); ctx.lineTo(e[1].x, e[1].y); ctx.stroke();
+  nodes.forEach(function (n) { n.label = null; });
+  kbGraphLabelLayout(ctx, nodes, W, H);
+  nodes.forEach(function (n) {
+    if (!n.label) return;
+    var b = n.label.box;
+    ctx.fillStyle = vars.surface; ctx.globalAlpha = 0.94;
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(b.x, b.y, b.w, b.h, 4); else ctx.rect(b.x, b.y, b.w, b.h);
+    ctx.fill(); ctx.globalAlpha = 1;
+    ctx.strokeStyle = n.id === activeId ? vars.accent : vars.line; ctx.lineWidth = 1; ctx.stroke();
+    ctx.fillStyle = n.id === activeId ? vars.accent : vars.ink;
+    ctx.font = '11px system-ui, -apple-system, "Segoe UI", "Noto Sans SC", sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(n.label.text, b.x + b.w / 2, b.y + b.h / 2 + 0.5);
   });
-  ctx.globalAlpha = 1;
-  nodes.forEach(function (o) {
-    var active = o.n.id === ui.kbId;
-    ctx.beginPath(); ctx.arc(o.x, o.y, active ? 9 : 6, 0, Math.PI * 2);
-    ctx.fillStyle = active ? accent : ink; ctx.fill();
-    if (active) { ctx.strokeStyle = accent; ctx.globalAlpha = .25; ctx.lineWidth = 6; ctx.stroke(); ctx.globalAlpha = 1; }
-    ctx.fillStyle = ink; ctx.font = '11px sans-serif'; ctx.textAlign = 'center';
-    var label = o.n.title || '未命名';
-    if (label.length > 12) label = label.slice(0, 11) + '…';
-    ctx.fillText(label, o.x, o.y + 20);
-  });
-  canvas.onclick = function (ev) {
-    var r = canvas.getBoundingClientRect(), x = ev.clientX - r.left, y = ev.clientY - r.top, best = null, bd = 24;
-    nodes.forEach(function (o) { var d = Math.hypot(o.x - x, o.y - y); if (d < bd) { bd = d; best = o; } });
-    if (best) kbOpen(best.n.id);
+  ctx.restore();
+  canvas.onpointerdown = function (ev) {
+    var rect = canvas.getBoundingClientRect();
+    KB_GRAPH.drag = { x: ev.clientX, y: ev.clientY, vx: v.x, vy: v.y, moved: false, id: null };
+    var hit = kbGraphHit(canvas, nodes, ev.clientX - rect.left, ev.clientY - rect.top, v);
+    if (hit) KB_GRAPH.drag.id = hit.id;
+    canvas.setPointerCapture && canvas.setPointerCapture(ev.pointerId);
   };
+  canvas.onpointermove = function (ev) {
+    var rect = canvas.getBoundingClientRect();
+    if (KB_GRAPH.drag) {
+      var dx = ev.clientX - KB_GRAPH.drag.x, dy = ev.clientY - KB_GRAPH.drag.y;
+      if (Math.abs(dx) + Math.abs(dy) > 3) KB_GRAPH.drag.moved = true;
+      if (KB_GRAPH.drag.moved) { v.x = KB_GRAPH.drag.vx + dx; v.y = KB_GRAPH.drag.vy + dy; kbDrawGraph(); }
+      return;
+    }
+    var hit = kbGraphHit(canvas, nodes, ev.clientX - rect.left, ev.clientY - rect.top, v);
+    var id = hit ? hit.id : '';
+    if (id !== KB_GRAPH.hover) { KB_GRAPH.hover = id; canvas.style.cursor = id ? 'pointer' : 'grab'; kbDrawGraph(); }
+  };
+  canvas.onpointerup = function () {
+    var drag = KB_GRAPH.drag; KB_GRAPH.drag = null;
+    if (!drag || drag.moved) return;
+    if (drag.id) kbGraphSelect(drag.id);
+  };
+  canvas.onpointercancel = function () { KB_GRAPH.drag = null; };
+  canvas.onwheel = function (ev) {
+    ev.preventDefault();
+    var rect = canvas.getBoundingClientRect(), px = ev.clientX - rect.left, py = ev.clientY - rect.top;
+    var old = v.k, next = Math.max(0.55, Math.min(2.4, old * (ev.deltaY < 0 ? 1.12 : 0.89)));
+    v.x = px - (px - v.x) * (next / old);
+    v.y = py - (py - v.y) * (next / old);
+    v.k = next; kbDrawGraph();
+  };
+  canvas.ondblclick = function (ev) {
+    var rect = canvas.getBoundingClientRect();
+    var hit = kbGraphHit(canvas, nodes, ev.clientX - rect.left, ev.clientY - rect.top, v);
+    if (hit) kbOpen(hit.a.note.id);
+  };
+  canvas.onkeydown = function (ev) { if (ev.key === 'Enter' && ui.kbGraphSel) kbOpen(ui.kbGraphSel); };
+  var resetBtn = qs('#kbGraphReset');
+  if (resetBtn) resetBtn.onclick = function () { KB_GRAPH.view = { k: 1, x: 0, y: 0 }; kbDrawGraph(true); };
+  canvas.style.cursor = KB_GRAPH.hover ? 'pointer' : 'grab';
+  if (!KB_GRAPH.resizeBound) {
+    KB_GRAPH.resizeBound = true;
+    window.addEventListener('resize', function () { if (qs('#kbGraphCanvas') && ui.kbGraph) kbDrawGraph(true); });
+  }
+}
+
+function kbGraphHit(canvas, nodes, x, y, view) {
+  var wx = (x - view.x) / view.k, wy = (y - view.y) / view.k;
+  var best = null, bd = 22;
+  nodes.forEach(function (n) {
+    var d = Math.hypot(n.x - wx, n.y - wy);
+    if (d < n.r + 10 && d < bd) { bd = d; best = n; }
+  });
+  return best;
 }
 
 function initKnowledgeView() {
