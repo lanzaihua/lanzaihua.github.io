@@ -525,15 +525,16 @@ function renderMain() {
   var lockBanner = sync.mode === 'locked'
     ? '<div class="restore-banner" style="border-style:solid;border-color:var(--line-strong)"><span>云端同步需要访问口令。页面本身可以离线使用，填写口令后才会读写云端数据。</span><button class="btn btn-xs" data-act="open-settings" type="button">填写口令</button></div>'
     : '';
-  if (typeof examAccessLocked === 'function' && examAccessLocked()) {
+  if (state.activeView !== 'share' && typeof examAccessLocked === 'function' && examAccessLocked()) {
     main.innerHTML = examLockScreenHtml();
     if (typeof finalExamScheduleDeadline === 'function') finalExamScheduleDeadline();
     if (typeof finalExamAfterRender === 'function') finalExamAfterRender();
     return;
   }
-  var knowledgePanel = (typeof knowledgeSearchPanelHtml === 'function') ? knowledgeSearchPanelHtml() : '';
-  main.innerHTML = pagesBanner + lockBanner + knowledgePanel;
   var view = state.activeView;
+  var isShare = view === 'share';
+  var knowledgePanel = (!isShare && typeof knowledgeSearchPanelHtml === 'function') ? knowledgeSearchPanelHtml() : '';
+  main.innerHTML = isShare ? '' : pagesBanner + lockBanner + knowledgePanel;
   if (view === 'overview') main.innerHTML += viewOverview(subj);
   else if (view === 'stats') main.innerHTML += viewStats(subj);
   else if (view === 'entries') main.innerHTML += viewEntries(subj);
@@ -542,6 +543,7 @@ function renderMain() {
   else if (view === 'templates') main.innerHTML += viewTemplates(subj);
   else if (view === 'bank') main.innerHTML += viewBank(subj);
   else if (view === 'guide') main.innerHTML += viewGuide(subj);
+  else if (view === 'share' && typeof viewShare === 'function') main.innerHTML += viewShare();
   else main.innerHTML += viewOverview(subj);
   if (typeof initEntryNoteCanvases === 'function') initEntryNoteCanvases();
   if (typeof finalExamAfterRender === 'function') finalExamAfterRender();

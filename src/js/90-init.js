@@ -55,6 +55,14 @@ function parseHash() {
   }
   var clean = h.split('?')[0].split('&')[0];
   var parts = clean.split('/').filter(Boolean);
+  if (parts[0] !== 'share') { if (document.body && document.body.classList) document.body.classList.remove('share-mode'); document.title = '四科错题本'; }
+  if (parts[0] === 'share') {
+    state.activeView = 'share';
+    ui.noteKb = false;
+    ui.noteLibrary = true;
+    shareLoad(parts[1] || '', parts.slice(2).join('/'));
+    return;
+  }
   if (parts[0] === 'home' || parts[0] === 'welcome') return;
   if (parts[0] === 'final') {
     state.activeView = 'final';
@@ -113,8 +121,8 @@ function copyPlain(text, done) {
 }
 
 function copyLink(entryId) {
-  var url = location.origin + location.pathname + '#/' + subjectRouteId(state.activeSubject) + '/entries?e=' + encodeURIComponent(entryId || '');
-  copyPlain(url, function () { toast('链接已复制，可在手机浏览器打开'); });
+  if (typeof shareEntryLink === 'function') { shareEntryLink(entryId); return; }
+  toast('分享模块未加载，请刷新页面后重试');
 }
 function fallbackCopy(text) {
   var ta = document.createElement('textarea');
@@ -412,6 +420,15 @@ function handleAction(act, el) {
       break;
     }
     case 'copy-link': copyLink(el.getAttribute('data-id')); break;
+    case 'share': {
+      var shareKind = el.getAttribute('data-share-kind');
+      var shareId = el.getAttribute('data-share-id') || el.getAttribute('data-id') || '';
+      var shareIndex = el.getAttribute('data-share-index');
+      if (shareKind) shareCopyKind(shareKind, shareId, shareIndex, el);
+      break;
+    }
+    case 'share-copy-current': shareCopyCurrent(); break;
+    case 'share-go-home': document.body.classList.remove('share-mode'); location.hash = '#/'; break;
     case 'copy-template-md': {
       var tplId = el.getAttribute('data-template');
       var tpl = templatesOf(state.activeSubject).filter(function (x) { return x.id === tplId; })[0];

@@ -5,6 +5,25 @@ var __BUILD_DAY_MATCH = String((typeof window !== 'undefined' && window.__BUILD_
 var __BUILD_DAY = __BUILD_DAY_MATCH ? __BUILD_DAY_MATCH[1] + '-' + __BUILD_DAY_MATCH[2] + '-' + __BUILD_DAY_MATCH[3] : '';
 var UPDATE_LOG = [
   {
+    "date": "2026-11-28",
+    "title": "跨设备分享链接",
+    "historyTitle": "跨设备分享链接",
+    "summary": "新增题库、错题、模板、模拟卷、模拟考记录、手写笔记与知识笔记的只读分享链接；内容压缩在链接内，换设备、换浏览器或未登录也能打开；不读取本机数据，链接不含 API Key。236 项测试通过。",
+    "notifySummary": "七类内容都能复制只读链接；题目、试卷、笔记随链接走，换设备换浏览器也能看，不含密钥。236 项测试。",
+    "notifyItems": [
+      {
+        "group": "分享链接",
+        "text": "题库题、错题、模板、模拟卷、模拟考记录、手写笔记与知识笔记新增「复制链接」：内容压缩进 URL，打开后只读展示题目、解答、试卷或笔记页，不依赖分享者的本机 IndexedDB，也不写入查看者的数据；链接不含 AI Key。"
+      }
+    ],
+    "items": [
+      {
+        "group": "分享链接",
+        "text": "题库题、错题、模板、模拟卷、模拟考记录、手写笔记与知识笔记新增「复制链接」：内容压缩进 URL，打开后只读展示题目、解答、试卷或笔记页，不依赖分享者的本机 IndexedDB，也不写入查看者的数据；链接不含 AI Key。"
+      }
+    ]
+  },
+  {
     "date": "2026-11-27",
     "title": "一卷补录与题库收口",
     "historyTitle": "一卷补录与题库收口",

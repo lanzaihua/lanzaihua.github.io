@@ -562,6 +562,7 @@ function noteLibraryHtml() {
       '<div class="note-book-actions">' +
         '<button class="note-book-action" data-act="note-rename-book" data-book="' + i + '" type="button" aria-label="重命名笔记：' + attr(title) + '">重命名</button>' +
         '<button class="note-book-action" data-act="note-cover-book" data-book="' + i + '" type="button" aria-label="修改封面：' + attr(title) + '">封面</button>' +
+        '<button class="note-book-action" data-act="share" data-share-kind="notebook" data-share-index="' + i + '" type="button" aria-label="复制分享链接：' + attr(title) + '">分享</button>' +
         '<button class="note-book-action is-danger" data-act="note-delete-book" data-book="' + i + '" type="button" title="删除「' + attr(title) + '」" aria-label="删除「' + attr(title) + '」">删除</button>' +
       '</div>' +
     '</div>';
@@ -762,6 +763,7 @@ function viewNotes() {
     '</div>' +
     (pages.length ? '<div class="page-actions">' +
       '<button class="btn" data-act="note-library" type="button">笔记库</button>' +
+      '<button class="btn" data-act="share" data-share-kind="notebook" data-share-index="' + noteNotebooks().indexOf(book) + '" type="button">分享</button>' +
       '<button class="btn btn-primary" data-act="note-scan-a4" type="button">智能扫描</button>' +
       '<button class="btn" data-act="note-import" type="button">导入</button>' +
       '<button class="btn" data-act="note-open-export" type="button">导出</button>' +

@@ -419,7 +419,7 @@ function viewTemplates(subjectId) {
         return '<details class="tpl-card"' + (ui.tplOpen === t.id ? ' open' : '') + ' id="tpl-' + attr(t.id) + '">' +
           '<summary><span class="tpl-id">' + esc(t.id) + '</span><span class="tpl-name">' + renderInline(t.title) + '</span><span class="caret" aria-hidden="true"></span></summary>' +
           '<div class="tpl-body">' +
-            '<div class="md-copy-row"><button class="linkish" data-act="copy-template-md" data-template="' + attr(t.id) + '" type="button">复制 Markdown</button></div>' +
+            '<div class="md-copy-row"><button class="linkish" data-act="share" data-share-kind="template" data-share-id="' + attr(t.id) + '" type="button">复制链接</button><button class="linkish" data-act="copy-template-md" data-template="' + attr(t.id) + '" type="button">复制 Markdown</button></div>' +
             (t.sections || []).map(function (s) {
               return '<div class="tpl-sec"><h4>' + renderInline(s.label) + '</h4><div class="md">' + renderMarkdown(s.md) + '</div></div>';
             }).join('') +
@@ -591,6 +591,7 @@ function renderBankItem(it) {
       '<button class="btn btn-xs" data-act="toggle-bank-answer" data-bank-id="' + attr(it.id) + '" type="button" aria-expanded="' + open + '" aria-controls="answer-' + attr(it.id) + '">' + (open ? '收起解答' : '显示解答') + '</button>' +
       '<button class="btn btn-xs" data-act="add-from-bank" data-bank-id="' + attr(it.id) + '" type="button">加入错题本</button>' +
       '<button class="btn btn-xs' + (typeof finalHasItem === 'function' && finalHasItem(state.activeSubject, 'bank', it.id) ? ' is-added' : '') + '" data-act="final-add-bank" data-bank-id="' + attr(it.id) + '" type="button">' + (typeof finalHasItem === 'function' && finalHasItem(state.activeSubject, 'bank', it.id) ? '已在期末' : '加入期末') + '</button>' +
+      '<button class="btn btn-xs" data-act="share" data-share-kind="bank" data-share-id="' + attr(it.id) + '" type="button">复制链接</button>' +
       '<button class="btn btn-xs" data-act="copy-bank-md" data-bank-id="' + attr(it.id) + '" type="button">复制 Markdown</button>' +
       (it.solution && it.solution.length ? '<span class="faint" style="font-size:10.5px">先自己写一遍，再对答案</span>' : '') +
     '</div>' +

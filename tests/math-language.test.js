@@ -19,6 +19,10 @@ test('formula QA ignores MathML text nodes so braces inside formulas are not fal
   const qa = read('tools/qa-formulas.js');
   assert.ok(qa.includes("par.closest('code,pre,textarea,script,style,.math-raw,.source-code,.md-copy,math,.math-inline-scroll,.math-tail')"));
   assert.ok(qa.includes('var-digit') && qa.includes('brace'));
+  // 上下标/矩阵/嵌套分式里的分数按 script level 就该更小，不能当成“字体过小”误报。
+  for (const token of ['scripted', 'MSUP', 'MTABLE', 'MFRAC']) {
+    assert.ok(qa.includes(token), 'fraction size check must skip script-level fractions: ' + token);
+  }
 });
 
 test('mathify only escapes set braces and never guesses equation boundaries', () => {

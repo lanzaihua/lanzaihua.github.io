@@ -77,8 +77,16 @@ function collect(page, scope) {
         bad.push('has-tall formula is not inline-block');
       }
       // 行内分式不能缩到正文的 0.7 倍：数字会发虚，和中文对不齐。
+      // 上下标、根号、矩阵和嵌套分式按 MathML script level 本来就该更小，
+      // 不能拿它和正文比较，否则随机抽到 x^{a/b} 时会误报。
       const mfrac = wrap.querySelector('mfrac');
-      if (mfrac && mfrac.children[0]) {
+      let fracHost = mfrac && mfrac.parentElement;
+      let scripted = false;
+      while (fracHost && fracHost !== math) {
+        if (/^(MSUP|MSUB|MSUBSUP|MUNDER|MOVER|MUNDEROVER|MROOT|MTABLE|MFRAC)$/.test(String(fracHost.tagName).toUpperCase())) { scripted = true; break; }
+        fracHost = fracHost.parentElement;
+      }
+      if (mfrac && !scripted && mfrac.children[0]) {
         const outerSize = parseFloat(getComputedStyle(wrap).fontSize) || 0;
         const numSize = parseFloat(getComputedStyle(mfrac.children[0]).fontSize) || 0;
         if (outerSize && numSize / outerSize < 0.8) bad.push('fraction glyph too small: ' + numSize + '/' + outerSize);
@@ -113,6 +121,25 @@ function collect(page, scope) {
     }, seed);
     await page.goto(base + '/?v=' + Date.now() + '#/home', { waitUntil: 'domcontentloaded' });
     await page.waitForTimeout(500);
+
+    // 固定夹具：顶层分式缩到 0.5 必须报错，指数里的分式按 script level
+    // 本来更小，必须跳过；否则 qa 会随随机模拟卷抽到 x^{a/b} 而偶发失败。
+    await page.evaluate(function () {
+      var host = document.createElement('div');
+      host.id = 'qa-frac-fixture';
+      host.style.cssText = 'position:absolute;left:-9999px;top:0;font-size:14px';
+      host.innerHTML =
+        '<div class="exam-shell">' +
+        '<div class="math-inline-scroll" style="font-size:14px"><math><mfrac><mn style="font-size:.5em!important">1</mn><mn>2</mn></mfrac></math></div>' +
+        '<div class="math-inline-scroll" style="font-size:14px"><math><msup><mi>x</mi><mfrac><mn style="font-size:.5em!important">1</mn><mn>2</mn></mfrac></msup></math></div>' +
+        '</div>';
+      document.body.appendChild(host);
+    });
+    const fracFixture = await collect(page, '#qa-frac-fixture');
+    const fracErrors = fracFixture.bad.filter(function (m) { return m.indexOf('fraction glyph too small') === 0; }).length;
+    if (fracErrors !== 1) failures.push('fraction fixture expected 1 top-level error, got ' + fracErrors + ' ' + JSON.stringify(fracFixture.bad));
+    await page.evaluate(function () { var n = document.getElementById('qa-frac-fixture'); if (n) n.remove(); });
+
     const routes = ['overview', 'entries', 'templates', 'bank', 'guide', 'final'];
     for (const r of routes) {
       await page.goto(base + '/?v=' + Date.now() + '#/gaodai/' + r, { waitUntil: 'domcontentloaded' });

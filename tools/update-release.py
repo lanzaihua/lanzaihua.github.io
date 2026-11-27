@@ -2,8 +2,8 @@
 import json, os, re, subprocess, urllib.request, urllib.error
 root = r'D:\学习\大一\错题本网页'
 out = r'D:\dsh-tmp\release'
-TAG = 'v2026.11.27'
-STATIC = 'sike-cuotiben-static-v2026.11.27.zip'
+TAG = 'v2026.11.28'
+STATIC = 'sike-cuotiben-static-v2026.11.28.zip'
 url = subprocess.run(['git', '-C', root, 'remote', 'get-url', 'origin'], capture_output=True, text=True, encoding='utf-8').stdout.strip()
 m = re.search(r'https://([^@]+)@github\.com/([^/]+)/(.+?)(?:\.git)?$', url)
 token, owner, repo = m.groups()
@@ -22,20 +22,21 @@ def api(path, method='GET', data=None, ctype='application/json'):
     with urllib.request.urlopen(req, timeout=300) as r:
         raw = r.read()
         return json.loads(raw.decode('utf-8')) if raw else {}
-body = r'''## 四科错题本 v2026.11.27 · 一卷补录与题库收口
+body = r'''## 四科错题本 v2026.11.28 · 跨设备分享链接
 
 **1 项 · 1 组**
 
-题库扩至 15010 题：补入吉米多维奇第 1 卷 102 道（第 1 卷累计 273/818），全库逐题复核与难度星级保持 0 问题。232 项测试通过。
+新增题库、错题、模板、模拟卷、模拟考记录、手写笔记与知识笔记的只读分享链接；内容压缩在链接内，换设备、换浏览器或未登录也能打开；不读取本机数据，链接不含 API Key。236 项测试通过。
 
 ### 本轮更新
-- 一卷补录：吉米多维奇第 1 卷由 171 道增至 273 道（818 道中已录 273），补入 102 道；只跳过完全重复与 OCR 无法还原的题，原书印误在解析中注明。
+- 分享链接：题库题、错题、模板、模拟卷、模拟考记录、手写笔记与知识笔记新增「复制链接」；内容压缩进 URL，打开后只读展示题目、解答、试卷或笔记页，不依赖分享者的本机 IndexedDB，也不写入查看者的数据。手写笔记最多带 40 页压缩图；链接超过浏览器可处理长度时明确提示，不静默截断；用 file:// 打开的本机文件会提示链接不能跨设备，不复制假链接。
 
 ### 验证
-- 回归测试 232 项通过；严格题库 QA 15010 唯一、problems 0 / warnings 0；教材课后 1876、习题集 4784。
-- 全库渲染审计 15010 题 0 失败；数学语言、574 点记忆/考场用法与 DOCX 文本层审计 0 失败。
-- 公式、模拟卷、筛选、期末复习、搜索、通知、8 视口浏览器、无障碍、性能、拆包、尺寸与发布一致性门禁通过。
-- BUILD_ID 2026.11.27-4c18e6e2；GitHub Pages 与 Release 以同一提交构建。
+- 回归测试 236 项通过；新增 4 项分享单元测试（gzip 往返、字段白名单、版本/空内容拒绝、七类入口接线）。
+- 新增 qa:share 浏览器门禁：七类内容在 390 宽生成链接，并在全新浏览器上下文以 390/768/1440 打开；标题、公式、笔记图片完整，0 个 .math-raw、0 个裸 $、0 横向溢出，解压后的链接不含密钥字段。
+- 严格题库 QA 15010 唯一、problems 0 / warnings 0；教材课后 1876、习题集 4784；全库渲染审计 0 失败。
+- 公式、模拟卷、筛选、期末复习、搜索、通知、8 视口浏览器、无障碍、性能、拆包、尺寸与发布一致性门禁继续通过。
+- BUILD_ID 2026.11.28-be15b597；GitHub Pages 与 Release 以同一提交构建。
 
 完整记录见仓库 docs/VERIFICATION.md、docs/audit/BANK-INGEST-COVERAGE.md 与 docs/reports/。'''
 try:
@@ -43,7 +44,7 @@ try:
 except urllib.error.HTTPError as e:
     if e.code != 404:
         raise
-    rel = api('/releases', method='POST', data={'tag_name': TAG, 'name': '四科错题本 v2026.11.27 · 一卷补录与题库收口', 'body': body, 'draft': False, 'prerelease': False})
+    rel = api('/releases', method='POST', data={'tag_name': TAG, 'name': '四科错题本 v2026.11.28 · 跨设备分享链接', 'body': body, 'draft': False, 'prerelease': False})
     print('created release', rel['id'])
 for a in rel.get('assets', []):
     if a['name'] in ('source.zip', 'SHA256SUMS', STATIC):
@@ -55,5 +56,5 @@ for name in ['source.zip', STATIC, 'SHA256SUMS']:
     with urllib.request.urlopen(req, timeout=600) as r:
         a = json.loads(r.read().decode('utf-8'))
     print('uploaded', a['name'], a['size'])
-api('/releases/%d' % rel['id'], method='PATCH', data={'body': body, 'name': '四科错题本 v2026.11.27 · 一卷补录与题库收口', 'target_commitish': 'main'})
+api('/releases/%d' % rel['id'], method='PATCH', data={'body': body, 'name': '四科错题本 v2026.11.28 · 跨设备分享链接', 'target_commitish': 'main'})
 print('body updated')

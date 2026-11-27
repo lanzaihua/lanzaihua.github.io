@@ -1,0 +1,391 @@
+/* =========================================================
+   05-share — 自包含只读分享链接
+   链接内容压缩后放在 #/share/<kind>/<token>，不依赖服务器或本机数据。
+   ========================================================= */
+var SHARE_VERSION = 1;
+var SHARE_MAX_TOKEN = 1500000;
+var SHARE_MAX_PAYLOAD = 2000000;
+var shareView = { status: 'idle', kind: '', payload: null, error: '', seq: 0 };
+
+var SHARE_KIND_LABEL = {
+  bank: '题库题目', entry: '错题', template: '题型模板', paper: '模拟卷',
+  exam: '模拟考记录', notebook: '手写笔记', kb: '知识笔记'
+};
+
+function shareKindLabel(kind) { return SHARE_KIND_LABEL[kind] || '分享内容'; }
+
+function shareBytesToB64url(bytes) {
+  var bin = '';
+  var chunk = 0x8000;
+  for (var i = 0; i < bytes.length; i += chunk) {
+    bin += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+  }
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+}
+
+function shareB64urlToBytes(text) {
+  var s = String(text || '').replace(/-/g, '+').replace(/_/g, '/');
+  while (s.length % 4) s += '=';
+  var bin = atob(s);
+  var out = new Uint8Array(bin.length);
+  for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+async function sharePackText(text) {
+  var bytes = new TextEncoder().encode(String(text || ''));
+  if (typeof CompressionStream === 'function') {
+    var cs = new CompressionStream('gzip');
+    var bufPromise = new Response(cs.readable).arrayBuffer();
+    var writer = cs.writable.getWriter();
+    await writer.write(bytes);
+    await writer.close();
+    var buf = await bufPromise;
+    return 'g.' + shareBytesToB64url(new Uint8Array(buf));
+  }
+  return 'u.' + shareBytesToB64url(bytes);
+}
+
+async function shareUnpackText(token) {
+  var s = String(token || '');
+  if (s.length > SHARE_MAX_TOKEN) throw new Error('分享链接过长');
+  var dot = s.indexOf('.');
+  if (dot < 1) throw new Error('分享链接格式不正确');
+  var mode = s.slice(0, dot);
+  var body = s.slice(dot + 1);
+  if (!body) throw new Error('分享链接内容为空');
+  var bytes = shareB64urlToBytes(body);
+  if (mode === 'u') return new TextDecoder().decode(bytes);
+  if (mode !== 'g') throw new Error('分享链接格式不正确');
+  if (typeof DecompressionStream !== 'function') throw new Error('当前浏览器不支持解压分享链接');
+  var ds = new DecompressionStream('gzip');
+  var textPromise = new Response(ds.readable).text();
+  var w = ds.writable.getWriter();
+  await w.write(bytes);
+  await w.close();
+  return await textPromise;
+}
+
+function shareBaseUrl() {
+  // file:// 页面复制出的链接只能在当前这台机器打开，不能冒充跨设备分享。
+  if (String(location.protocol || '') === 'file:') return '';
+  var base = (location.origin && location.origin !== 'null')
+    ? location.origin + location.pathname
+    : String(location.href || '').split('#')[0];
+  return base.replace(/#.*$/, '');
+}
+
+function shareUrl(kind, token) {
+  return shareBaseUrl() + '#/share/' + encodeURIComponent(kind) + '/' + token;
+}
+
+function shareNowText() {
+  try { return formatDate(nowIso()); } catch (e) { return new Date().toLocaleString(); }
+}
+
+function shareCleanText(value, max) {
+  return String(value == null ? '' : value).slice(0, max || 400000);
+}
+
+function sharePaperMarkdown(p) {
+  var out = ['# ' + shareCleanText(p.title || '模拟卷', 200), ''];
+  var meta = [];
+  if (p.subject && typeof subjectOf === 'function') meta.push(subjectOf(p.subject).name);
+  if (p.duration) meta.push(Number(p.duration) + ' 分钟');
+  meta.push((p.items || []).length + ' 题');
+  out.push('> ' + meta.join(' · '), '');
+  (p.items || []).forEach(function (it, i) {
+    out.push('## ' + pad(i + 1, 2) + ' · ' + shareCleanText(it.title || '第 ' + (i + 1) + ' 题', 200) + '（' + (Number(it.score) || 0) + ' 分）', '');
+    if (it.chapter) out.push('> ' + shareCleanText(it.chapter, 120), '');
+    out.push(shareCleanText(it.question || '', 20000), '');
+    (it.options || []).forEach(function (o) {
+      out.push('- ' + shareCleanText(o.key || '', 4) + '． ' + shareCleanText(o.text || '', 4000));
+    });
+    if ((it.options || []).length) out.push('');
+    if (it.answer) out.push('**答案**：' + shareCleanText(it.answer, 4000), '');
+    if (it.standardSolution) out.push('### 考试标准解答过程', '', shareCleanText(it.standardSolution, 20000), '');
+    if (it.detailedAnalysis) out.push('### 详细解析', '', shareCleanText(it.detailedAnalysis, 20000), '');
+    if (it.points && it.points.length) out.push('### 解题要点', '', it.points.map(function (x) { return '- ' + shareCleanText(x, 2000); }).join('\n'), '');
+    if (it.pitfalls && it.pitfalls.length) out.push('### 易错点', '', it.pitfalls.map(function (x) { return '- ' + shareCleanText(x, 2000); }).join('\n'), '');
+  });
+  return out.join('\n').trim() + '\n';
+}
+
+function shareExamMarkdown(mock) {
+  var out = ['# ' + shareCleanText(mock.title || '模拟考记录', 200), ''];
+  var meta = [];
+  if (mock.result) meta.push('得分 ' + (Math.round((Number(mock.result.total) || 0) * 10) / 10) + ' / 100');
+  if (mock.status === 'active') meta.push('进行中');
+  if (mock.createdAt || mock.startedAt) meta.push(shareCleanText(formatDate(mock.createdAt || mock.startedAt || ''), 40));
+  if (mock.duration) meta.push(Number(mock.duration) + ' 分钟');
+  meta.push((mock.questions || []).length + ' 题');
+  out.push('> ' + meta.join(' · '), '');
+  out.push('这份记录来自分享者的模拟考；下面的标准解答和解析随试卷一起提供。', '');
+  var resultMap = {};
+  ((mock.result && mock.result.questions) || []).forEach(function (q) { if (q && q.id) resultMap[q.id] = q; });
+  (mock.questions || []).forEach(function (q, i) {
+    var r = resultMap[q.id] || {};
+    out.push('## ' + pad(i + 1, 2) + ' · ' + shareCleanText(q.title || ('第 ' + (i + 1) + ' 题'), 200), '');
+    if (q.chapter) out.push('> ' + shareCleanText(q.chapter, 120), '');
+    out.push(shareCleanText(q.question || '', 20000), '');
+    (q.options || []).forEach(function (o) {
+      out.push('- ' + shareCleanText(o.key || '', 4) + '． ' + shareCleanText(o.text || '', 4000));
+    });
+    if ((q.options || []).length) out.push('');
+    if (r.score != null || r.max != null) out.push('**本题得分**：' + (r.score == null ? '—' : r.score) + ' / ' + (r.max == null ? (q.score || '—') : r.max), '');
+    if (r.userChoice) out.push('**分享者作答**：选项 ' + shareCleanText(r.userChoice, 10), '');
+    else if (r.userText) out.push('**分享者作答**：', '', shareCleanText(r.userText, 8000), '');
+    if (q.correct || q.answer) out.push('**正确答案**：' + shareCleanText(q.answer || q.correct, 4000), '');
+    if (q.standardSolution) out.push('### 考试标准解答过程', '', shareCleanText(q.standardSolution, 20000), '');
+    if (q.detailedAnalysis) out.push('### 详细解析', '', shareCleanText(q.detailedAnalysis, 20000), '');
+    if (q.points && q.points.length) out.push('### 解题要点', '', q.points.map(function (x) { return '- ' + shareCleanText(x, 2000); }).join('\n'), '');
+    if (q.pitfalls && q.pitfalls.length) out.push('### 易错点', '', q.pitfalls.map(function (x) { return '- ' + shareCleanText(x, 2000); }).join('\n'), '');
+    if (r.errorPoints && r.errorPoints.length) out.push('### 错误点', '', r.errorPoints.map(function (x) { return '- ' + shareCleanText(x, 2000); }).join('\n'), '');
+  });
+  return out.join('\n').trim() + '\n';
+}
+
+async function shareBuildNotebook(index) {
+  var books = (typeof noteNotebooks === 'function') ? noteNotebooks() : [];
+  var book = books[index];
+  if (!book) throw new Error('这本笔记不存在');
+  if (typeof noteBuildExportCanvas !== 'function') throw new Error('笔记画布还没有准备好');
+  var pages = (book.pages || []).slice(0, 40);
+  if (!pages.length) throw new Error('这本笔记还没有页面');
+  var images = [];
+  for (var i = 0; i < pages.length; i++) {
+    var page = pages[i];
+    var data = '';
+    try {
+      var canvas = await noteBuildExportCanvas(page);
+      if (canvas && canvas.width && canvas.height) {
+        var maxW = 760;
+        var scale = Math.min(1, maxW / canvas.width);
+        var small = document.createElement('canvas');
+        small.width = Math.max(1, Math.round(canvas.width * scale));
+        small.height = Math.max(1, Math.round(canvas.height * scale));
+        small.getContext('2d').drawImage(canvas, 0, 0, small.width, small.height);
+        data = small.toDataURL('image/jpeg', 0.62);
+      }
+    } catch (e) { data = ''; }
+    if (!data) data = page.thumb || page.background || '';
+    if (data && /^data:image\//i.test(data)) images.push({ title: shareCleanText(page.title || ('第 ' + (i + 1) + ' 页'), 120), image: data });
+  }
+  if (!images.length) throw new Error('笔记页面无法导出为图片');
+  return {
+    kind: 'notebook',
+    title: shareCleanText(book.title || '手写笔记', 200),
+    subject: '',
+    pageCount: (book.pages || []).length,
+    sharedPages: images.length,
+    pages: images
+  };
+}
+
+async function shareBuildPayload(kind, id, index) {
+  var subject = state.activeSubject;
+  var payload = { v: SHARE_VERSION, kind: kind, createdAt: nowIso(), subject: subject };
+  if (kind === 'bank') {
+    var it = (typeof bankOf === 'function' ? bankOf(subject) : []).filter(function (x) { return x.id === id; })[0];
+    if (!it) throw new Error('这道题库题不存在');
+    payload.title = shareCleanText(it.title || ('题库 ' + it.id), 200);
+    payload.subject = it.subject || subject;
+    payload.markdown = String(bankMarkdown(it) || '');
+  } else if (kind === 'template') {
+    var t = (typeof templatesOf === 'function' ? templatesOf(subject) : []).filter(function (x) { return x.id === id; })[0];
+    if (!t) throw new Error('这张模板不存在');
+    payload.title = shareCleanText(t.title || ('模板 ' + t.id), 200);
+    payload.subject = t.subject || subject;
+    payload.markdown = String(templateMarkdown(t) || '');
+  } else if (kind === 'entry') {
+    var e = (typeof findEntry === 'function') ? findEntry(subject, id) : null;
+    if (!e) throw new Error('这道错题不存在');
+    payload.title = shareCleanText((e.code ? e.code + ' · ' : '') + entryTitle(e), 200);
+    payload.subject = e.subject || subject;
+    payload.markdown = String(entryMarkdown(e) || '');
+  } else if (kind === 'paper') {
+    var p = ((typeof finalData === 'function' ? finalData().papers : []) || []).filter(function (x) { return x.id === id; })[0];
+    if (!p) throw new Error('这份模拟卷不存在');
+    payload.title = shareCleanText(p.title || '模拟卷', 200);
+    payload.subject = p.subject || subject;
+    payload.markdown = sharePaperMarkdown(p);
+  } else if (kind === 'exam') {
+    var m = (typeof finalExamHistoryFind === 'function') ? finalExamHistoryFind(id) : null;
+    if (!m) throw new Error('这份模拟考记录不存在');
+    payload.title = shareCleanText(m.title || '模拟考记录', 200);
+    payload.subject = m.subject || subject;
+    payload.markdown = shareExamMarkdown(m);
+  } else if (kind === 'kb') {
+    var n = (typeof kbNotes === 'function' ? kbNotes() : []).filter(function (x) { return x.id === id; })[0];
+    if (!n) throw new Error('这条知识笔记不存在');
+    payload.title = shareCleanText(n.title || '知识笔记', 200);
+    payload.subject = '';
+    payload.markdown = '# ' + payload.title + '\n\n' + String(n.body || '');
+  } else if (kind === 'notebook') {
+    payload = Object.assign(payload, await shareBuildNotebook(Number(index)));
+  } else {
+    throw new Error('不支持的分享类型');
+  }
+  payload.title = payload.title || shareKindLabel(kind);
+  if (payload.markdown && payload.markdown.length > SHARE_MAX_PAYLOAD) throw new Error('内容太长，无法放进链接');
+  return payload;
+}
+
+function shareValidatePayload(payload, kind) {
+  if (!payload || typeof payload !== 'object') throw new Error('分享内容为空');
+  if (Number(payload.v) !== SHARE_VERSION) throw new Error('分享链接版本不兼容，请让分享者重新复制');
+  if (payload.kind !== kind) throw new Error('分享链接类型不一致');
+  var p = {
+    v: SHARE_VERSION,
+    kind: kind,
+    createdAt: shareCleanText(payload.createdAt || '', 60),
+    subject: Object.prototype.hasOwnProperty.call(SUBJ_BY_ID, payload.subject) ? payload.subject : '',
+    title: shareCleanText(payload.title || shareKindLabel(kind), 200)
+  };
+  if (kind === 'notebook') {
+    var pages = Array.isArray(payload.pages) ? payload.pages.slice(0, 40) : [];
+    p.pages = pages.map(function (x) {
+      if (!x || !/^data:image\/(?:png|jpe?g|webp);base64,/i.test(String(x.image || ''))) return null;
+      return { title: shareCleanText(x.title || '笔记页', 120), image: String(x.image) };
+    }).filter(Boolean);
+    if (!p.pages.length) throw new Error('分享链接里没有可显示的笔记页面');
+    p.pageCount = Number(payload.pageCount) || p.pages.length;
+    p.sharedPages = p.pages.length;
+  } else {
+    p.markdown = shareCleanText(payload.markdown || '', SHARE_MAX_PAYLOAD);
+    if (!p.markdown.trim()) throw new Error('分享链接里没有内容');
+  }
+  return p;
+}
+
+async function shareEncodePayload(payload) {
+  var text = JSON.stringify(payload);
+  if (text.length > SHARE_MAX_PAYLOAD) throw new Error('内容太长，无法放进链接');
+  var token = await sharePackText(text);
+  if (token.length > SHARE_MAX_TOKEN) throw new Error('链接超过浏览器可处理长度，请减少笔记页数或题目附件');
+  return token;
+}
+
+async function shareDecodePayload(kind, token) {
+  var text = await shareUnpackText(token);
+  if (text.length > SHARE_MAX_PAYLOAD) throw new Error('分享内容过大');
+  var raw;
+  try { raw = JSON.parse(text); } catch (e) { throw new Error('分享内容已损坏'); }
+  return shareValidatePayload(raw, kind);
+}
+
+function shareSubjectName(payload) {
+  if (payload.subject && typeof subjectOf === 'function') return subjectOf(payload.subject).name;
+  return '';
+}
+
+function shareMetaLine(payload) {
+  var bits = [];
+  var subj = shareSubjectName(payload);
+  if (subj) bits.push(subj);
+  bits.push(shareKindLabel(payload.kind));
+  if (payload.kind === 'notebook') bits.push(payload.sharedPages + ' / ' + payload.pageCount + ' 页');
+  if (payload.createdAt) bits.push(formatDate(payload.createdAt).slice(0, 16));
+  return bits.join(' · ');
+}
+
+function shareDisplayMarkdown(md) {
+  return String(md || '').replace(/^\s*#\s+[^\n]*\n+/, '').trim();
+}
+
+function shareToolbarHtml(payload) {
+  return '<div class="share-toolbar">' +
+    '<span class="share-readonly"><span class="share-lock" aria-hidden="true">只读</span>分享内容固定在这条链接里，不读取或修改你的本机数据。</span>' +
+    '<span class="share-actions"><button class="btn btn-xs" data-act="share-copy-current" type="button">复制本页链接</button><button class="btn btn-xs" data-act="share-go-home" type="button">打开我的错题本</button></span>' +
+  '</div>';
+}
+
+function shareNotebookHtml(payload) {
+  return '<div class="share-note-grid">' + payload.pages.map(function (pg, i) {
+    return '<figure class="share-note-page"><figcaption><span>' + esc(pg.title || ('第 ' + (i + 1) + ' 页')) + '</span><span>' + (i + 1) + ' / ' + payload.pages.length + '</span></figcaption>' +
+      '<img src="' + attr(pg.image) + '" alt="' + attr((payload.title || '笔记') + ' 第 ' + (i + 1) + ' 页') + '" loading="lazy"></figure>';
+  }).join('') + '</div>';
+}
+
+function viewShare() {
+  if (shareView.status === 'loading' || shareView.status === 'idle') {
+    return '<section class="share-page share-loading" aria-live="polite"><p class="share-kicker">READ ONLY SHARE</p><h1>正在打开分享内容…</h1><p>链接里的内容在本机解压，不会上传到服务器。</p><div class="share-skeleton"></div></section>';
+  }
+  if (shareView.status === 'error') {
+    return '<section class="share-page share-error"><p class="share-kicker">READ ONLY SHARE</p><h1>这条链接打不开</h1><p class="share-error-text">' + esc(shareView.error || '分享链接不完整') + '</p>' +
+      '<p class="share-hint">请让分享者重新点一次「复制链接」；如果链接被聊天软件截断，请改用文件或邮件发送完整链接。</p>' +
+      '<div class="share-actions"><button class="btn btn-primary" data-act="share-go-home" type="button">打开我的错题本</button></div></section>';
+  }
+  var p = shareView.payload;
+  if (!p) return '';
+  document.body.classList.add('share-mode');
+  document.title = p.title + ' · 四科错题本';
+  var body = p.kind === 'notebook' ? shareNotebookHtml(p) : '<article class="md share-md">' + renderMarkdown(shareDisplayMarkdown(p.markdown)) + '</article>';
+  return '<section class="share-page" data-share-kind="' + attr(p.kind) + '">' +
+    '<header class="share-head">' +
+      '<p class="share-kicker">READ ONLY SHARE · ' + esc(shareKindLabel(p.kind)) + '</p>' +
+      '<h1 class="share-title">' + esc(p.title) + '</h1>' +
+      '<p class="share-meta">' + esc(shareMetaLine(p)) + '</p>' +
+    '</header>' +
+    shareToolbarHtml(p) +
+    '<div class="share-card">' + body + '</div>' +
+    '<footer class="share-foot"><span>来自四科错题本</span><span>只读链接 · 内容随链接保存，不依赖分享者在线</span></footer>' +
+  '</section>';
+}
+
+async function shareLoad(kind, token) {
+  document.body.classList.add('share-mode');
+  document.title = '正在打开分享内容 · 四科错题本';
+  var seq = ++shareView.seq;
+  shareView = { status: 'loading', kind: kind || '', payload: null, error: '', seq: seq };
+  if (typeof render === 'function') render();
+  try {
+    if (!kind || !SHARE_KIND_LABEL[kind]) throw new Error('分享链接类型未知');
+    var payload = await shareDecodePayload(kind, token);
+    if (seq !== shareView.seq) return;
+    shareView = { status: 'ready', kind: kind, payload: payload, error: '', seq: seq };
+    if (typeof render === 'function') render();
+  } catch (e) {
+    if (seq !== shareView.seq) return;
+    shareView = { status: 'error', kind: kind || '', payload: null, error: e && e.message ? e.message : '分享链接无法解析', seq: seq };
+    if (typeof render === 'function') render();
+  }
+}
+
+async function shareCopyKind(kind, id, index, el) {
+  var old = el ? el.textContent : '';
+  if (el) { el.disabled = true; el.textContent = '生成链接…'; }
+  try {
+    var payload = await shareBuildPayload(kind, id, index);
+    var token = await shareEncodePayload(payload);
+    var url = shareUrl(kind, token);
+    if (!url) throw new Error('当前是本机文件，链接只能在当前电脑打开；请从线上站点复制');
+    if (url.length > SHARE_MAX_TOKEN + 200) throw new Error('链接过长');
+    copyPlain(url, function () {
+      var size = Math.round(url.length / 1024);
+      toast(size > 120
+        ? '分享链接已复制（约 ' + size + ' KB）。链接较长，请用邮件或文件完整发送'
+        : '分享链接已复制，换设备或换浏览器都能打开这页只读内容');
+    });
+  } catch (e) {
+    toast('无法生成分享链接：' + (e && e.message ? e.message : '未知错误'));
+  } finally {
+    if (el) { el.disabled = false; el.textContent = old; }
+  }
+}
+
+function shareCopyCurrent() {
+  var p = shareView.payload;
+  if (!p) return;
+  var token = '';
+  shareEncodePayload(p).then(function (t) {
+    token = t;
+    var url = shareUrl(p.kind, token);
+    if (!url) throw new Error('当前是本机文件，链接只能在当前电脑打开；请从线上站点复制');
+    copyPlain(url, function () { toast('本页分享链接已复制'); });
+  }).catch(function (e) { toast('复制失败：' + (e && e.message ? e.message : '未知错误')); });
+}
+
+function shareEntryLink(entryId) {
+  shareCopyKind('entry', entryId, null, null);
+}

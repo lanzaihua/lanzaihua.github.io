@@ -170,7 +170,7 @@ function kbEditorHtml(note) {
   var tagHtml = tags.map(function (t) { return '<button class="kb-chip" data-act="kb-tag" data-tag="' + attr(t) + '" type="button">#' + esc(t) + '</button>'; }).join('');
   return '<section class="kb-main">' +
     '<div class="kb-editor-head"><input id="kbTitle" class="kb-title-input" value="' + attr(note.title || '未命名笔记') + '" aria-label="笔记标题" placeholder="笔记标题">' +
-      '<div class="kb-head-actions"><button class="btn btn-xs" data-act="kb-mode" type="button">' + (preview ? '编辑' : '预览') + '</button><button class="btn btn-xs btn-danger" data-act="kb-delete" data-id="' + attr(note.id) + '" type="button">删除</button></div></div>' +
+      '<div class="kb-head-actions"><button class="btn btn-xs" data-act="share" data-share-kind="kb" data-share-id="' + attr(note.id) + '" type="button">复制链接</button><button class="btn btn-xs" data-act="kb-mode" type="button">' + (preview ? '编辑' : '预览') + '</button><button class="btn btn-xs btn-danger" data-act="kb-delete" data-id="' + attr(note.id) + '" type="button">删除</button></div></div>' +
     '<div class="kb-editor-meta"><span id="kbSaved">已保存</span><span>' + String(note.body || '').length + ' 字符</span><span>' + esc(timeAgo(note.updatedAt)) + '</span></div>' +
     '<div class="kb-editor-body">' + body + '</div>' +
     '<div class="kb-detail-row"><div><span class="kb-detail-label">双链</span><div class="kb-chips">' + (linkChips || '<span class="kb-empty-line">输入 [[标题]] 连接另一条笔记</span>') + '</div></div>' +
