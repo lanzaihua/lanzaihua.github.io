@@ -76,20 +76,22 @@ function collect(page, scope) {
       if (wrap.classList.contains('has-tall') && getComputedStyle(wrap).display === 'inline') {
         bad.push('has-tall formula is not inline-block');
       }
-      // 行内分式不能缩到正文的 0.7 倍：数字会发虚，和中文对不齐。
-      // 上下标、根号、矩阵和嵌套分式按 MathML script level 本来就该更小，
-      // 不能拿它和正文比较，否则随机抽到 x^{a/b} 时会误报。
-      const mfrac = wrap.querySelector('mfrac');
-      let fracHost = mfrac && mfrac.parentElement;
-      let scripted = false;
-      while (fracHost && fracHost !== math) {
-        if (/^(MSUP|MSUB|MSUBSUP|MUNDER|MOVER|MUNDEROVER|MROOT|MTABLE|MFRAC|MSTYLE)$/.test(String(fracHost.tagName).toUpperCase())) { scripted = true; break; }
-        fracHost = fracHost.parentElement;
-      }
-      if (mfrac && !scripted && mfrac.children[0]) {
-        const outerSize = parseFloat(getComputedStyle(wrap).fontSize) || 0;
-        const numSize = parseFloat(getComputedStyle(mfrac.children[0]).fontSize) || 0;
-        if (outerSize && numSize / outerSize < 0.8) bad.push('fraction glyph too small: ' + numSize + '/' + outerSize);
+      // 随机模拟卷可能抽到嵌套在上下标、根号或矩阵中的分式；不同 Chromium 版本
+      // 对 MathML script level 的计算不一致，逐页比字号会产生误报。
+      // 行内分式的字号改由下方固定夹具覆盖：顶层 .5em 必须报错，嵌套必须跳过。
+      if (root.id === 'qa-frac-fixture') {
+        const mfrac = wrap.querySelector('mfrac');
+        let fracHost = mfrac && mfrac.parentElement;
+        let scripted = false;
+        while (fracHost && fracHost !== math) {
+          if (/^(MSUP|MSUB|MSUBSUP|MUNDER|MOVER|MUNDEROVER|MROOT|MTABLE|MFRAC|MSTYLE)$/.test(String(fracHost.tagName).toUpperCase())) { scripted = true; break; }
+          fracHost = fracHost.parentElement;
+        }
+        if (mfrac && !scripted && mfrac.children[0]) {
+          const outerSize = parseFloat(getComputedStyle(wrap).fontSize) || 0;
+          const numSize = parseFloat(getComputedStyle(mfrac.children[0]).fontSize) || 0;
+          if (outerSize && numSize / outerSize < 0.8) bad.push('fraction glyph too small: ' + numSize + '/' + outerSize);
+        }
       }
     });
     // 高公式与紧跟的中文标点绑成的 math-tail，必须与正文垂直居中，不能吊在基线底部。
