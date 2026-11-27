@@ -70,6 +70,8 @@ function finalResolveItem(it) {
       detailedAnalysis: (finalBlockMd(e, ['analysis']) || '').trim(),
       points: Array.isArray(e.points) ? e.points.slice() : [],
       pitfalls: Array.isArray(e.pitfalls) ? e.pitfalls.slice() : (e.errorNote ? [String(e.errorNote)] : []),
+      questionFigure: (e.attachments || []).filter(function (a) { return a && a.figure && /^(original|question|stem)$/.test(a.block || ''); })[0] || null,
+      solutionFigure: (e.attachments || []).filter(function (a) { return a && a.figure && /^(standard|analysis)$/.test(a.block || ''); })[0] || null,
       questionType: 'subjective'
     };
   }
@@ -91,6 +93,8 @@ function finalResolveItem(it) {
       correct: String(b.correct || ''),
       templateId: String(b.templateId || ''),
       pointKeys: Array.isArray(b.pointKeys) ? b.pointKeys.slice() : [],
+      questionFigure: (typeof figureForBank === 'function' ? figureForBank(b.id, 'question') : null),
+      solutionFigure: (typeof figureForBank === 'function' ? figureForBank(b.id, 'solution') : null),
       questionType: b.type === 'choice' ? 'choice' : b.type === 'fill' ? 'fill' : 'subjective'
     };
   }
@@ -1891,9 +1895,13 @@ function finalDownload(blob, name) {
   setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
 }
 function finalSafeName(s) { return String(s || '期末模拟卷').replace(/[\\/:*?"<>|]/g, '').slice(0, 60); }
-function finalExportDocx(paper) {
+async function finalExportDocx(paper) {
   var p = paper || finalActivePaper();
   if (!p) { toast('先生成一份模拟卷'); return; }
+  if (typeof finalPaperPrepareFigureImages === 'function') {
+    toast('正在把图形写入 DOCX…');
+    try { await finalPaperPrepareFigureImages(p); } catch (e) { /* 图形失败不阻断文字导出 */ }
+  }
   finalDownload(finalPaperDocxBlob(p), finalSafeName(p.title) + '.docx');
   toast('DOCX 已导出');
 }

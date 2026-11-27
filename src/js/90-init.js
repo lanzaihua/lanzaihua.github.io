@@ -420,6 +420,17 @@ function handleAction(act, el) {
       break;
     }
     case 'copy-link': copyLink(el.getAttribute('data-id')); break;
+    case 'insert-entry-figure': {
+      var figBlock = qs('#f-figure-block');
+      figureInsertEntry(figBlock ? figBlock.value : 'original');
+      break;
+    }
+    case 'remove-entry-figure': figureRemoveEntry(el.getAttribute('data-figure-id')); break;
+    case 'figure-tutorial-reset': {
+      figureResetTutorial();
+      toast('绘图使用提示已恢复，下次打开图形板会重新出现');
+      break;
+    }
     case 'share': {
       var shareKind = el.getAttribute('data-share-kind');
       var shareId = el.getAttribute('data-share-id') || el.getAttribute('data-id') || '';

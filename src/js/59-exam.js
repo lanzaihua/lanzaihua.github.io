@@ -242,6 +242,8 @@ function finalExamBankPool(subject, selected, sectionMap) {
       options: Array.isArray(it.options) ? it.options.map(function (o) { return { key: o.key, text: o.text }; }) : [], correct: it.correct || '',
       standardSolution: solution, detailedAnalysis: it.detailedAnalysis || '',
       pitfalls: it.pitfalls || [], difficulty: Number(it.baseDifficulty || it.difficulty) || 3, score: 0,
+      questionFigure: (typeof figureForBank === 'function' ? figureForBank(it.id, 'question') : null),
+      solutionFigure: (typeof figureForBank === 'function' ? figureForBank(it.id, 'solution') : null),
       source: '期末模拟考 · 学习题库'
     };
   }));
@@ -538,6 +540,8 @@ function finalExamPaperForExport(mock) {
       detailedAnalysis: q.detailedAnalysis || '',
       points: Array.isArray(q.points) ? q.points.slice() : [],
       pitfalls: Array.isArray(q.pitfalls) ? q.pitfalls.slice() : [],
+      questionFigure: q.questionFigure || null,
+      solutionFigure: q.solutionFigure || null,
       score: Number(q.score) || 0,
       image: '', draw: ''
     };
@@ -1527,7 +1531,8 @@ function finalExamAnsweredCount(mock) {
 function finalExamQuestionHtml(q, i, mock) {
   var a = finalExamAnswer(mock, q.id);
   var head = '<div class="exam-qhead"><span class="exam-qnum">' + pad(i + 1, 2) + '</span><span class="exam-qtype">' + finalExamTypeLabel(q) + '</span><span class="exam-qmeta">' + esc(q.subjectName || subjectOf(q.subject).name) + ' · ' + esc(q.chapter || '') + ' · 分值 <b class="exam-score-static">' + esc(String(q.score)) + '</b></span></div>';
-  var body = '<div class="exam-qbody md">' + renderMarkdown(finalExamStripTypeLabel(q.question)) + '</div>';
+  var body = '<div class="exam-qbody md">' + renderMarkdown(finalExamStripTypeLabel(q.question)) + '</div>' +
+    (q.questionFigure && typeof figureHtml === 'function' ? figureHtml(q.questionFigure, { className: 'figure-exam' }) : '');
   if (q.type === 'choice') {
     var opts = (q.options || []).map(function (o) {
       return '<button class="exam-opt' + (a.choice === o.key ? ' is-on' : '') + '" data-act="final-exam-choice" data-qid="' + attr(q.id) + '" data-option="' + attr(o.key) + '" type="button"><b class="exam-opt-key">' + esc(o.key) + '</b><span class="exam-opt-text">' + renderInline(o.text) + '</span></button>';
@@ -1632,12 +1637,13 @@ function finalExamResultHtml(mock) {
         '<button class="btn btn-xs exam-result-toggle" data-act="toggle-result-card" type="button" aria-expanded="true">收起</button></div>' +
       '<div class="exam-result-body">' +
       '<div class="exam-result-question"><h4>题干</h4><div class="md">' + renderMarkdown(qText) + '</div>' +
+        (q.questionFigure && typeof figureHtml === 'function' ? figureHtml(q.questionFigure, { className: 'figure-exam' }) : '') +
         (qType === 'choice' && qOptions.length ? '<div class="exam-result-options">' + qOptions.map(function (o) { return '<span class="exam-result-option"><b class="exam-result-key">' + esc(o.key) + '．</b><span class="exam-result-text">' + renderInline(o.text) + '</span></span>'; }).join('') + '</div>' : '') +
       '</div>' +
       finalExamRubricHtml(Object.assign({}, q, { max: qMax })) +
       (q.userChoice || q.userText || q.userDraw ? '<div class="exam-user-answer"><span>你的作答</span>' + (q.userChoice ? '<p>选项 ' + esc(q.userChoice) + '</p>' : '') + (q.userText ? '<div class="md">' + renderMarkdown(q.userText) + '</div>' : '') + (q.userDraw ? '<img src="' + attr(q.userDraw) + '" alt="手写作答">' : '') + (q.aiHandwritingText ? '<p class="faint exam-ai-handwriting">AI 识别手写：' + renderInline(q.aiHandwritingText) + '</p>' : '') + '</div>' : '<p class="faint">未作答</p>') +
       (q.errorPoints && q.errorPoints.length ? '<div class="exam-errors"><b>错误点</b><ul>' + q.errorPoints.map(function (x) { return '<li>' + renderInline(x) + '</li>'; }).join('') + '</ul></div>' : '') +
-      '<div class="exam-solution"><h4>考试标准解答过程</h4><div class="md">' + renderMarkdown(q.standardSolution || '') + '</div><h4>详细解析</h4><div class="md">' + renderMarkdown(q.detailedAnalysis || '') + '</div><h4>答案</h4><div class="md">' + renderMarkdown((qType === 'choice' ? (answerForChoice || q.answer) : q.answer) || '') + '</div>' +
+      '<div class="exam-solution">' + (q.solutionFigure && typeof figureHtml === 'function' ? figureHtml(q.solutionFigure, { className: 'figure-exam' }) : '') + '<h4>考试标准解答过程</h4><div class="md">' + renderMarkdown(q.standardSolution || '') + '</div><h4>详细解析</h4><div class="md">' + renderMarkdown(q.detailedAnalysis || '') + '</div><h4>答案</h4><div class="md">' + renderMarkdown((qType === 'choice' ? (answerForChoice || q.answer) : q.answer) || '') + '</div>' +
       (q.points && q.points.length ? '<h4>解题要点</h4><ul>' + q.points.map(function (x) { return '<li>' + renderInline(x) + '</li>'; }).join('') + '</ul>' : '') +
       (q.pitfalls && q.pitfalls.length ? '<h4>易错点</h4><ul>' + q.pitfalls.map(function (x) { return '<li>' + renderInline(x) + '</li>'; }).join('') + '</ul>' : '') + '</div>' +
       '<div class="exam-result-actions">' + (wrong ? (q.addedEntry ? '<span class="chip">已加入错题</span>' : '<button class="btn btn-xs" data-act="final-add-wrong-entry" data-qid="' + attr(q.id) + '" type="button">加入错题</button>') : '') + '<span class="faint">' + (q.source ? esc(q.source) : '') + '</span></div>' +

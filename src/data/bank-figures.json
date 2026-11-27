@@ -1,0 +1,799 @@
+{
+  "_note": "题库图形：只存图形规范，不存 HTML。每条必须能从题干/答案复核；caption 标注图的含义，3D 曲面只给可严格验证的截面或投影。",
+  "GE-TX176": {
+    "question": {
+      "v": 1,
+      "view": {
+        "xmin": -4,
+        "xmax": 4,
+        "ymin": -3,
+        "ymax": 3
+      },
+      "grid": true,
+      "axes": true,
+      "xLabel": "y",
+      "yLabel": "z",
+      "caption": "平面 x=2 与椭球面的交线：椭圆 y²/(27/4)+z²/3=1。",
+      "objects": [
+        {
+          "kind": "conic",
+          "type": "ellipse",
+          "cx": 0,
+          "cy": 0,
+          "rx": 2.598076,
+          "ry": 1.732051,
+          "color": "#a14b2e",
+          "width": 2.2
+        },
+        {
+          "kind": "point",
+          "x": 2.598076,
+          "y": 0,
+          "label": "(0,3√3/2)",
+          "color": "#2f6f62"
+        },
+        {
+          "kind": "point",
+          "x": -2.598076,
+          "y": 0,
+          "label": "(0,-3√3/2)",
+          "color": "#2f6f62"
+        },
+        {
+          "kind": "point",
+          "x": 0,
+          "y": 1.732051,
+          "label": "(0,√3)",
+          "color": "#2f6f62"
+        },
+        {
+          "kind": "point",
+          "x": 0,
+          "y": -1.732051,
+          "label": "(0,-√3)",
+          "color": "#2f6f62"
+        }
+      ]
+    }
+  },
+  "GE-TX232": {
+    "question": {
+      "v": 1,
+      "view": {
+        "xmin": -4,
+        "xmax": 8,
+        "ymin": -6,
+        "ymax": 6
+      },
+      "grid": true,
+      "axes": true,
+      "caption": "四小题化简后的图形：椭圆、抛物线、双曲线与两条平行直线。",
+      "objects": [
+        {
+          "kind": "conic",
+          "type": "ellipse",
+          "cx": 2,
+          "cy": 1,
+          "rx": 1.4142135623730951,
+          "ry": 3.4641016151377544,
+          "rot": 0.463648,
+          "color": "#a14b2e",
+          "width": 2.2
+        },
+        {
+          "kind": "parametric",
+          "xExpr": "(x - (-(2*sqrt(2)/5)*x^2 + (3/5)*x + sqrt(2)/5))/sqrt(2)",
+          "yExpr": "(x + (-(2*sqrt(2)/5)*x^2 + (3/5)*x + sqrt(2)/5))/sqrt(2)",
+          "range": [
+            -4,
+            4
+          ],
+          "color": "#2f6f62",
+          "width": 2.2
+        },
+        {
+          "kind": "conic",
+          "type": "hyperbola",
+          "cx": 1,
+          "cy": 1,
+          "rx": 2,
+          "ry": 3,
+          "rot": 0.588003,
+          "color": "#7b5ea7",
+          "width": 2.2
+        },
+        {
+          "kind": "function",
+          "expr": "-x",
+          "domain": [
+            -4,
+            8
+          ],
+          "color": "#b07a2a",
+          "width": 1.8,
+          "dash": true
+        },
+        {
+          "kind": "function",
+          "expr": "-x-2",
+          "domain": [
+            -4,
+            8
+          ],
+          "color": "#b07a2a",
+          "width": 1.8,
+          "dash": true
+        },
+        {
+          "kind": "text",
+          "x": -3.6,
+          "y": 4.6,
+          "text": "(1) 椭圆",
+          "color": "#a14b2e"
+        },
+        {
+          "kind": "text",
+          "x": 5.8,
+          "y": 4.8,
+          "text": "(3) 双曲线",
+          "color": "#7b5ea7"
+        }
+      ]
+    }
+  },
+  "GE-TX233": {
+    "question": {
+      "v": 1,
+      "view": {
+        "xmin": -5,
+        "xmax": 4,
+        "ymin": -4,
+        "ymax": 6
+      },
+      "grid": true,
+      "axes": true,
+      "caption": "四小题按主直径化简后的图形：椭圆、双曲线、抛物线与两条平行直线。",
+      "objects": [
+        {
+          "kind": "conic",
+          "type": "ellipse",
+          "cx": -1,
+          "cy": 2,
+          "rx": 2,
+          "ry": 3,
+          "rot": 0.463648,
+          "color": "#a14b2e",
+          "width": 2.2,
+          "label": "(1) 椭圆"
+        },
+        {
+          "kind": "conic",
+          "type": "hyperbola",
+          "cx": -1,
+          "cy": 2,
+          "rx": 0.707107,
+          "ry": 0.57735,
+          "rot": -0.463648,
+          "color": "#2f6f62",
+          "width": 2.2,
+          "label": "(2) 双曲线"
+        },
+        {
+          "kind": "parametric",
+          "xExpr": "(2*x + ((sqrt(5)/2)*x^2 + 2*x + 3/(2*sqrt(5))))/sqrt(5)",
+          "yExpr": "(-x + 2*((sqrt(5)/2)*x^2 + 2*x + 3/(2*sqrt(5))))/sqrt(5)",
+          "range": [
+            -4,
+            3
+          ],
+          "color": "#7b5ea7",
+          "width": 2.2
+        },
+        {
+          "kind": "function",
+          "expr": "2x",
+          "domain": [
+            -5,
+            4
+          ],
+          "color": "#b07a2a",
+          "width": 1.8,
+          "dash": true
+        },
+        {
+          "kind": "function",
+          "expr": "2x+2",
+          "domain": [
+            -5,
+            4
+          ],
+          "color": "#b07a2a",
+          "width": 1.8,
+          "dash": true
+        }
+      ]
+    }
+  },
+  "GE-TX249": {
+    "question": {
+      "v": 1,
+      "view": {
+        "xmin": -3,
+        "xmax": 3,
+        "ymin": -3,
+        "ymax": 3
+      },
+      "grid": true,
+      "axes": true,
+      "caption": "抛物线 x²+2xy+y²+3x+y=0，顶点 (0,-1)，对称轴 x+y+1=0。",
+      "objects": [
+        {
+          "kind": "parametric",
+          "xExpr": "(x - (sqrt(2)*x^2 + 2*x))/sqrt(2)",
+          "yExpr": "(x + (sqrt(2)*x^2 + 2*x))/sqrt(2)",
+          "range": [
+            -2.4,
+            1.4
+          ],
+          "color": "#a14b2e",
+          "width": 2.2
+        },
+        {
+          "kind": "point",
+          "x": 0,
+          "y": -1,
+          "label": "顶点 (0,-1)",
+          "color": "#2f6f62"
+        },
+        {
+          "kind": "function",
+          "expr": "-x-1",
+          "domain": [
+            -3,
+            3
+          ],
+          "color": "#b07a2a",
+          "width": 1.6,
+          "dash": true
+        }
+      ]
+    }
+  },
+  "GE-TX250": {
+    "question": {
+      "v": 1,
+      "view": {
+        "xmin": -7,
+        "xmax": 5,
+        "ymin": -4,
+        "ymax": 8
+      },
+      "grid": true,
+      "axes": true,
+      "caption": "双曲线 6xy+8y²-12x-26y+11=0：中心 (-1,2)，实轴沿 x+3y-5=0。",
+      "objects": [
+        {
+          "kind": "conic",
+          "type": "hyperbola",
+          "cx": -1,
+          "cy": 2,
+          "rx": 1,
+          "ry": 3,
+          "rot": 1.249046,
+          "color": "#a14b2e",
+          "width": 2.2
+        },
+        {
+          "kind": "text",
+          "x": -6.6,
+          "y": 7.4,
+          "text": "中心 (-1,2)",
+          "color": "#2f6f62"
+        },
+        {
+          "kind": "function",
+          "expr": "(5-x)/3",
+          "domain": [
+            -7,
+            5
+          ],
+          "color": "#b07a2a",
+          "width": 1.5,
+          "dash": true
+        },
+        {
+          "kind": "function",
+          "expr": "3*x+5",
+          "domain": [
+            -7,
+            5
+          ],
+          "color": "#b07a2a",
+          "width": 1.5,
+          "dash": true
+        }
+      ]
+    }
+  },
+  "MA-TX062": {
+    "question": {
+      "v": 1,
+      "view": {
+        "xmin": -9,
+        "xmax": 7,
+        "ymin": -9,
+        "ymax": 8
+      },
+      "grid": true,
+      "axes": true,
+      "caption": "y=x³/[2(1+x)²]：垂直渐近线 x=-1，斜渐近线 y=x/2-1，极大值 y(-3)=-27/8。",
+      "objects": [
+        {
+          "kind": "function",
+          "expr": "x^3/(2*(1+x)^2)",
+          "domain": [
+            -9,
+            -1.08
+          ],
+          "color": "#a14b2e",
+          "width": 2.2
+        },
+        {
+          "kind": "function",
+          "expr": "x^3/(2*(1+x)^2)",
+          "domain": [
+            -0.92,
+            7
+          ],
+          "color": "#a14b2e",
+          "width": 2.2
+        },
+        {
+          "kind": "line",
+          "x1": -1,
+          "y1": -9,
+          "x2": -1,
+          "y2": 8,
+          "color": "#b07a2a",
+          "width": 1.4,
+          "dash": true
+        },
+        {
+          "kind": "function",
+          "expr": "x/2-1",
+          "domain": [
+            -9,
+            7
+          ],
+          "color": "#7b5ea7",
+          "width": 1.4,
+          "dash": true
+        },
+        {
+          "kind": "point",
+          "x": -3,
+          "y": -3.375,
+          "label": "(-3,-27/8)",
+          "color": "#2f6f62"
+        },
+        {
+          "kind": "point",
+          "x": 0,
+          "y": 0,
+          "label": "拐点 (0,0)",
+          "color": "#2f6f62"
+        }
+      ]
+    }
+  },
+  "MA-3744": {
+    "question": {
+      "v": 1,
+      "view": {
+        "xmin": -10,
+        "xmax": 7,
+        "ymin": -45,
+        "ymax": 95
+      },
+      "grid": true,
+      "axes": true,
+      "caption": "y=x³+6x²-15x-20：极大值 (-5,80)，极小值 (1,-28)，拐点 (-2,26)。",
+      "objects": [
+        {
+          "kind": "function",
+          "expr": "x^3+6*x^2-15*x-20",
+          "domain": [
+            -10,
+            7
+          ],
+          "color": "#a14b2e",
+          "width": 2.2
+        },
+        {
+          "kind": "point",
+          "x": -5,
+          "y": 80,
+          "label": "(-5,80)",
+          "color": "#2f6f62"
+        },
+        {
+          "kind": "point",
+          "x": 1,
+          "y": -28,
+          "label": "(1,-28)",
+          "color": "#2f6f62"
+        },
+        {
+          "kind": "point",
+          "x": -2,
+          "y": 26,
+          "label": "拐点 (-2,26)",
+          "color": "#7b5ea7"
+        }
+      ]
+    },
+    "solution": {
+      "v": 1,
+      "view": {
+        "xmin": -10,
+        "xmax": 7,
+        "ymin": -45,
+        "ymax": 95
+      },
+      "grid": true,
+      "axes": true,
+      "caption": "作图步骤：先标出极大值 (-5,80)、极小值 (1,-28) 与拐点 (-2,26)，再按凹凸性连线。",
+      "objects": [
+        {
+          "kind": "function",
+          "expr": "x^3+6*x^2-15*x-20",
+          "domain": [
+            -10,
+            7
+          ],
+          "color": "#a14b2e",
+          "width": 2.2
+        },
+        {
+          "kind": "point",
+          "x": -5,
+          "y": 80,
+          "label": "极大 (-5,80)",
+          "color": "#2f6f62"
+        },
+        {
+          "kind": "point",
+          "x": 1,
+          "y": -28,
+          "label": "极小 (1,-28)",
+          "color": "#2f6f62"
+        },
+        {
+          "kind": "point",
+          "x": -2,
+          "y": 26,
+          "label": "拐点 (-2,26)",
+          "color": "#7b5ea7"
+        }
+      ]
+    }
+  },
+  "MA-4506": {
+    "question": {
+      "v": 1,
+      "view": {
+        "xmin": -3,
+        "xmax": 3,
+        "ymin": -1.5,
+        "ymax": 6
+      },
+      "grid": true,
+      "axes": true,
+      "caption": "f(x+1)=2f(x)，0≤x≤1 时 f=x(1-x)：每段顶点 (n+1/2, 2^{n-2})。",
+      "objects": [
+        {
+          "kind": "function",
+          "expr": "2^(-2)*(x+2)*(-1-x)",
+          "domain": [
+            -2,
+            -1
+          ],
+          "color": "#a14b2e",
+          "width": 2
+        },
+        {
+          "kind": "function",
+          "expr": "2^(-1)*(x+1)*(-x)",
+          "domain": [
+            -1,
+            0
+          ],
+          "color": "#a14b2e",
+          "width": 2
+        },
+        {
+          "kind": "function",
+          "expr": "x*(1-x)",
+          "domain": [
+            0,
+            1
+          ],
+          "color": "#a14b2e",
+          "width": 2
+        },
+        {
+          "kind": "function",
+          "expr": "2*(x-1)*(2-x)",
+          "domain": [
+            1,
+            2
+          ],
+          "color": "#a14b2e",
+          "width": 2
+        },
+        {
+          "kind": "function",
+          "expr": "4*(x-2)*(3-x)",
+          "domain": [
+            2,
+            3
+          ],
+          "color": "#a14b2e",
+          "width": 2
+        },
+        {
+          "kind": "point",
+          "x": 0.5,
+          "y": 0.25,
+          "label": "(1/2,1/4)",
+          "color": "#2f6f62"
+        }
+      ]
+    }
+  },
+  "MA-4507": {
+    "question": {
+      "v": 1,
+      "view": {
+        "xmin": -7,
+        "xmax": 7,
+        "ymin": -1.6,
+        "ymax": 1.6
+      },
+      "grid": true,
+      "axes": true,
+      "caption": "f(x+π)=f(x)+sin x：水平段 y=0 与半正弦拱交替。",
+      "objects": [
+        {
+          "kind": "function",
+          "expr": "0",
+          "domain": [
+            -6.283185,
+            -3.141593
+          ],
+          "color": "#a14b2e",
+          "width": 2.2
+        },
+        {
+          "kind": "function",
+          "expr": "-sin(x)",
+          "domain": [
+            -3.141593,
+            0
+          ],
+          "color": "#a14b2e",
+          "width": 2.2
+        },
+        {
+          "kind": "function",
+          "expr": "0",
+          "domain": [
+            0,
+            3.141593
+          ],
+          "color": "#a14b2e",
+          "width": 2.2
+        },
+        {
+          "kind": "function",
+          "expr": "-sin(x)",
+          "domain": [
+            3.141593,
+            6.283185
+          ],
+          "color": "#a14b2e",
+          "width": 2.2
+        },
+        {
+          "kind": "text",
+          "x": -4.7,
+          "y": 0.5,
+          "text": "y=0",
+          "color": "#7d7265"
+        },
+        {
+          "kind": "text",
+          "x": 2.4,
+          "y": 0.5,
+          "text": "y=-sin x",
+          "color": "#7d7265"
+        }
+      ]
+    }
+  },
+  "MA-4807": {
+    "question": {
+      "v": 1,
+      "view": {
+        "xmin": -6,
+        "xmax": 3,
+        "ymin": -2,
+        "ymax": 7
+      },
+      "grid": true,
+      "axes": true,
+      "xLabel": "x",
+      "yLabel": "y",
+      "caption": "参数曲线 x=-1+2t-t²，y=2-3t+t³；t=1 为尖点 (0,0)，t=-1 处 y'=0 于 (-4,4)。",
+      "objects": [
+        {
+          "kind": "parametric",
+          "xExpr": "-1+2*x-x^2",
+          "yExpr": "2-3*x+x^3",
+          "range": [
+            -2,
+            3
+          ],
+          "color": "#a14b2e",
+          "width": 2.2
+        },
+        {
+          "kind": "point",
+          "x": -4,
+          "y": 4,
+          "label": "(-4,4)",
+          "color": "#2f6f62"
+        },
+        {
+          "kind": "point",
+          "x": 0,
+          "y": 0,
+          "label": "尖点 (0,0)",
+          "color": "#2f6f62"
+        },
+        {
+          "kind": "point",
+          "x": -1,
+          "y": 0,
+          "label": "x=-1",
+          "color": "#7b5ea7"
+        }
+      ]
+    }
+  },
+  "WE-B2977": {
+    "question": {
+      "v": 1,
+      "view": {
+        "xmin": 0,
+        "xmax": 10,
+        "ymin": 0,
+        "ymax": 10
+      },
+      "grid": false,
+      "axes": true,
+      "xLabel": "Y",
+      "yLabel": "P",
+      "caption": "AD 曲线由 IS-LM 推导：P↑ → 实际货币供给 M/P↓ → LM 左移 → r↑、Y↓，故 AD 向右下倾斜。",
+      "objects": [
+        {
+          "kind": "function",
+          "expr": "8/x+1.2",
+          "domain": [
+            0.9,
+            9
+          ],
+          "color": "#a14b2e",
+          "width": 2.4
+        },
+        {
+          "kind": "point",
+          "x": 2,
+          "y": 5.2,
+          "label": "D₁ (Y₁,P₁)",
+          "color": "#2f6f62"
+        },
+        {
+          "kind": "point",
+          "x": 5.6,
+          "y": 2.63,
+          "label": "D₂ (Y₂,P₂)",
+          "color": "#2f6f62"
+        },
+        {
+          "kind": "text",
+          "x": 7.4,
+          "y": 8.4,
+          "text": "AD",
+          "color": "#a14b2e"
+        }
+      ]
+    },
+    "solution": {
+      "v": 1,
+      "view": {
+        "xmin": 0,
+        "xmax": 10,
+        "ymin": 0,
+        "ymax": 10
+      },
+      "grid": false,
+      "axes": true,
+      "xLabel": "Y",
+      "yLabel": "r",
+      "caption": "上一步的 IS-LM：P 上升使 LM 由 LM(P₁) 左移到 LM(P₂)，均衡由 E₁ 移到 E₂，收入 Y 下降。",
+      "objects": [
+        {
+          "kind": "function",
+          "expr": "9-0.7*x",
+          "domain": [
+            0.5,
+            9.5
+          ],
+          "color": "#a14b2e",
+          "width": 2.2,
+          "label": "IS"
+        },
+        {
+          "kind": "function",
+          "expr": "1+0.8*x",
+          "domain": [
+            0.5,
+            9.5
+          ],
+          "color": "#2f6f62",
+          "width": 2.2
+        },
+        {
+          "kind": "function",
+          "expr": "3+0.8*x",
+          "domain": [
+            0.5,
+            9.5
+          ],
+          "color": "#7b5ea7",
+          "width": 2.2,
+          "dash": true
+        },
+        {
+          "kind": "point",
+          "x": 5.333,
+          "y": 5.267,
+          "label": "E₁",
+          "color": "#2f6f62"
+        },
+        {
+          "kind": "point",
+          "x": 4,
+          "y": 6.2,
+          "label": "E₂",
+          "color": "#7b5ea7"
+        },
+        {
+          "kind": "text",
+          "x": 7.4,
+          "y": 8.6,
+          "text": "LM(P₁)",
+          "color": "#2f6f62"
+        },
+        {
+          "kind": "text",
+          "x": 7.4,
+          "y": 7.2,
+          "text": "LM(P₂)",
+          "color": "#7b5ea7"
+        }
+      ]
+    }
+  }
+}

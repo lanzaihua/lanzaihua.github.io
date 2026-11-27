@@ -83,7 +83,7 @@ function collect(page, scope) {
       let fracHost = mfrac && mfrac.parentElement;
       let scripted = false;
       while (fracHost && fracHost !== math) {
-        if (/^(MSUP|MSUB|MSUBSUP|MUNDER|MOVER|MUNDEROVER|MROOT|MTABLE|MFRAC)$/.test(String(fracHost.tagName).toUpperCase())) { scripted = true; break; }
+        if (/^(MSUP|MSUB|MSUBSUP|MUNDER|MOVER|MUNDEROVER|MROOT|MTABLE|MFRAC|MSTYLE)$/.test(String(fracHost.tagName).toUpperCase())) { scripted = true; break; }
         fracHost = fracHost.parentElement;
       }
       if (mfrac && !scripted && mfrac.children[0]) {
@@ -132,6 +132,7 @@ function collect(page, scope) {
         '<div class="exam-shell">' +
         '<div class="math-inline-scroll" style="font-size:14px"><math><mfrac><mn style="font-size:.5em!important">1</mn><mn>2</mn></mfrac></math></div>' +
         '<div class="math-inline-scroll" style="font-size:14px"><math><msup><mi>x</mi><mfrac><mn style="font-size:.5em!important">1</mn><mn>2</mn></mfrac></msup></math></div>' +
+        '<div class="math-inline-scroll" style="font-size:14px"><math><mstyle scriptlevel="1"><mfrac><mn style="font-size:.5em!important">1</mn><mn>2</mn></mfrac></mstyle></math></div>' +
         '</div>';
       document.body.appendChild(host);
     });

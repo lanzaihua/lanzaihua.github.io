@@ -101,6 +101,7 @@ function openEditor(subjectId, entryId, prefill) {
   dlg.dataset.subject = subjectId;
   dlg.dataset.entry = entryId || '';
   dlg._draft = entry;
+  dlg._newFigures = [];
   var tpls = templatesOf(subjectId);
   var chapters = uniq(entriesOf(subjectId).map(function (e) { return e.chapter; }).concat(tpls.map(function (t) { return t.chapter; }))).filter(Boolean);
   var types = errorTypesFor(subjectId);
@@ -125,6 +126,14 @@ function openEditor(subjectId, entryId, prefill) {
       }).join('') + '</div></div>'
     : '';
   var attachmentsField = '<input type="hidden" id="f-attachments" value="' + attr(JSON.stringify(entryAttachments)) + '">';
+  var figureAttachments = entryAttachments.filter(function (a) { return a && a.figure; });
+  var figuresHtml = '<div class="form-section"><h4>图形 <span class="faint" style="font-size:11px;font-weight:400">题目、解答或解析里都可以配图</span></h4>' +
+    '<div class="editor-figures" id="f-figures-list">' + (typeof figureEditorListHtml === 'function' ? figureEditorListHtml(figureAttachments) : '') + '</div>' +
+    '<div class="mini-actions" style="margin-top:10px;align-items:center;gap:8px">' +
+      '<select class="select" id="f-figure-block"><option value="original">题目 / 原题</option><option value="standard">考试标准解答</option><option value="analysis">详细解析</option><option value="answer">答案</option></select>' +
+      '<button class="btn btn-xs" data-act="insert-entry-figure" type="button">插入图形</button>' +
+      '<span class="faint" style="font-size:11px">在图形板里画完点保存，会插入所选内容块</span>' +
+    '</div></div>';
 
   var form = '' +
     '<div class="field-grid">' +
@@ -147,6 +156,7 @@ function openEditor(subjectId, entryId, prefill) {
     '</div>' +
     attachmentsField +
     attachmentsHtml +
+    figuresHtml +
     '<div class="form-section"><h4>内容块 <span class="faint" style="font-size:11px;font-weight:400">支持 Markdown + LaTeX</span></h4>' +
       '<div id="blockEditors">' + blocksHtml + '</div>' +
       '<div class="mini-actions" style="margin-top:10px;align-items:center;gap:8px">' +
@@ -254,6 +264,10 @@ function collectEditor() {
     var attEl = qs('#f-attachments');
     e.attachments = attEl ? JSON.parse(attEl.value || '[]') : [];
     if (!Array.isArray(e.attachments)) e.attachments = [];
+    var newFigures = (dlg && dlg._newFigures) || [];
+    newFigures.forEach(function (f) {
+      if (f && f.figure) e.attachments.push({ id: f.id, label: f.label, block: f.block, figure: f.figure });
+    });
   } catch (attErr) { e.attachments = []; }
 
   if (subjectId === 'gaodai') {
@@ -437,6 +451,8 @@ function openSettings() {
       }).join('') + '</div></div>' +
     '<div class="setting-row setting-row-name"><div><div class="st">你的称呼</div><div class="sd">只用于首页问候；留空就不显示名字</div></div>' +
       '<div class="multi-actions user-name-actions"><input id="userNameInput" class="user-name-input" type="text" maxlength="16" autocomplete="off" value="' + attr((state.prefs && state.prefs.userName) || '') + '" placeholder="例如：小林"><button class="btn btn-xs" data-act="save-user-name" type="button">保存</button></div></div>' +
+    '<div class="setting-row"><div><div class="st">绘图使用提示</div><div class="sd">首次打开图形板会教学；重置后下次再讲一遍</div></div>' +
+      '<button class="btn btn-xs" data-act="figure-tutorial-reset" type="button">恢复提示</button></div>' +
     '</div>' +
 languageRow +
 '<div class="settings-section"><div class="settings-section-head"><span class="settings-section-title">AI与智能录入</span><span class="settings-section-note">AI</span></div>' +

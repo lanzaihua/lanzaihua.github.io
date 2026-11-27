@@ -203,6 +203,25 @@ const banks = {};
   }
 });
 
+// 题库图形：每条图必须挂到真实题目，规范能被渲染器接受，且必须有 caption 说明图义。
+const bankFigures = JSON.parse(read(path.join(SRC, 'data', 'bank-figures.json')));
+const figureIssues = [];
+const bankIds = {};
+Object.keys(banks).forEach(function (subject) { (banks[subject].items || []).forEach(function (it) { bankIds[it.id] = true; }); });
+Object.keys(bankFigures).forEach(function (id) {
+  if (id.charAt(0) === '_') return;
+  if (!bankIds[id]) { figureIssues.push(id + ' 不在题库'); return; }
+  var row = bankFigures[id] || {};
+  ['question', 'solution'].forEach(function (slot) {
+    if (!row[slot]) return;
+    if (!row[slot].caption) figureIssues.push(id + '.' + slot + ' 缺少图注');
+    if (!Array.isArray(row[slot].objects) || !row[slot].objects.length) figureIssues.push(id + '.' + slot + ' 没有图形对象');
+    if (!row[slot].view) figureIssues.push(id + '.' + slot + ' 缺少视图范围');
+  });
+});
+if (figureIssues.length) throw new Error('题库图形数据不完整: ' + figureIssues.slice(0, 8).join(' | '));
+const bankFiguresJson = escScript(JSON.stringify(bankFigures));
+
 // 题库覆盖：每个科目、每个章节、每个星级至少 10 题；每题必须含完整解答字段。
 // 标准题库开考：必须随机抽题，且流程与 AI 出题一致（先选章节、再守则、再作答）。
 const randomExamSource = read(path.join(SRC, 'js', '59-exam.js'));
@@ -363,7 +382,7 @@ const banksJson = splitBanks ? '{}' : escScript(banksRaw);
 
 const packSignature = JSON.stringify(skillPacks.subjects);
 const buildDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai' }).format(new Date()).replace(/-/g, '.');
-const buildId = buildDay + '-' + crypto.createHash('sha1').update(template + app + styles + seedJson + banksRaw + packSignature + finalPlanKnowledgeJson).digest('hex').slice(0, 8);
+const buildId = buildDay + '-' + crypto.createHash('sha1').update(template + app + styles + seedJson + banksRaw + packSignature + finalPlanKnowledgeJson + bankFiguresJson).digest('hex').slice(0, 8);
 
 let html = template
   .replace('__STYLES__', function () { return styles; })
@@ -371,6 +390,7 @@ let html = template
   .replace('__SKILLS_PACK_B64__', function () { return skillPacksGz; })
   .replace('__SEED_JSON__', function () { return seedJson; })
   .replace('__FINAL_PLAN_KNOWLEDGE_JSON__', function () { return finalPlanKnowledgeJson; })
+  .replace('__BANK_FIGURES_JSON__', function () { return bankFiguresJson; })
   .replace('__BANKS_JSON__', function () { return banksJson; })
   .replace('__MARKED__', function () { return escScript(marked); })
   .replace('__TEMML__', function () { return escScript(temml); })

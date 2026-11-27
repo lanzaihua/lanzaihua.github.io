@@ -14,6 +14,13 @@ function finalPaperImportOptions(p) {
   }).join('');
 }
 
+function finalPaperFigureSpec(v) {
+  return v && v.figure ? v.figure : v;
+}
+function finalPaperFigureHtml(v, label) {
+  var spec = finalPaperFigureSpec(v);
+  return spec && typeof figureHtml === 'function' ? figureHtml(spec, { className: 'figure-paper', caption: label }) : '';
+}
 function finalPaperItemHtml(it, i, p) {
   var draw = it.drawMode ? '' : ' hidden';
   return '<article class="final-paper-item" data-index="' + i + '">' +
@@ -21,15 +28,21 @@ function finalPaperItemHtml(it, i, p) {
     '<label class="fpi-score">分值 <input type="number" min="0" max="100" step="0.5" value="' + attr(it.score) + '" data-paper-item="' + i + ':score"></label>' +
     '<span class="fpi-tools"><button class="icon-mini" data-act="final-move-paper-item" data-index="' + i + '" data-dir="-1" type="button" aria-label="上移">↑</button><button class="icon-mini" data-act="final-move-paper-item" data-index="' + i + '" data-dir="1" type="button" aria-label="下移">↓</button><button class="icon-mini" data-act="final-remove-paper-item" data-index="' + i + '" type="button" aria-label="从本卷移除（不删除原题）" title="从本卷移除，不删除错题或题库原题">×</button></span></div>' +
     '<label class="fpi-label">题目</label><textarea class="fpi-text" data-paper-item="' + i + ':question" rows="3">' + esc(it.question || '') + '</textarea><div class="fpi-preview md" data-paper-preview="' + i + ':question">' + renderMarkdown(stripTypePrefix(it.question || '')) + '</div>' +
+    finalPaperFigureHtml(it.questionFigure, '题目配图') +
     (it.options || []).map(function (o) { return '<div class="fpi-option md"><b>' + esc(o.key) + '.</b> ' + renderMarkdown(o.text || '') + '</div>'; }).join('') +
     '<label class="fpi-label">答案 / 解析</label><textarea class="fpi-text fpi-answer" data-paper-item="' + i + ':answer" rows="2">' + esc(it.answer || '') + '</textarea><div class="fpi-preview md" data-paper-preview="' + i + ':answer">' + renderMarkdown(it.answer || '') + '</div>' +
     '<label class="fpi-label">考试标准解答过程</label><textarea class="fpi-text" data-paper-item="' + i + ':standardSolution" rows="3">' + esc(it.standardSolution || '') + '</textarea>' +
+    finalPaperFigureHtml(it.solutionFigure, '解答配图') +
     '<label class="fpi-label">详细解析</label><textarea class="fpi-text" data-paper-item="' + i + ':detailedAnalysis" rows="3">' + esc(it.detailedAnalysis || '') + '</textarea>' +
     '<label class="fpi-label">解题要点（每行一条）</label><textarea class="fpi-text" data-paper-item="' + i + ':points" rows="2">' + esc((it.points || []).join('\n')) + '</textarea>' +
     '<label class="fpi-label">易错点（每行一条）</label><textarea class="fpi-text" data-paper-item="' + i + ':pitfalls" rows="2">' + esc((it.pitfalls || []).join('\n')) + '</textarea>' +
     '<div class="fpi-edit-tools">' +
       '<label class="btn btn-xs fpi-file">插入图片<input type="file" accept="image/png,image/jpeg,image/webp" data-paper-image="' + i + '"></label>' +
       '<button class="btn btn-xs" data-act="final-paper-draw-toggle" data-index="' + i + '" type="button">' + (it.drawMode ? '收起手写' : '手写批注') + '</button>' +
+      '<button class="btn btn-xs" data-act="final-paper-figure" data-index="' + i + '" data-slot="question" type="button">题目配图</button>' +
+      '<button class="btn btn-xs" data-act="final-paper-figure" data-index="' + i + '" data-slot="solution" type="button">解答配图</button>' +
+      (it.questionFigure ? '<button class="btn btn-xs btn-danger" data-act="final-paper-figure-clear" data-index="' + i + '" data-slot="question" type="button">删除题图</button>' : '') +
+      (it.solutionFigure ? '<button class="btn btn-xs btn-danger" data-act="final-paper-figure-clear" data-index="' + i + '" data-slot="solution" type="button">删除解图</button>' : '') +
       (it.image ? '<button class="btn btn-xs btn-danger" data-act="final-paper-image-clear" data-index="' + i + '" type="button">删除图片</button>' : '') +
       (it.draw ? '<button class="btn btn-xs" data-act="final-paper-draw-clear" data-index="' + i + '" type="button">清空手写</button>' : '') +
     '</div>' +
@@ -426,6 +439,19 @@ function finalPaperAnswerBlocks(it) {
   return blocks;
 }
 
+async function finalPaperPrepareFigureImages(p) {
+  if (!p || !Array.isArray(p.items) || typeof figureToPngDataUrl !== 'function') return p;
+  for (var i = 0; i < p.items.length; i++) {
+    var it = p.items[i] || {};
+    if (it.questionFigure) {
+      try { it._questionFigurePng = await figureToPngDataUrl(it.questionFigure, 900, 600); } catch (e) { it._questionFigurePng = ''; }
+    }
+    if (it.solutionFigure) {
+      try { it._solutionFigurePng = await figureToPngDataUrl(it.solutionFigure, 900, 600); } catch (e) { it._solutionFigurePng = ''; }
+    }
+  }
+  return p;
+}
 function finalPaperDocxBlob(p) {
   var items = Array.isArray(p.items) ? p.items : [];
   var choices = [], fills = [], subjects = [];
@@ -468,6 +494,7 @@ function finalPaperDocxBlob(p) {
     });
     if (it.image) out += addImage(it.image);
     if (it.draw) out += addImage(it.draw);
+    if (it._questionFigurePng) out += addImage(it._questionFigurePng);
     if (finalExportItemType(it) !== 'choice') {
       var answerLines = finalPaperAnswerLineCount(it);
       for (var i = 0; i < answerLines; i++) out += finalDocxAnswerLine();
@@ -497,6 +524,7 @@ function finalPaperDocxBlob(p) {
       body += finalDocxPara(blk.label, { bold: true, size: 19, after: 15, indent: 300 });
       body += finalDocxPara(finalDocxMathText(blk.md), { size: 20, after: 90, indent: 300 });
     });
+    if (it._solutionFigurePng) body += addImage(it._solutionFigurePng);
   });
   body += '<w:p><w:r><w:br w:type="page"/></w:r></w:p>';
   body += finalDocxPara('评分标准', { bold: true, size: 30, align: 'center', after: 120 });
@@ -541,7 +569,8 @@ function finalPrintPaper(paper) {
     return '<section class="q"><div class="qhead"><span class="qnum">' + (i + 1) + '．</span><span class="qscore">' + (score ? '（' + score + ' 分）' : '') + '</span><span class="qtitle">' + renderInline(it.title || '') + '</span></div>' +
       '<div class="qbody md">' + renderMarkdown(finalExportQuestionText(it)) + '</div>' + optionHtml +
       (it.image ? '<img class="qimg" src="' + attr(it.image) + '" alt="题目图片">' : '') +
-      (it.draw ? '<img class="qimg" src="' + attr(it.draw) + '" alt="手写批注">' : '') + lines + '</section>';
+      (it.draw ? '<img class="qimg" src="' + attr(it.draw) + '" alt="手写批注">' : '') +
+      finalPaperFigureHtml(it.questionFigure, '题目配图') + lines + '</section>';
   }
   var sectionNo = 0;
   function sectionHtml(list, type, offset) {
@@ -557,7 +586,7 @@ function finalPrintPaper(paper) {
     var fields = finalPaperAnswerBlocks(it).map(function (b) {
       return '<div class="a-field"><div class="a-label">' + esc(b.label) + '</div><div class="md">' + renderMarkdown(b.md) + '</div></div>';
     }).join('');
-    return '<section class="a"><h4>' + (i + 1) + '．' + renderInline(it.title || '') + '</h4>' + fields + '</section>';
+    return '<section class="a"><h4>' + (i + 1) + '．' + renderInline(it.title || '') + '</h4>' + finalPaperFigureHtml(it.questionFigure, '题目配图') + fields + finalPaperFigureHtml(it.solutionFigure, '解答配图') + '</section>';
   }).join('');
   var rubric = ordered.map(function (it, i) {
     var rows = finalPaperRubricRows(it).map(function (r) {
@@ -599,6 +628,23 @@ document.addEventListener('click', function (e) {
   else if (act === 'final-picker-add') { e.preventDefault(); finalPickerAdd(); }
   else if (act === 'final-picker-new') { e.preventDefault(); finalPickerNew(); }
   else if (act === 'final-paper-draw-toggle') { e.preventDefault(); var f = finalPaperFindItem(Number(el.getAttribute('data-index'))); if (f) { f.item.drawMode = !f.item.drawMode; render(); } }
+  else if (act === 'final-paper-figure') {
+    e.preventDefault();
+    var fg = finalPaperFindItem(Number(el.getAttribute('data-index')));
+    var slot = el.getAttribute('data-slot') === 'solution' ? 'solutionFigure' : 'questionFigure';
+    if (fg && typeof figureOpenEditor === 'function') {
+      figureOpenEditor(finalPaperFigureSpec(fg.item[slot]), {
+        title: slot === 'solutionFigure' ? '为解答配图' : '为题目配图',
+        onSave: function (spec) { fg.item[slot] = spec; fg.paper.updatedAt = nowIso(); markDirty(); render(); }
+      });
+    }
+  }
+  else if (act === 'final-paper-figure-clear') {
+    e.preventDefault();
+    var fc = finalPaperFindItem(Number(el.getAttribute('data-index')));
+    var fslot = el.getAttribute('data-slot') === 'solution' ? 'solutionFigure' : 'questionFigure';
+    if (fc) { delete fc.item[fslot]; fc.paper.updatedAt = nowIso(); markDirty(); render(); }
+  }
   else if (act === 'final-paper-draw-clear') { e.preventDefault(); var c = finalPaperFindItem(Number(el.getAttribute('data-index'))); if (c) { c.item.draw = ''; c.paper.updatedAt = nowIso(); markDirty(); render(); } }
   else if (act === 'final-paper-image-clear') { e.preventDefault(); var g = finalPaperFindItem(Number(el.getAttribute('data-index'))); if (g) { g.item.image = ''; g.paper.updatedAt = nowIso(); markDirty(); render(); } }
 });

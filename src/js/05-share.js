@@ -191,6 +191,11 @@ async function shareBuildPayload(kind, id, index) {
     payload.title = shareCleanText(it.title || ('题库 ' + it.id), 200);
     payload.subject = it.subject || subject;
     payload.markdown = String(bankMarkdown(it) || '');
+    if (typeof figureForBank === 'function') {
+      var fbq = figureForBank(it.id, 'question'), fbs = figureForBank(it.id, 'solution');
+      if (fbq) payload.questionFigure = fbq;
+      if (fbs) payload.solutionFigure = fbs;
+    }
   } else if (kind === 'template') {
     var t = (typeof templatesOf === 'function' ? templatesOf(subject) : []).filter(function (x) { return x.id === id; })[0];
     if (!t) throw new Error('这张模板不存在');
@@ -203,18 +208,33 @@ async function shareBuildPayload(kind, id, index) {
     payload.title = shareCleanText((e.code ? e.code + ' · ' : '') + entryTitle(e), 200);
     payload.subject = e.subject || subject;
     payload.markdown = String(entryMarkdown(e) || '');
+    var efigs = Array.isArray(e.attachments) ? e.attachments.filter(function (a) { return a && a.figure; }) : [];
+    efigs.forEach(function (a) {
+      if (/^(original|question|stem)$/.test(a.block || '') && !payload.questionFigure) payload.questionFigure = a.figure;
+      else if (/^(standard|analysis)$/.test(a.block || '') && !payload.solutionFigure) payload.solutionFigure = a.figure;
+    });
   } else if (kind === 'paper') {
     var p = ((typeof finalData === 'function' ? finalData().papers : []) || []).filter(function (x) { return x.id === id; })[0];
     if (!p) throw new Error('这份模拟卷不存在');
     payload.title = shareCleanText(p.title || '模拟卷', 200);
     payload.subject = p.subject || subject;
     payload.markdown = sharePaperMarkdown(p);
+    payload.figures = [];
+    (p.items || []).forEach(function (item, i) {
+      if (item.questionFigure) payload.figures.push({ label: '第 ' + (i + 1) + ' 题 · 题目配图', spec: item.questionFigure });
+      if (item.solutionFigure) payload.figures.push({ label: '第 ' + (i + 1) + ' 题 · 解答配图', spec: item.solutionFigure });
+    });
   } else if (kind === 'exam') {
     var m = (typeof finalExamHistoryFind === 'function') ? finalExamHistoryFind(id) : null;
     if (!m) throw new Error('这份模拟考记录不存在');
     payload.title = shareCleanText(m.title || '模拟考记录', 200);
     payload.subject = m.subject || subject;
     payload.markdown = shareExamMarkdown(m);
+    payload.figures = [];
+    (m.questions || []).forEach(function (q, i) {
+      if (q.questionFigure) payload.figures.push({ label: '第 ' + (i + 1) + ' 题 · 题目配图', spec: q.questionFigure });
+      if (q.solutionFigure) payload.figures.push({ label: '第 ' + (i + 1) + ' 题 · 解答配图', spec: q.solutionFigure });
+    });
   } else if (kind === 'kb') {
     var n = (typeof kbNotes === 'function' ? kbNotes() : []).filter(function (x) { return x.id === id; })[0];
     if (!n) throw new Error('这条知识笔记不存在');
@@ -254,6 +274,19 @@ function shareValidatePayload(payload, kind) {
   } else {
     p.markdown = shareCleanText(payload.markdown || '', SHARE_MAX_PAYLOAD);
     if (!p.markdown.trim()) throw new Error('分享链接里没有内容');
+    var safeFigure = function (spec) {
+      if (!spec || typeof spec !== 'object' || typeof figureNormalize !== 'function') return null;
+      try {
+        var f = figureNormalize(spec);
+        return f && Array.isArray(f.objects) && f.objects.length ? f : null;
+      } catch (e) { return null; }
+    };
+    p.questionFigure = safeFigure(payload.questionFigure);
+    p.solutionFigure = safeFigure(payload.solutionFigure);
+    p.figures = (Array.isArray(payload.figures) ? payload.figures.slice(0, 60) : []).map(function (x) {
+      var fig = safeFigure(x && x.spec);
+      return fig ? { label: shareCleanText(x.label || '配图', 80), spec: fig } : null;
+    }).filter(Boolean);
   }
   return p;
 }
@@ -320,7 +353,15 @@ function viewShare() {
   if (!p) return '';
   document.body.classList.add('share-mode');
   document.title = p.title + ' · 四科错题本';
-  var body = p.kind === 'notebook' ? shareNotebookHtml(p) : '<article class="md share-md">' + renderMarkdown(shareDisplayMarkdown(p.markdown)) + '</article>';
+  var shareFig = function (spec, label) {
+    return spec && typeof figureHtml === 'function' ? '<div class="share-figure">' + figureHtml(spec, { caption: label || '' }) + '</div>' : '';
+  };
+  var gallery = (p.figures || []).map(function (f) { return shareFig(f.spec, f.label); }).join('');
+  var body = p.kind === 'notebook' ? shareNotebookHtml(p) :
+    shareFig(p.questionFigure, '题目配图') +
+    '<article class="md share-md">' + renderMarkdown(shareDisplayMarkdown(p.markdown)) + '</article>' +
+    shareFig(p.solutionFigure, '解答配图') +
+    (gallery ? '<div class="share-figure-gallery">' + gallery + '</div>' : '');
   return '<section class="share-page" data-share-kind="' + attr(p.kind) + '">' +
     '<header class="share-head">' +
       '<p class="share-kicker">READ ONLY SHARE · ' + esc(shareKindLabel(p.kind)) + '</p>' +

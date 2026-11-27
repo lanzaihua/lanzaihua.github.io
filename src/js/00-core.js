@@ -1248,7 +1248,9 @@ function migrateState(st) {
   if (!st.finalExam.done || typeof st.finalExam.done !== 'object') st.finalExam.done = {};
   if (!st.finalExam.mock || typeof st.finalExam.mock !== 'object') st.finalExam.mock = null;
   if (!st.finalExam.chapterSel || typeof st.finalExam.chapterSel !== 'object') st.finalExam.chapterSel = {};
-  if (!st.prefs || !st.prefs.theme) st.prefs = { theme: 'auto', userName: '' };
+  if (!st.prefs || typeof st.prefs !== 'object' || Array.isArray(st.prefs)) st.prefs = {};
+  if (!st.prefs.theme) st.prefs.theme = 'auto';
+  if (typeof st.prefs.figureTutorialSeen !== 'boolean') st.prefs.figureTutorialSeen = false;
   if (st.prefs.finalSection !== 'paper' && st.prefs.finalSection !== 'exam') st.prefs.finalSection = 'plan';
   if (typeof st.prefs.lastRoute !== 'string') st.prefs.lastRoute = '';
   if (typeof st.prefs.userName !== 'string') st.prefs.userName = '';

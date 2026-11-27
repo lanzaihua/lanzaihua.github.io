@@ -9,7 +9,7 @@
 <a href="https://github.com/lanzaihua/lanzaihua.github.io"><img src="https://img.shields.io/badge/SOURCE-MIT-C2410C?style=for-the-badge&labelColor=7C2D12" alt="Source MIT"></a>
 <a href="https://lanzaihua.github.io/"><img src="https://img.shields.io/badge/LIVE-ONLINE-B91C1C?style=for-the-badge&labelColor=7F1D1D" alt="Live"></a>
 <a href="https://github.com/lanzaihua/lanzaihua.github.io/releases"><img src="https://img.shields.io/badge/RELEASE-v2026.11.28-15803D?style=for-the-badge&labelColor=14532D" alt="Release"></a>
-<a href="#更新记录"><img src="https://img.shields.io/badge/VERSION-2026.11.28--be15b597-1D4ED8?style=for-the-badge&labelColor=1E3A8A" alt="Version"></a>
+<a href="#更新记录"><img src="https://img.shields.io/badge/VERSION-2026.11.28--440f978a-1D4ED8?style=for-the-badge&labelColor=1E3A8A" alt="Version"></a>
 <a href="#隐私与限制"><img src="https://img.shields.io/badge/DATA-local%20first-B45309?style=for-the-badge&labelColor=78350F" alt="Local first"></a>
 <a href="#技术说明"><img src="https://img.shields.io/badge/MODE-single%20%2B%20split-6D28D9?style=for-the-badge&labelColor=4C1D95" alt="Single file"></a>
 <a href="https://github.com/lanzaihua/lanzaihua.github.io"><img src="https://img.shields.io/badge/HOST-GitHub%20Pages-A21CAF?style=for-the-badge&labelColor=701A75" alt="GitHub Pages"></a>
@@ -63,7 +63,8 @@
 - 118 张模板按科目和章节组织，顶部章节目录可直接跳转。
 - 模板固定四段：识别特征 / 首选方法 / 步骤骨架 / 易错点。
 - 8350 道考研同型题 + 1876 道教材课后习题 + 4784 道习题集题，可以展开查看标准解答、详细解析、答案、解题要点和易错点。
-- 模板、题库、错题条目都支持复制 Markdown 源码，也能生成只读分享链接。题库中 8350 道为按每章 1–5★ 各 10 客观 + 10 填空 + 10 主观配置的基础题，100 道为西经配套题；1876 道教材课后与 4784 道习题集为补充，不占该配额。
+- 模板、题库、错题条目都支持复制 Markdown 源码，也能生成只读分享链接。
+- 四科共用图形板：点、线段、直线、圆、多边形、向量、函数、参数曲线、圆锥曲线、区域与文字都能画；题目、标准解答、详细解析、错题、模拟卷、模拟考和分享链接都能配图，DOCX 导出会嵌入 PNG。题库中 8350 道为按每章 1–5★ 各 10 客观 + 10 填空 + 10 主观配置的基础题，100 道为西经配套题；1876 道教材课后与 4784 道习题集为补充，不占该配额。
 - 本轮补入解析几何 42 道、西方经济学真实教材题 160 道与考研真题 105 道、全国大学生数学竞赛 77 道；数学分析教材第 1–23 章、高等代数教材与吉米多维奇第 1 卷已按页图核对入库（第 1 卷 273/818），吉米多维奇第 2–6 卷与高等代数辅导书全量题仍在后续批次，未完成部分不计入题库。
 
 ### 统一笔记库
@@ -151,17 +152,18 @@
 
 ## 更新记录
 
-### 2026-11-28 · 跨设备分享链接
+### 2026-11-28 · 分享链接与图形板
 
-**1 项 · 1 组**
+**2 项 · 2 组**
 
-新增题库、错题、模板、模拟卷、模拟考记录、手写笔记与知识笔记的只读分享链接；内容压缩在链接内，换设备、换浏览器或未登录也能打开；不读取本机数据，链接不含 API Key。236 项测试通过。
+题库、错题、模板、模拟卷、模拟考记录、手写笔记与知识笔记支持只读分享链接，换设备、换浏览器也能打开；新增四科通用图形板，题目与解答都能配图，导出 DOCX 与分享链接一并带图。首批 11 道典型作图题已配好并校验，更多作图题仍在校对。240 项测试通过。
 
 | 分组 | 本次更新 |
 |---|---|
 | **分享链接** | 题库题、错题、模板、模拟卷、模拟考记录、手写笔记与知识笔记新增「复制链接」：内容压缩进 URL，打开后只读展示题目、解答、试卷或笔记页，不依赖分享者的本机 IndexedDB，也不写入查看者的数据；链接不含 AI Key。 |
+| **图形板** | 四科新增图形板：点、线段、直线、圆、多边形、向量、函数、参数曲线、圆锥曲线、区域与文字都能画；题目、标准解答、详细解析、错题、模拟卷、模拟考与分享链接都能配图，DOCX 导出也会嵌入 PNG。首次使用有三步提示，设置里可恢复。首批 11 道典型作图题（解析几何二次曲线、数学分析函数图像、西经 IS-LM）已配图并核对方程残差。 |
 
-<img src="assets/v2/20261128-changelog.png" alt="网页内跨设备分享链接更新记录" width="820">
+<img src="assets/v2/20261128-changelog.png" alt="网页内分享链接与图形板更新记录" width="820">
 
 <details>
 <summary>历史更新 · 2026-11-27 及更早 · 31 个版本</summary>
@@ -1066,7 +1068,7 @@ AI 排程完成后按钮改为「AI 已排程」，不再和「恢复本地排�
 | `src/styles.css` · `src/index.template.html` | 全站样式与页面模板 |
 | `build.js` · `server.js` · `skills.js` | 构建、局域网同步服务与技能索引 |
 | `tools/` | 题库 QA、站点一致性、构建/技能包校验、8 视口交互与性能测试、发布与源码打包脚本 |
-| `tests/` | 236 项回归测试，覆盖数据保护、公式渲染、通知、进度、界面、模拟考、存储降级、题库拆包、IndexedDB 回退、深链兜底、复习队列与接口安全 |
+| `tests/` | 240 项回归测试，覆盖数据保护、公式渲染、通知、进度、界面、模拟考、存储降级、题库拆包、IndexedDB 回退、深链兜底、复习队列与接口安全 |
 
 仓库内的 `src/` 不含 `src/data/` 题库数据，单独克隆仓库不能直接构建单文件网页；完整构建请先解压 `source.zip`。
 

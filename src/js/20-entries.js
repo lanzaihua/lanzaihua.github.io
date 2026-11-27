@@ -236,6 +236,9 @@ function entryAttachmentsHtml(e, blockKey) {
   if (!list.length) return '';
   return '<div class="entry-attachments">' + list.map(function (a, i) {
     var label = a && (a.label || ('附件 ' + (i + 1))) || ('附件 ' + (i + 1));
+    if (a && a.figure && typeof figureHtml === 'function') {
+      return '<div class="entry-figure">' + figureHtml(a.figure, { className: 'figure-entry' }) + '</div>';
+    }
     return '<figure class="entry-attachment">' +
       '<button class="entry-attachment-thumb" data-act="open-attachment" type="button" aria-label="放大查看' + attr(label) + '">' +
       '<img src="' + attr(a && a.data) + '" alt="' + attr(label) + '" loading="lazy">' +

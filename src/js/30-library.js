@@ -585,7 +585,7 @@ function renderBankItem(it) {
         (it.chapter ? '<span class="chip">' + esc(it.chapter) + '</span>' : '') +
       '</span>' +
     '</div>' +
-    '<div class="bank-q md">' + renderMarkdown(String(it.question || '').replace(/^【[^】]{1,20}】\s*/, '')) + '</div>' +
+    '<div class="bank-q md">' + renderMarkdown(String(it.question || '').replace(/^【[^】]{1,20}】\s*/, '')) + '</div>' + figureBankHtml(it.id, 'question') +
     (it.type === 'choice' && Array.isArray(it.options) && it.options.length ? '<div class="bank-options">' + it.options.map(function (o) { return '<div class="bank-option"><b class="bank-option-key">' + esc(o.key) + '．</b><span class="bank-option-text">' + renderInline(o.text) + '</span></div>'; }).join('') + '</div>' : '') +
     '<div class="bank-actions">' +
       '<button class="btn btn-xs" data-act="toggle-bank-answer" data-bank-id="' + attr(it.id) + '" type="button" aria-expanded="' + open + '" aria-controls="answer-' + attr(it.id) + '">' + (open ? '收起解答' : '显示解答') + '</button>' +
@@ -597,7 +597,7 @@ function renderBankItem(it) {
     '</div>' +
     '<div class="bank-answer" id="answer-' + attr(it.id) + '"' + (open ? '' : ' hidden') + '>' +
       (it.standardSolution
-        ? '<section class="bank-sec bank-sec-standard"><h4>考试标准解答过程</h4><div class="md">' + renderMarkdown(it.standardSolution) + '</div></section>'
+        ? '<section class="bank-sec bank-sec-standard"><h4>考试标准解答过程</h4>' + figureBankHtml(it.id, 'solution') + '<div class="md">' + renderMarkdown(it.standardSolution) + '</div></section>'
         : '') +
       (it.detailedAnalysis
         ? '<section class="bank-sec bank-sec-analysis"><h4>详细解析</h4><div class="md">' + renderMarkdown(it.detailedAnalysis) + '</div></section>'
