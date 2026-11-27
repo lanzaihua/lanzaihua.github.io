@@ -8,8 +8,8 @@
 <p>
 <a href="https://github.com/lanzaihua/lanzaihua.github.io"><img src="https://img.shields.io/badge/SOURCE-MIT-C2410C?style=for-the-badge&labelColor=7C2D12" alt="Source MIT"></a>
 <a href="https://lanzaihua.github.io/"><img src="https://img.shields.io/badge/LIVE-ONLINE-B91C1C?style=for-the-badge&labelColor=7F1D1D" alt="Live"></a>
-<a href="https://github.com/lanzaihua/lanzaihua.github.io/releases"><img src="https://img.shields.io/badge/RELEASE-v2026.11.22-15803D?style=for-the-badge&labelColor=14532D" alt="Release"></a>
-<a href="#更新记录"><img src="https://img.shields.io/badge/VERSION-2026.11.22--76312cfe-1D4ED8?style=for-the-badge&labelColor=1E3A8A" alt="Version"></a>
+<a href="https://github.com/lanzaihua/lanzaihua.github.io/releases"><img src="https://img.shields.io/badge/RELEASE-v2026.11.27-15803D?style=for-the-badge&labelColor=14532D" alt="Release"></a>
+<a href="#更新记录"><img src="https://img.shields.io/badge/VERSION-2026.11.27--4c18e6e2-1D4ED8?style=for-the-badge&labelColor=1E3A8A" alt="Version"></a>
 <a href="#隐私与限制"><img src="https://img.shields.io/badge/DATA-local%20first-B45309?style=for-the-badge&labelColor=78350F" alt="Local first"></a>
 <a href="#技术说明"><img src="https://img.shields.io/badge/MODE-single%20%2B%20split-6D28D9?style=for-the-badge&labelColor=4C1D95" alt="Single file"></a>
 <a href="https://github.com/lanzaihua/lanzaihua.github.io"><img src="https://img.shields.io/badge/HOST-GitHub%20Pages-A21CAF?style=for-the-badge&labelColor=701A75" alt="GitHub Pages"></a>
@@ -17,11 +17,11 @@
 <a href="#屏幕适配"><img src="https://img.shields.io/badge/DOCS-3%20DEVICES-492669?style=for-the-badge&labelColor=334155" alt="Three device classes"></a>
 </p>
 
-<p><b>联系</b> <a href="mailto:3554833568@qq.com">3554833568@qq.com</a> · <b>118</b> 解答模板 · <b>14908</b> 道题库 · <b>4</b> 科 · <b>内置中文</b> · <b>0</b> 注册</p>
+<p><b>联系</b> <a href="mailto:3554833568@qq.com">3554833568@qq.com</a> · <b>118</b> 解答模板 · <b>15010</b> 道题库 · <b>4</b> 科 · <b>内置中文</b> · <b>0</b> 注册</p>
 
 <p><a href="https://lanzaihua.github.io/"><b>开始使用</b></a> · <a href="#功能">功能</a> · <a href="#界面">界面</a> · <a href="#更新记录">更新记录</a> · <a href="#隐私与限制">隐私与限制</a></p>
 
-<img src="assets/v2/20261122-home.png" alt="四科错题本首页" width="860">
+<img src="assets/v2/20261127-home.png" alt="四科错题本首页" width="860">
 
 </div>
 
@@ -35,17 +35,17 @@
 
 | 适合 | 现在包含 | 数据方式 |
 |---|---|---|
-| 大学高代、数分、解几、西经的错题整理与考前复习 | **118** 张解答模板 · **8350** 道考研同型题 + **1876** 道教材课后习题 + **4682** 道习题集题 · 统一笔记库 | 默认 IndexedDB；可导出 / 导入 JSON 备份 |
+| 大学高代、数分、解几、西经的错题整理与考前复习 | **118** 张解答模板 · **8350** 道考研同型题 + **1876** 道教材课后习题 + **4784** 道习题集题 · 统一笔记库 | 默认 IndexedDB；可导出 / 导入 JSON 备份 |
 
 ## 四个科目
 
 | 科目 | 主要内容 | 模板 | 题库 |
 |---|---|---:|---:|
 | 高等代数 | 行列式、矩阵、线性方程组、向量空间、线性变换、特征值、二次型、欧氏空间 | 52 | 2429 |
-| 数学分析 | 极限、连续、导数、积分、级数、多元微积分、曲线曲面积分 | 29 | 8250 |
+| 数学分析 | 极限、连续、导数、积分、级数、多元微积分、曲线曲面积分 | 29 | 8352 |
 | 解析几何 | 向量与坐标、平面与空间直线、柱面锥面旋转曲面、二次曲线与二次曲面 | 13 | 1241 |
 | 西方经济学 | 供求、弹性、消费者、生产者、成本、市场结构、市场失灵、GDP、IS-LM、AD-AS、失业、通胀、增长 | 24 | 2988 |
-| **合计** | | **118** | **14908** |
+| **合计** | | **118** | **15010** |
 
 四科分开建册。每科有自己的编号、章节、模板和题库，互不混淆。
 
@@ -62,9 +62,9 @@
 
 - 118 张模板按科目和章节组织，顶部章节目录可直接跳转。
 - 模板固定四段：识别特征 / 首选方法 / 步骤骨架 / 易错点。
-- 8350 道考研同型题 + 1876 道教材课后习题 + 4682 道习题集题，可以展开查看标准解答、详细解析、答案、解题要点和易错点。
-- 模板、题库、错题条目都支持复制 Markdown 源码。题库中 8350 道为按每章 1–5★ 各 10 客观 + 10 填空 + 10 主观配置的基础题，100 道为西经配套题；1876 道教材课后与 4682 道习题集为补充，不占该配额。
-- 本轮补入解析几何 42 道、西方经济学真实教材题 160 道与考研真题 105 道、全国大学生数学竞赛 77 道；数学分析教材第 1–23 章、高等代数教材与吉米多维奇第 1 卷已按页图核对入库，吉米多维奇第 2–6 卷与高等代数辅导书全量题仍在后续批次，未完成部分不计入题库。
+- 8350 道考研同型题 + 1876 道教材课后习题 + 4784 道习题集题，可以展开查看标准解答、详细解析、答案、解题要点和易错点。
+- 模板、题库、错题条目都支持复制 Markdown 源码。题库中 8350 道为按每章 1–5★ 各 10 客观 + 10 填空 + 10 主观配置的基础题，100 道为西经配套题；1876 道教材课后与 4784 道习题集为补充，不占该配额。
+- 本轮补入解析几何 42 道、西方经济学真实教材题 160 道与考研真题 105 道、全国大学生数学竞赛 77 道；数学分析教材第 1–23 章、高等代数教材与吉米多维奇第 1 卷已按页图核对入库（第 1 卷 273/818），吉米多维奇第 2–6 卷与高等代数辅导书全量题仍在后续批次，未完成部分不计入题库。
 
 ### 统一笔记库
 
@@ -102,7 +102,7 @@
 ### 数据、备份与语言
 
 - 数据默认只在本机浏览器；换设备或清缓存前请先导出备份。
-- JSON 备份默认只含用户错题、用户自建模板/题库、笔记和设置；内置 14908 道题库与 118 张模板由页面自带，不写入备份，导入也不会回滚内置题库。支持合并或覆盖导入。
+- JSON 备份默认只含用户错题、用户自建模板/题库、笔记和设置；内置 15010 道题库与 118 张模板由页面自带，不写入备份，导入也不会回滚内置题库。支持合并或覆盖导入。
 - 当前语言备份会预翻译内容并输出 gzip 压缩的 <code>.json.gz</code>，文件更小。
 - 界面内置简体中文；繁體中文部分内置；English、Français、Deutsch、日本語、한국어、Português、Русский、Español 需要在设置里配置 AI 后生成并缓存，未配置时仍可正常使用简体中文。
 - 语言选择持久化；界面、题库、规范、笔记和弹窗使用同一套翻译缓存（v11）。
@@ -114,18 +114,18 @@
 
 <table>
 <tr>
-<td width="50%"><img src="assets/v2/20261122-overview.png" alt="总览" width="100%"><br><sub><b>总览</b> · 章节、掌握进度与错因分布</sub></td>
-<td width="50%"><img src="assets/v2/20261122-notes.png" alt="笔记库" width="100%"><br><sub><b>笔记库</b> · 手写笔记本与 Markdown 知识笔记</sub></td>
+<td width="50%"><img src="assets/v2/20261127-overview.png" alt="总览" width="100%"><br><sub><b>总览</b> · 章节、掌握进度与错因分布</sub></td>
+<td width="50%"><img src="assets/v2/20261127-notes.png" alt="笔记库" width="100%"><br><sub><b>笔记库</b> · 手写笔记本与 Markdown 知识笔记</sub></td>
 </tr>
 <tr>
-<td width="50%"><img src="assets/v2/20261122-templates.png" alt="模板库" width="100%"><br><sub><b>模板库</b> · 章节索引与双列卡片</sub></td>
-<td width="50%"><img src="assets/v2/20261122-guide.png" alt="规范" width="100%"><br><sub><b>规范</b> · 五件套、编号与复习节奏</sub></td>
+<td width="50%"><img src="assets/v2/20261127-templates.png" alt="模板库" width="100%"><br><sub><b>模板库</b> · 章节索引与双列卡片</sub></td>
+<td width="50%"><img src="assets/v2/20261127-guide.png" alt="规范" width="100%"><br><sub><b>规范</b> · 五件套、编号与复习节奏</sub></td>
 </tr>
 </table>
 
-<p align="center"><img src="assets/v2/20261122-final.png" alt="期末复习" width="860"><br><sub><b>期末复习</b> · 复习计划、模拟卷与限时模拟考</sub></p>
+<p align="center"><img src="assets/v2/20261127-final.png" alt="期末复习" width="860"><br><sub><b>期末复习</b> · 复习计划、模拟卷与限时模拟考</sub></p>
 
-<p align="center"><img src="assets/v2/20261122-welcome.png" alt="首次进入提示" width="820"><br><sub><b>首次进入</b> · 未配置 AI 时的一次温和提醒</sub></p>
+<p align="center"><img src="assets/v2/20261127-welcome.png" alt="首次进入提示" width="820"><br><sub><b>首次进入</b> · 未配置 AI 时的一次温和提醒</sub></p>
 
 ## 屏幕适配
 
@@ -151,6 +151,21 @@
 
 ## 更新记录
 
+### 2026-11-27 · 一卷补录与题库收口
+
+**1 项 · 1 组**
+
+题库扩至 15010 题：补入吉米多维奇第 1 卷 102 道（第 1 卷累计 273/818），全库逐题复核与难度星级保持 0 问题。232 项测试通过。
+
+| 分组 | 本次更新 |
+|---|---|
+| **一卷补录** | 吉米多维奇第 1 卷由 171 道增至 273 道（818 道中已录 273），补入 102 道；只跳过完全重复与 OCR 无法还原的题，原书印误在解析中注明。 |
+
+<img src="assets/v2/20261127-changelog.png" alt="网页内一卷补录与题库收口更新记录" width="820">
+
+<details>
+<summary>历史更新 · 2026-11-22 及更早 · 30 个版本</summary>
+
 ### 2026-11-22 · 通知、难度与题库收口
 
 **9 项 · 9 组**
@@ -170,9 +185,6 @@
 | **防复发** | 新增通知面板与更新提醒的真实浏览器门禁（四类筛选完整可见、不被裁切）、难度分布审计和 231 项回归；全库 14908 题渲染、严格 QA、LaTeX 与数学语言审计保持 0 问题。 |
 
 <img src="assets/v2/20261122-changelog.png" alt="网页内通知、难度与题库收口更新记录" width="820">
-
-<details>
-<summary>历史更新 · 2026-11-21 及更早 · 29 个版本</summary>
 
 ### 2026-11-21 · 题库补录与导出修复
 
@@ -1023,12 +1035,12 @@ AI 排程完成后按钮改为「AI 已排程」，不再和「恢复本地排�
 
 ## 源码、构建与开源
 
-仓库完全公开：<https://github.com/lanzaihua/lanzaihua.github.io>，默认分支 `main`。运行代码直接放在仓库里，方便查看、检索和对照；题库数据体积较大，完整可构建源码随 [v2026.11.22 Release](https://github.com/lanzaihua/lanzaihua.github.io/releases/download/v2026.11.22/source.zip) 提供。
+仓库完全公开：<https://github.com/lanzaihua/lanzaihua.github.io>，默认分支 `main`。运行代码直接放在仓库里，方便查看、检索和对照；题库数据体积较大，完整可构建源码随 [v2026.11.27 Release](https://github.com/lanzaihua/lanzaihua.github.io/releases/download/v2026.11.27/source.zip) 提供。
 
 ### 仓库与许可证
 
 - **许可证**：MIT，允许学习、修改、分发与二次开发；保留版权与许可声明，详见 [LICENSE](LICENSE)。
-- **源码包**：下载 [`source.zip`](https://github.com/lanzaihua/lanzaihua.github.io/releases/download/v2026.11.22/source.zip) 后解压，包含 `src/`（含 `src/data/` 题库）、`build.js`、`server.js`、`skills.js`、`tools/` 与 `Makefile`；[`SHA256SUMS`](https://github.com/lanzaihua/lanzaihua.github.io/releases/download/v2026.11.22/SHA256SUMS) 给出校验值，可用 `sha256sum -c SHA256SUMS` 核对。
+- **源码包**：下载 [`source.zip`](https://github.com/lanzaihua/lanzaihua.github.io/releases/download/v2026.11.27/source.zip) 后解压，包含 `src/`（含 `src/data/` 题库）、`build.js`、`server.js`、`skills.js`、`tools/` 与 `Makefile`；[`SHA256SUMS`](https://github.com/lanzaihua/lanzaihua.github.io/releases/download/v2026.11.27/SHA256SUMS) 给出校验值，可用 `sha256sum -c SHA256SUMS` 核对。
 - **数据与部署**：题库与模板数据在 `src/data/`；导出的静态页可直接部署到任意静态托管，不需要 Node 运行时。
 - **问题与建议**：可在仓库 Issues 提交；不接收含个人错题数据、密钥或未授权教材扫描件的 PR。
 - **技能**：四个学科 skill 的入口在 [`skills/`](skills/)，完整内容打包为 [`skills/skills-full.zip`](skills/skills-full.zip)。学科材料仅供个人学习，第三方教材版权归原出版方。
@@ -1042,7 +1054,7 @@ AI 排程完成后按钮改为「AI 已排程」，不再和「恢复本地排�
 | `src/styles.css` · `src/index.template.html` | 全站样式与页面模板 |
 | `build.js` · `server.js` · `skills.js` | 构建、局域网同步服务与技能索引 |
 | `tools/` | 题库 QA、站点一致性、构建/技能包校验、8 视口交互与性能测试、发布与源码打包脚本 |
-| `tests/` | 231 项回归测试，覆盖数据保护、公式渲染、通知、进度、界面、模拟考、存储降级、题库拆包、IndexedDB 回退、深链兜底、复习队列与接口安全 |
+| `tests/` | 232 项回归测试，覆盖数据保护、公式渲染、通知、进度、界面、模拟考、存储降级、题库拆包、IndexedDB 回退、深链兜底、复习队列与接口安全 |
 
 仓库内的 `src/` 不含 `src/data/` 题库数据，单独克隆仓库不能直接构建单文件网页；完整构建请先解压 `source.zip`。
 

@@ -25,7 +25,7 @@ async function run(width) {
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', e => errors.push(String(e)));
-  await page.goto('http://127.0.0.1:4173/#/', { waitUntil: 'domcontentloaded' });
+  await page.goto((process.env.PAGE_URL||'http://127.0.0.1:4173')+'/#/', { waitUntil: 'domcontentloaded' });
   await page.waitForTimeout(1000);
   await page.locator('[data-act="open-notifications"]').first().click();
   await page.waitForTimeout(350);
@@ -46,7 +46,7 @@ async function run(width) {
     return { unread: !!item && item.classList.contains('is-unread'), text: item ? item.innerText : '', count: document.querySelectorAll('.notif-item').length };
   });
   check(refreshed.unread, width + ' 同日更新没有重新标为未读');
-  check(refreshed.text.includes('14908') && refreshed.text.includes('1314'), width + ' 同日更新正文没有刷新到当前摘要');
+  check(refreshed.text.includes('15010') && refreshed.text.includes('273'), width + ' 同日更新正文没有刷新到当前摘要');
 
   for (const key of ['learning', 'operation', 'system', 'all']) {
     await page.locator('.notif-filter[data-filter="' + key + '"]').click();

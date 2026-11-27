@@ -280,7 +280,7 @@ function syncEntryToLibraries(e) {
 }
 
 function exportLibraryPayload() {
-  // 备份只导出用户自己新增的模板/题库题；内置 14908 题由页面代码随身携带，
+  // 备份只导出用户自己新增的模板/题库题；内置 15010 题由页面代码随身携带，
   // 写进备份会从数 MB 膨胀到十几 MB，导入时还会把旧内置题库回滚覆盖新版本。
   var templates = {};
   var bank = {};

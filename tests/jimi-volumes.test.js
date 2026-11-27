@@ -7,9 +7,9 @@ const ROOT = path.join(__dirname, '..');
 const bank = JSON.parse(fs.readFileSync(path.join(ROOT, 'src/data/bank-analysis.json'), 'utf8')).items;
 
 test('Jimidovich volumes 3 and 4 stay in the bank', function () {
-  assert.equal(bank.length, 8250);
+  assert.equal(bank.length, 8352);
   const jimi = bank.filter(q => /吉米多维奇/.test(String(q.source)));
-  assert.equal(jimi.length, 3762);
+  assert.equal(jimi.length, 3864);
   const v34 = jimi.filter(q => /第(3|4)卷/.test(String(q.source)));
   assert.equal(v34.length, 1502);
   const ctrl = /[\x00-\x08\x0b\x0c\x0e-\x1f]/;
