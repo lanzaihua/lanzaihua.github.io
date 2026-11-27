@@ -48,7 +48,12 @@ function decodeToken(link) {
 
   async function capture(page, selector, label) {
     const btn = page.locator(selector).first();
-    if (!(await btn.count())) throw new Error(label + ': 找不到分享按钮 ' + selector);
+    // 线上题库分片有几 MB，首屏卡片可能晚于固定等待时间出现。
+    try {
+      await btn.waitFor({ state: 'visible', timeout: 20000 });
+    } catch (e) {
+      throw new Error(label + ': 找不到分享按钮 ' + selector);
+    }
     await btn.scrollIntoViewIfNeeded();
     await page.evaluate(() => navigator.clipboard.writeText('').catch(() => {}));
     await btn.click();
