@@ -16,6 +16,18 @@ const LATEST_SUMMARY = latestUpdateSummary();
 const failures = [];
 function check(ok, msg) { if (!ok) failures.push(msg); }
 
+async function openNotifications(page) {
+  const panel = page.locator('.notif-filter[data-filter="learning"]').first();
+  const button = page.locator('[data-act="open-notifications"]').first();
+  await button.waitFor({ state: 'visible', timeout: 30000 });
+  for (let i = 0; i < 6; i++) {
+    await button.click();
+    await page.waitForTimeout(350);
+    if (await panel.isVisible().catch(() => false)) return;
+  }
+  throw new Error('通知面板没有打开');
+}
+
 async function run(width) {
   const browser = await launchChromium();
   const ctx = await browser.newContext({ viewport: { width, height: width < 700 ? 900 : 900 } });
@@ -38,9 +50,7 @@ async function run(width) {
   const errors = [];
   page.on('pageerror', e => errors.push(String(e)));
   await page.goto((process.env.PAGE_URL||'http://127.0.0.1:4173')+'/#/', { waitUntil: 'domcontentloaded' });
-  await page.waitForTimeout(1000);
-  await page.locator('[data-act="open-notifications"]').first().click();
-  await page.waitForTimeout(350);
+  await openNotifications(page);
 
   const initial = await page.evaluate(() => {
     const f = document.querySelector('#notifFilters');
@@ -100,8 +110,7 @@ async function run(width) {
   await page.waitForTimeout(300);
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.waitForTimeout(900);
-  await page.locator('[data-act="open-notifications"]').first().click();
-  await page.waitForTimeout(300);
+  await openNotifications(page);
   const restored = await page.evaluate(() => [...document.querySelectorAll('.notif-item-title')].some(n => n.textContent.includes('网页已更新')));
   check(restored, width + ' 删除更新通知后再次访问没有重新提醒');
   check(errors.length === 0, width + ' 页面错误：' + errors.join('; '));
