@@ -1,0 +1,43 @@
+/* 四科错题本：网络优先、离线回退到最近一次成功页面。 */
+'use strict';
+const CACHE_VERSION = new URL(self.location.href).searchParams.get('v') || 'dev';
+const CACHE = 'sike-cuotiben-' + CACHE_VERSION;
+const CORE = ['./', './index.html', './favicon.svg', './manifest.webmanifest'];
+
+self.addEventListener('install', function (event) {
+  event.waitUntil(caches.open(CACHE).then(function (cache) {
+    return cache.addAll(CORE).catch(function () { /* 首次安装允许部分资源缺失 */ });
+  }).then(function () { return self.skipWaiting(); }));
+});
+
+self.addEventListener('activate', function (event) {
+  event.waitUntil(caches.keys().then(function (keys) {
+    return Promise.all(keys.filter(function (k) { return k !== CACHE; }).map(function (k) { return caches.delete(k); }));
+  }).then(function () { return self.clients.claim(); }));
+});
+
+self.addEventListener('fetch', function (event) {
+  const req = event.request;
+  var url = new URL(req.url);
+  if (req.method !== 'GET' || url.origin !== self.location.origin) return;
+  if (url.pathname.indexOf('/api/') === 0) return;
+  if (url.pathname.slice(-6) === '/sw.js') return;
+  event.respondWith(fetch(req).then(function (res) {
+    if (res && res.status === 200 && !req.headers.get('range') && req.mode !== 'no-cors') {
+      const type = String(res.headers.get('content-type') || '');
+      const cacheable = /^(text\/html|text\/css|text\/javascript|application\/javascript|application\/json|image\/|font\/)/i.test(type);
+      if (cacheable) {
+        const copy = res.clone();
+        const key = new Request(url.origin + url.pathname);
+        caches.open(CACHE).then(function (cache) { cache.put(key, copy); }).catch(function () {});
+      }
+    }
+    return res;
+  }).catch(function () {
+    return caches.match(req).then(function (hit) {
+      if (hit) return hit;
+      if (req.mode === 'navigate') return caches.match('./index.html');
+      return Response.error();
+    });
+  }));
+});
