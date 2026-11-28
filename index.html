@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>四科错题本</title>
-<script>window.__BUILD_ID__="2026.11.28-ac87ade6";</script>
+<script>window.__BUILD_ID__="2026.11.28-4b5c8122";</script>
   <meta name="application-name" content="四科错题本">
 <meta name="description" content="高等代数、数学分析、解析几何、西方经济学四科错题本合一的在线复习台：掌握标记、考研同型题库、AI 智能录入、期末复习、随时编辑。">
 <meta name="theme-color" content="#f4f1e9">
@@ -16426,19 +16426,32 @@ function shareDisplayMarkdown(md) {
   return String(md || '').replace(/^\s*#\s+[^\n]*\n+/, '').trim();
 }
 
-function shareImportLabel(kind) {
-  return ({
+function shareImportLabel(kind, target) {
+  var labels = {
     bank: '加入我的题库', template: '加入我的模板库', entry: '加入我的错题本',
     paper: '加入我的模拟卷', exam: '加入我的模拟考记录', kb: '加入我的知识笔记', notebook: '加入我的笔记库'
-  })[kind] || '';
+  };
+  if (!target || target === kind) return labels[kind] || '';
+  if (kind === 'bank' && target === 'entry') return '加入我的错题本';
+  if (kind === 'entry' && target === 'bank') return '加入我的题库';
+  return '';
+}
+
+function shareAltImportTarget(kind) {
+  if (kind === 'bank') return 'entry';
+  if (kind === 'entry') return 'bank';
+  return '';
 }
 
 function shareToolbarHtml(payload) {
-  var imp = shareImportLabel(payload.kind);
+  var imp = shareImportLabel(payload.kind, payload.kind);
+  var altTarget = shareAltImportTarget(payload.kind);
+  var alt = altTarget ? shareImportLabel(payload.kind, altTarget) : '';
   return '<div class="share-toolbar">' +
     '<span class="share-readonly"><span class="share-lock" aria-hidden="true">只读</span>分享内容固定在这条链接里，不读取或修改你的本机数据。</span>' +
     '<span class="share-actions"><button class="btn btn-xs" data-act="share-copy-current" type="button">复制本页链接</button>' +
-    (imp ? '<button class="btn btn-xs btn-primary" data-act="share-import" type="button">' + imp + '</button>' : '') +
+    (imp ? '<button class="btn btn-xs btn-primary" data-act="share-import" data-share-target="' + attr(payload.kind) + '" type="button">' + imp + '</button>' : '') +
+    (alt ? '<button class="btn btn-xs" data-act="share-import" data-share-target="' + attr(altTarget) + '" type="button">' + alt + '</button>' : '') +
     '<button class="btn btn-xs" data-act="share-go-home" type="button">打开我的错题本</button></span>' +
   '</div>';
 }
@@ -16451,11 +16464,96 @@ function shareUniqueId(id, exists) {
   return base + '-' + i;
 }
 
-function shareImportCurrent() {
+function shareImportBankAsEntry(p, subject, data) {
+  var lists = state.entries = state.entries || {};
+  var list = lists[subject] = lists[subject] || [];
+  var title = String(data.title || p.title || '').trim();
+  if (title && list.some(function (x) { return String(x.summary || '').trim() === title; })) {
+    toast('错题本里已经有这道题');
+    return;
+  }
+  var e = blankEntry(subject);
+  e.summary = title;
+  e.chapter = data.chapter || e.chapter;
+  e.chapterCode = data.chapterCode || '';
+  e.points = (data.pointKeys || data.points || []).slice();
+  e.templateId = data.templateId || '';
+  var tpl = e.templateId ? templateById(subject, e.templateId) : null;
+  e.templateTitle = tpl ? tpl.title : '';
+  e.source = '分享题库 ' + (data.id || '');
+  e.stars = normalizeStars(data.difficulty || 2);
+  e.blocks = [
+    { key: 'original', title: subject === 'gaodai' ? '原题' : '题目', md: bankQuestionMarkdown(data) },
+    { key: 'attempt', title: '我的错解 / 卡点', md: '' },
+    { key: 'standard', title: '考试标准解答过程', md: data.standardSolution || data.answer || '' },
+    { key: 'analysis', title: '详细解析', md: data.detailedAnalysis || (data.solution || []).map(function (x, i) { return (i + 1) + '. ' + x; }).join('\n') },
+    { key: 'answer', title: '答案', md: data.answer || '' }
+  ];
+  list.unshift(e);
+  markDirty();
+  render();
+  toast('已加入「错题本」');
+}
+
+function shareImportEntryAsBank(p, subject, data) {
+  var lists = state.userBank = state.userBank || {};
+  var list = lists[subject] = lists[subject] || [];
+  var blocks = Array.isArray(data.blocks) ? data.blocks : [];
+  var blockMd = function (key) {
+    var hit = blocks.filter(function (b) { return b && b.key === key; })[0];
+    return hit ? String(hit.md || '') : '';
+  };
+  var question = blockMd('original').trim();
+  var standard = blockMd('standard').trim();
+  var analysis = blockMd('analysis').trim();
+  var answer = blockMd('answer').trim();
+  if (!question) question = String(data.summary || p.title || '').trim();
+  if (!question) {
+    toast('这道题没有题干，无法加入题库');
+    return;
+  }
+  if (list.concat(bankOf(subject)).some(function (x) { return String(x.question || '').trim() === question; })) {
+    toast('题库里已经有这道题');
+    return;
+  }
+  var id = shareUniqueId(data.id || ('share-' + Date.now().toString(36)), function (x) {
+    return list.concat(bankOf(subject)).some(function (b) { return b.id === x; });
+  });
+  list.push({
+    id: id,
+    title: String(data.summary || p.title || '分享题目').trim(),
+    subject: subject,
+    chapter: data.chapter || '',
+    chapterCode: data.chapterCode || '',
+    pointKeys: (data.points || []).slice(),
+    templateId: data.templateId || '',
+    source: '分享错题 ' + (data.code || ''),
+    difficulty: data.stars || 2,
+    type: 'proof',
+    question: question,
+    standardSolution: standard,
+    detailedAnalysis: analysis,
+    answer: answer,
+    solution: [],
+    options: []
+  });
+  markDirty();
+  render();
+  toast('已加入「题库」');
+}
+
+function shareImportCurrent(target) {
   var p = shareView.payload;
   if (!p || !p.data) { toast('这条分享没有可加入的结构化内容，只能阅读'); return; }
   var subject = (p.subject && SUBJ_BY_ID[p.subject]) ? p.subject : state.activeSubject;
   var data = JSON.parse(JSON.stringify(p.data));
+  target = target || p.kind;
+  if (target !== p.kind) {
+    if (p.kind === 'bank' && target === 'entry') { shareImportBankAsEntry(p, subject, data); return; }
+    if (p.kind === 'entry' && target === 'bank') { shareImportEntryAsBank(p, subject, data); return; }
+    toast('这条分享不支持加入该位置');
+    return;
+  }
   try {
     if (p.kind === 'bank') {
       state.userBank = state.userBank || {};
@@ -25374,6 +25472,32 @@ function aiQuestionKey(s) {
   return String(s || '').replace(/\s+/g, '').replace(/[，。；：、！？（）()【】\[\]《》“”'"$]/g, '').toLowerCase();
 }
 
+function aiQuestionBigrams(s) {
+  var map = Object.create(null), size = 0;
+  for (var i = 0; i < s.length - 1; i++) {
+    var g = s.slice(i, i + 2);
+    map[g] = (map[g] || 0) + 1;
+    size++;
+  }
+  return { map: map, size: size };
+}
+
+function aiQuestionSimilarity(a, b) {
+  if (!a || !b) return 0;
+  if (a === b) return 1;
+  var short = a.length < b.length ? a : b, long = a.length < b.length ? b : a;
+  if (short.length < 8) return 0;
+  if (long.indexOf(short) >= 0 && short.length / long.length >= 0.5) return short.length / long.length;
+  if (short.length / long.length < 0.34) return 0;
+  var A = aiQuestionBigrams(a), B = aiQuestionBigrams(b);
+  if (!A.size || !B.size) return 0;
+  var hit = 0;
+  Object.keys(A.map).forEach(function (g) {
+    if (B.map[g]) hit += Math.min(A.map[g], B.map[g]);
+  });
+  return 2 * hit / (A.size + B.size);
+}
+
 function aiFindDuplicateEntry(subject, question) {
   var key = aiQuestionKey(question);
   if (key.length < 8) return null;
@@ -25381,9 +25505,19 @@ function aiFindDuplicateEntry(subject, question) {
   for (var i = 0; i < list.length; i++) {
     var other = aiQuestionKey(list[i] && list[i].question);
     if (!other) continue;
-    if (other === key) return list[i];
-    var short = Math.min(other.length, key.length), long = Math.max(other.length, key.length);
-    if (short >= 24 && short / long >= 0.72 && (other.indexOf(key) >= 0 || key.indexOf(other) >= 0)) return list[i];
+    if (aiQuestionSimilarity(key, other) > 0.5) return list[i];
+  }
+  return null;
+}
+
+function aiFindDuplicateInBank(subject, question) {
+  var key = aiQuestionKey(question);
+  if (key.length < 8) return null;
+  var items = (BANKS[subject] && BANKS[subject].items) || [];
+  for (var i = 0; i < items.length; i++) {
+    var other = aiQuestionKey(items[i] && items[i].question);
+    if (!other) continue;
+    if (aiQuestionSimilarity(key, other) > 0.5) return items[i];
   }
   return null;
 }
@@ -25392,6 +25526,14 @@ function aiAutoSaveResult() {
   if (!aiState.result || !aiState.result.result) return null;
   if (aiState.autoSaved && aiState.savedEntryId) return findEntry(aiState.subject, aiState.savedEntryId);
   var e = aiBuildDraft();
+  var bankDup = aiFindDuplicateInBank(e.subject, e.question);
+  if (bankDup) {
+    aiState.savedEntryId = null;
+    aiState.savedCode = bankDup.id || '题库已有';
+    aiState.autoSaved = true;
+    toast('题库中已有这道题（' + (bankDup.id || '已有题目') + '），无需重复添加');
+    return null;
+  }
   var dup = aiFindDuplicateEntry(e.subject, e.question);
   if (dup) {
     aiState.savedEntryId = dup.id;
@@ -25458,6 +25600,11 @@ function renderAiResult(data, elapsedMs, issues) {
       '<span>编号 <b>' + esc(saved.code) + '</b></span>' +
       '<span>' + esc(formatDate(saved.date)) + '</span>' +
       '<span>知识要点 ' + renderInline((saved.points || []).slice(0, 3).join('；') || r.chapter || '综合') + '</span>' +
+      '</div>';
+  } else if (aiState.autoSaved && aiState.savedCode) {
+    savedHtml = '<div class="ai-saved"><span class="ai-saved-mark">题库已有</span>' +
+      '<span>编号 <b>' + esc(aiState.savedCode) + '</b></span>' +
+      '<span>已跳过重复录入</span>' +
       '</div>';
   }
   var pitfalls = (r.pitfalls || []).length
@@ -25644,6 +25791,10 @@ function aiSaveDirect() {
   if (aiState.autoSaved && aiState.savedEntryId) { aiOpenSaved(); return; }
   if (!aiState.result) return;
   var e = aiBuildDraft();
+  var bankDup = aiFindDuplicateInBank(e.subject, e.question);
+  if (bankDup) { toast('题库中已有这道题（' + (bankDup.id || '已有题目') + '），无需重复添加'); return; }
+  var dup = aiFindDuplicateEntry(e.subject, e.question);
+  if (dup) { toast('这道题已经在错题本里（' + (dup.code || '已有条目') + '），没有重复添加'); return; }
   var list = entriesOf(e.subject);
   if (list.some(function (x) { return x.code === e.code; })) e.code = nextCode(e.subject);
   e.id = e.subject + '-' + e.code;
@@ -26826,8 +26977,8 @@ var UPDATE_LOG = [
     "date": "2026-11-28",
     "title": "分享短链接与图形",
     "historyTitle": "分享短链接与图形",
-    "summary": "七类内容支持只读长链接，并可选用 9 位短链接（需配置 Cloudflare Worker）；四科图形板可画函数、曲线、多边形并嵌入 DOCX；知识笔记关系图谱自动推断连线。分享页可一键加入对应库；模拟考底栏、通知筛选与设置分组收口。256 项测试通过，短链 Worker 16 项；线上 Worker 待部署。",
-    "notifySummary": "七类内容支持只读长链接，也可选用 9 位短链接；四科图形板可画函数、曲线、多边形并配到题目或解答；知识笔记关系图谱可自动推断并展示依据。256 项测试通过，线上短链接服务待部署。",
+    "summary": "分享链接覆盖七类内容，可选 9 位短链；图形板与关系图谱可用，AI 录入/出卷查重、模拟考底栏与通知筛选收口。262 项测试通过；本站 Pages 待发布。",
+    "notifySummary": "分享链接覆盖七类内容，可选 9 位短链；图形板与关系图谱可用；AI 查重与界面收口。262 项测试通过；Pages 待发布。",
     "notifyItems": [
       {
         "group": "分享链接",
@@ -26839,11 +26990,11 @@ var UPDATE_LOG = [
       },
       {
         "group": "关系图谱",
-        "text": "知识笔记关系图谱改为自动推断：正文里的科目、章节、574 个知识点与标签参与匹配；显式 [[双链]] 保留方向，共同知识点、同章、同标签或正文高度相近才连线；只表示科目的宽泛标签不再单独连线。节点自动布局并避让标签，可拖动、滚轮缩放；点节点显示完整依据，双击打开笔记。"
+        "text": "知识笔记关系图谱改为自动推断：正文里的科目、章节、574 个知识点与标签参与匹配；显式 [[双链]] 保留方向，共同知识点、同章、同标签或正文高度相近才连线；只表示科目的宽泛标签不再单独连线。节点自动布局并避让标签，可拖动、滚轮缩放；点节点显示完整依据，双击打开笔记。手机端打开图谱时直接显示画布，不再先滚过笔记列表；返回编辑只保留一处。"
       },
       {
         "group": "交互收口",
-        "text": "题库、模板、错题、模拟卷、模拟考记录、手写笔记与知识笔记的只读分享页都能一键加入对应库（内置题按去重规则拒绝重复）；AI 录入与 AI 出卷先做题干相似度查重；模拟考底栏按钮不再贴边，360px 下通知四类筛选排成 2×2；设置页新增「绘图与笔记」，绘图提示回到正确位置；笔记与知识笔记可直接插入图形板画的图，题库补入 GE-TX201/GE-TX188 两道 3D 曲面图。"
+        "text": "题库、模板、错题、模拟卷、模拟考记录、手写笔记与知识笔记的只读分享页都能一键加入对应库（内置题按去重规则拒绝重复），题目还可在错题与题库之间跨库加入；AI 录入与 AI 出卷先做题干去重（相似度 >50% 视为重复）；模拟考底栏按钮不再贴边，360px 下通知四类筛选排成 2×2；同一天多次更新只保留一条通知，已通知分组原地更新，不重复发送；设置页新增「绘图与笔记」，绘图提示回到正确位置；笔记与知识笔记可直接插入图形板画的图，题库补入 GE-TX201/GE-TX188 两道 3D 曲面图。"
       },
       {
         "group": "短链接",
@@ -26861,11 +27012,11 @@ var UPDATE_LOG = [
       },
       {
         "group": "关系图谱",
-        "text": "知识笔记关系图谱改为自动推断：正文里的科目、章节、574 个知识点与标签参与匹配；显式 [[双链]] 保留方向，共同知识点、同章、同标签或正文高度相近才连线；只表示科目的宽泛标签不再单独连线。节点自动布局并避让标签，可拖动、滚轮缩放；点节点显示完整依据，双击打开笔记。"
+        "text": "知识笔记关系图谱改为自动推断：正文里的科目、章节、574 个知识点与标签参与匹配；显式 [[双链]] 保留方向，共同知识点、同章、同标签或正文高度相近才连线；只表示科目的宽泛标签不再单独连线。节点自动布局并避让标签，可拖动、滚轮缩放；点节点显示完整依据，双击打开笔记。手机端打开图谱时直接显示画布，不再先滚过笔记列表；返回编辑只保留一处。"
       },
       {
         "group": "交互收口",
-        "text": "题库、模板、错题、模拟卷、模拟考记录、手写笔记与知识笔记的只读分享页都能一键加入对应库（内置题按去重规则拒绝重复）；AI 录入与 AI 出卷先做题干相似度查重；模拟考底栏按钮不再贴边，360px 下通知四类筛选排成 2×2；设置页新增「绘图与笔记」，绘图提示回到正确位置；笔记与知识笔记可直接插入图形板画的图，题库补入 GE-TX201/GE-TX188 两道 3D 曲面图。"
+        "text": "题库、模板、错题、模拟卷、模拟考记录、手写笔记与知识笔记的只读分享页都能一键加入对应库（内置题按去重规则拒绝重复），题目还可在错题与题库之间跨库加入；AI 录入与 AI 出卷先做题干去重（相似度 >50% 视为重复）；模拟考底栏按钮不再贴边，360px 下通知四类筛选排成 2×2；同一天多次更新只保留一条通知，已通知分组原地更新，不重复发送；设置页新增「绘图与笔记」，绘图提示回到正确位置；笔记与知识笔记可直接插入图形板画的图，题库补入 GE-TX201/GE-TX188 两道 3D 曲面图。"
       },
       {
         "group": "短链接",
@@ -27220,7 +27371,7 @@ var UPDATE_LOG = [
     "date": "2026-11-17",
     "title": "复习计划与记录收口",
     "historyTitle": "复习计划与记录收口",
-    "summary": "本轮把期末复习计划接上用户已配置的 AI：复习计划页新增「用 AI 个性化」，模型按所选章节、考试日期与时长生成逐日学习单元，每个单元仍显示本地 574 个知识点中的具体条目、教材章节与小节出处、全部答题模板、完整例题（考试标准解答 / 答题模板 / 详细解析 / 易错点）以及记忆与考场用法。所有章节、知识点、模板 id 与题号都会回到本地题库校验，编造的章节或题号会被丢弃并回退本地；超时、未配置、非法 JSON 或公式不完整时保留本地计划。复习计划 / 出模拟卷 / 进行模拟考三个入口保持分开，AI 计划可一键恢复本地排程。同时处理界面排版：题库手机折叠筛选不再留下空卡，模板筛选计数回到栏内并加大清空按钮内距，笔记搜索与页签左对齐，总览手机操作改为 2×2，设置用户名输入填满整行，章节提示按科目实际章数生成（10 / 23 / 6 / 16 章），欢迎页补上 AI 个性化复习计划。本轮进一步把期末计划的小节选择做实：选多个大章后每个大章都能单独选小节，计划模块、每日任务和 AI 排程都锁定所选小节；574 个知识点逐条生成独立记忆钩子与考场用法。143 项回归测试、四科三端 qa:final、公式、数学语言、题库与发布门禁全部通过，更新记录也重新校准：补回 2026-11-15 的完整一块，把 11-16 重复记录的模拟卷编辑、筛选留白、本机存储与题库分片归回 11-15；本块发布时 README 只展开 11-17，历史 25 个版本折叠，Release 每个日期只保留一条。本块随 v2026.11.17 Release 发布。",
+    "summary": "AI 按所选章节、考试日期与时长生成逐日复习单元，所有章节、知识点、模板与题号回本地题库校验，异常回退本地计划；补齐小节选择与手机排版。143 项测试与三端门禁通过。",
     "notifySummary": "期末复习计划现在可以用你已配置的 AI 个性化：按章节、考试日期与时长生成逐日单元，知识点、模板、题号和出处都回本地题库校验；失败或未配置时继续用本地计划，随时可恢复。界面排版同步收口：折叠筛选不留空卡、模板计数归位、笔记搜索对齐、总览手机 2×2、设置输入填满、章节按实际章数生成。更新记录同步补回 11-15 完整块，历史 25 个版本折叠，Release 每日期一条；143 项测试与四科三端门禁通过。 期末计划现在支持多章分别选小节，574 个知识点各有独立记忆钩子；143 项测试通过。",
     "notifyItems": [
       {
@@ -27279,7 +27430,7 @@ var UPDATE_LOG = [
     "date": "2026-11-16",
     "title": "界面自洽与发布收口",
     "historyTitle": "界面自洽与发布收口",
-    "summary": "本轮完成 2026-11-16 的界面自洽、排版收口与发布记录整理：规范页的复习节点统一为 20–32 个（D1–D1800），存储说明改为 IndexedDB，AI 密钥说明改为 AES-GCM；笔记库统一「本 / 页 / 条」计数，总览零错题时改为可行动空态，页头、按钮、卡片与手机首页节奏统一。题库保持 9651 题（2046 / 3523 / 1199 / 2883），查重、严格 QA、全库渲染与数学语言审计均为 0 问题；期末复习拆成复习计划 / 出模拟卷 / 进行模拟考三个入口，计划按所选章节与考试时间逐日排程，574 个知识点来自四科学科 skill 并逐条标注教材章节与小节，每章给出全部模板、记忆与考场用法和完整例题；2026-11-15 已加入的模拟卷编辑卡、题库筛选栏、本机 IndexedDB 存储与题库分片继续由真浏览器门禁覆盖。README 只展开最新一块，历史版本折叠；GitHub Releases 同一天只保留一条。138 项回归测试、公式、无障碍、性能、8 视口与发布校验全部通过，本块随 GitHub Pages 与 v2026.11.16 Release 发布。",
+    "summary": "规范页复习节点、存储与 AI 密钥说明统一；题库 9651 题逐项复核；期末复习拆成计划、出卷、模拟考三个入口，574 个知识点标注章节与例题；README 折叠历史，同日 Release 归并。138 项测试与八视口通过。",
     "notifySummary": "本轮把全站文案与计数重新对齐：复习节点统一 20–32（D1–D1800），存储说明改 IndexedDB，密钥说明改 AES-GCM；笔记库统一本/页/条，总览零错题改可行动空态，手机首页节奏收紧。题库仍 9651，公式与数学语言门禁 0 残留；README 只展开最新一块，Release 同日只保留一条。138 项测试与 8 视口门禁通过。",
     "notifyItems": [
       {
@@ -27374,7 +27525,7 @@ var UPDATE_LOG = [
     "date": "2026-11-15",
     "title": "题库扩充与稳定性加固",
     "historyTitle": "题库扩充与稳定性加固",
-    "summary": "本轮在上一轮排版收口基础上做全项目审计与加固：本机存储写入后回读校验，失败立即降级到内存并可从错误卡片导出备份；Pages 版把 15.2MB 单文件拆成 3.0MB 界面 + 12.8MB data/bank.json（题库 9651），首次进入题库后按科目写入 IndexedDB，构建号变化自动换新，断网回退上一版缓存；404 深链改用查询参数还原，Service Worker 缓存名绑定构建号并移除强制 Cache-Control meta；AI 状态非 JSON 有兜底，筛选和弹窗关闭后焦点回到控件或标题；CI 先构建 Pages 再发布，新增真浏览器拆包加载/二次缓存/深链门禁，首页超 4MB 或拆分不足 25% 阻止发布。四科 9651，112 项回归、严格 QA、8 视口、公式、无障碍、性能与拆包 QA 通过。同时收口发布记录与通知：README 只展开最新一块，11-14 及更早 23 个版本收进 details；GitHub Releases 同日只保留一条，不再给同一天加小版本后缀；同一天记录更新只追加本次新增内容，不重复已经发过的条目。本块随 GitHub Pages 与 v2026.11.15 Release 发布。同日修订又补一轮：备份保留内容块 key、编号查找不再抛异常、取消打卡前确认、存储超限阻断并常驻提示、同步真实退避与 413 文案、DOCX 导出补选项与解析、题库修 31 道失效答案并清理 30 处空上标与 27 组重复选项。112 项回归、严格 QA、站点一致性、8 视口、公式、无障碍、性能与拆包 QA 通过。同日再修「我的模拟卷」编辑卡：标题输入恢复整行，时长与「分钟」同行，操作按钮在手机改为三列且不裁切；390 / 820 / 1440 实测无大段空白、无文字截断。同日再修题库筛选栏：桌面从 inline 流改为 Grid + 可换行字段区，1301px 起四列、其余 2–3 列，手机保持两列折叠；新增 qa:filters 在 22 个宽度断言间距、重叠、越界与文字裁切，112 项回归。本块 32 项 / 32 组。",
+    "summary": "本机存储写入回读与配额降级；Pages 拆成界面与题库分片并按构建号更新缓存；404 深链、AI 兜底、焦点与发布门禁加固；同日又修模拟卷编辑、筛选栏与备份键。112 项测试与八视口通过。",
     "notifySummary": "本轮做全项目审计与加固：存储写入回读校验、失败可导出备份；Pages 题库拆包 15.2→3.0MB，首次进题库写入 IndexedDB、断网回退；404 深链查询参数还原、缓存名绑定构建号；AI 异常兜底与焦点恢复；CI 新增拆包真浏览器门禁和 4MB 体积上限；README 只展开最新一块，旧记录收进 details；GitHub Releases 同日只保留一条，不再加小版本后缀；同一天通知只追加本次新增内容。四科 9651；又补备份键名、编号定位、复习确认、存储上限、同步重试、试卷导出与题库校准，112 项测试。另修「我的模拟卷」编辑卡标题截断与大段空白，并修题库筛选栏控件拥挤。本块 25 条要点。",
     "notifyItems": [
       {
@@ -27613,7 +27764,7 @@ var UPDATE_LOG = [
     "date": "2026-11-14",
     "title": "健壮性修复与发布",
     "historyTitle": "健壮性修复与发布",
-    "summary": "本轮补存储、路由、缓存、错误边界与同步损坏保护：localStorage 不可写时改用内存副本并保留损坏原文备份，配额失败不再丢当前改动；直接访问 /gaodai 这类深链由 404 页还原到对应 hash；Service Worker 升到 v2，只缓存完整 200 响应、跳过 /api 与 Range；新增全局错误卡片、路由标题焦点与单一缓存 meta；服务端数据文件损坏时改为失败关闭，前端停止覆盖本地数据并提示保留原始副本。同时完成暖白学术界面精修：首页压缩到 1440×1000 首屏露出四科入口，错题空态改成三步引导，规范页加入字段速览与目录，题库补当前范围条，期末两个入口拆成先后阶段，统计中心补真实数据结论；八视口门禁加入深链恢复、标题焦点与 44px 触控。四科 9163，86 项回归、严格 QA、站点一致性、8 视口真实交互、公式、无障碍与性能门禁通过；随后又补了 Windows 测试退出、1112px 触控、知识点面板键盘开合与 1440×1000 首屏间距。本块随 GitHub Pages 与 v2026.11.14 Release 发布。本块 25 项 / 25 组。",
+    "summary": "存储不可写或配额失败时保留内存副本与损坏备份；深链由 404 页还原；Service Worker 只缓存完整响应；新增错误卡片、焦点与触控收口；暖白界面精修并补空态与统计结论。86 项测试与八视口通过。",
     "notifySummary": "本轮修存储、深链、缓存、错误边界和同步损坏保护：本机存储写不进去时改用内存副本并单独备份损坏原文，配额失败也不丢当前改动；直接打开 /gaodai 这类地址会由 404 页还原到对应页面；缓存升到 v2，只存完整 200、跳过 /api 与 Range；补全局错误卡片、路由标题焦点和 44px 触控；服务端数据文件损坏时失败关闭，前端不再覆盖本地数据。同时完成暖白学术界面精修：首页首屏露出四科入口，错题空态改成三步引导，规范页加字段速览与目录，题库补当前范围条，期末两个入口拆成先后阶段，统计中心补真实数据结论；题库 9163，86 项测试、8 视口、公式、无障碍与性能门禁通过；随后又补了 Windows 测试退出、1112px 触控、知识点面板键盘开合与 1440×1000 首屏间距。本块随 GitHub Pages 与 v2026.11.14 Release 发布。本块 37 条要点。",
     "notifyItems": [
       {
@@ -27824,7 +27975,7 @@ var UPDATE_LOG = [
     "date": "2026-11-13",
     "title": "暖白学术与全站收口",
     "historyTitle": "暖白学术与全站收口",
-    "summary": "本轮把全站切到暖白学术视觉（Warm Academic）：暖白纸面、纯白面板、细边框与轻阴影统一成一套 token，标题、正文、按钮、输入框、卡片与弹窗共用层级；首页加入学习工作台、连续学习与近 7 天节拍，模拟考加入答题卡，AI 暂存谷时条改为参考图的灰绿色。公式排版、三端基线、手机页头、来源筛选、编号规范与更新记录折叠一并收口。四科题库 1559 / 3522 / 1199 / 2883 = 9163，76 项回归测试、严格 QA、站点一致性、公式检查、六视口真实交互与性能门禁通过；西经习题集与教材课后里被拍平的公式已改回 LaTeX 并纳入数据门禁。README 历史折叠并与本块同步。本块 22 项 / 22 组。",
+    "summary": "全站切到暖白学术视觉，统一 token、层级与三端基线；首页加入学习工作台与近 7 天节拍，模拟考加入答题卡；公式、来源筛选与更新记录收口。76 项测试、六视口与性能门禁通过。",
     "notifySummary": "本轮全站切换 暖白学术视觉（Warm Academic）：统一暖白纸面、卡片、按钮与输入框层级，首页加入学习工作台、连续学习与 7 天节拍，模拟考加入答题卡，谷时条改为参考图灰绿；公式排版、三端基线、手机页头、来源筛选与编号规范一并收口。题库 9163，76 项测试与六视口检查通过；西经被拍平的公式改回 LaTeX 并加了数据门禁。本块 22 条要点。",
     "notifyItems": [
       {
@@ -28011,7 +28162,7 @@ var UPDATE_LOG = [
     "date": "2026-11-12",
     "title": "全站审计与质量门禁",
     "historyTitle": "全站审计与质量门禁",
-    "summary": "本轮对全站做一次系统审计：修复“确认导入”后导入弹窗未关闭的真实 Bug，补齐静态服务的 404 与 MIME、统一 API 鉴权与非回环口令、拦截 AI 上游 SSRF、限制请求体大小并让 Service Worker 跳过 /api；同时新增构建一致性、技能包逐字节校验、六视口真实交互、备份往返与性能门禁，并全部接入 GitHub Actions。四科题库 1559 / 3522 / 1199 / 2883 = 9163，旧基线差额来自新增 223 道西经习题集。本块 13 项 / 13 组，71 项回归测试、严格 QA、站点一致性、六视口、备份往返与性能检查通过。",
+    "summary": "修复导入确认后弹窗未关；补齐静态 404/MIME、API 鉴权、SSRF 与请求体限制；新增构建一致、技能包逐字节、六视口、备份往返与性能门禁并接入 CI。71 项测试通过。",
     "notifySummary": "全站审计完成：修复导入弹窗未关闭、静态资源 404/MIME、API 鉴权、AI 上游 SSRF、请求体超限与 SW 缓存问题；新增构建一致性、技能包校验、六视口真实交互、备份往返和性能门禁。题库 9163 与旧基线差额为新增 223 道西经习题集。本块 13 条要点。",
     "notifyItems": [
       {
@@ -28102,7 +28253,7 @@ var UPDATE_LOG = [
     "date": "2026-11-11",
     "title": "题库扩充与小节筛选",
     "historyTitle": "题库扩充与小节筛选",
-    "summary": "本轮在原有真实进度、公式与习题修复的基础上，给题库补了章下小节：四科 55 章共 343 个小节写入章节目录，题库、模板库、模拟考章节弹窗与期末复习的章选择都改为先选大章、再选小节，只展示当前章里确实有题的小节。题库新增 115 道可复核题目：西经 100 道配套题库单项选择题（WE-9001–WE-9100，答案与解析来自原书）、高代 12 道（GA-9001–GA-9009 行列式教材题与 GA-TX048/049/050）与数分 3 道（MA-TX070/071/072），总数 8940（1559 / 3522 / 1199 / 2660），教材课后 590。QA 与构建的配额从精确相等改为下限，避免新增题目被旧总数误判；本块 24 项 / 24 组，66 项测试、严格 QA、站点一致性与 390 / 820 / 1440 检查通过。",
+    "summary": "四科 55 章补 343 个小节，题库、模板、模拟考与期末复习改为先章后节；新增 115 道可复核题（西经 100、高代 12、数分 3），总数 8940。66 项测试通过。",
     "notifySummary": "本轮给题库补了章下小节：题库、模板库、模拟考章节弹窗与期末复习都改成先选大章再选小节；题库新增 115 道可复核题目，总数 8940；QA 与构建改为下限校验。本块 4 条要点。",
     "items": [
       {
@@ -28225,7 +28376,7 @@ var UPDATE_LOG = [
     "date": "2026-11-10",
     "title": "界面回退与三端收口",
     "historyTitle": "界面回退与三端收口",
-    "summary": "本轮把全站配色与版式恢复为 2026.11.10-2ea474da：暖米色纸面、砖红强调、巨型衬线问候、英文大写小标签、卡片和装饰阴影回到原样，首页恢复按小时变化的问候和用户称呼，欢迎弹窗恢复原有文字、图标、按钮与卡片；同时保留错题智能录入、AI 出题、AI 批改、笔记导入导出、扫描 OCR 等长任务的真实阶段、真实计数与真实等待时间，并收口三端触控尺寸、辅助字号与深夜科目指引。本块累计 22 项 / 22 组，57 项测试、严格 QA、站点一致性与 390 / 820 / 1440 检查通过。",
+    "summary": "配色与版式回退到 2ea474da：暖米纸面、砖红强调、衬线问候与卡片阴影恢复；保留智能录入、AI 出题批改、笔记导入导出与 OCR 的真实进度；收口三端触控与字号。57 项测试通过。",
     "items": [
       {
         "group": "规范表格",
@@ -28823,7 +28974,7 @@ var UPDATE_LOG = [
     "date": "2026-11-05",
     "title": "数据安全、公式与开源",
     "historyTitle": "数据安全、公式与开源",
-    "summary": "同步四个学科 skill 的最新内容，修复知识点搜索、公式渲染与三端对齐；统一全站标题、正文、卡片与三端字号节奏；重写 150 道定理证明题的完整解答与 46 道公式变异反例题；清理 187 道客观题的重复选项；题库加入 575 道教材课后习题；收口标题与选项换行；新增页面一致性、解答质量、题型边界与原始公式校验。按四科独立流程逐题审计 8825 题的结构、标签与答案一致性，修正可定位的答案矛盾、缺失答案、题干不一致等 200 余处；数分 75 道仅分类标签与实际题型不符，已按实际题型归位。再按截图逐类排查：重写 40 道通用选项、修复 27 道逻辑符号损坏、收口 63 道比较型填空、对齐 11 道矛盾答案，并给 AI 出题与构建加上永久门禁。另修复高代二次型配方解答中 57 道题、154 处 +- 与负分母分式写法。 本轮再修复数据安全与渲染边界：保存失败不再提示成功、两个标签页的改动自动合并并为同题冲突保留副本、畸形/超版本/截断备份安全拒绝且保留当前数据；公式源码回退清零，代码块内 $x$ 与 LaTeX 原样保留；2027 年官方安排尚未接入本项目，先用固定日期兜底并明确提示；修正高代模板反例与导数记号。",
+    "summary": "同步四科 skill，修知识点搜索与公式渲染；重写 150 道证明题解答与 46 道反例，清 187 道重复选项，补 575 道教材题；8825 题逐题审计并修正 200 余处；加强保存、备份与多标签合并。",
     "items": [
       {
         "group": "技能包同步",
@@ -35120,11 +35271,17 @@ function kbGraphHtml() {
   ].map(function (x) {
     return '<span class="kb-graph-legend-item is-' + x[0] + '"><i></i>' + x[1] + ' <b>' + x[2] + '</b></span>';
   }).join('');
+  var subjDefs = [['gaodai', '高等代数'], ['shufen', '数学分析'], ['jieji', '解析几何'], ['xijing', '西方经济学']];
+  var subjSeen = {}; model.nodes.forEach(function (n) { if (n.a.subject) subjSeen[n.a.subject] = 1; });
+  var subjLegend = subjDefs.filter(function (x) { return subjSeen[x[0]]; }).map(function (x) {
+    return '<span class="kb-graph-subject is-' + x[0] + '"><i></i>' + x[1] + '</span>';
+  }).join('');
   return '<section class="kb-main kb-graph-main"><div class="kb-graph-head"><div><h2>关系图谱</h2>' +
     '<p>自动识别正文里的科目、章节、知识点、标签与正文要点；只有明确双链、共同知识点/标签/章节或高度相近的正文才连线，不做猜测。点节点看依据，双击打开笔记。</p></div>' +
     '<button class="btn btn-xs" data-act="kb-mode" type="button">返回编辑</button></div>' +
     '<div class="kb-graph-toolbar"><div class="kb-graph-stats"><b>' + model.nodes.length + '</b> 条笔记 · <b>' + model.edges.length + '</b> 条关系 · <b>' + model.pointHits + '</b> 个知识点命中</div>' +
       '<button class="btn btn-xs" id="kbGraphReset" type="button">重新排布</button></div>' +
+    (subjLegend ? '<div class="kb-graph-subjects">' + subjLegend + '</div>' : '') +
     '<div class="kb-graph-legend">' + legend + '</div>' +
     '<div class="kb-graph-canvas-wrap"><canvas id="kbGraphCanvas" tabindex="0" aria-label="知识笔记关系图谱；点节点查看关系，双击打开笔记"></canvas></div>' +
     '<div class="kb-graph-detail" id="kbGraphDetail">' + kbGraphDetailHtml(model) + '</div></section>';
@@ -35133,12 +35290,12 @@ function kbGraphHtml() {
 function viewKnowledge() {
   kbEnsure();
   var note = kbCurrent();
-  return '<section class="page-head kb-page-head"><div><div class="page-kicker">笔记库 / KNOWLEDGE NOTE</div><h1 class="page-title">知识笔记</h1>' +
+  return '<section class="page-head kb-page-head' + (ui.kbGraph ? ' kb-page-head-graph' : '') + '"><div><div class="page-kicker">笔记库 / KNOWLEDGE NOTE</div><h1 class="page-title">知识笔记</h1>' +
       '<p class="page-sub">Markdown · 双向链接 · 反向链接 · 标签 · 关系图谱；和手写笔记本放在同一个笔记库里。</p></div>' +
       '<div class="page-actions"><button class="btn" data-act="kb-back" type="button">返回笔记库</button>' +
-      '<button class="btn' + (ui.kbGraph ? ' btn-primary' : '') + '" data-act="kb-graph" type="button">' + (ui.kbGraph ? '返回编辑' : '关系图谱') + '</button>' +
+      (ui.kbGraph ? '' : '<button class="btn" data-act="kb-graph" type="button">关系图谱</button>') +
       '<button class="btn btn-primary" data-act="kb-new" type="button">新建知识笔记</button></div></section>' +
-    '<div class="kb-layout">' + kbSidebarHtml() + (ui.kbGraph ? kbGraphHtml() : kbEditorHtml(note)) + '</div>';
+    '<div class="kb-layout' + (ui.kbGraph ? ' kb-graph-mode' : '') + '">' + kbSidebarHtml() + (ui.kbGraph ? kbGraphHtml() : kbEditorHtml(note)) + '</div>';
 }
 
 function kbGraphSelect(id) {
@@ -35201,7 +35358,7 @@ function kbGraphLayout(model, W, H) {
   }
   var minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
   nodes.forEach(function (n) { minX = Math.min(minX, n.x); maxX = Math.max(maxX, n.x); minY = Math.min(minY, n.y); maxY = Math.max(maxY, n.y); });
-  var pad = 54, bw = Math.max(1, maxX - minX), bh = Math.max(1, maxY - minY);
+  var pad = 66, bw = Math.max(1, maxX - minX), bh = Math.max(1, maxY - minY);
   var fit = Math.min(1, (W - pad * 2) / bw, (H - pad * 2) / bh);
   var ox = (W - bw * fit) / 2 - minX * fit, oy = (H - bh * fit) / 2 - minY * fit;
   nodes.forEach(function (n) { n.x = n.x * fit + ox; n.y = n.y * fit + oy; });
@@ -35209,9 +35366,11 @@ function kbGraphLayout(model, W, H) {
 }
 
 function kbGraphLabelLayout(ctx, nodes, W, H) {
-  var placed = [], order = nodes.slice().sort(function (a, b) { return b.degree - a.degree || String(a.a.note.id).localeCompare(String(b.a.note.id)); });
+  var placed = [], denseLabels = nodes.length > 60;
+  var order = nodes.slice().sort(function (a, b) { return b.degree - a.degree || String(a.a.note.id).localeCompare(String(b.a.note.id)); });
   ctx.font = '11px system-ui, -apple-system, "Segoe UI", "Noto Sans SC", sans-serif';
   order.forEach(function (n) {
+    if (denseLabels && n.id !== ui.kbGraphSel && n.degree < 5) return;
     var text = String(n.a.note.title || '未命名笔记').trim() || '未命名笔记';
     if (text.length > 14) text = text.slice(0, 13) + '…';
     var tw = ctx.measureText(text).width, bw = tw + 12, bh = 19;
@@ -35225,7 +35384,7 @@ function kbGraphLabelLayout(ctx, nodes, W, H) {
     ];
     for (var i = 0; i < cands.length; i++) {
       var box = { x: cands[i][0], y: cands[i][1], w: bw, h: bh };
-      if (box.x < 4 || box.y < 4 || box.x + box.w > W - 4 || box.y + box.h > H - 4) continue;
+      if (box.x < 8 || box.y < 8 || box.x + box.w > W - 8 || box.y + box.h > H - 8) continue;
       var hit = false;
       for (var j = 0; j < placed.length; j++) {
         var p = placed[j];
@@ -35244,7 +35403,7 @@ function kbGraphLabelLayout(ctx, nodes, W, H) {
       return;
     }
     if (n.id === ui.kbGraphSel || n.degree >= 4) {
-      var fallback = { x: Math.max(4, Math.min(W - bw - 4, n.x - bw / 2)), y: Math.max(4, Math.min(H - bh - 4, n.y + n.r + 7)), w: bw, h: bh };
+      var fallback = { x: Math.max(8, Math.min(W - bw - 8, n.x - bw / 2)), y: Math.max(8, Math.min(H - bh - 8, n.y + n.r + 7)), w: bw, h: bh };
       n.label = { text: text, box: fallback };
       placed.push(fallback);
     }
@@ -35277,8 +35436,13 @@ function kbDrawGraph(reset) {
     muted: (css.getPropertyValue('--muted') || '#6b7167').trim(),
     line: (css.getPropertyValue('--line-strong') || '#c7c0ae').trim(),
     ink: (css.getPropertyValue('--ink') || '#1d211c').trim(),
-    surface: (css.getPropertyValue('--surface') || '#fffdf8').trim()
+    surface: (css.getPropertyValue('--surface') || '#fffdf8').trim(),
+    gaodai: (css.getPropertyValue('--gaodai') || '#2f6b4f').trim(),
+    shufen: (css.getPropertyValue('--shufen') || '#33557f').trim(),
+    jieji: (css.getPropertyValue('--jieji') || '#9a5b2d').trim(),
+    xijing: (css.getPropertyValue('--xijing') || '#5c4b6b').trim()
   };
+  var dense = nodes.length > 40;
   var v = KB_GRAPH.view;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, W, H);
@@ -35293,7 +35457,7 @@ function kbDrawGraph(reset) {
     var x1 = a.x + ux * (a.r + 2), y1 = a.y + uy * (a.r + 2);
     var x2 = b.x - ux * (b.r + 4), y2 = b.y - uy * (b.r + 4);
     var on = e.a.note.id === activeId || e.b.note.id === activeId || e.a.note.id === KB_GRAPH.hover || e.b.note.id === KB_GRAPH.hover;
-    ctx.globalAlpha = on ? 0.95 : (e.kind === 'text' ? 0.34 : 0.5);
+    ctx.globalAlpha = on ? 0.95 : (dense ? (e.kind === 'text' ? 0.14 : 0.3) : (e.kind === 'text' ? 0.34 : 0.5));
     ctx.strokeStyle = kbGraphEdgeColor(e.kind, vars);
     ctx.lineWidth = on ? 2 : Math.max(1, Math.min(2.2, 0.9 + e.weight * 0.18));
     if (e.kind === 'text') ctx.setLineDash([4, 4]); else ctx.setLineDash([]);
@@ -35315,7 +35479,7 @@ function kbDrawGraph(reset) {
       ctx.globalAlpha = 0.18; ctx.fillStyle = vars.accent; ctx.fill(); ctx.globalAlpha = 1;
     }
     ctx.beginPath(); ctx.arc(n.x, n.y, r, 0, Math.PI * 2);
-    ctx.fillStyle = active ? vars.accent : vars.ink; ctx.fill();
+    ctx.fillStyle = active ? vars.accent : ((n.a.subject && vars[n.a.subject]) || vars.ink); ctx.fill();
     ctx.strokeStyle = vars.surface; ctx.lineWidth = 2; ctx.stroke();
   });
   nodes.forEach(function (n) { n.label = null; });
@@ -37118,22 +37282,46 @@ function initNotifications() {
       updateSummary: String(latest.notifySummary || latest.summary || '')
     };
     if (isSameDateRefresh) {
-      // 同一天只保留一条更新通知：保留原时间、已读状态和 id，只追加本次新增条目。
+      // 同一天只保留一条更新通知：同一分组的文案原地更新，新分组才追加，避免重复条目。
       lastUpdate.title = updateTitle;
-      var addItems = (delta.items || []).filter(function (it) {
-        var line = '【' + (it.group || '更新') + '】' + it.text;
-        return String(lastUpdate.body || '').indexOf(line) < 0;
+      var existingNotified = Array.isArray(lastUpdate.notifiedItems)
+        ? lastUpdate.notifiedItems.map(function (p) { return { group: p.group || '更新', text: String(p.text || '') }; })
+        : notifParseUpdateItems(lastUpdate.body).map(function (p) { return { group: p.group || '更新', text: String(p.text || '') }; });
+      var currentItems = (latest.notifyItems || []).map(function (it) { return { group: it.group || '更新', text: String(it.text || '') }; });
+      var changedItems = currentItems.filter(function (it) {
+        return !existingNotified.some(function (p) { return p.group === it.group && p.text === it.text; });
       });
-      if (hasNewContent || addItems.length) {
-        // 同一天内容有变化时只保留这一条，但正文换成当前版本，并重新标为未读。
-        lastUpdate.body = upLines.join('\n');
+      var mergedItems = existingNotified.slice();
+      currentItems.forEach(function (it) {
+        var hit = -1;
+        for (var i = 0; i < mergedItems.length; i += 1) {
+          if (mergedItems[i].group === it.group) { hit = i; break; }
+        }
+        if (hit >= 0) mergedItems[hit] = it;
+        else mergedItems.push(it);
+      });
+      var sameSummary = String(latest.notifySummary || latest.summary || '');
+      var sameLines = ['版本：' + (latest.date || '') + ' · ' + (latest.title || '新版本')];
+      if (sameSummary) sameLines.push(sameSummary);
+      if (mergedItems.length) {
+        sameLines.push('');
+        sameLines.push('本次更新内容：');
+        mergedItems.forEach(function (it, i) {
+          sameLines.push((i + 1) + '. 【' + it.group + '】' + it.text);
+        });
+      }
+      if (changedItems.length || delta.summaryChanged) {
+        // 同一天内容有变化时只保留这一条；已通知分组原地更新，不再追加同名条目的旧文案。
+        lastUpdate.body = sameLines.join('\n');
         lastUpdate.read = false;
         lastUpdate.time = nowIso();
       }
       lastUpdate.kind = 'update';
       Object.assign(lastUpdate, updateExtra);
+      lastUpdate.notifiedItems = mergedItems;
       lastUpdate.time = lastUpdate.time || nowIso();
     } else {
+      updateExtra.notifiedItems = bodyItems.map(function (it) { return { group: it.group || '更新', text: String(it.text || '') }; });
       notifAdd(updateTitle, upLines.join('\n'), 'update', updateExtra);
     }
     state.notifVersion = versionKey;
@@ -41073,13 +41261,34 @@ function finalExamQuestionFingerprint(q) {
     .toLowerCase();
 }
 
-function finalExamQuestionsSimilar(a, b) {
-  if (!a || !b) return false;
-  if (a === b) return true;
-  if (a.length < 24 || b.length < 24) return false;
+function finalExamBigrams(s) {
+  var out = Object.create(null), n = 0;
+  for (var i = 0; i < s.length - 1; i++) {
+    var g = s.slice(i, i + 2);
+    out[g] = (out[g] || 0) + 1;
+    n++;
+  }
+  return { map: out, size: n };
+}
+
+function finalExamQuestionSimilarity(a, b) {
+  if (!a || !b) return 0;
+  if (a === b) return 1;
   var short = a.length < b.length ? a : b, long = a.length < b.length ? b : a;
-  if (short.length / long.length < 0.72) return false;
-  return long.indexOf(short) >= 0;
+  if (short.length < 8) return 0;
+  if (long.indexOf(short) >= 0 && short.length / long.length >= 0.5) return short.length / long.length;
+  if (short.length / long.length < 0.34) return 0;
+  var A = finalExamBigrams(a), B = finalExamBigrams(b);
+  if (!A.size || !B.size) return 0;
+  var hit = 0;
+  Object.keys(A.map).forEach(function (g) {
+    if (B.map[g]) hit += Math.min(A.map[g], B.map[g]);
+  });
+  return 2 * hit / (A.size + B.size);
+}
+
+function finalExamQuestionsSimilar(a, b) {
+  return finalExamQuestionSimilarity(a, b) > 0.5;
 }
 function finalSalvageJsonObjects(text) {
   var s = String(text || '');
@@ -43610,7 +43819,7 @@ function handleAction(act, el) {
       break;
     }
     case 'share-copy-current': shareCopyCurrent(); break;
-    case 'share-import': shareImportCurrent(); break;
+    case 'share-import': shareImportCurrent(el.getAttribute('data-share-target')); break;
     case 'share-go-home': document.body.classList.remove('share-mode'); location.hash = '#/'; break;
     case 'shortlink-copy-long': shortlinkCopyLong(); break;
     case 'shortlink-consent': shortlinkShare.step = 'consent'; shortlinkShare.error = ''; shortlinkRenderDialog(); break;

@@ -354,19 +354,32 @@ function shareDisplayMarkdown(md) {
   return String(md || '').replace(/^\s*#\s+[^\n]*\n+/, '').trim();
 }
 
-function shareImportLabel(kind) {
-  return ({
+function shareImportLabel(kind, target) {
+  var labels = {
     bank: '加入我的题库', template: '加入我的模板库', entry: '加入我的错题本',
     paper: '加入我的模拟卷', exam: '加入我的模拟考记录', kb: '加入我的知识笔记', notebook: '加入我的笔记库'
-  })[kind] || '';
+  };
+  if (!target || target === kind) return labels[kind] || '';
+  if (kind === 'bank' && target === 'entry') return '加入我的错题本';
+  if (kind === 'entry' && target === 'bank') return '加入我的题库';
+  return '';
+}
+
+function shareAltImportTarget(kind) {
+  if (kind === 'bank') return 'entry';
+  if (kind === 'entry') return 'bank';
+  return '';
 }
 
 function shareToolbarHtml(payload) {
-  var imp = shareImportLabel(payload.kind);
+  var imp = shareImportLabel(payload.kind, payload.kind);
+  var altTarget = shareAltImportTarget(payload.kind);
+  var alt = altTarget ? shareImportLabel(payload.kind, altTarget) : '';
   return '<div class="share-toolbar">' +
     '<span class="share-readonly"><span class="share-lock" aria-hidden="true">只读</span>分享内容固定在这条链接里，不读取或修改你的本机数据。</span>' +
     '<span class="share-actions"><button class="btn btn-xs" data-act="share-copy-current" type="button">复制本页链接</button>' +
-    (imp ? '<button class="btn btn-xs btn-primary" data-act="share-import" type="button">' + imp + '</button>' : '') +
+    (imp ? '<button class="btn btn-xs btn-primary" data-act="share-import" data-share-target="' + attr(payload.kind) + '" type="button">' + imp + '</button>' : '') +
+    (alt ? '<button class="btn btn-xs" data-act="share-import" data-share-target="' + attr(altTarget) + '" type="button">' + alt + '</button>' : '') +
     '<button class="btn btn-xs" data-act="share-go-home" type="button">打开我的错题本</button></span>' +
   '</div>';
 }
@@ -379,11 +392,96 @@ function shareUniqueId(id, exists) {
   return base + '-' + i;
 }
 
-function shareImportCurrent() {
+function shareImportBankAsEntry(p, subject, data) {
+  var lists = state.entries = state.entries || {};
+  var list = lists[subject] = lists[subject] || [];
+  var title = String(data.title || p.title || '').trim();
+  if (title && list.some(function (x) { return String(x.summary || '').trim() === title; })) {
+    toast('错题本里已经有这道题');
+    return;
+  }
+  var e = blankEntry(subject);
+  e.summary = title;
+  e.chapter = data.chapter || e.chapter;
+  e.chapterCode = data.chapterCode || '';
+  e.points = (data.pointKeys || data.points || []).slice();
+  e.templateId = data.templateId || '';
+  var tpl = e.templateId ? templateById(subject, e.templateId) : null;
+  e.templateTitle = tpl ? tpl.title : '';
+  e.source = '分享题库 ' + (data.id || '');
+  e.stars = normalizeStars(data.difficulty || 2);
+  e.blocks = [
+    { key: 'original', title: subject === 'gaodai' ? '原题' : '题目', md: bankQuestionMarkdown(data) },
+    { key: 'attempt', title: '我的错解 / 卡点', md: '' },
+    { key: 'standard', title: '考试标准解答过程', md: data.standardSolution || data.answer || '' },
+    { key: 'analysis', title: '详细解析', md: data.detailedAnalysis || (data.solution || []).map(function (x, i) { return (i + 1) + '. ' + x; }).join('\n') },
+    { key: 'answer', title: '答案', md: data.answer || '' }
+  ];
+  list.unshift(e);
+  markDirty();
+  render();
+  toast('已加入「错题本」');
+}
+
+function shareImportEntryAsBank(p, subject, data) {
+  var lists = state.userBank = state.userBank || {};
+  var list = lists[subject] = lists[subject] || [];
+  var blocks = Array.isArray(data.blocks) ? data.blocks : [];
+  var blockMd = function (key) {
+    var hit = blocks.filter(function (b) { return b && b.key === key; })[0];
+    return hit ? String(hit.md || '') : '';
+  };
+  var question = blockMd('original').trim();
+  var standard = blockMd('standard').trim();
+  var analysis = blockMd('analysis').trim();
+  var answer = blockMd('answer').trim();
+  if (!question) question = String(data.summary || p.title || '').trim();
+  if (!question) {
+    toast('这道题没有题干，无法加入题库');
+    return;
+  }
+  if (list.concat(bankOf(subject)).some(function (x) { return String(x.question || '').trim() === question; })) {
+    toast('题库里已经有这道题');
+    return;
+  }
+  var id = shareUniqueId(data.id || ('share-' + Date.now().toString(36)), function (x) {
+    return list.concat(bankOf(subject)).some(function (b) { return b.id === x; });
+  });
+  list.push({
+    id: id,
+    title: String(data.summary || p.title || '分享题目').trim(),
+    subject: subject,
+    chapter: data.chapter || '',
+    chapterCode: data.chapterCode || '',
+    pointKeys: (data.points || []).slice(),
+    templateId: data.templateId || '',
+    source: '分享错题 ' + (data.code || ''),
+    difficulty: data.stars || 2,
+    type: 'proof',
+    question: question,
+    standardSolution: standard,
+    detailedAnalysis: analysis,
+    answer: answer,
+    solution: [],
+    options: []
+  });
+  markDirty();
+  render();
+  toast('已加入「题库」');
+}
+
+function shareImportCurrent(target) {
   var p = shareView.payload;
   if (!p || !p.data) { toast('这条分享没有可加入的结构化内容，只能阅读'); return; }
   var subject = (p.subject && SUBJ_BY_ID[p.subject]) ? p.subject : state.activeSubject;
   var data = JSON.parse(JSON.stringify(p.data));
+  target = target || p.kind;
+  if (target !== p.kind) {
+    if (p.kind === 'bank' && target === 'entry') { shareImportBankAsEntry(p, subject, data); return; }
+    if (p.kind === 'entry' && target === 'bank') { shareImportEntryAsBank(p, subject, data); return; }
+    toast('这条分享不支持加入该位置');
+    return;
+  }
   try {
     if (p.kind === 'bank') {
       state.userBank = state.userBank || {};

@@ -26,6 +26,55 @@ function notifications() {
   return ctx;
 }
 
+test('same-day update notification appends only new items and never re-sends old ones', () => {
+  const ctx = notifications();
+  ctx.SUBJECTS = [];
+  ctx.state = {
+    notifications: [],
+    notifWelcomed: true,
+    notifReviewDate: '2026-11-28',
+    prefs: {}
+  };
+  const oldItem = { group: '修复', text: '旧条目只通知一次' };
+  const oldSummary = '旧摘要';
+  ctx.UPDATE_LOG = [{ date: '2026-11-28', title: '测试更新', summary: oldSummary, items: [oldItem], notifyItems: [oldItem] }];
+  const oldKey = ctx.notifUpdateSignature(ctx.UPDATE_LOG[0]);
+  ctx.state.notifications = [{
+    id: 'n-update', title: '网页已更新 · 2026-11-28 · 测试更新', kind: 'update', read: false,
+    time: '2026-11-28T21:00:00+08:00',
+    body: '版本：2026-11-28 · 测试更新\n' + oldSummary + '\n\n本次更新内容：\n1. 【修复】' + oldItem.text,
+    updateSignature: oldKey,
+    updateItems: [oldItem],
+    updateSummary: oldSummary,
+    notifiedItems: [oldItem]
+  }];
+  ctx.state.notifVersion = oldKey;
+  ctx.state.notifUpdateItems = [oldItem];
+  ctx.state.notifNotifyItems = [oldItem];
+  ctx.initNotifications();
+  const update = ctx.state.notifications.find(n => n.kind === 'update');
+  assert.equal((update.body.match(/旧条目只通知一次/g) || []).length, 1);
+
+  const newItem = { group: '新增', text: '新条目只出现一次' };
+  ctx.UPDATE_LOG[0].items.push(newItem);
+  ctx.UPDATE_LOG[0].notifyItems.push(newItem);
+  ctx.UPDATE_LOG[0].summary = '新摘要';
+  ctx.initNotifications();
+  const refreshed = ctx.state.notifications.find(n => n.kind === 'update');
+  assert.equal((refreshed.body.match(/旧条目只通知一次/g) || []).length, 1);
+  assert.equal((refreshed.body.match(/新条目只出现一次/g) || []).length, 1);
+  assert.match(refreshed.body, /新摘要/);
+
+  const revisedItem = { group: '新增', text: '新条目文本已更新' };
+  ctx.UPDATE_LOG[0].notifyItems[1] = revisedItem;
+  ctx.UPDATE_LOG[0].items[1] = revisedItem;
+  ctx.initNotifications();
+  const revised = ctx.state.notifications.find(n => n.kind === 'update');
+  assert.equal((revised.body.match(/【新增】/g) || []).length, 1, 'revised item keeps one group entry');
+  assert.match(revised.body, /新条目文本已更新/);
+  assert.ok(!revised.body.includes('新条目只出现一次'), 'old item text is replaced, not duplicated');
+});
+
 test('notification categories keep the four filters meaningful and always render', () => {
   const ctx = notifications();
   const items = [

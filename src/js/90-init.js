@@ -458,7 +458,7 @@ function handleAction(act, el) {
       break;
     }
     case 'share-copy-current': shareCopyCurrent(); break;
-    case 'share-import': shareImportCurrent(); break;
+    case 'share-import': shareImportCurrent(el.getAttribute('data-share-target')); break;
     case 'share-go-home': document.body.classList.remove('share-mode'); location.hash = '#/'; break;
     case 'shortlink-copy-long': shortlinkCopyLong(); break;
     case 'shortlink-consent': shortlinkShare.step = 'consent'; shortlinkShare.error = ''; shortlinkRenderDialog(); break;

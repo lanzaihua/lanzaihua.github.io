@@ -189,7 +189,10 @@ const changelogMd = read(path.join(ROOT, 'CHANGELOG.md'));
 [['README.md', readme], ['CHANGELOG.md', changelogMd], ['src/js/48-changelog.js', changelog]].forEach(([name, text]) => {
   add(/\bv?\d{4}\.\d{2}\.\d{2}\.\d+\b/.test(text), name + ' 仍含点分版本号；同一天只保留一条发布记录');
 });
-add(!/releases\/download\/v\d{4}\.\d{2}\.\d{2}\/source\.zip/.test(readme), 'README 源码链接必须指向日期 Release，不再使用点分版本');
+const readmeSourceZip = /releases\/download\/v\d{4}\.\d{2}\.\d{2}\/source\.zip/.test(readme);
+const readmeReleasePending = /RELEASE-PENDING/.test(readme);
+add(!readmeSourceZip && !readmeReleasePending, 'README 需给出日期 Release 的源码链接，或明确标注 Release 待发布');
+add(readmeSourceZip && readmeReleasePending, 'README 不能同时标注 Release 待发布和源码下载链接');
 
 // CHANGELOG.md 的最新一块必须与网页更新记录同步，避免同一日期在两处出现不同计数与条目。
 const clFirst = changelogMd.match(/^## ([^\n]+)\n\n(\d{4}-\d{2}-\d{2})\n\n\*\*(\d+) 项 · (\d+) 组\*\*/m);

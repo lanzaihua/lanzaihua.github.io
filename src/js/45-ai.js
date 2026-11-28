@@ -1174,6 +1174,32 @@ function aiQuestionKey(s) {
   return String(s || '').replace(/\s+/g, '').replace(/[，。；：、！？（）()【】\[\]《》“”'"$]/g, '').toLowerCase();
 }
 
+function aiQuestionBigrams(s) {
+  var map = Object.create(null), size = 0;
+  for (var i = 0; i < s.length - 1; i++) {
+    var g = s.slice(i, i + 2);
+    map[g] = (map[g] || 0) + 1;
+    size++;
+  }
+  return { map: map, size: size };
+}
+
+function aiQuestionSimilarity(a, b) {
+  if (!a || !b) return 0;
+  if (a === b) return 1;
+  var short = a.length < b.length ? a : b, long = a.length < b.length ? b : a;
+  if (short.length < 8) return 0;
+  if (long.indexOf(short) >= 0 && short.length / long.length >= 0.5) return short.length / long.length;
+  if (short.length / long.length < 0.34) return 0;
+  var A = aiQuestionBigrams(a), B = aiQuestionBigrams(b);
+  if (!A.size || !B.size) return 0;
+  var hit = 0;
+  Object.keys(A.map).forEach(function (g) {
+    if (B.map[g]) hit += Math.min(A.map[g], B.map[g]);
+  });
+  return 2 * hit / (A.size + B.size);
+}
+
 function aiFindDuplicateEntry(subject, question) {
   var key = aiQuestionKey(question);
   if (key.length < 8) return null;
@@ -1181,9 +1207,19 @@ function aiFindDuplicateEntry(subject, question) {
   for (var i = 0; i < list.length; i++) {
     var other = aiQuestionKey(list[i] && list[i].question);
     if (!other) continue;
-    if (other === key) return list[i];
-    var short = Math.min(other.length, key.length), long = Math.max(other.length, key.length);
-    if (short >= 24 && short / long >= 0.72 && (other.indexOf(key) >= 0 || key.indexOf(other) >= 0)) return list[i];
+    if (aiQuestionSimilarity(key, other) > 0.5) return list[i];
+  }
+  return null;
+}
+
+function aiFindDuplicateInBank(subject, question) {
+  var key = aiQuestionKey(question);
+  if (key.length < 8) return null;
+  var items = (BANKS[subject] && BANKS[subject].items) || [];
+  for (var i = 0; i < items.length; i++) {
+    var other = aiQuestionKey(items[i] && items[i].question);
+    if (!other) continue;
+    if (aiQuestionSimilarity(key, other) > 0.5) return items[i];
   }
   return null;
 }
@@ -1192,6 +1228,14 @@ function aiAutoSaveResult() {
   if (!aiState.result || !aiState.result.result) return null;
   if (aiState.autoSaved && aiState.savedEntryId) return findEntry(aiState.subject, aiState.savedEntryId);
   var e = aiBuildDraft();
+  var bankDup = aiFindDuplicateInBank(e.subject, e.question);
+  if (bankDup) {
+    aiState.savedEntryId = null;
+    aiState.savedCode = bankDup.id || '题库已有';
+    aiState.autoSaved = true;
+    toast('题库中已有这道题（' + (bankDup.id || '已有题目') + '），无需重复添加');
+    return null;
+  }
   var dup = aiFindDuplicateEntry(e.subject, e.question);
   if (dup) {
     aiState.savedEntryId = dup.id;
@@ -1258,6 +1302,11 @@ function renderAiResult(data, elapsedMs, issues) {
       '<span>编号 <b>' + esc(saved.code) + '</b></span>' +
       '<span>' + esc(formatDate(saved.date)) + '</span>' +
       '<span>知识要点 ' + renderInline((saved.points || []).slice(0, 3).join('；') || r.chapter || '综合') + '</span>' +
+      '</div>';
+  } else if (aiState.autoSaved && aiState.savedCode) {
+    savedHtml = '<div class="ai-saved"><span class="ai-saved-mark">题库已有</span>' +
+      '<span>编号 <b>' + esc(aiState.savedCode) + '</b></span>' +
+      '<span>已跳过重复录入</span>' +
       '</div>';
   }
   var pitfalls = (r.pitfalls || []).length
@@ -1444,6 +1493,10 @@ function aiSaveDirect() {
   if (aiState.autoSaved && aiState.savedEntryId) { aiOpenSaved(); return; }
   if (!aiState.result) return;
   var e = aiBuildDraft();
+  var bankDup = aiFindDuplicateInBank(e.subject, e.question);
+  if (bankDup) { toast('题库中已有这道题（' + (bankDup.id || '已有题目') + '），无需重复添加'); return; }
+  var dup = aiFindDuplicateEntry(e.subject, e.question);
+  if (dup) { toast('这道题已经在错题本里（' + (dup.code || '已有条目') + '），没有重复添加'); return; }
   var list = entriesOf(e.subject);
   if (list.some(function (x) { return x.code === e.code; })) e.code = nextCode(e.subject);
   e.id = e.subject + '-' + e.code;

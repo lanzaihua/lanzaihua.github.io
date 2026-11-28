@@ -3,15 +3,15 @@
 日期：2026-11-28（Asia/Shanghai）
 分支：feature/shortlink-sharing-v1
 基线：main 27bab16
-最终本地构建号：2026.11.28-23d16554
+最终本地构建号：2026.11.28-4b5c8122（后续构建会更新）
 
 ## 1. 结论先行
 
-**代码与本地验证完成，真实 Cloudflare 部署未执行。**
+**代码与本地验证完成，线上发布与四条链路验收未完成。**
 
 - 已完成：长链接保留、9 位短链、创建/读取/状态/撤销、256KB、Turnstile、CORS、HMAC、限流、本机“我的分享”、独立 IndexedDB、服务不可用降级、Worker 测试、前端契约、浏览器 QA、部署工作流、六份文档。
-- 未完成：创建 D1、写入 Secret、部署 Worker、配置线上构建变量、线上创建/读取/撤销验收。
-- 原因：本机与仓库都没有 Cloudflare 凭据（无 CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID，无 wrangler 登录态）。
+- 未完成：Pages 构建变量注入与发布、线上创建/跨设备读取/撤销/过期四条链路验收。
+- 阻塞：GitHub 账号与仓库当前在 API 上返回 404、仓库 token 返回 401，无法提交或发布 Pages；本机网络无法直连 workers.dev，无法完成公开端验收。
 - 因此**不能**声称短链接已上线。当前构建未配置 SHORTLINK_API_BASE，前端会禁用短链接并提示改用长链接；长链接功能不受影响。
 
 ## 2. 交付物

@@ -534,11 +534,17 @@ function kbGraphHtml() {
   ].map(function (x) {
     return '<span class="kb-graph-legend-item is-' + x[0] + '"><i></i>' + x[1] + ' <b>' + x[2] + '</b></span>';
   }).join('');
+  var subjDefs = [['gaodai', '高等代数'], ['shufen', '数学分析'], ['jieji', '解析几何'], ['xijing', '西方经济学']];
+  var subjSeen = {}; model.nodes.forEach(function (n) { if (n.a.subject) subjSeen[n.a.subject] = 1; });
+  var subjLegend = subjDefs.filter(function (x) { return subjSeen[x[0]]; }).map(function (x) {
+    return '<span class="kb-graph-subject is-' + x[0] + '"><i></i>' + x[1] + '</span>';
+  }).join('');
   return '<section class="kb-main kb-graph-main"><div class="kb-graph-head"><div><h2>关系图谱</h2>' +
     '<p>自动识别正文里的科目、章节、知识点、标签与正文要点；只有明确双链、共同知识点/标签/章节或高度相近的正文才连线，不做猜测。点节点看依据，双击打开笔记。</p></div>' +
     '<button class="btn btn-xs" data-act="kb-mode" type="button">返回编辑</button></div>' +
     '<div class="kb-graph-toolbar"><div class="kb-graph-stats"><b>' + model.nodes.length + '</b> 条笔记 · <b>' + model.edges.length + '</b> 条关系 · <b>' + model.pointHits + '</b> 个知识点命中</div>' +
       '<button class="btn btn-xs" id="kbGraphReset" type="button">重新排布</button></div>' +
+    (subjLegend ? '<div class="kb-graph-subjects">' + subjLegend + '</div>' : '') +
     '<div class="kb-graph-legend">' + legend + '</div>' +
     '<div class="kb-graph-canvas-wrap"><canvas id="kbGraphCanvas" tabindex="0" aria-label="知识笔记关系图谱；点节点查看关系，双击打开笔记"></canvas></div>' +
     '<div class="kb-graph-detail" id="kbGraphDetail">' + kbGraphDetailHtml(model) + '</div></section>';
@@ -547,12 +553,12 @@ function kbGraphHtml() {
 function viewKnowledge() {
   kbEnsure();
   var note = kbCurrent();
-  return '<section class="page-head kb-page-head"><div><div class="page-kicker">笔记库 / KNOWLEDGE NOTE</div><h1 class="page-title">知识笔记</h1>' +
+  return '<section class="page-head kb-page-head' + (ui.kbGraph ? ' kb-page-head-graph' : '') + '"><div><div class="page-kicker">笔记库 / KNOWLEDGE NOTE</div><h1 class="page-title">知识笔记</h1>' +
       '<p class="page-sub">Markdown · 双向链接 · 反向链接 · 标签 · 关系图谱；和手写笔记本放在同一个笔记库里。</p></div>' +
       '<div class="page-actions"><button class="btn" data-act="kb-back" type="button">返回笔记库</button>' +
-      '<button class="btn' + (ui.kbGraph ? ' btn-primary' : '') + '" data-act="kb-graph" type="button">' + (ui.kbGraph ? '返回编辑' : '关系图谱') + '</button>' +
+      (ui.kbGraph ? '' : '<button class="btn" data-act="kb-graph" type="button">关系图谱</button>') +
       '<button class="btn btn-primary" data-act="kb-new" type="button">新建知识笔记</button></div></section>' +
-    '<div class="kb-layout">' + kbSidebarHtml() + (ui.kbGraph ? kbGraphHtml() : kbEditorHtml(note)) + '</div>';
+    '<div class="kb-layout' + (ui.kbGraph ? ' kb-graph-mode' : '') + '">' + kbSidebarHtml() + (ui.kbGraph ? kbGraphHtml() : kbEditorHtml(note)) + '</div>';
 }
 
 function kbGraphSelect(id) {
@@ -615,7 +621,7 @@ function kbGraphLayout(model, W, H) {
   }
   var minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
   nodes.forEach(function (n) { minX = Math.min(minX, n.x); maxX = Math.max(maxX, n.x); minY = Math.min(minY, n.y); maxY = Math.max(maxY, n.y); });
-  var pad = 54, bw = Math.max(1, maxX - minX), bh = Math.max(1, maxY - minY);
+  var pad = 66, bw = Math.max(1, maxX - minX), bh = Math.max(1, maxY - minY);
   var fit = Math.min(1, (W - pad * 2) / bw, (H - pad * 2) / bh);
   var ox = (W - bw * fit) / 2 - minX * fit, oy = (H - bh * fit) / 2 - minY * fit;
   nodes.forEach(function (n) { n.x = n.x * fit + ox; n.y = n.y * fit + oy; });
@@ -623,9 +629,11 @@ function kbGraphLayout(model, W, H) {
 }
 
 function kbGraphLabelLayout(ctx, nodes, W, H) {
-  var placed = [], order = nodes.slice().sort(function (a, b) { return b.degree - a.degree || String(a.a.note.id).localeCompare(String(b.a.note.id)); });
+  var placed = [], denseLabels = nodes.length > 60;
+  var order = nodes.slice().sort(function (a, b) { return b.degree - a.degree || String(a.a.note.id).localeCompare(String(b.a.note.id)); });
   ctx.font = '11px system-ui, -apple-system, "Segoe UI", "Noto Sans SC", sans-serif';
   order.forEach(function (n) {
+    if (denseLabels && n.id !== ui.kbGraphSel && n.degree < 5) return;
     var text = String(n.a.note.title || '未命名笔记').trim() || '未命名笔记';
     if (text.length > 14) text = text.slice(0, 13) + '…';
     var tw = ctx.measureText(text).width, bw = tw + 12, bh = 19;
@@ -639,7 +647,7 @@ function kbGraphLabelLayout(ctx, nodes, W, H) {
     ];
     for (var i = 0; i < cands.length; i++) {
       var box = { x: cands[i][0], y: cands[i][1], w: bw, h: bh };
-      if (box.x < 4 || box.y < 4 || box.x + box.w > W - 4 || box.y + box.h > H - 4) continue;
+      if (box.x < 8 || box.y < 8 || box.x + box.w > W - 8 || box.y + box.h > H - 8) continue;
       var hit = false;
       for (var j = 0; j < placed.length; j++) {
         var p = placed[j];
@@ -658,7 +666,7 @@ function kbGraphLabelLayout(ctx, nodes, W, H) {
       return;
     }
     if (n.id === ui.kbGraphSel || n.degree >= 4) {
-      var fallback = { x: Math.max(4, Math.min(W - bw - 4, n.x - bw / 2)), y: Math.max(4, Math.min(H - bh - 4, n.y + n.r + 7)), w: bw, h: bh };
+      var fallback = { x: Math.max(8, Math.min(W - bw - 8, n.x - bw / 2)), y: Math.max(8, Math.min(H - bh - 8, n.y + n.r + 7)), w: bw, h: bh };
       n.label = { text: text, box: fallback };
       placed.push(fallback);
     }
@@ -691,8 +699,13 @@ function kbDrawGraph(reset) {
     muted: (css.getPropertyValue('--muted') || '#6b7167').trim(),
     line: (css.getPropertyValue('--line-strong') || '#c7c0ae').trim(),
     ink: (css.getPropertyValue('--ink') || '#1d211c').trim(),
-    surface: (css.getPropertyValue('--surface') || '#fffdf8').trim()
+    surface: (css.getPropertyValue('--surface') || '#fffdf8').trim(),
+    gaodai: (css.getPropertyValue('--gaodai') || '#2f6b4f').trim(),
+    shufen: (css.getPropertyValue('--shufen') || '#33557f').trim(),
+    jieji: (css.getPropertyValue('--jieji') || '#9a5b2d').trim(),
+    xijing: (css.getPropertyValue('--xijing') || '#5c4b6b').trim()
   };
+  var dense = nodes.length > 40;
   var v = KB_GRAPH.view;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, W, H);
@@ -707,7 +720,7 @@ function kbDrawGraph(reset) {
     var x1 = a.x + ux * (a.r + 2), y1 = a.y + uy * (a.r + 2);
     var x2 = b.x - ux * (b.r + 4), y2 = b.y - uy * (b.r + 4);
     var on = e.a.note.id === activeId || e.b.note.id === activeId || e.a.note.id === KB_GRAPH.hover || e.b.note.id === KB_GRAPH.hover;
-    ctx.globalAlpha = on ? 0.95 : (e.kind === 'text' ? 0.34 : 0.5);
+    ctx.globalAlpha = on ? 0.95 : (dense ? (e.kind === 'text' ? 0.14 : 0.3) : (e.kind === 'text' ? 0.34 : 0.5));
     ctx.strokeStyle = kbGraphEdgeColor(e.kind, vars);
     ctx.lineWidth = on ? 2 : Math.max(1, Math.min(2.2, 0.9 + e.weight * 0.18));
     if (e.kind === 'text') ctx.setLineDash([4, 4]); else ctx.setLineDash([]);
@@ -729,7 +742,7 @@ function kbDrawGraph(reset) {
       ctx.globalAlpha = 0.18; ctx.fillStyle = vars.accent; ctx.fill(); ctx.globalAlpha = 1;
     }
     ctx.beginPath(); ctx.arc(n.x, n.y, r, 0, Math.PI * 2);
-    ctx.fillStyle = active ? vars.accent : vars.ink; ctx.fill();
+    ctx.fillStyle = active ? vars.accent : ((n.a.subject && vars[n.a.subject]) || vars.ink); ctx.fill();
     ctx.strokeStyle = vars.surface; ctx.lineWidth = 2; ctx.stroke();
   });
   nodes.forEach(function (n) { n.label = null; });

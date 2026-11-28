@@ -442,22 +442,46 @@ function initNotifications() {
       updateSummary: String(latest.notifySummary || latest.summary || '')
     };
     if (isSameDateRefresh) {
-      // 同一天只保留一条更新通知：保留原时间、已读状态和 id，只追加本次新增条目。
+      // 同一天只保留一条更新通知：同一分组的文案原地更新，新分组才追加，避免重复条目。
       lastUpdate.title = updateTitle;
-      var addItems = (delta.items || []).filter(function (it) {
-        var line = '【' + (it.group || '更新') + '】' + it.text;
-        return String(lastUpdate.body || '').indexOf(line) < 0;
+      var existingNotified = Array.isArray(lastUpdate.notifiedItems)
+        ? lastUpdate.notifiedItems.map(function (p) { return { group: p.group || '更新', text: String(p.text || '') }; })
+        : notifParseUpdateItems(lastUpdate.body).map(function (p) { return { group: p.group || '更新', text: String(p.text || '') }; });
+      var currentItems = (latest.notifyItems || []).map(function (it) { return { group: it.group || '更新', text: String(it.text || '') }; });
+      var changedItems = currentItems.filter(function (it) {
+        return !existingNotified.some(function (p) { return p.group === it.group && p.text === it.text; });
       });
-      if (hasNewContent || addItems.length) {
-        // 同一天内容有变化时只保留这一条，但正文换成当前版本，并重新标为未读。
-        lastUpdate.body = upLines.join('\n');
+      var mergedItems = existingNotified.slice();
+      currentItems.forEach(function (it) {
+        var hit = -1;
+        for (var i = 0; i < mergedItems.length; i += 1) {
+          if (mergedItems[i].group === it.group) { hit = i; break; }
+        }
+        if (hit >= 0) mergedItems[hit] = it;
+        else mergedItems.push(it);
+      });
+      var sameSummary = String(latest.notifySummary || latest.summary || '');
+      var sameLines = ['版本：' + (latest.date || '') + ' · ' + (latest.title || '新版本')];
+      if (sameSummary) sameLines.push(sameSummary);
+      if (mergedItems.length) {
+        sameLines.push('');
+        sameLines.push('本次更新内容：');
+        mergedItems.forEach(function (it, i) {
+          sameLines.push((i + 1) + '. 【' + it.group + '】' + it.text);
+        });
+      }
+      if (changedItems.length || delta.summaryChanged) {
+        // 同一天内容有变化时只保留这一条；已通知分组原地更新，不再追加同名条目的旧文案。
+        lastUpdate.body = sameLines.join('\n');
         lastUpdate.read = false;
         lastUpdate.time = nowIso();
       }
       lastUpdate.kind = 'update';
       Object.assign(lastUpdate, updateExtra);
+      lastUpdate.notifiedItems = mergedItems;
       lastUpdate.time = lastUpdate.time || nowIso();
     } else {
+      updateExtra.notifiedItems = bodyItems.map(function (it) { return { group: it.group || '更新', text: String(it.text || '') }; });
       notifAdd(updateTitle, upLines.join('\n'), 'update', updateExtra);
     }
     state.notifVersion = versionKey;

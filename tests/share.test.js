@@ -59,6 +59,19 @@ test('share validation rejects bad versions and empty notebook payloads', async 
   assert.throws(() => rt.shareValidatePayload({ v: 1, kind: 'bank', markdown: '   ' }, 'bank'), /没有内容/);
 });
 
+test('share toolbar offers both bank and entry destinations for a question', () => {
+  const rt = shareRuntime();
+  rt.attr = (v) => String(v == null ? '' : v);
+  const bank = rt.shareToolbarHtml({ kind: 'bank' });
+  assert.match(bank, /data-share-target="bank"/);
+  assert.match(bank, /data-share-target="entry"/);
+  assert.match(bank, /加入我的错题本/);
+  const entry = rt.shareToolbarHtml({ kind: 'entry' });
+  assert.match(entry, /data-share-target="entry"/);
+  assert.match(entry, /data-share-target="bank"/);
+  assert.match(entry, /加入我的题库/);
+});
+
 test('share links are self-contained and wired into every requested surface', () => {
   const share = read('src/js/05-share.js');
   for (const token of ['#/share/', 'sharePackText', 'shareUnpackText', 'shareDisplayMarkdown', 'sharePaperMarkdown', 'shareExamMarkdown', 'shareBuildNotebook']) {

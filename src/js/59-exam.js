@@ -1339,13 +1339,34 @@ function finalExamQuestionFingerprint(q) {
     .toLowerCase();
 }
 
-function finalExamQuestionsSimilar(a, b) {
-  if (!a || !b) return false;
-  if (a === b) return true;
-  if (a.length < 24 || b.length < 24) return false;
+function finalExamBigrams(s) {
+  var out = Object.create(null), n = 0;
+  for (var i = 0; i < s.length - 1; i++) {
+    var g = s.slice(i, i + 2);
+    out[g] = (out[g] || 0) + 1;
+    n++;
+  }
+  return { map: out, size: n };
+}
+
+function finalExamQuestionSimilarity(a, b) {
+  if (!a || !b) return 0;
+  if (a === b) return 1;
   var short = a.length < b.length ? a : b, long = a.length < b.length ? b : a;
-  if (short.length / long.length < 0.72) return false;
-  return long.indexOf(short) >= 0;
+  if (short.length < 8) return 0;
+  if (long.indexOf(short) >= 0 && short.length / long.length >= 0.5) return short.length / long.length;
+  if (short.length / long.length < 0.34) return 0;
+  var A = finalExamBigrams(a), B = finalExamBigrams(b);
+  if (!A.size || !B.size) return 0;
+  var hit = 0;
+  Object.keys(A.map).forEach(function (g) {
+    if (B.map[g]) hit += Math.min(A.map[g], B.map[g]);
+  });
+  return 2 * hit / (A.size + B.size);
+}
+
+function finalExamQuestionsSimilar(a, b) {
+  return finalExamQuestionSimilarity(a, b) > 0.5;
 }
 function finalSalvageJsonObjects(text) {
   var s = String(text || '');
