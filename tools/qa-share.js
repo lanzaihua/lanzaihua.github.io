@@ -57,6 +57,14 @@ function decodeToken(link) {
     await btn.scrollIntoViewIfNeeded();
     await page.evaluate(() => navigator.clipboard.writeText('').catch(() => {}));
     await btn.click();
+    // 复制入口现在先让用户选择长链接或短链接；长链接仍是默认的安全路径。
+    const longChoice = page.locator('#shortlinkDialog [data-act="shortlink-copy-long"]');
+    try {
+      await longChoice.waitFor({ state: 'visible', timeout: 2500 });
+      await longChoice.click();
+    } catch (e) {
+      // 兼容仍直接复制的旧入口。
+    }
     let url = '';
     for (let i = 0; i < 30; i++) {
       await page.waitForTimeout(300);
