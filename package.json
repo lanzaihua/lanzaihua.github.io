@@ -48,7 +48,8 @@
     "qa:figure": "node tools/qa-figure.js",
     "qa:kb-graph": "node tools/qa-kb-graph.js",
     "test:shortlink-worker": "node --test infrastructure/shortlink-worker/test/*.test.mjs",
-    "qa:shortlink": "node tools/qa-shortlink.js"
+    "qa:shortlink": "node tools/qa-shortlink.js",
+    "qa:shortlink:online": "node tools/acceptance-shortlink-online.js"
   },
   "devDependencies": {
     "axe-core": "^4.14.0",

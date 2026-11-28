@@ -21,6 +21,9 @@ jobs:
       - name: Install browser for real interaction tests
         run: npx playwright-core install --with-deps chromium
       - name: Build single-file and static-site artifacts
+        env:
+          SHORTLINK_API_BASE: https://four-subject-shortlink.lanzaihua.workers.dev
+          SHORTLINK_TURNSTILE_SITE_KEY: 0x4AAAAAAGXCoHTpX5KkMS_z
         run: npm run build && npm run build:pages && npm run prepare:pages
       - name: Committed artifacts must match this build
         run: |

@@ -12,7 +12,7 @@ ENVIRONMENT = "production"
 [[d1_databases]]
 binding = "DB"
 database_name = "four-subject-shortlink"
-database_id = "REPLACE_WITH_D1_DATABASE_ID"
+database_id = "fd02bce6-026a-473b-a329-7a35a2bdf4dc"
 migrations_dir = "migrations"
 
 [triggers]
