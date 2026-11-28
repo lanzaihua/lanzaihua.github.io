@@ -12,6 +12,7 @@ var shortlinkDbPromise = null;
 var shortlinkTurnstilePromise = null;
 var shortlinkManager = { status: 'idle', items: [], error: '', refreshing: false };
 var shortlinkShare = { step: 'loading', kind: '', id: '', index: null, payload: null, token: '', longUrl: '', record: null, error: '', busy: false, turnstileToken: '', turnstileError: '' };
+var shortlinkTurnstileWidget = null;
 
 function shortlinkApiBase() {
   var v = (typeof window !== 'undefined' && window.__SHORTLINK_API_BASE__) ? String(window.__SHORTLINK_API_BASE__) : '';
@@ -299,6 +300,11 @@ async function shortlinkMountTurnstile() {
   if (!siteKey) return;
   var host = qs('#shortlinkTurnstile');
   if (!host) return;
+  if (shortlinkTurnstileWidget !== null && window.turnstile && typeof window.turnstile.remove === 'function') {
+    try { window.turnstile.remove(shortlinkTurnstileWidget); } catch (e) {}
+    shortlinkTurnstileWidget = null;
+  }
+  host.innerHTML = '';
   var ok = await shortlinkLoadTurnstile();
   if (!ok) {
     shortlinkShare.turnstileError = '人机验证脚本没有加载成功，请检查网络或改用长链接。';
@@ -306,13 +312,14 @@ async function shortlinkMountTurnstile() {
     return;
   }
   try {
-    window.turnstile.render(host, {
+    shortlinkTurnstileWidget = window.turnstile.render(host, {
       sitekey: siteKey,
       callback: function (token) { shortlinkShare.turnstileToken = token; shortlinkShare.turnstileError = ''; },
       'error-callback': function () { shortlinkShare.turnstileError = '人机验证失败，请重试。'; },
       'expired-callback': function () { shortlinkShare.turnstileToken = ''; }
     });
   } catch (e) {
+    shortlinkTurnstileWidget = null;
     host.innerHTML = '<p class="shortlink-error" role="alert">人机验证初始化失败，请改用长链接。</p>';
   }
 }

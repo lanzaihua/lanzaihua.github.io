@@ -1,0 +1,18 @@
+# 短链 staging：只用于线上四链路验收，使用 Turnstile 官方测试密钥与独立 D1。
+name = "four-subject-shortlink-staging"
+main = "src/index.js"
+compatibility_date = "2025-11-01"
+workers_dev = true
+
+[vars]
+PUBLIC_ORIGIN = "https://four-subject-notebook-staging.pages.dev"
+DEV_ORIGINS = "https://four-subject-notebook.pages.dev"
+ENVIRONMENT = "staging"
+TURNSTILE_SECRET_KEY = "1x0000000000000000000000000000000AA"
+OWNER_TOKEN_PEPPER = "staging-only-pepper-not-a-production-secret"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "four-subject-shortlink-staging"
+database_id = "1387b43e-f197-49d4-8563-aec37b65aa8f"
+migrations_dir = "migrations"

@@ -4,6 +4,49 @@
 var __BUILD_DAY_MATCH = String((typeof window !== 'undefined' && window.__BUILD_ID__) || '').match(/^(\d{4})\.(\d{2})\.(\d{2})/);
 var __BUILD_DAY = __BUILD_DAY_MATCH ? __BUILD_DAY_MATCH[1] + '-' + __BUILD_DAY_MATCH[2] + '-' + __BUILD_DAY_MATCH[3] : '';
 var UPDATE_LOG = [
+{
+    "date": "2026-11-29",
+    "title": "短链接上线与界面收口",
+    "historyTitle": "短链接上线与界面收口",
+    "summary": "短链接在 Cloudflare Pages 镜像上线：生产只读 13/13，staging 创建、跨设备、撤销与过期 31/31；修复旧更新通知缺摘要、模拟考跳题遮挡、分享弹窗 Turnstile 复用。264 项测试通过；GitHub Pages 仍待账号恢复。",
+    "notifySummary": "短链接在 Cloudflare Pages 镜像上线：生产只读 13/13，staging 四链路 31/31；修复旧通知缺摘要、模拟考遮挡与 Turnstile 复用。264 项测试；GitHub Pages 待恢复。",
+    "notifyItems": [
+      {
+        "group": "短链接上线",
+        "text": "站点镜像 https://four-subject-notebook.pages.dev 由 Cloudflare Pages 托管，前端经同源 /api 转发到 Worker four-subject-shortlink；D1 独立库，Turnstile 生产 sitekey 已配置。staging 用官方测试 key 完成创建、跨设备读取、撤销、60 秒过期 31/31；生产只读验收 13/13，创建仍需真人 Turnstile。GitHub Pages 因账号匿名不可见仍 404，未冒充已恢复。"
+      },
+      {
+        "group": "通知修复",
+        "text": "旧版本留下的“网页已更新”通知缺少摘要与条目；打开通知面板时会从对应日期的更新记录原地补全，不新增第二条、不重复推送，同一天多次更新仍只保留一条。"
+      },
+      {
+        "group": "考试遮挡",
+        "text": "模拟考跳题或滚动时题首会被 124px 吸顶考试栏遮住；现按真实顶栏高度写入 --exam-anchor-offset，同时设置 scroll-padding 与 scroll-margin，390/768/1440 跳题后题干完整可见。"
+      },
+      {
+        "group": "分享修复",
+        "text": "分享弹窗第二次打开时旧 Turnstile widget 未清理，导致拿不到 token；现在挂载前先 remove 并清空容器，再重新 render，创建短链可重复进行。"
+      }
+    ],
+    "items": [
+      {
+        "group": "短链接上线",
+        "text": "站点镜像 https://four-subject-notebook.pages.dev 由 Cloudflare Pages 托管，前端经同源 /api 转发到 Worker four-subject-shortlink；D1 独立库，Turnstile 生产 sitekey 已配置。staging 用官方测试 key 完成创建、跨设备读取、撤销、60 秒过期 31/31；生产只读验收 13/13，创建仍需真人 Turnstile。GitHub Pages 因账号匿名不可见仍 404，未冒充已恢复。"
+      },
+      {
+        "group": "通知修复",
+        "text": "旧版本留下的“网页已更新”通知缺少摘要与条目；打开通知面板时会从对应日期的更新记录原地补全，不新增第二条、不重复推送，同一天多次更新仍只保留一条。"
+      },
+      {
+        "group": "考试遮挡",
+        "text": "模拟考跳题或滚动时题首会被 124px 吸顶考试栏遮住；现按真实顶栏高度写入 --exam-anchor-offset，同时设置 scroll-padding 与 scroll-margin，390/768/1440 跳题后题干完整可见。"
+      },
+      {
+        "group": "分享修复",
+        "text": "分享弹窗第二次打开时旧 Turnstile widget 未清理，导致拿不到 token；现在挂载前先 remove 并清空容器，再重新 render，创建短链可重复进行。"
+      }
+    ]
+  },
   {
     "date": "2026-11-28",
     "title": "分享短链接与图形",

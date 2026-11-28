@@ -7,12 +7,12 @@
 
 <p>
 <a href="https://github.com/lanzaihua/lanzaihua.github.io"><img src="https://img.shields.io/badge/SOURCE-MIT-C2410C?style=for-the-badge&labelColor=7C2D12" alt="Source MIT"></a>
-<a href="docs/RELEASE.md"><img src="https://img.shields.io/badge/PAGES-PENDING-B91C1C?style=for-the-badge&labelColor=7F1D1D" alt="GitHub Pages pending"></a>
-<a href="docs/RELEASE.md"><img src="https://img.shields.io/badge/RELEASE-PENDING-15803D?style=for-the-badge&labelColor=14532D" alt="Release pending"></a>
-<a href="#更新记录"><img src="https://img.shields.io/badge/VERSION-2026.11.29--2abd60ab-1D4ED8?style=for-the-badge&labelColor=1E3A8A" alt="Version"></a>
+<a href="docs/RELEASE.md"><img src="https://img.shields.io/badge/GITHUB.IO-404-B91C1C?style=for-the-badge&labelColor=7F1D1D" alt="GitHub Pages 404"></a>
+<a href="docs/RELEASE.md"><img src="https://img.shields.io/badge/RELEASE-v2026.11.29-15803D?style=for-the-badge&labelColor=14532D" alt="Release v2026.11.29"></a>
+<a href="#更新记录"><img src="https://img.shields.io/badge/VERSION-2026.11.29--16e013a9-1D4ED8?style=for-the-badge&labelColor=1E3A8A" alt="Version"></a>
 <a href="#隐私与限制"><img src="https://img.shields.io/badge/DATA-local%20first-B45309?style=for-the-badge&labelColor=78350F" alt="Local first"></a>
 <a href="#技术说明"><img src="https://img.shields.io/badge/MODE-single%20%2B%20split-6D28D9?style=for-the-badge&labelColor=4C1D95" alt="Single file"></a>
-<a href="https://github.com/lanzaihua/lanzaihua.github.io"><img src="https://img.shields.io/badge/HOST-GitHub%20Pages-A21CAF?style=for-the-badge&labelColor=701A75" alt="GitHub Pages"></a>
+<a href="https://four-subject-notebook.pages.dev/"><img src="https://img.shields.io/badge/HOST-Cloudflare%20Pages-A21CAF?style=for-the-badge&labelColor=701A75" alt="Cloudflare Pages"></a>
 <a href="#功能"><img src="https://img.shields.io/badge/UI-中文%2BAI-0E7490?style=for-the-badge&labelColor=155E75" alt="Built-in Chinese, other languages with AI"></a>
 <a href="#屏幕适配"><img src="https://img.shields.io/badge/DOCS-3%20DEVICES-492669?style=for-the-badge&labelColor=334155" alt="Three device classes"></a>
 </p>
@@ -29,13 +29,15 @@
 
 ## 快速开始
 
-1. 当前 GitHub Pages 线上站点待恢复；恢复后打开 <https://lanzaihua.github.io/>，本地可先运行 <code>npm run build</code> 后打开 <code>dist/index.html</code>。
+1. 线上镜像打开 <https://four-subject-notebook.pages.dev/>；GitHub Pages（<https://lanzaihua.github.io/>）因账号匿名不可见仍返回 404，恢复后可用同一提交发布。本地可先运行 <code>npm run build</code> 后打开 <code>dist/index.html</code>。
 2. 选择一科，手动新增错题，或者把题目交给 AI 智能录入。
 3. 先自己做一遍，再对照标准解答、详细解析和模板；用题库做同类型变式。
 
+发布记录：<a href="https://github.com/lanzaihua/lanzaihua.github.io/releases/tag/v2026.11.29">v2026.11.29 Release</a> · <a href="https://github.com/lanzaihua/lanzaihua.github.io/releases/download/v2026.11.29/source.zip">source.zip</a>。
+
 | 适合 | 现在包含 | 数据方式 |
 |---|---|---|
-| 大学高代、数分、解几、西经的错题整理与考前复习 | **118** 张解答模板 · **8350** 道考研同型题 + **1876** 道教材课后习题 + **4784** 道习题集题 · 统一笔记库 | 默认 IndexedDB；可导出 / 导入 JSON 备份 |
+| 大学高代、数分、解几、西经的错题整理与考前复习 | **118** 张解答模板 · **8350** 道考研同型题（含 100 道西经配套题）+ **1876** 道教材课后习题 + **4784** 道习题集题 · 统一笔记库 | 默认 IndexedDB；可导出 / 导入 JSON 备份 |
 
 ## 四个科目
 
@@ -62,9 +64,9 @@
 
 - 118 张模板按科目和章节组织，顶部章节目录可直接跳转。
 - 模板固定四段：识别特征 / 首选方法 / 步骤骨架 / 易错点。
-- 8350 道考研同型题 + 1876 道教材课后习题 + 4784 道习题集题，可以展开查看标准解答、详细解析、答案、解题要点和易错点。
+- 8350 道考研同型题（含 100 道西经配套题）+ 1876 道教材课后习题 + 4784 道习题集题，可以展开查看标准解答、详细解析、答案、解题要点和易错点。
 - 模板、题库、错题条目都支持复制 Markdown 源码，也能生成只读分享链接。
-- 四科共用图形板：点、线段、直线、圆、多边形、向量、函数、参数曲线、圆锥曲线、区域与文字都能画；题目、标准解答、详细解析、错题、模拟卷、模拟考和分享链接都能配图，DOCX 导出会嵌入 PNG。题库中 8350 道为按每章 1–5★ 各 10 客观 + 10 填空 + 10 主观配置的基础题，100 道为西经配套题；1876 道教材课后与 4784 道习题集为补充，不占该配额。
+- 四科共用图形板：点、线段、直线、圆、多边形、向量、函数、参数曲线、圆锥曲线、区域与文字都能画；题目、标准解答、详细解析、错题、模拟卷、模拟考和分享链接都能配图，DOCX 导出会嵌入 PNG。题库中 8350 道为按每章 1–5★ 各 10 客观 + 10 填空 + 10 主观配置的基础题（含 100 道西经配套题）；1876 道教材课后与 4784 道习题集为补充，不占该配额。
 - 本轮补入解析几何 42 道、西方经济学真实教材题 160 道与考研真题 105 道、全国大学生数学竞赛 77 道；数学分析教材第 1–23 章、高等代数教材与吉米多维奇第 1 卷已按页图核对入库（第 1 卷 273/818），吉米多维奇第 2–6 卷与高等代数辅导书全量题仍在后续批次，未完成部分不计入题库。
 
 ### 统一笔记库
@@ -152,7 +154,25 @@
 
 ## 更新记录
 
-<p><sub>日期均为北京时间（UTC+8），最近一次更新 2026-11-28 23:39；网页内的时间跟随设备本地时区。</sub></p>
+<p><sub>日期均为北京时间（UTC+8），最近一次更新 2026-11-29 02:24；网页内的时间跟随设备本地时区。</sub></p>
+
+### 2026-11-29 · 短链接上线与界面收口
+
+**4 项 · 4 组**
+
+短链接在 Cloudflare Pages 镜像上线：生产只读 13/13，staging 创建、跨设备、撤销与过期 31/31；修复旧更新通知缺摘要、模拟考跳题遮挡、分享弹窗 Turnstile 复用。264 项测试通过；GitHub Pages 仍待账号恢复。
+
+| 分组 | 本次更新 |
+|---|---|
+| **短链接上线** | 站点镜像 https://four-subject-notebook.pages.dev 由 Cloudflare Pages 托管，前端经同源 /api 转发到 Worker four-subject-shortlink；D1 独立库，Turnstile 生产 sitekey 已配置。staging 用官方测试 key 完成创建、跨设备读取、撤销、60 秒过期 31/31；生产只读验收 13/13，创建仍需真人 Turnstile。GitHub Pages 因账号匿名不可见仍 404，未冒充已恢复。 |
+| **通知修复** | 旧版本留下的“网页已更新”通知缺少摘要与条目；打开通知面板时会从对应日期的更新记录原地补全，不新增第二条、不重复推送，同一天多次更新仍只保留一条。 |
+| **考试遮挡** | 模拟考跳题或滚动时题首会被 124px 吸顶考试栏遮住；现按真实顶栏高度写入 --exam-anchor-offset，同时设置 scroll-padding 与 scroll-margin，390/768/1440 跳题后题干完整可见。 |
+| **分享修复** | 分享弹窗第二次打开时旧 Turnstile widget 未清理，导致拿不到 token；现在挂载前先 remove 并清空容器，再重新 render，创建短链可重复进行。 |
+
+<img src="assets/v2/20261129-changelog.png" alt="网页内短链接上线与界面收口更新记录" width="820">
+
+<details>
+<summary>历史更新 · 2026-11-28 及更早 · 32 个版本</summary>
 
 ### 2026-11-28 · 分享短链接与图形
 
@@ -169,9 +189,6 @@
 | **交互收口** | 题库、模板、错题、模拟卷、模拟考记录、手写笔记与知识笔记的只读分享页都能一键加入对应库（内置题按去重规则拒绝重复），题目还可在错题与题库之间跨库加入；AI 录入与 AI 出卷先做题干去重（相似度 >50% 视为重复）；模拟考底栏按钮不再贴边，360px 下通知四类筛选排成 2×2；同一天多次更新只保留一条通知，已通知分组原地更新，不重复发送；设置页新增「绘图与笔记」，绘图提示回到正确位置；笔记与知识笔记可直接插入图形板画的图，题库 3D 曲面题扩至 8 道（GE-TX201/GE-TX188 与 6 道二次曲面）。 |
 
 <img src="assets/v2/20261128-changelog.png" alt="网页内分享、图形板与知识图谱更新记录" width="820">
-
-<details>
-<summary>历史更新 · 2026-11-27 及更早 · 31 个版本</summary>
 
 ### 2026-11-27 · 一卷补录与题库收口
 
@@ -1073,7 +1090,7 @@ AI 排程完成后按钮改为「AI 已排程」，不再和「恢复本地排�
 | `src/styles.css` · `src/index.template.html` | 全站样式与页面模板 |
 | `build.js` · `server.js` · `skills.js` | 构建、局域网同步服务与技能索引 |
 | `tools/` | 题库 QA、站点一致性、构建/技能包校验、8 视口交互与性能测试、发布与源码打包脚本 |
-| `tests/` | 262 项回归测试，覆盖数据保护、公式渲染、通知、进度、界面、模拟考、存储降级、题库拆包、IndexedDB 回退、深链兜底、复习队列与接口安全 |
+| `tests/` | 264 项回归测试，覆盖数据保护、公式渲染、通知、进度、界面、模拟考、存储降级、题库拆包、IndexedDB 回退、深链兜底、复习队列与接口安全 |
 
 仓库内的 `src/` 不含 `src/data/` 题库数据，单独克隆仓库不能直接构建单文件网页；完整构建请先解压 `source.zip`。
 

@@ -2,6 +2,19 @@
 
 四科错题本的版本变化。网页内可在「设置与同步 → 更新记录」查看最近版本；更早记录默认折叠。
 
+## 短链接上线与界面收口
+
+2026-11-29
+
+**4 项 · 4 组**
+
+短链接在 Cloudflare Pages 镜像上线：生产只读 13/13，staging 创建、跨设备、撤销与过期 31/31；修复旧更新通知缺摘要、模拟考跳题遮挡、分享弹窗 Turnstile 复用。264 项测试通过；GitHub Pages 仍待账号恢复。
+
+- **短链接上线**：站点镜像 https://four-subject-notebook.pages.dev 由 Cloudflare Pages 托管，前端经同源 /api 转发到 Worker four-subject-shortlink；D1 独立库，Turnstile 生产 sitekey 已配置。staging 用官方测试 key 完成创建、跨设备读取、撤销、60 秒过期 31/31；生产只读验收 13/13，创建仍需真人 Turnstile。GitHub Pages 因账号匿名不可见仍 404，未冒充已恢复。
+- **通知修复**：旧版本留下的“网页已更新”通知缺少摘要与条目；打开通知面板时会从对应日期的更新记录原地补全，不新增第二条、不重复推送，同一天多次更新仍只保留一条。
+- **考试遮挡**：模拟考跳题或滚动时题首会被 124px 吸顶考试栏遮住；现按真实顶栏高度写入 --exam-anchor-offset，同时设置 scroll-padding 与 scroll-margin，390/768/1440 跳题后题干完整可见。
+- **分享修复**：分享弹窗第二次打开时旧 Turnstile widget 未清理，导致拿不到 token；现在挂载前先 remove 并清空容器，再重新 render，创建短链可重复进行。
+
 ## 分享短链接与图形
 
 2026-11-28

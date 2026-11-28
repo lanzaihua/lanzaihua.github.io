@@ -31,7 +31,14 @@ async function makePage(browser, width, mode) {
   const page = await context.newPage();
   await page.route('**/api/state', route => route.abort());
   if (mode === 'offline-api') await page.route('**/v1/**', route => route.abort());
-  await page.addInitScript(base => { window.__SHORTLINK_API_BASE__ = base; }, MOCK);
+  // 本门禁只验证本地 mock 的创建/读取/撤销链路，不消耗 Turnstile；
+  // 生产构建自带真实 sitekey 时，清空它以免把 mock 验收卡在真人挑战上。
+  // 生产构建会在页面脚本里再写一次这两个全局；initScript 用只读访问器固定住，
+  // 避免 mock 验收被改回生产 API / 真实 Turnstile。
+  await page.addInitScript(base => {
+    Object.defineProperty(window, '__SHORTLINK_API_BASE__', { configurable: true, get: () => base, set: () => {} });
+    Object.defineProperty(window, '__SHORTLINK_TURNSTILE_SITE_KEY__', { configurable: true, get: () => '', set: () => {} });
+  }, MOCK);
   await page.addInitScript(s => { try { localStorage.setItem('sanke-cuotiben-v1', JSON.stringify(s)); } catch (e) {} }, seed);
   return { context, page };
 }
@@ -79,7 +86,14 @@ async function openShareDialog(page) {
     check('consent required before create', await p.locator('.shortlink-error').count() === 1 && await p.locator('#shortlinkResultUrl').count() === 0);
     await p.locator('#shortlinkCloudConsent').check();
     await p.locator('[data-act="shortlink-create"]:visible').click();
-    await p.waitForSelector('#shortlinkResultUrl', { timeout: 12000 });
+    try {
+      await p.waitForSelector('#shortlinkResultUrl', { timeout: 12000 });
+    } catch (e) {
+      const errs = await p.locator('.shortlink-error').allInnerTexts().catch(() => []);
+      console.error('create did not finish; visible errors=' + JSON.stringify(errs));
+      await p.screenshot({ path: 'debug/qa-shortlink-create-fail-390.png' });
+      throw e;
+    }
     const shortUrl = await p.locator('#shortlinkResultUrl').inputValue();
     const ownerToken = await p.locator('#shortlinkOwnerToken').innerText();
     check('short url created', /#\/s\/[0-9A-Za-z]{9}$/.test(shortUrl), shortUrl);
@@ -92,7 +106,10 @@ async function openShareDialog(page) {
     const other = await browser.newContext({ viewport: { width: 390, height: 1000 } });
     const op = await other.newPage();
     await op.route('**/api/state', route => route.abort());
-    await op.addInitScript(base => { window.__SHORTLINK_API_BASE__ = base; }, MOCK);
+    await op.addInitScript(base => {
+      Object.defineProperty(window, '__SHORTLINK_API_BASE__', { configurable: true, get: () => base, set: () => {} });
+      Object.defineProperty(window, '__SHORTLINK_TURNSTILE_SITE_KEY__', { configurable: true, get: () => '', set: () => {} });
+    }, MOCK);
     await op.goto(shortUrl, { waitUntil: 'domcontentloaded' });
     await op.waitForSelector('.share-title', { timeout: 12000 });
     check('cross-device short link opens', (await op.locator('.share-title').innerText()).length > 0);

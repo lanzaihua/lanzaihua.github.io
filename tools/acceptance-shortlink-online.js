@@ -13,6 +13,8 @@ const PAGE = (process.env.PAGE_URL || 'https://lanzaihua.github.io').replace(/\/
 const API = (process.env.SHORTLINK_API_BASE || 'https://four-subject-shortlink.lanzaihua.workers.dev').replace(/\/+$/, '');
 const OUT = process.env.ACCEPTANCE_OUT || 'debug/shortlink-online';
 const TURNSTILE_TIMEOUT = Number(process.env.TURNSTILE_TIMEOUT_MS || 90000);
+const ALLOW_TEST_TURNSTILE = process.env.ALLOW_TEST_TURNSTILE === '1';
+const MANUAL_TURNSTILE = process.env.MANUAL_TURNSTILE === '1';
 const LOCAL = /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(PAGE);
 
 const seed = { version: 1, rev: 1, updatedAt: '2026-11-28T01:00:00.000Z', activeSubject: 'gaodai', activeView: 'bank', entries: { gaodai: [], shufen: [], jieji: [], xijing: [] }, notes: { gaodai: [], shufen: [], jieji: [], xijing: [] }, noteBooks: [], knowledgeNotes: [], prefs: { theme: 'auto', autoAi: false, userName: '', lang: 'zh-CN', apiNoticeDismissed: true, lastRoute: '#/gaodai/bank', figureTutorialSeen: true }, notifications: [], finalExam: { date: '2026-12-20', duration: 120, subject: 'gaodai', papers: [], examHistory: [] } };
@@ -47,8 +49,10 @@ async function openShareDialog(page) {
 async function turnstileToken(page) {
   return page.evaluate(() => {
     try {
-      if (!window.turnstile || typeof window.turnstile.getResponse !== 'function') return '';
-      return window.turnstile.getResponse() || '';
+      const fromApi = (window.turnstile && typeof window.turnstile.getResponse === 'function') ? (window.turnstile.getResponse() || '') : '';
+      if (fromApi) return fromApi;
+      const input = document.querySelector('[name="cf-turnstile-response"]');
+      return input && input.value ? input.value : '';
     } catch (e) { return ''; }
   });
 }
@@ -67,12 +71,13 @@ async function pokeTurnstile(page) {
 }
 
 async function waitTurnstile(page) {
+  if (MANUAL_TURNSTILE) console.log('MANUAL: 请在浏览器窗口完成 Turnstile 验证，脚本会等待 ' + Math.round(TURNSTILE_TIMEOUT / 1000) + ' 秒。');
   const deadline = Date.now() + TURNSTILE_TIMEOUT;
   let lastPoke = 0;
   while (Date.now() < deadline) {
     const token = await turnstileToken(page);
     if (token) return token;
-    if (Date.now() - lastPoke > 2500) { lastPoke = Date.now(); await pokeTurnstile(page); }
+    if (!MANUAL_TURNSTILE && Date.now() - lastPoke > 2500) { lastPoke = Date.now(); await pokeTurnstile(page); }
     await page.waitForTimeout(800);
   }
   throw new Error('Turnstile 未在 ' + TURNSTILE_TIMEOUT + 'ms 内返回 token');
@@ -109,8 +114,10 @@ async function readError(page) {
     const injectedBase = await page.evaluate(() => window.__SHORTLINK_API_BASE__ || '');
     if (!LOCAL) check('Pages build has production API base', injectedBase === API, injectedBase);
     const injectedSitekey = await page.evaluate(() => window.__SHORTLINK_TURNSTILE_SITE_KEY__ || '');
-    const turnstileEnabled = /^0x[0-9A-Za-z_-]{10,}$/.test(injectedSitekey);
-    if (!LOCAL) check('Pages build has Turnstile sitekey', turnstileEnabled);
+    const productionSitekey = /^0x[0-9A-Za-z_-]{10,}$/.test(injectedSitekey);
+    const testSitekey = ALLOW_TEST_TURNSTILE && /^1x[0-9A-Za-z_-]{10,}$/.test(injectedSitekey);
+    const turnstileEnabled = productionSitekey || testSitekey;
+    if (!LOCAL) check('Pages build has Turnstile sitekey', turnstileEnabled, testSitekey ? 'official test sitekey' : injectedSitekey);
 
     await openShareDialog(page);
     check('share dialog offers long and short options', await page.locator('.shortlink-option').count() === 2);
@@ -120,6 +127,29 @@ async function readError(page) {
     await page.waitForTimeout(300);
     const longUrl = await page.evaluate(() => navigator.clipboard.readText());
     check('legacy long link still generated locally', /#\/share\/bank\//.test(longUrl) && longUrl.length > 200, 'length=' + longUrl.length);
+
+    if (process.env.PRODUCTION_READONLY === '1') {
+      // 生产只读验收：不创建、不撤销、不等待过期，只证明线上域名、代理、CORS、配置与安全拒绝。
+      const opt = await fetch(API + '/v1/shares', { method: 'OPTIONS', headers: { Origin: PAGE, 'Access-Control-Request-Method': 'POST' } });
+      check('production proxy answers CORS preflight', opt.status === 204 && opt.headers.get('access-control-allow-origin') === PAGE, 'status=' + opt.status);
+      const noToken = await fetch(API + '/v1/shares', { method: 'POST', headers: { Origin: PAGE, 'Content-Type': 'application/json' }, body: JSON.stringify({ payload: 'probe', payloadVersion: 1 }) });
+      const noTokenBody = await noToken.json().catch(() => null);
+      check('production create requires Turnstile', noToken.status === 403 && !!noTokenBody && noTokenBody.ok === false, 'status=' + noToken.status + ' code=' + (noTokenBody && noTokenBody.code));
+      const badToken = await fetch(API + '/v1/shares', { method: 'POST', headers: { Origin: PAGE, 'Content-Type': 'application/json' }, body: JSON.stringify({ payload: 'probe', payloadVersion: 1, turnstileToken: 'invalid-token' }) });
+      const badTokenBody = await badToken.json().catch(() => null);
+      check('production create rejects invalid Turnstile', badToken.status === 403 && !!badTokenBody && badTokenBody.ok === false, 'status=' + badToken.status + ' code=' + (badTokenBody && badTokenBody.code));
+      const unknown = await fetch(API + '/v1/shares/zzzzzzzzz', { headers: { Origin: PAGE } });
+      check('unknown short code is 404', unknown.status === 404, 'status=' + unknown.status);
+      const unknownStatus = await fetch(API + '/v1/shares/zzzzzzzzz/status', { headers: { Origin: PAGE } });
+      const unknownStatusBody = await unknownStatus.json().catch(() => null);
+      check('unknown short code status is explicit', unknownStatus.status === 200 && !!unknownStatusBody && unknownStatusBody.data && unknownStatusBody.data.status === 'not_found', 'status=' + unknownStatus.status + ' value=' + (unknownStatusBody && unknownStatusBody.data && unknownStatusBody.data.status));
+      const summary = { ok: failures.length === 0, mode: 'production-readonly', started, finished: new Date().toISOString(), page: PAGE, api: API, checks, failures };
+      fs.writeFileSync(path.join(OUT, 'summary.json'), JSON.stringify(summary, null, 2));
+      console.log('\n' + (summary.ok ? 'PRODUCTION READONLY PASS' : 'PRODUCTION READONLY FAIL') + ' — ' + checks.filter(c => c.ok).length + '/' + checks.length + ' checks');
+      if (!summary.ok) throw new Error('production readonly failed: ' + failures.join(' | '));
+      return;
+    }
+
 
     await page.locator('[data-act="shortlink-consent"]:visible').click();
     await page.locator('#shortlinkCloudConsent').check();
@@ -190,6 +220,7 @@ async function readError(page) {
     await page.evaluate(() => { location.hash = '#/gaodai/bank'; });
     await page.waitForSelector('.bank-item', { timeout: 30000 });
     await openShareDialog(page);
+    await page.locator('[data-act="shortlink-consent"]:visible').click();
     const expiryToken = turnstileEnabled ? await waitTurnstile(page) : '';
     if (turnstileEnabled) check('Turnstile token issued (expiry)', expiryToken.length > 20);
     const exp = await page.evaluate(async ({ api, payload, token }) => {

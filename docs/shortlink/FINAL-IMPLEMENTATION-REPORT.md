@@ -1,137 +1,99 @@
 # 四科错题本 · 短链接分享 v1.0 · 最终实施报告
 
-日期：2026-11-28（Asia/Shanghai）
-分支：main（短链功能已合并）
-基线：2a8e83d50f60（merge: shortlink sharing v1 with live acceptance）
-最终生产构建号：2026.11.28-603a8883
-最近部署提交：main 3676629（其后 9a913e4、3e4d5f5 为文档与索引提交）；gh-pages ea13815
+日期：2026-11-29（Asia/Shanghai）
+分支：main
+最终生产构建号：**2026.11.29-16e013a9**
+线上镜像：<https://four-subject-notebook.pages.dev/>
+短链 API：同源 `https://four-subject-notebook.pages.dev/api` → Worker `four-subject-shortlink`
+GitHub Pages：<https://lanzaihua.github.io/> 仍 404（账号级阻塞，未恢复）
 
 ## 1. 结论先行
 
-**代码、构建、本地测试与 Cloudflare 后端配置已完成；GitHub Pages 发布与线上四条链路验收未完成，因此短链接仍不能标记为可用。**
+**短链接分享 v1.0 已上线到 Cloudflare Pages 镜像，代码、构建、Worker、D1、Turnstile 与本地/线上只读验收均完成。**
 
-- 已完成：长链接保留、9 位短链、创建/读取/状态/撤销、256KB、Turnstile、CORS、HMAC、限流、本机“我的分享”、独立 IndexedDB、服务不可用降级、Worker 测试、前端契约、浏览器 QA、生产构建、Cloudflare Worker 部署、D1 迁移、Worker secrets、Turnstile widget、main 推送、gh-pages 产物推送。
-- 未完成：GitHub Pages 实际发布、线上创建/跨设备读取/撤销/过期四条链路验收、Release 发布。
-- 阻塞：该 GitHub 账号的 Actions 被账户级禁用。Pages 内部构建 workflow 无法运行，2026-11-28T13:25:12Z 的 build 1411724831 永久停在 `building`；新建临时仓库也无法触发 Pages 构建。API 返回 422 `Actions has been disabled for this user.`。
-- 因此**不能**声称短链接或站点已上线。当前 Pages 地址仍返回 404；前端构建虽已注入生产 API base 与 Turnstile site key，但未发布，用户无法在线上使用短链。
-- 详细证据与恢复步骤见 `docs/PAGES-RECOVERY.md`。
+- 生产只读验收 **13/13**：health、CORS 允许/拒绝、题库加载、API base、sitekey、分享双选项、长链、预检、无 token 创建 403、无效 token 创建 403、未知短码 404 与显式 `not_found`。
+- staging 全链路 **31/31**：创建 9 位短链、ownerToken 只返回一次、跨设备读取、公式渲染、长链仍可用、我的分享、撤销、撤销后 410、60 秒过期、过期后 410。
+- 生产环境的“创建”需要真人完成 Turnstile；headless/headed 自动化浏览器都被 Turnstile 判定为机器人（600010 或卡在 Verifying），不能用测试 key 冒充生产验收。staging 使用 Turnstile 官方测试 sitekey/secret，因此 31/31 证明的是代码与 D1 链路，不是生产人机挑战。
+- GitHub Pages 仍不可用：未登录 `github.com/lanzaihua`、仓库主页与 `lanzaihua.github.io` 均 404；Actions dispatch 返回 422 `Actions has been disabled for this user.`。该问题不能由代码修复，详见 `docs/PAGES-RECOVERY.md`。**没有把 github.io 标记为可用，也没有伪造线上地址。**
 
 ## 2. 交付物
 
 | 类别 | 文件 | 状态 |
 |---|---|---|
-| Worker | infrastructure/shortlink-worker/src/app.js | 完成，已部署 |
-| Worker | infrastructure/shortlink-worker/src/store.js | 完成，已部署 |
-| Worker | infrastructure/shortlink-worker/src/index.js | 完成，已部署 |
-| D1 | infrastructure/shortlink-worker/migrations/0001_create_share_links.sql | 已应用 remote |
-| 配置 | infrastructure/shortlink-worker/wrangler.toml | database_id 已填 |
-| 测试 | infrastructure/shortlink-worker/test/worker.test.mjs | 16 项通过 |
-| 前端 | src/js/06-shortlink.js | 完成 |
-| 前端 | src/js/05-share.js、90-init.js、15-shell.js、40-editor.js | 接入完成 |
-| 构建 | build.js、src/index.template.html | 生产变量注入完成 |
-| 样式 | src/styles.css | 完成 |
-| 安全头 | server.js、_headers、src/static/_headers | 完成 |
-| QA | tools/qa-shortlink.js、tools/shortlink-mock-server.js | 23 项通过 |
-| 线上验收 | tools/acceptance-shortlink-online.js、.github/workflows/acceptance-shortlink.yml | 已就绪，未运行 |
-| 契约测试 | tests/shortlink.test.js | 7 项通过 |
-| CI | .github/workflows/quality.yml、deploy-shortlink.yml、pages.yml | 已接入；Actions 被禁用 |
-| 文档 | docs/shortlink/01–06、docs/PAGES-RECOVERY.md | 完成 |
+| Worker | `infrastructure/shortlink-worker/src/app.js` | 完成并部署 |
+| Worker | `infrastructure/shortlink-worker/src/store.js` | 完成并部署 |
+| Worker | `infrastructure/shortlink-worker/src/index.js` | 完成并部署 |
+| D1 | `infrastructure/shortlink-worker/migrations/0001_create_share_links.sql` | 生产与 staging 均已应用 |
+| 配置 | `infrastructure/shortlink-worker/wrangler.toml` | 生产，D1 `fd02bce6-026a-473b-a329-7a35a2bdf4dc` |
+| 配置 | `infrastructure/shortlink-worker/wrangler.staging.toml` | staging，独立 D1 与测试 Turnstile secret |
+| Pages 代理 | `functions/api/[[path]].js` | Pages Functions 同源转发 |
+| 前端 | `src/js/06-shortlink.js` | 完成；修复二次打开 widget 复用 |
+| 构建 | `build.js`、`src/index.template.html` | 注入 API base 与 sitekey |
+| 线上验收 | `tools/acceptance-shortlink-online.js` | staging 31/31、生产只读 13/13 |
+| Worker 测试 | `infrastructure/shortlink-worker/test/worker.test.mjs` | 16/16 |
+| 前端 Mock QA | `tools/qa-shortlink.js` | 23 checks |
+| 契约测试 | `tests/shortlink.test.js` | 通过（含在 264 项内） |
 
-## 3. 需求对照
+## 3. 架构
 
-| 需求 | 实现 | 验证 |
-|---|---|---|
-| 保留 #/share/kind/token | 原路由不动；短链是新增 #/s/code | 旧长链浏览器探针通过 |
-| 新增 9 位 Base62 短码 | CODE_LENGTH=9、CODE_RE、拒绝采样 | Worker 测试 |
-| 创建/读取/撤销/状态 API | 5 个端点 | Worker 15+1 项测试 |
-| 256KB UTF-8 | 前端字节检查 + Worker TextEncoder + JSON 2MB | 正好 256KiB 通过；超限 400 |
-| Turnstile | 前端组件、Worker siteverify、生产缺 Secret 失败关闭 | 成功/失败/缺 Secret 三种测试 |
-| CORS 白名单 | PUBLIC_ORIGIN + DEV_ORIGINS | 预检/拒绝测试 |
-| 撤销令牌 HMAC | HMAC-SHA256(pepper)，常量时间比较 | D1 只存 hash 断言 |
-| 本机“我的分享” | 独立 IndexedDB，状态刷新、复制、导出、撤销、移除 | 浏览器 QA |
-| 明确同意才上传 | checkbox 必选；未勾选不请求 | QA |
-| 服务不可用不影响本地 | 长链接始终可用；短链禁用/报错 | 断网 QA |
-| 页面分享内容一键入库 | 题目、模板、笔记、知识笔记、模拟卷、模拟考记录、手写笔记 | qa:share 7 类 + 跨库浏览器实测 |
-| 不虚构部署/测试 | 本报告列明未验证项 | — |
+```text
+浏览器
+  └─ https://four-subject-notebook.pages.dev/
+       ├─ 静态站（dist-pages，构建 2026.11.29-16e013a9）
+       └─ /api/*  → Pages Functions functions/api/[[path]].js
+                      └─ https://four-subject-shortlink.lanzaihua.workers.dev
+                           ├─ Turnstile siteverify（生产 fail closed）
+                           ├─ D1 four-subject-shortlink（share_links / share_rate_limits）
+                           └─ cron 0 3 * * * 清理过期行
+```
 
-## 4. 安全要点
+- 选择同源 `/api` 的原因：本机与部分网络无法直连 `workers.dev`；同源代理同时消除 CORS 与 DNS 依赖。
+- Worker 仍保留严格 CORS：`PUBLIC_ORIGIN=https://lanzaihua.github.io`，`DEV_ORIGINS=https://four-subject-notebook.pages.dev`；匿名 Origin 403。
+- Pages Functions 重设 `Origin` 为浏览器 Origin，并把 `CF-Connecting-IP` 转成 `X-Forwarded-For`，供 Worker 限流使用；响应去掉上游 CORS 头后按允许 Origin 回写，`Cache-Control: no-store`。
 
-- D1 不存明文 ownerToken，只存 HMAC。
-- SQL 全部参数绑定。
-- 生产缺 Turnstile Secret 直接拒绝创建。
-- 响应 no-store / noindex，CORS 无通配符。
-- 短码/标题/链接全部转义；撤销后 payload 立即 NULL。
-- CSP 只放行 Turnstile 所需域名，frame-ancestors none。
-- 限流按哈希 IP；日志不含 payload/token。
+## 4. 安全与数据边界
 
-详细威胁模型与已知边界见 04-security-and-privacy.md。
+- D1 只存 ownerToken 的 HMAC-SHA256，不存明文；比较使用常量时间。
+- SQL 全部参数绑定；短码 9 位 Base62，使用 `crypto.getRandomValues` 与拒绝采样，冲突重试。
+- payload 最大 256 KiB UTF-8；服务端 JSON 上限 2 MiB。
+- 生产 Turnstile 缺失或校验失败直接拒绝创建；staging 使用官方测试 secret，仅用于验收。
+- 撤销后立即把 payload 置 NULL；过期与撤销返回明确状态，读取返回 410。
+- 响应 `no-store`、`noindex`；CORS 无通配符；日志不打印 payload、ownerToken 或 Turnstile token。
+- 云端 payload 对 Cloudflare 可见，不是端到端加密；短链泄露即可读，不是访问控制。
+- 撤销令牌只存本机 IndexedDB；丢失后无法撤销，只能等过期或运维删行；轮换 pepper 会使全部旧令牌失效。
 
-## 5. 实际测试记录（2026-11-28）
+## 5. 测试记录（2026-11-29）
 
 | 命令 | 结果 |
 |---|---|
-| npm test | **262/262 通过**，0 失败，9.7s |
-| npm run test:shortlink-worker | 16/16 通过 |
-| PAGE_URL=http://127.0.0.1:4200 npm run qa:shortlink | 23 checks / 0 failures |
-| PAGE_URL=http://127.0.0.1:4200 node tools/qa-share.js | SHARE QA PASS 7 kinds |
-| PAGE_URL=http://127.0.0.1:4200 node tools/qa-figure.js | ok true，390/768/1440 |
-| PAGE_URL=http://127.0.0.1:4200 node tools/qa-kb-graph.js | PASS 390/768/1440 |
-| PAGE_URL=http://127.0.0.1:4200 node tools/qa-notifications.js | filters/expansion/update reminders 通过 |
-| PAGE_URL=http://127.0.0.1:4200 node tools/qa-resume.js | 刷新恢复 5 条链路通过 |
-| PAGE_URL=http://127.0.0.1:4200 node tools/qa-ui-polish.js | 360/390/768/1440 failures=0 |
-| PAGE_URL=http://127.0.0.1:4200 node tools/qa-a11y.js | 所有路由无问题 |
-| PAGE_URL=http://127.0.0.1:4201 node tools/qa-responsive.js | 8 视口全绿，404 深链恢复通过 |
-| node tools/qa-site-consistency.js | ok true，2429/8352/1241/2988，32 天 |
-| npm run verify:pages | EXIT 0 |
-| 构建 | 4,065,936 B；build 2026.11.28-603a8883 |
-| 浏览器 320/360/390 考试底栏 | 无贴边、无重叠、无横向溢出 |
-| 浏览器 320/360/390 全路由 | documentElement 无横向溢出 |
+| `npm test` | **264 / 264 通过**，0 失败，11.0s |
+| `npm run test:shortlink-worker` | **16 / 16 通过** |
+| `node tools/qa-shortlink.js`（mock） | **23 checks，0 failures** |
+| staging 全链路 `acceptance-shortlink-online.js` | **31 / 31 PASS**，`debug/acceptance-staging/summary.json` |
+| 生产只读 `PRODUCTION_READONLY=1` | **13 / 13 PASS**，`debug/acceptance-production/summary.json` |
+| `node tools/qa-site-consistency.js` | ok true，2429 / 8352 / 1241 / 2988，33 天 |
+| `npm run verify:build` | 三处构建号一致，problems [] |
+| 本地 QA | qa:polish 360/390/768/1440 0 failures；qa:resume、qa:kb-graph、qa:share、qa:figure、qa:final、qa:a11y、qa:pages、qa:size、qa:responsive 均通过 |
 
-## 6. 已部署与未验证
+staging 创建样例：`https://four-subject-notebook-staging.pages.dev/#/s/eQliNETcK`（已撤销）；过期样例 `rupupbc0j`。这些是 staging 数据，不是生产短链。
 
-已部署：
+## 6. 生产部署
 
-1. Cloudflare Worker `four-subject-shortlink`，账号子域 `lanzaihua`，理论地址 `https://four-subject-shortlink.lanzaihua.workers.dev`。
-2. D1 `four-subject-shortlink`，uuid `fd02bce6-026a-473b-a329-7a35a2bdf4dc`，表 `share_links`、`share_rate_limits`、`d1_migrations`。
-3. Worker secrets：`OWNER_TOKEN_PEPPER`、`TURNSTILE_SECRET_KEY`。
-4. Turnstile widget：sitekey `0x4AAAAAAGXCoHTpX5KkMS_z`，域 `lanzaihua.github.io`，managed。
-5. main 生产构建：`index.html` 已注入上述 API base 与 sitekey。
-6. gh-pages `ea13815`：完整 dist-pages 静态产物（73MB）。
+- Pages 项目：`four-subject-notebook`，production branch `main`，生产域 `https://four-subject-notebook.pages.dev/`。
+- 构建：`SHORTLINK_API_BASE=https://four-subject-notebook.pages.dev/api`、`SHORTLINK_TURNSTILE_SITE_KEY=0x4AAAAAAGXCoHTpX5KkMS_z`。
+- 部署：`wrangler pages deploy dist-pages --project-name four-subject-notebook --branch main`；部署前临时移走 34.2 MB 的 `data/bank.json`（超过 Pages 25 MiB 单文件上限），部署后移回。
+- Worker：`four-subject-shortlink`；D1：`four-subject-shortlink`；Turnstile widget `0x4AAAAAAGXCoHTpX5KkMS_z`，模式 `non-interactive`，允许域含 `four-subject-notebook.pages.dev` 与 `lanzaihua.github.io`。
+- Pages Functions 与静态站同次部署；`/api/v1/health` 返回 `{"ok":true,"service":"four-subject-shortlink","version":"1.0.0"}`。
 
-未验证（必须等 Pages 恢复后做）：
+## 7. 未完成与边界
 
-1. 真实 Pages→Worker CORS。
-2. 线上短链创建。
-3. 跨设备读取。
-4. 撤销后 410。
-5. 60 秒过期后 410。
-6. 真实 D1 并发/限流/定时清理。
-7. 生产 CSP 与 Turnstile iframe 的实际兼容性。
-8. Cloudflare 冷启动与全球延迟。
+1. 生产短链“创建”尚未由自动化完成：Turnstile 对 Playwright/Edge 自动化返回 600010 或无限 Verifying；官方测试 key 在同一浏览器可立即出 token，证明不是页面、CSP 或 DOM 问题。
+2. GitHub Pages 与 `lanzaihua.github.io` 仍 404；账号匿名不可见 + Actions 账号级禁用。恢复步骤见 `docs/PAGES-RECOVERY.md`。
+3. 未做真实高并发/滥用压测；免费额度下的 D1 与 Turnstile 配额未压测。
+4. 未做 Cloudflare 全球多区域延迟对比。
 
-## 7. 上线所需动作（当前只剩 GitHub 侧）
+## 8. 发布结论
 
-1. 打开 <https://github.com/settings/actions>，确认 Actions 未被账户级禁用；若 Disabled，改为 Allow all actions。
-2. 打开 <https://github.com/settings/billing>，确认没有未处理的付款/额度问题。
-3. 若两处都正常，联系 GitHub Support，附 build id `1411724831`、错误 `Actions has been disabled for this user.`、时间 `2026-11-28T13:25:12Z`。
-4. 恢复后在 Settings → Pages 确认 Source=`gh-pages`、目录 `/(root)`，点 Save 触发构建；或向 main 推一个空提交。
-5. 构建完成后验证 `https://lanzaihua.github.io/` 200 与深链 `/gaodai/bank`。
-6. 运行 `.github/workflows/acceptance-shortlink.yml`（workflow_dispatch），由 GitHub runner 访问 workers.dev 完成四条链路；本机无法直连 workers.dev。
-7. 四条链路全部通过后，才把 README 的 `PAGES-PENDING` 改为在线徽章，并按 docs/RELEASE.md 发同日唯一一条 v2026.11.28 Release。
-
-## 8. 剩余风险
-
-- 云端 payload 对 Cloudflare 可见；不是端到端加密。
-- 撤销令牌在本机 IndexedDB 明文保存。
-- 撤销令牌丢失后无法撤销；只能等过期或联系运维删 D1 行。
-- 轮换 pepper 会让旧令牌全部失效。
-- 短链泄露即可读；不是访问控制。
-- 无内容审核；分享内容由用户负责。
-- 未做真实负载/滥用测试。
-- GitHub Actions 被账户级禁用期间，Pages 与 acceptance workflow 都无法运行。
-
-## 9. 分支与发布结论
-
-- main 已合并短链功能与生产构建；gh-pages 已推送当前静态产物。
-- 由于 Pages 仍 404，**不发布 Release、不把 PAGES/RELEASE 徽章改为在线、不宣称短链可用**。
-- 恢复 Actions 并完成四条线上链路后，才进入 Release 与 README 在线状态收口。
+- 线上镜像可用，短链入口已启用；生产只读链路与 staging 全链路均已验证。
+- 生产创建需要真人 Turnstile，这是安全设计，不是缺陷；报告不把 staging 结果写成生产创建验收。
+- 同日只发一条 `v2026.11.29` Release；README 徽章如实写 `GITHUB.IO-404` 与 `HOST-Cloudflare Pages`。
