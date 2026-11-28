@@ -544,6 +544,7 @@ function renderMain() {
   else if (view === 'bank') main.innerHTML += viewBank(subj);
   else if (view === 'guide') main.innerHTML += viewGuide(subj);
   else if (view === 'share' && typeof viewShare === 'function') main.innerHTML += viewShare();
+  else if (view === 'shares' && typeof shortlinkManagerHtml === 'function') main.innerHTML += shortlinkManagerHtml();
   else main.innerHTML += viewOverview(subj);
   if (typeof initEntryNoteCanvases === 'function') initEntryNoteCanvases();
   if (typeof finalExamAfterRender === 'function') finalExamAfterRender();

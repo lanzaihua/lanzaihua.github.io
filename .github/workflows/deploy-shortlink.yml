@@ -1,0 +1,54 @@
+name: Deploy shortlink worker
+
+on:
+  push:
+    paths:
+      - 'infrastructure/shortlink-worker/**'
+      - '.github/workflows/deploy-shortlink.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: shortlink-worker
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    # 只有仓库变量 SHORTLINK_DEPLOY_ENABLED=true 且已配置 Secrets 时才运行。
+    # True 并不代表凭据存在；缺少凭据时步骤会失败，不会静默发布。
+    if: ${{ vars.SHORTLINK_DEPLOY_ENABLED == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: infrastructure/shortlink-worker/package-lock.json
+      - name: Install worker dependencies from lockfile
+        run: npm ci --ignore-scripts
+        working-directory: infrastructure/shortlink-worker
+      - name: Worker unit and integration tests
+        run: npm test
+        working-directory: infrastructure/shortlink-worker
+      - name: Apply D1 migrations
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: infrastructure/shortlink-worker
+          command: d1 migrations apply four-subject-shortlink --remote
+      - name: Deploy worker
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: infrastructure/shortlink-worker
+          command: deploy
+      - name: Health check
+        run: |
+          test -n "${{ vars.SHORTLINK_WORKER_URL }}"
+          curl -fsS "${{ vars.SHORTLINK_WORKER_URL }}/v1/health"

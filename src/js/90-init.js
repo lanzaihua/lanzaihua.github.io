@@ -7,7 +7,7 @@ function rememberedHash(hash) {
   var h = String(hash || '').replace(/\?.*$/, '');
   if (!h || h === '#') return '#/';
   if (h === '#/final') h = '#/final/' + ((ui && (ui.finalSection === 'paper' || ui.finalSection === 'exam')) ? ui.finalSection : 'plan');
-  if (!/^#\/(?:$|final\/(?:plan|paper|exam)$|notes(?:\/kb)?$|[a-z]+(?:\/(?:overview|stats|entries|bank|templates|guide))?$)/.test(h)) return '';
+  if (!/^#\/(?:$|shares$|final\/(?:plan|paper|exam)$|notes(?:\/kb)?$|[a-z]+(?:\/(?:overview|stats|entries|bank|templates|guide))?$)/.test(h)) return '';
   return h;
 }
 
@@ -55,7 +55,21 @@ function parseHash() {
   }
   var clean = h.split('?')[0].split('&')[0];
   var parts = clean.split('/').filter(Boolean);
-  if (parts[0] !== 'share') { if (document.body && document.body.classList) document.body.classList.remove('share-mode'); document.title = '四科错题本'; }
+  if (parts[0] !== 'share' && parts[0] !== 's') { if (document.body && document.body.classList) document.body.classList.remove('share-mode'); document.title = '四科错题本'; }
+  if (parts[0] === 's') {
+    state.activeView = 'share';
+    ui.noteKb = false;
+    ui.noteLibrary = true;
+    if (typeof shortlinkLoad === 'function') shortlinkLoad(parts[1] || '');
+    else shareLoad('', '');
+    return;
+  }
+  if (parts[0] === 'shares') {
+    state.activeView = 'shares';
+    ui.noteKb = false;
+    if (typeof shortlinkManagerLoad === 'function') shortlinkManagerLoad();
+    return;
+  }
   if (parts[0] === 'share') {
     state.activeView = 'share';
     ui.noteKb = false;
@@ -121,6 +135,7 @@ function copyPlain(text, done) {
 }
 
 function copyLink(entryId) {
+  if (typeof shortlinkOpenShare === 'function') { shortlinkOpenShare('entry', entryId, null); return; }
   if (typeof shareEntryLink === 'function') { shareEntryLink(entryId); return; }
   toast('分享模块未加载，请刷新页面后重试');
 }
@@ -438,12 +453,39 @@ function handleAction(act, el) {
       var shareKind = el.getAttribute('data-share-kind');
       var shareId = el.getAttribute('data-share-id') || el.getAttribute('data-id') || '';
       var shareIndex = el.getAttribute('data-share-index');
-      if (shareKind) shareCopyKind(shareKind, shareId, shareIndex, el);
+      if (shareKind && typeof shortlinkOpenShare === 'function') shortlinkOpenShare(shareKind, shareId, shareIndex);
+      else if (shareKind) shareCopyKind(shareKind, shareId, shareIndex, el);
       break;
     }
     case 'share-copy-current': shareCopyCurrent(); break;
     case 'share-import': shareImportCurrent(); break;
     case 'share-go-home': document.body.classList.remove('share-mode'); location.hash = '#/'; break;
+    case 'shortlink-copy-long': shortlinkCopyLong(); break;
+    case 'shortlink-consent': shortlinkShare.step = 'consent'; shortlinkShare.error = ''; shortlinkRenderDialog(); break;
+    case 'shortlink-back': shortlinkShare.step = 'choose'; shortlinkShare.error = ''; shortlinkRenderDialog(); break;
+    case 'shortlink-create': shortlinkCreateCurrent(); break;
+    case 'shortlink-retry-build': shortlinkRetryBuild(); break;
+    case 'shortlink-copy-url': {
+      var su = qs('#shortlinkResultUrl');
+      if (su) copyPlain(su.value, function () { toast('短链接已复制'); });
+      break;
+    }
+    case 'shortlink-copy-token': {
+      var st = shortlinkShare.record && shortlinkShare.record.ownerToken;
+      if (st) copyPlain(st, function () { toast('撤销密钥已复制，请妥善保存'); });
+      break;
+    }
+    case 'shortlink-export': if (shortlinkShare.record) shortlinkDownloadRecord(shortlinkShare.record); break;
+    case 'shortlink-open-manager': shortlinkOpenManager(); break;
+    case 'shortlink-manager-retry': shortlinkManagerLoad(); break;
+    case 'shortlink-manager-refresh': shortlinkRefreshStatuses(); break;
+    case 'shortlink-open-share-demo': location.hash = '#/' + subjectRouteId(state.activeSubject) + '/bank'; break;
+    case 'shortlink-copy-record': shortlinkCopyRecord(el.getAttribute('data-code')); break;
+    case 'shortlink-open-record': shortlinkOpenRecord(el.getAttribute('data-code')); break;
+    case 'shortlink-export-record': shortlinkExportRecord(el.getAttribute('data-code')); break;
+    case 'shortlink-revoke-record': shortlinkRevokeRecord(el.getAttribute('data-code')); break;
+    case 'shortlink-delete-record': shortlinkDeleteRecord(el.getAttribute('data-code')); break;
+    case 'shortlink-retry': if (shareView.retryCode) shortlinkLoad(shareView.retryCode); break;
     case 'copy-template-md': {
       var tplId = el.getAttribute('data-template');
       var tpl = templatesOf(state.activeSubject).filter(function (x) { return x.id === tplId; })[0];

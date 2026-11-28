@@ -59,6 +59,7 @@ jobs:
           PAGE_URL=http://127.0.0.1:4173 npm run qa:share
           PAGE_URL=http://127.0.0.1:4173 npm run qa:figure
           PAGE_URL=http://127.0.0.1:4173 npm run qa:kb-graph
+          PAGE_URL=http://127.0.0.1:4173 npm run qa:shortlink
       - name: Formula rendering regression
         run: npm run qa:formulas
 

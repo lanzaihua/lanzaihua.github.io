@@ -1,0 +1,110 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const ROOT = path.resolve(__dirname, '..');
+const read = rel => fs.readFileSync(path.join(ROOT, rel), 'utf8');
+
+test('shortlink frontend keeps local-first data and explicit cloud consent', () => {
+  const src = read('src/js/06-shortlink.js');
+  assert.match(src, /sanke-shortlink-v1/);
+  assert.match(src, /SHORTLINK_STORE = 'shares'/);
+  assert.match(src, /shortlinkDbPut/);
+  assert.match(src, /indexedDB\.open\(SHORTLINK_DB/);
+  assert.doesNotMatch(src, /localStorage\.setItem|localStorage\.getItem/, 'owner tokens must not be stored in localStorage');
+  assert.match(src, /生成短链接需要将本次分享内容上传至 Cloudflare 云端存储/);
+  assert.match(src, /id="shortlinkCloudConsent"/);
+  assert.match(src, /shortlinkCreate\(s\.token/);
+  assert.match(src, /SHORTLINK_MAX_BYTES = 256 \* 1024/);
+  assert.match(src, /tokenBytes/);
+  assert.match(src, /tooLarge/);
+  assert.match(src, /#\/s\//);
+  assert.match(src, /shortlinkRevoke\(rec\.code, rec\.ownerToken\)/);
+  assert.match(src, /shortlinkDbDelete/);
+  assert.match(src, /shareValidatePayload\(raw, raw\.kind\)/);
+  assert.match(src, /shortlinkRefreshStatuses/);
+  assert.match(src, /shortlinkDbPromise\.catch/);
+  assert.match(src, /function shortlinkSafeUrl/);
+  assert.match(src, /shortlinkSafeUrl\(rec\.shortUrl, rec\.code\)/);
+  assert.ok(src.includes('/^https?:\\/\\//i'), 'shortlinkSafeUrl must allow only http(s)');
+});
+
+test('shortlink routing is additive and legacy share routes stay intact', () => {
+  const init = read('src/js/90-init.js');
+  assert.match(init, /parts\[0\] === 's'/);
+  assert.match(init, /shortlinkLoad\(parts\[1\]/);
+  assert.match(init, /parts\[0\] === 'shares'/);
+  assert.match(init, /parts\[0\] === 'share'/);
+  assert.match(init, /shareLoad\(parts\[1\]/);
+  assert.match(init, /shortlinkOpenShare\('entry'/);
+  const shell = read('src/js/15-shell.js');
+  assert.match(shell, /view === 'shares'.*shortlinkManagerHtml/s);
+  const share = read('src/js/05-share.js');
+  assert.match(share, /shareView\.retryCode/);
+  assert.match(share, /share-shortlink-tag/);
+});
+
+test('shortlink build config is injected without hardcoding a worker URL', () => {
+  const build = read('build.js');
+  assert.match(build, /SHORTLINK_API_BASE/);
+  assert.match(build, /SHORTLINK_TURNSTILE_SITE_KEY/);
+  assert.match(build, /__SHORTLINK_API_BASE_JSON__/);
+  const template = read('src/index.template.html');
+  assert.match(template, /__SHORTLINK_API_BASE_JSON__/);
+  assert.match(template, /__SHORTLINK_TURNSTILE_SITE_KEY_JSON__/);
+  assert.doesNotMatch(build, /four-subject-shortlink\.[A-Za-z0-9.-]+\.workers\.dev/);
+});
+
+test('shortlink security headers allow Turnstile but keep frame ancestors closed', () => {
+  const server = read('server.js');
+  assert.match(server, /script-src[^\n]*https:\/\/challenges\.cloudflare\.com/);
+  assert.match(server, /frame-src https:\/\/challenges\.cloudflare\.com/);
+  assert.match(server, /frame-ancestors 'none'/);
+  const headers = read('_headers');
+  assert.match(headers, /challenges\.cloudflare\.com/);
+});
+
+test('worker contract enforces the v1 API rules', () => {
+  const app = read('infrastructure/shortlink-worker/src/app.js');
+  assert.match(app, /MAX_PAYLOAD_BYTES = 256 \* 1024/);
+  assert.match(app, /CODE_LENGTH = 9/);
+  assert.match(app, /PAYLOAD_VERSION = 1/);
+  assert.match(app, /TextEncoder/);
+  assert.match(app, /crypto\.getRandomValues/);
+  assert.match(app, /hmacHex/);
+  assert.match(app, /constantTimeEqual/);
+  assert.match(app, /TURNSTILE_SECRET_KEY/);
+  assert.match(app, /'Cache-Control': 'no-store'/);
+  assert.match(app, /'X-Robots-Tag': 'noindex, nofollow'/);
+  assert.doesNotMatch(app, /Access-Control-Allow-Origin': '\*'/);
+  assert.match(app, /PAYLOAD_TOO_LARGE/);
+  assert.match(app, /SHARE_REVOKED/);
+  assert.match(app, /RATE_LIMITED/);
+});
+
+test('D1 migration and queries are parameterized', () => {
+  const sql = read('infrastructure/shortlink-worker/migrations/0001_create_share_links.sql');
+  assert.match(sql, /CREATE TABLE IF NOT EXISTS share_links/);
+  assert.match(sql, /code TEXT PRIMARY KEY/);
+  assert.match(sql, /owner_token_hash TEXT NOT NULL/);
+  assert.match(sql, /idx_share_links_status_expires/);
+  const store = read('infrastructure/shortlink-worker/src/store.js');
+  assert.match(store, /INSERT INTO share_links/);
+  assert.match(store, /\.bind\(/);
+  assert.doesNotMatch(store, /prepare\(\s*`/);
+});
+
+test('deployment workflow is opt-in and never prints secrets', () => {
+  const quality = read('.github/workflows/quality.yml');
+  assert.match(quality, /npm run qa:shortlink/);
+  const pkg = JSON.parse(read('package.json'));
+  assert.equal(pkg.scripts['qa:shortlink'], 'node tools/qa-shortlink.js');
+  const wf = read('.github/workflows/deploy-shortlink.yml');
+  assert.match(wf, /SHORTLINK_DEPLOY_ENABLED/);
+  assert.match(wf, /CLOUDFLARE_API_TOKEN/);
+  assert.match(wf, /wrangler/);
+  assert.match(wf, /migrations apply/);
+  assert.doesNotMatch(wf, /echo .*SECRET/);
+});

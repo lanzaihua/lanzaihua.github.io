@@ -376,18 +376,25 @@ if (fs.existsSync(skillPackGzFile)) {
 }
 const seedJson = escScript(JSON.stringify(seed));
 const finalPlanKnowledgeJson = escScript(JSON.stringify(finalPlanKnowledge));
+const shortlinkApiBase = String(process.env.SHORTLINK_API_BASE || '').trim().replace(/\/+$/, '');
+const shortlinkTurnstileSiteKey = String(process.env.SHORTLINK_TURNSTILE_SITE_KEY || '').trim();
+if (shortlinkApiBase && !/^https?:\/\/[^\s]+$/i.test(shortlinkApiBase)) throw new Error('SHORTLINK_API_BASE 必须是 http(s) 地址');
+const shortlinkApiJson = escScript(JSON.stringify(shortlinkApiBase));
+const shortlinkTurnstileJson = escScript(JSON.stringify(shortlinkTurnstileSiteKey));
 const banksRaw = JSON.stringify(banks);
 const splitBanks = PAGES;
 const banksJson = splitBanks ? '{}' : escScript(banksRaw);
 
 const packSignature = JSON.stringify(skillPacks.subjects);
 const buildDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai' }).format(new Date()).replace(/-/g, '.');
-const buildId = buildDay + '-' + crypto.createHash('sha1').update(template + app + styles + seedJson + banksRaw + packSignature + finalPlanKnowledgeJson + bankFiguresJson).digest('hex').slice(0, 8);
+const buildId = buildDay + '-' + crypto.createHash('sha1').update(template + app + styles + seedJson + banksRaw + packSignature + finalPlanKnowledgeJson + bankFiguresJson + shortlinkApiBase + shortlinkTurnstileSiteKey).digest('hex').slice(0, 8);
 
 let html = template
   .replace('__STYLES__', function () { return styles; })
   .replace('__PAGES_FLAG__', function () { return PAGES ? 'true' : 'false'; })
   .replace('__SKILLS_PACK_B64__', function () { return skillPacksGz; })
+  .replace('__SHORTLINK_API_BASE_JSON__', function () { return shortlinkApiJson; })
+  .replace('__SHORTLINK_TURNSTILE_SITE_KEY_JSON__', function () { return shortlinkTurnstileJson; })
   .replace('__SEED_JSON__', function () { return seedJson; })
   .replace('__FINAL_PLAN_KNOWLEDGE_JSON__', function () { return finalPlanKnowledgeJson; })
   .replace('__BANK_FIGURES_JSON__', function () { return bankFiguresJson; })

@@ -1,0 +1,23 @@
+# 四科错题本短链接 Worker
+# 部署前必须把 database_id 换成真实 D1 数据库 ID；ID 不是密码，可以提交。
+name = "four-subject-shortlink"
+main = "src/index.js"
+compatibility_date = "2025-11-01"
+workers_dev = true
+
+[vars]
+PUBLIC_ORIGIN = "https://lanzaihua.github.io"
+ENVIRONMENT = "production"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "four-subject-shortlink"
+database_id = "REPLACE_WITH_D1_DATABASE_ID"
+migrations_dir = "migrations"
+
+[triggers]
+crons = ["0 3 * * *"]
+
+# Secret（不要写入本文件）：
+#   wrangler secret put OWNER_TOKEN_PEPPER
+#   wrangler secret put TURNSTILE_SECRET_KEY
