@@ -1,14 +1,14 @@
 # 短链接 v1.0 测试报告
 
-> 本报告只记录**实际执行**的命令与结果。真实 Cloudflare 部署未执行，相关项明确标为未验证。
+> 本报告只记录**实际执行**的命令与结果。Cloudflare 后端已部署；GitHub Pages 发布与线上四条链路验收未完成，相关项明确标为未验证。
 
 ## 1. 环境
 
 - 日期：2026-11-28（Asia/Shanghai）。
-- 仓库：D:/学习/大一/错题本网页。
-- 分支：feature/shortlink-sharing-v1。
+- 仓库：D:/work/live-main；远端 lanzaihua/lanzaihua.github.io。
+- 分支：main（短链已合并）。
 - Node：v24。
-- 本地服务：node server.js 127.0.0.1:4199；mock API 127.0.0.1:8787。
+- 本地服务：dist-pages 在 127.0.0.1:4200；带 404.html 的 dist-pages 在 127.0.0.1:4201；本地 Worker dev 已释放。
 - 浏览器：本机 Edge（playwright-core channel 回退）。
 
 ## 2. Worker 单元/集成
@@ -42,7 +42,7 @@
 
     npm test
 
-结果：**256/256 通过**。
+结果：**262/262 通过**，0 失败，9.7s。
 
 其中 tests/shortlink.test.js 7 项，覆盖：
 
@@ -57,7 +57,7 @@
 
 命令：
 
-    PAGE_URL=http://127.0.0.1:4199 node tools/qa-shortlink.js
+    PAGE_URL=http://127.0.0.1:4200 node tools/qa-shortlink.js
 
 结果：**23 checks / 0 failures**，覆盖 390/768/1440：
 
@@ -71,66 +71,56 @@
 - “我的分享”列表、状态、撤销；撤销后 410。
 - API 断开时长链接仍可用。
 - 响应式：无横向溢出，按钮文字不裁切。
-- 截图：debug/qa-shortlink-{choose,done,manager,shared,revoked,offline}-390.png。
 
-补充探针 tools/_probe_shortlink.js：
-
-- 创建成功，短链 http://127.0.0.1:4199/#/s/xv6Xziqxw（mock 环境）。
-- 新 context 读取成功，raw=0、math=1。
-- 旧长链仍打开。
-- 管理页 1 条记录；撤销后状态“已撤销”，直达提示“分享者已经撤销了这条短链接。”。
-- 撤销令牌 43 字符。
-
-## 5. 站点质量门禁
-
-本次短链接改动还需要通过既有门禁；最终结果见交付说明。必须执行：
-
-    npm run check
-    npm run qa:formulas
-    npm run qa:paper
-    npm run qa:filters
-    npm run qa:final
-    npm run qa:responsive
-    npm run qa:a11y
-    npm run qa:perf
-    node build.js
-    node build.js --pages
-    node tools/verify-build-consistency.js
-    node tools/publish-pages.js --check
-
-qa:shortlink 已加入 package.json，并已加入 GitHub Actions quality.yml 的真实浏览器步骤；CI 会在启动 server.js 后运行它。
-
-### 5.1 最终执行结果（2026-11-28，build 2026.11.28-23d16554）
+其他浏览器 QA：
 
 | 命令 | 结果 |
 |---|---|
-| npm run check | EXIT 0：256 项根测试、Worker 16 项、严格 QA 15010 唯一、题库/LaTeX/数学语言/全库渲染 0 问题、DOCX 134326 字段 0 失败 |
-| npm run qa:formulas | 14 个检查面，bad 全空、broken 0、横向溢出 -10 |
-| npm run qa:paper | 18 个宽度，0 failures |
-| npm run qa:filters | 22 个宽度，0 failures |
-| npm run qa:final | 四科 × 390/768/1440，failures [] |
-| npm run qa:responsive | 8 视口，failures [] |
-| npm run qa:a11y | 8 个路由，全部 [] |
-| npm run qa:perf | FCP 392ms / DCL 1122ms / load 1138ms / bankSwitch 583ms / heap 72MB，problems [] |
-| node tools/verify-build-consistency.js | root/dist/pages 均为 23d16554，problems [] |
-| node tools/publish-pages.js --check | 字节一致 |
-| node tools/verify-skill-packs.js | 四科 10/23/6/17，problems [] |
-| node tools/qa-size.js | root 3.87MB / dist 38.03MB / pages 3.87MB / ratio 10.2%，problems [] |
+| node tools/qa-share.js | SHARE QA PASS 7 kinds |
+| node tools/qa-figure.js | ok true，390/768/1440 |
+| node tools/qa-kb-graph.js | PASS 390/768/1440 |
+| node tools/qa-notifications.js | filters/expansion/update reminders 通过 |
+| node tools/qa-resume.js | 刷新恢复 5 条链路通过 |
+| node tools/qa-ui-polish.js | 360/390/768/1440 failures=0 |
+| node tools/qa-a11y.js | 所有路由无问题 |
+| node tools/qa-responsive.js（4201，含 404.html） | 8 视口全绿，404 深链恢复通过 |
 
-本报告仍不包含真实 Cloudflare 部署与线上短链验收。
+## 5. 站点质量门禁
 
-## 6. 未验证项（不得标为已通过）
+最终构建：**2026.11.28-4b5c8122**；root index 与 dist-pages/index.html 均 4,063,291 B；题库 2429/8352/1241/2988。
 
-1. 真实 Cloudflare Worker 部署。
-2. 真实 D1 迁移与查询；本地 mock 不是 D1。
-3. 真实 Turnstile Site Key/Secret 的端到端验证。
-4. 真实 CORS 跨域（Pages 域名 → Worker 域名）。
-5. 真实 D1 并发创建碰撞、限流、清理任务。
-6. Cloudflare 免费/付费配额、冷启动、全球延迟。
-7. 真实撤销令牌在清除浏览器数据后的丢失路径。
-8. 生产环境 CSP 与 Turnstile iframe 的兼容性。
-9. 线上短链创建/读取/撤销验收。
+| 命令 | 结果 |
+|---|---|
+| node tools/qa-site-consistency.js | ok true，四科 2429/8352/1241/2988，32 天 |
+| npm run verify:pages | EXIT 0 |
+| npm run verify:build | 通过（root/dist/pages 同构建号） |
+| node tools/qa-size.js | problems [] |
+| 320/360/390 全路由溢出检测 | 无横向溢出 |
+| 320/360/390 考试底栏 | 无贴边、无重叠 |
 
-## 7. 结论
+## 6. Cloudflare 真实部署
 
-代码级与本地浏览器级功能完成，根测试 256 项、Worker 测试 16 项、短链 QA 23 项均通过。**生产部署与线上验收未完成，原因是缺少 Cloudflare 凭据**；不得对外宣称“短链接已上线”。拿到凭据后按 05-deployment-guide.md 执行并补记本报告。
+已执行并核实：
+
+1. Worker `four-subject-shortlink` 已部署；账号子域 `lanzaihua`；理论地址 `https://four-subject-shortlink.lanzaihua.workers.dev`。
+2. D1 `four-subject-shortlink` uuid `fd02bce6-026a-473b-a329-7a35a2bdf4dc`，表 `share_links`、`share_rate_limits`、`d1_migrations`。
+3. Worker secrets `OWNER_TOKEN_PEPPER`、`TURNSTILE_SECRET_KEY` 已设置。
+4. Turnstile widget sitekey `0x4AAAAAAGXCoHTpX5KkMS_z`，域 `lanzaihua.github.io`，mode managed。
+5. 生产构建已注入上述 API base 与 sitekey。
+
+## 7. 未验证项（不得标为已通过）
+
+1. 真实 Pages→Worker CORS。
+2. 线上短链创建。
+3. 跨设备读取。
+4. 撤销后 410。
+5. 60 秒过期后 410。
+6. 真实 D1 并发创建碰撞、限流、清理任务。
+7. 真实 Turnstile 端到端（生产 sitekey + secret + 浏览器挑战）。
+8. 生产 CSP 与 Turnstile iframe 的兼容性。
+9. Cloudflare 冷启动、全球延迟与配额。
+10. 撤销令牌在清除浏览器数据后的丢失路径。
+
+## 8. 结论
+
+代码级、本地浏览器级与 Cloudflare 后端部署已完成；根测试 262 项、Worker 测试 16 项、短链 QA 23 项、8 视口响应式 QA 均通过。**GitHub Pages 仍 404，线上四条链路未验收；原因是该 GitHub 账号的 Actions 被账户级禁用，Pages 内部构建无法运行。** 在 Actions 恢复并完成线上验收前，不得对外宣称“短链接已上线”。恢复步骤见 docs/PAGES-RECOVERY.md。
