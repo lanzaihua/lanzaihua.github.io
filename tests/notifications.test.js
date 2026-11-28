@@ -75,6 +75,38 @@ test('same-day update notification appends only new items and never re-sends old
   assert.ok(!revised.body.includes('新条目只出现一次'), 'old item text is replaced, not duplicated');
 });
 
+test('legacy update notification gets its stored summary and items back without duplicating', () => {
+  const ctx = notifications();
+  ctx.SUBJECTS = [];
+  const item = { group: '分享链接', text: '旧通知缺少正文摘要' };
+  ctx.UPDATE_LOG = [{ date: '2026-11-28', title: '测试更新', summary: '旧通知摘要', items: [item], notifyItems: [item] }];
+  const key = ctx.notifUpdateSignature(ctx.UPDATE_LOG[0]);
+  ctx.state = {
+    notifications: [{
+      id: 'n-legacy', title: '网页已更新 · 2026-11-28 · 测试更新', kind: 'update', read: false,
+      time: '2026-11-28T21:00:00+08:00',
+      body: '版本：2026-11-28 · 测试更新',
+      updateSignature: key, updateItems: [item], updateSummary: '旧通知摘要', notifiedItems: [item]
+    }],
+    notifWelcomed: true,
+    notifReviewDate: '2026-11-28',
+    notifVersion: key,
+    notifUpdateItems: [item],
+    notifUpdateSummary: '旧通知摘要',
+    notifNotifyItems: [item],
+    prefs: {}
+  };
+  ctx.initNotifications();
+  const update = ctx.state.notifications.find(n => n.kind === 'update');
+  assert.equal(ctx.state.notifications.filter(n => n.kind === 'update').length, 1, 'still one update notice');
+  assert.match(update.body, /旧通知摘要/);
+  assert.match(update.body, /1\. 【分享链接】旧通知缺少正文摘要/);
+  ctx.initNotifications();
+  const again = ctx.state.notifications.find(n => n.kind === 'update');
+  assert.equal((again.body.match(/旧通知摘要/g) || []).length, 1, 'summary is not duplicated');
+  assert.equal((again.body.match(/旧通知缺少正文摘要/g) || []).length, 1, 'item is not duplicated');
+});
+
 test('notification categories keep the four filters meaningful and always render', () => {
   const ctx = notifications();
   const items = [
@@ -100,4 +132,33 @@ test('notification categories keep the four filters meaningful and always render
   assert.match(css, /@media \(max-width: 430px\)[\s\S]*\.notif-filters \.notif-filter \{ flex: 0 0 calc\(50% - 3px\) !important/);
   assert.match(css, /\.exam-foot \{ padding: 14px 16px 10px !important/);
   assert.match(css, /@media \(max-width: 760px\)[\s\S]*\.exam-foot \{ padding: 12px 14px calc\(12px \+ env\(safe-area-inset-bottom/);
+});
+
+test('legacy update notification without metadata rebuilds from the matching edition', () => {
+  const ctx = notifications();
+  ctx.SUBJECTS = [];
+  const item = { group: '短链接', text: '正文只剩版本行' };
+  ctx.UPDATE_LOG = [{ date: '2026-11-28', title: '测试更新', summary: '从更新记录补回的摘要', items: [item], notifyItems: [item] }];
+  const key = ctx.notifUpdateSignature(ctx.UPDATE_LOG[0]);
+  ctx.state = {
+    notifications: [{
+      id: 'n-legacy-bare', title: '网页已更新 · 2026-11-28 · 测试更新', kind: 'update', read: false,
+      time: '2026-11-28T21:00:00+08:00',
+      body: '版本：2026-11-28 · 测试更新',
+      updateSignature: key
+    }],
+    notifWelcomed: true,
+    notifReviewDate: '2026-11-28',
+    notifVersion: key,
+    prefs: {}
+  };
+  ctx.initNotifications();
+  const update = ctx.state.notifications.find(n => n.kind === 'update');
+  assert.equal(ctx.state.notifications.filter(n => n.kind === 'update').length, 1, 'still one update notice');
+  assert.match(update.body, /从更新记录补回的摘要/);
+  assert.match(update.body, /1\. 【短链接】正文只剩版本行/);
+  assert.equal(update.updateSummary, '从更新记录补回的摘要');
+  ctx.initNotifications();
+  const again = ctx.state.notifications.find(n => n.kind === 'update');
+  assert.equal((again.body.match(/从更新记录补回的摘要/g) || []).length, 1, 'summary is not duplicated');
 });

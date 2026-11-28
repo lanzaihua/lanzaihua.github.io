@@ -65,6 +65,8 @@ test('layout copy and CSS use real chapter counts and fill cramped controls', ()
   assert.ok(library.includes('<span class="page-nb">先自己写</span>'), '题库说明未保护「先自己写」');
   assert.ok(read('src/js/15-shell.js').includes('<span class="page-nb">错题条目</span>'), '总览说明未保护「错题条目」');
   assert.ok(library.indexOf('<b>01</b>') < library.indexOf('<b>02</b>') && library.indexOf('<b>02</b>') < library.indexOf('<b>05</b>') && library.indexOf('<b>05</b>') < library.indexOf('<b>20–32</b>'), '规范速览顺序不连贯');
+  assert.ok(css.includes('scroll-margin-top: var(--exam-anchor-offset, 148px)'), '模拟考题首没有给吸顶考试栏留出跳题定位偏移');
+  assert.ok(read('src/js/59-exam.js').includes("setProperty('--exam-anchor-offset'"), '考试栏高度变化后没有同步跳题定位偏移');
 });
 
 test('UI polish gate is wired into scripts, CI and the current update block', () => {

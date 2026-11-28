@@ -1866,7 +1866,11 @@ function finalExamSyncHeaderHeight() {
   if (wasCompact) top.classList.remove('is-compact');
   var h = Math.round(top.getBoundingClientRect().height);
   if (wasCompact) top.classList.add('is-compact');
-  if (h > 0) wrap.style.height = h + 'px';
+  if (h > 0) {
+    wrap.style.height = h + 'px';
+    // 跳题时把目标题滚到吸顶考试栏下方，而不是被 124px 的栏体盖住题首。
+    document.documentElement.style.setProperty('--exam-anchor-offset', (h + 14) + 'px');
+  }
 }
 function finalExamAtTop() { return (window.scrollY || 0) <= 8; }
 function finalExamSetCompact(on) {

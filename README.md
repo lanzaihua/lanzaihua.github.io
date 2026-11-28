@@ -9,7 +9,7 @@
 <a href="https://github.com/lanzaihua/lanzaihua.github.io"><img src="https://img.shields.io/badge/SOURCE-MIT-C2410C?style=for-the-badge&labelColor=7C2D12" alt="Source MIT"></a>
 <a href="docs/RELEASE.md"><img src="https://img.shields.io/badge/PAGES-PENDING-B91C1C?style=for-the-badge&labelColor=7F1D1D" alt="GitHub Pages pending"></a>
 <a href="docs/RELEASE.md"><img src="https://img.shields.io/badge/RELEASE-PENDING-15803D?style=for-the-badge&labelColor=14532D" alt="Release pending"></a>
-<a href="#更新记录"><img src="https://img.shields.io/badge/VERSION-2026.11.28--603a8883-1D4ED8?style=for-the-badge&labelColor=1E3A8A" alt="Version"></a>
+<a href="#更新记录"><img src="https://img.shields.io/badge/VERSION-2026.11.29--2abd60ab-1D4ED8?style=for-the-badge&labelColor=1E3A8A" alt="Version"></a>
 <a href="#隐私与限制"><img src="https://img.shields.io/badge/DATA-local%20first-B45309?style=for-the-badge&labelColor=78350F" alt="Local first"></a>
 <a href="#技术说明"><img src="https://img.shields.io/badge/MODE-single%20%2B%20split-6D28D9?style=for-the-badge&labelColor=4C1D95" alt="Single file"></a>
 <a href="https://github.com/lanzaihua/lanzaihua.github.io"><img src="https://img.shields.io/badge/HOST-GitHub%20Pages-A21CAF?style=for-the-badge&labelColor=701A75" alt="GitHub Pages"></a>
@@ -1054,7 +1054,7 @@ AI 排程完成后按钮改为「AI 已排程」，不再和「恢复本地排�
 
 ## 源码、构建与开源
 
-仓库按公开方式维护：<https://github.com/lanzaihua/lanzaihua.github.io>，默认分支 `main`。运行代码直接放在仓库里，方便查看、检索和对照；题库数据体积较大，完整可构建源码随 v2026.11.28 Release 提供。GitHub 账号与仓库已恢复可见，Pages 发布状态见 [docs/PAGES-RECOVERY.md](docs/PAGES-RECOVERY.md)。
+仓库按公开方式维护：<https://github.com/lanzaihua/lanzaihua.github.io>，默认分支 `main`。运行代码直接放在仓库里，方便查看、检索和对照；题库数据体积较大，完整可构建源码随 v2026.11.28 Release 提供。GitHub 账号目前仍未对匿名访问可见，Pages 构建待恢复；可用镜像 https://four-subject-notebook.pages.dev/，恢复进度见 [docs/PAGES-RECOVERY.md](docs/PAGES-RECOVERY.md)。
 
 ### 仓库与许可证
 

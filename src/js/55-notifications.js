@@ -361,12 +361,48 @@ function notifUpdateDelta(latest, previousItems, previousSummary) {
   return { items: deltas, summary: summary, summaryChanged: !!summary && summary !== String(previousSummary || '') };
 }
 
+function notifRebuildUpdateBody(n) {
+  var existingItems = notifParseUpdateItems(n.body);
+  var metadataItems = Array.isArray(n.updateItems) ? n.updateItems : [];
+  var edition = null;
+  if (!metadataItems.length && typeof UPDATE_LOG !== 'undefined' && Array.isArray(UPDATE_LOG)) {
+    var stamp = (String(n.title || '').match(/网页已更新\s*·\s*(\d{4}-\d{2}-\d{2})/) || [])[1];
+    edition = UPDATE_LOG.filter(function (u) { return u && String(u.date || '') === stamp; })[0] || null;
+  }
+  if (!metadataItems.length && edition) metadataItems = edition.notifyItems || edition.items || [];
+  var items = metadataItems.length ? metadataItems.map(function (it) {
+    return { group: it && it.group ? String(it.group) : '更新', text: String(it && it.text || '') };
+  }) : existingItems;
+  var existingSummary = notifParseUpdateSummary(n.body);
+  var summary = String(n.updateSummary || (edition && (edition.notifySummary || edition.summary)) || existingSummary || '').trim();
+  // 旧版本建的通知只写了“版本：…”一行，正文没有摘要和条目；这里按已存元数据原地补齐，
+  // 不新增第二条通知，也不把旧文案重复一遍。
+  var missingSummary = !!summary && !existingSummary;
+  var missingItems = items.length > 0 && existingItems.length === 0;
+  if (!missingSummary && !missingItems) return n;
+  var first = String(n.body || '').split('\n')[0] || '';
+  var lines = [first];
+  if (summary) lines.push(summary);
+  if (items.length) {
+    lines.push('');
+    lines.push('本次更新内容：');
+    items.forEach(function (it, i) {
+      lines.push((i + 1) + '. 【' + it.group + '】' + it.text);
+    });
+  }
+  n.body = lines.join('\n');
+  if (items.length) n.updateItems = items;
+  if (summary) n.updateSummary = summary;
+  return n;
+}
+
 function initNotifications() {
   if (!state.notifications) state.notifications = [];
   (state.notifications || []).forEach(function (n) {
     if (!n || typeof n.body !== 'string') return;
     var cleaned = n.body.replace(/\n?构建：[^\n]*/g, '').replace(/\n{3,}/g, '\n\n').trim();
     if (cleaned !== n.body) n.body = cleaned;
+    if (n.kind === 'update') notifRebuildUpdateBody(n);
   });
   var seenUpdateDates = {};
   state.notifications = state.notifications.filter(function (n) {
