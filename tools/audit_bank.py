@@ -83,7 +83,16 @@ def audit(data_dir: Path, strict_difficulty: bool):
     all_items = []
     base_items = []
     per_subject = {}
+    baseline = None
+    baseline_path = data_dir / "bank-baseline.json"
+    if baseline_path.is_file():
+        try:
+            baseline = json.loads(baseline_path.read_text(encoding="utf-8"))
+        except Exception as exc:  # pragma: no cover - baseline corruption is a gate failure
+            problems.append(("baseline", f"无法解析 bank-baseline.json: {exc}"))
     for subject, (filename, expected) in SUBJECTS.items():
+        if baseline and baseline.get("subjects", {}).get(subject, {}).get("count") is not None:
+            expected = baseline["subjects"][subject]["count"]
         path = data_dir / filename
         if not path.is_file():
             problems.append(("GLOBAL", f"缺少题库文件 {filename}"))
@@ -98,21 +107,25 @@ def audit(data_dir: Path, strict_difficulty: bool):
             problems.append((filename, "items 不是数组"))
             continue
         per_subject[subject] = len(items)
-        if len(items) < expected:
-            problems.append((subject, f"题数 {len(items)} < {expected}"))
+        if len(items) != expected:
+            problems.append((subject, f"题数 {len(items)} != 基线 {expected}"))
         all_items.extend(items)
         base_items.extend(item for item in items if item.get("examOrigin") != "教材课后习题")
 
-    if len(base_items) < 8350:
-        problems.append(("GLOBAL", f"基础题库 {len(base_items)} < 8350"))
-    if len(all_items) < 9875:
-        problems.append(("GLOBAL", f"题库总数 {len(all_items)} < 9875"))
+    expected_total = baseline.get("total") if baseline else 15010
+    expected_origins = (baseline or {}).get("origins", {})
+    expected_textbook = expected_origins.get("教材课后习题", 1876)
+    expected_exercise = expected_origins.get("习题集", 926)
+    if len(base_items) != expected_total - expected_textbook:
+        problems.append(("GLOBAL", f"基础题库 {len(base_items)} != {expected_total - expected_textbook}"))
+    if len(all_items) != expected_total:
+        problems.append(("GLOBAL", f"题库总数 {len(all_items)} != 基线 {expected_total}"))
     textbook = [item for item in all_items if item.get("examOrigin") == "教材课后习题"]
-    if len(textbook) < 927:
-        problems.append(("GLOBAL", f"教材课后题 {len(textbook)} < 927"))
+    if len(textbook) != expected_textbook:
+        problems.append(("GLOBAL", f"教材课后题 {len(textbook)} != 基线 {expected_textbook}"))
     exercise = [item for item in all_items if item.get("examOrigin") == "习题集"]
-    if len(exercise) < 926:
-        problems.append(("GLOBAL", f"习题集题 {len(exercise)} < 926"))
+    if len(exercise) != expected_exercise:
+        problems.append(("GLOBAL", f"习题集题 {len(exercise)} != 基线 {expected_exercise}"))
 
     chapter_keys = {item.get("subject") + "|" + item.get("chapter") for item in all_items}
     if len(chapter_keys) != 55:

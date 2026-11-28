@@ -17,6 +17,7 @@
 - 归一化规则：去除全部空白、`$`、`\left`/`\right`，统一中英文标点。
 - 合并脚本 `tools/ingest/merge_xiti.py` 对全库逐题比对，输出 `duplicates: []`。
 - `node tools/qa-bank-strict.js --strict-difficulty`：`total 15010 / unique 15010`，重复 0。
+- 难度复核：`node tools/audit-bank-difficulty.js` 对 165 个 `subject|chapter|type` 组做内容复杂度逆序检查，`baseCount 13134`、`inversions 0`、`problems 0`；判定口径与纯长度相关的解释见 [DIFFICULTY.md](DIFFICULTY.md)。
 
 ### 本轮录入范围
 
