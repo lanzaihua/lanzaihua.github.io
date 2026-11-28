@@ -795,5 +795,67 @@
         }
       ]
     }
+  },
+  "GE-TX201": {
+    "question": {
+      "view": {
+        "xmin": -4,
+        "xmax": 4,
+        "ymin": -4,
+        "ymax": 4
+      },
+      "grid": false,
+      "axes": false,
+      "caption": "圆锥面 z = 1 - √(x² + y²)（题目中的圆锥面；平面 z=x、x=0 未画出）",
+      "objects": [
+        {
+          "kind": "surface3d",
+          "expr": "1-sqrt(x^2+y^2)",
+          "urange": [
+            -2.6,
+            2.6
+          ],
+          "vrange": [
+            -2.6,
+            2.6
+          ],
+          "mesh": 26,
+          "yaw": -0.7,
+          "pitch": 0.55,
+          "label": "z = 1 - √(x²+y²)"
+        }
+      ]
+    }
+  },
+  "GE-TX188": {
+    "question": {
+      "view": {
+        "xmin": -3,
+        "xmax": 3,
+        "ymin": -3,
+        "ymax": 3
+      },
+      "grid": false,
+      "axes": false,
+      "caption": "旋转抛物面 z = x² + y²（第 (2) 小题）",
+      "objects": [
+        {
+          "kind": "surface3d",
+          "expr": "x^2+y^2",
+          "urange": [
+            -2.4,
+            2.4
+          ],
+          "vrange": [
+            -2.4,
+            2.4
+          ],
+          "mesh": 26,
+          "yaw": -0.66,
+          "pitch": 0.5,
+          "label": "z = x² + y²"
+        }
+      ]
+    }
   }
 }

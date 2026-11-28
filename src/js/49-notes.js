@@ -374,6 +374,7 @@ function noteToolbarHtml(subjectId) {
     '<div class="note-inserts" role="group" aria-label="插入内容">' +
       '<button class="note-act" data-act="note-insert-text" type="button">插入文字</button>' +
       '<button class="note-act" data-act="note-insert-image" type="button">插入图片</button>' +
+      '<button class="note-act" data-act="note-insert-figure" type="button">插入图形</button>' +
     '</div>' +
     '<div class="note-actions">' +
       '<button class="note-act note-act-icon" data-act="note-undo" type="button" title="撤销" aria-label="撤销">' + noteIcon('undo') + '</button>' +
@@ -1392,6 +1393,40 @@ function noteConfirmText() {
   ui.noteEditingItem = '';
   render();
   toast(isEdit ? '文字已保存' : '文字已插入 · 已切到浏览模式，可拖动或缩放');
+}
+
+function noteInsertFigure(subjectId) {
+  var page = noteCurrent(subjectId);
+  if (!page) return;
+  if (typeof figureOpenEditor !== 'function' || typeof figureToPngDataUrl !== 'function') {
+    toast('图形板尚未加载，请刷新页面后再试');
+    return;
+  }
+  figureOpenEditor(null, {
+    onSave: async function (spec) {
+      noteBusy(true, '正在插入图形…');
+      try {
+        var src = await figureToPngDataUrl(spec, 1200, 800);
+        if (!src) throw new Error('图形导出失败，请重试');
+        if (!noteImageFits(src, '图形')) return;
+        var w = 0.62;
+        var h = w * page.width * (800 / 1200) / page.height;
+        if (h > 0.46) { h = 0.46; w = h * page.height * (1200 / 800) / page.width; }
+        var item = { id: noteItemId(), type: 'image', x: (1 - w) / 2, y: 0.4, w: w, h: h, src: src, alt: '插入的图形' };
+        noteItems(page).push(item);
+        ui.noteSelectedItem = item.id;
+        ui.noteMode = 'browse';
+        page.updatedAt = nowIso();
+        noteSaveNow();
+        render();
+        toast('图形已插入 · 可拖动缩放，也能继续手写批注');
+      } catch (e) {
+        toast(e && e.message ? e.message : '图形插入失败');
+      } finally {
+        noteBusy(false);
+      }
+    }
+  });
 }
 
 async function noteInsertImageFile(file, subjectId) {

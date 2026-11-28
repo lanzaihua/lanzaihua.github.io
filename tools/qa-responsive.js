@@ -435,7 +435,7 @@ async function visibleBox(page, selector) {
       return { width: Math.round(r.width), left: Math.round(r.left), right: Math.round(r.right), sections: document.querySelectorAll('.settings-section').length, overflow: document.documentElement.scrollWidth - window.innerWidth };
     });
     assert(item.dialogs.settings.left >= 0 && item.dialogs.settings.right <= device.width + 1, failures, device.name + ' / settings off-screen');
-    assert(item.dialogs.settings.sections === 5, failures, device.name + ' / settings sections');
+    assert(item.dialogs.settings.sections === 6, failures, device.name + ' / settings sections');
     assert(item.dialogs.settings.overflow <= 1, failures, device.name + ' / settings overflow');
     if (device.touch) {
       item.dialogs.settingsControls = await page.evaluate(function () {

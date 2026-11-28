@@ -435,6 +435,57 @@ function figureSvg(spec, opts) {
         body.push('<path d="' + pd + '"' + common + '/>');
       }
       if (o.label) body.push(figureLabel(pr, o.label, o.cx, o.cy, color));
+    } else if (o.kind === 'surface3d') {
+      var expr = String(o.expr || 'x^2+y^2');
+      if (expr) {
+        var ur = Array.isArray(o.urange) ? o.urange : [-3, 3];
+        var vr = Array.isArray(o.vrange) ? o.vrange : [-3, 3];
+        var N = Math.max(8, Math.min(36, Number(o.mesh) || 22));
+        var yaw = figureNum(o.yaw, -0.62), pitch = figureNum(o.pitch, 0.52);
+        var cyw = Math.cos(yaw), syw = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
+        var pts = [], zmin = Infinity, zmax = -Infinity;
+        for (var iu = 0; iu <= N; iu++) {
+          var uu = ur[0] + (ur[1] - ur[0]) * iu / N;
+          var row = [];
+          for (var iv = 0; iv <= N; iv++) {
+            var vv = vr[0] + (vr[1] - vr[0]) * iv / N;
+            var frow;
+            try { frow = figureCompile(expr.replace(/\by\b/g, '(' + Number(vv).toFixed(6) + ')')); } catch (e4) { frow = null; }
+            var zz = frow ? frow(uu) : 0;
+            if (!isFinite(zz)) zz = 0;
+            zmin = Math.min(zmin, zz); zmax = Math.max(zmax, zz);
+            var X = uu * cyw - vv * syw;
+            var Y = uu * syw + vv * cyw;
+            row.push({ sx: X, sy: Y * sp - zz * cp, dep: Y * cp + zz * sp, z: zz, u: uu, v: vv });
+          }
+          pts.push(row);
+        }
+        var bx0 = Infinity, bx1 = -Infinity, by0 = Infinity, by1 = -Infinity;
+        pts.forEach(function (row) { row.forEach(function (p) { bx0 = Math.min(bx0, p.sx); bx1 = Math.max(bx1, p.sx); by0 = Math.min(by0, p.sy); by1 = Math.max(by1, p.sy); }); });
+        var span = Math.max(bx1 - bx0, by1 - by0) || 1;
+        var scale = Math.min(w, h) * 0.78 / span;
+        var ox = w / 2 - (bx0 + bx1) / 2 * scale, oy = h / 2 - (by0 + by1) / 2 * scale;
+        var diskR = Math.min(Math.abs(ur[1] - ur[0]), Math.abs(vr[1] - vr[0])) / 2;
+        var meshLine = function (arr) {
+          var d = '', on = false;
+          arr.forEach(function (pt) {
+            var inside = pt.u * pt.u + pt.v * pt.v <= diskR * diskR;
+            if (!inside) { on = false; return; }
+            d += (on ? 'L' : 'M') + (pt.sx * scale + ox).toFixed(2) + ' ' + (pt.sy * scale + oy).toFixed(2);
+            on = true;
+          });
+          return d;
+        };
+        var meshPath = '';
+        for (var mi = 0; mi <= N; mi++) meshPath += meshLine(pts[mi]);
+        for (var mj = 0; mj <= N; mj++) {
+          var col = [];
+          for (var mk = 0; mk <= N; mk++) col.push(pts[mk][mj]);
+          meshPath += meshLine(col);
+        }
+        body.push('<path d="' + meshPath + '" fill="none" stroke="' + color + '" stroke-width="0.8" stroke-opacity="0.72"/>');
+        if (o.label) body.push('<text x="' + (w / 2) + '" y="' + (h - 16) + '" text-anchor="middle" font-size="12" fill="' + color + '" font-family="serif">' + figureEscape(o.label) + '</text>');
+      }
     } else if (o.kind === 'text') {
       body.push('<text x="' + pr.x(o.x).toFixed(2) + '" y="' + pr.y(o.y).toFixed(2) + '" font-size="13" fill="' + color + '" font-family="serif">' + figureEscape(o.text || '') + '</text>');
     }

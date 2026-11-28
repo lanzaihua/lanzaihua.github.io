@@ -61,6 +61,11 @@ async function run(width) {
   check(initial.y >= initial.toolbarBottom - 1, width + ' 筛选栏被工具栏遮住');
   check(initial.chips.every(c => c.top >= initial.y - 1 && c.bottom <= initial.bottom + 1), width + ' 分类按钮被筛选栏裁切');
   check(initial.chips.every(c => c.h >= 30), width + ' 分类按钮高度不足');
+  if (width <= 430) {
+    const rows = [...new Set(initial.chips.map(c => Math.round(c.top)))];
+    const rowCounts = rows.map(top => initial.chips.filter(c => Math.round(c.top) === top).length);
+    check(rows.length === 2 && rowCounts.every(n => n === 2), width + ' 四类筛选没有排成 2×2（' + rowCounts.join('+') + '）');
+  }
   check(initial.panel >= 300, width + ' 通知面板高度不稳定');
 
   const refreshed = await page.evaluate(() => {

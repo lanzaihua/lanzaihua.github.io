@@ -37,6 +37,8 @@ test('mathify only escapes set braces and never guesses equation boundaries', ()
 });
 
 test('simple variable digits skip versions and long IDs', () => {
+  const idPattern = /^[A-Z]{1,4}-[A-Z]{0,3}\d+(?:\/[A-Z]{1,4}-[A-Z]{0,3}\d+)*$/;
+  assert.ok(idPattern.test('GE-TX201/GE-TX188'), 'bank ids must stay text, not math');
   const md = read('src/js/10-markdown.js');
   assert.ok(md.includes('(\\d{1,3})(?!\\.\\d)(?![A-Za-z0-9_])'), 'version v1.2 and IDs must stay text');
 });

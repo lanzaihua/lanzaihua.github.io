@@ -64,7 +64,9 @@ test('share links are self-contained and wired into every requested surface', ()
   for (const token of ['#/share/', 'sharePackText', 'shareUnpackText', 'shareDisplayMarkdown', 'sharePaperMarkdown', 'shareExamMarkdown', 'shareBuildNotebook']) {
     assert.ok(share.includes(token), 'share module missing ' + token);
   }
-  assert.equal(share.includes('apiKey'), false, 'share payload must never mention API keys');
+  assert.equal(share.includes('payload.apiKey'), false, 'share payload must never carry API keys');
+  const rt = shareRuntime();
+  assert.deepEqual(JSON.parse(JSON.stringify(rt.shareSafeData({ apiKey: 'sk-secret', token: 'dsh-secret', question: '题干', nested: { secret: 'x', answer: 'y' } }))), { question: '题干', nested: { answer: 'y' } });
   assert.ok(share.includes("location.protocol || '') === 'file:'"), 'file:// pages must refuse to mint a fake cross-device link');
   assert.ok(share.includes('pages.slice(0, 40)'), 'notebook links must cap pages');
   const init = read('src/js/90-init.js');

@@ -9,7 +9,7 @@
 <a href="https://github.com/lanzaihua/lanzaihua.github.io"><img src="https://img.shields.io/badge/SOURCE-MIT-C2410C?style=for-the-badge&labelColor=7C2D12" alt="Source MIT"></a>
 <a href="https://lanzaihua.github.io/"><img src="https://img.shields.io/badge/LIVE-ONLINE-B91C1C?style=for-the-badge&labelColor=7F1D1D" alt="Live"></a>
 <a href="https://github.com/lanzaihua/lanzaihua.github.io/releases"><img src="https://img.shields.io/badge/RELEASE-v2026.11.28-15803D?style=for-the-badge&labelColor=14532D" alt="Release"></a>
-<a href="#更新记录"><img src="https://img.shields.io/badge/VERSION-2026.11.28--60265e2d-1D4ED8?style=for-the-badge&labelColor=1E3A8A" alt="Version"></a>
+<a href="#更新记录"><img src="https://img.shields.io/badge/VERSION-2026.11.28--af3bfc83-1D4ED8?style=for-the-badge&labelColor=1E3A8A" alt="Version"></a>
 <a href="#隐私与限制"><img src="https://img.shields.io/badge/DATA-local%20first-B45309?style=for-the-badge&labelColor=78350F" alt="Local first"></a>
 <a href="#技术说明"><img src="https://img.shields.io/badge/MODE-single%20%2B%20split-6D28D9?style=for-the-badge&labelColor=4C1D95" alt="Single file"></a>
 <a href="https://github.com/lanzaihua/lanzaihua.github.io"><img src="https://img.shields.io/badge/HOST-GitHub%20Pages-A21CAF?style=for-the-badge&labelColor=701A75" alt="GitHub Pages"></a>
@@ -154,15 +154,16 @@
 
 ### 2026-11-28 · 分享图形与知识图谱
 
-**3 项 · 3 组**
+**4 项 · 4 组**
 
-七类内容支持只读分享链接，换设备、换浏览器也能打开；新增四科通用图形板，题目与解答都能配图，导出 DOCX 与分享链接一并带图。知识笔记关系图谱按正文科目、章节、知识点、标签与显式双链自动推断，只在可复核依据上连线；节点自动布局、标签避让、可拖动缩放。首批 11 道典型作图题已配好并校验，更多作图题仍在校对。245 项测试通过。
+七类内容支持只读分享链接；四科图形板可画函数、曲线、多边形，题目与解答均可配图并嵌入 DOCX；知识笔记关系图谱自动推断连线。笔记与知识笔记可直接插图，分享页可一键加入对应库；模拟考底栏、通知筛选与设置分组收口。249 项测试通过。
 
 | 分组 | 本次更新 |
 |---|---|
 | **分享链接** | 题库题、错题、模板、模拟卷、模拟考记录、手写笔记与知识笔记新增「复制链接」：内容压缩进 URL，打开后只读展示题目、解答、试卷或笔记页，不依赖分享者的本机 IndexedDB，也不写入查看者的数据；链接不含 AI Key。 |
 | **图形板** | 四科新增图形板：点、线段、直线、圆、多边形、向量、函数、参数曲线、圆锥曲线、区域与文字都能画；题目、标准解答、详细解析、错题、模拟卷、模拟考与分享链接都能配图，DOCX 导出也会嵌入 PNG。首次使用有三步提示，设置里可恢复。首批 11 道典型作图题（解析几何二次曲线、数学分析函数图像、西经 IS-LM）已配图并核对方程残差。 |
 | **关系图谱** | 知识笔记关系图谱改为自动推断：正文里的科目、章节、574 个知识点与标签参与匹配；显式 [[双链]] 保留方向，共同知识点、同章、同标签或正文高度相近才连线；只表示科目的宽泛标签不再单独连线。节点自动布局并避让标签，可拖动、滚轮缩放；点节点显示完整依据，双击打开笔记。 |
+| **交互收口** | 题库、模板、错题、模拟卷、模拟考记录、手写笔记与知识笔记的只读分享页都能一键加入对应库（内置题按去重规则拒绝重复）；AI 录入与 AI 出卷先做题干相似度查重；模拟考底栏按钮不再贴边，360px 下通知四类筛选排成 2×2；设置页新增「绘图与笔记」，绘图提示回到正确位置；笔记与知识笔记可直接插入图形板画的图，题库补入 GE-TX201/GE-TX188 两道 3D 曲面图。 |
 
 <img src="assets/v2/20261128-changelog.png" alt="网页内分享、图形板与知识图谱更新记录" width="820">
 
@@ -1069,7 +1070,7 @@ AI 排程完成后按钮改为「AI 已排程」，不再和「恢复本地排�
 | `src/styles.css` · `src/index.template.html` | 全站样式与页面模板 |
 | `build.js` · `server.js` · `skills.js` | 构建、局域网同步服务与技能索引 |
 | `tools/` | 题库 QA、站点一致性、构建/技能包校验、8 视口交互与性能测试、发布与源码打包脚本 |
-| `tests/` | 245 项回归测试，覆盖数据保护、公式渲染、通知、进度、界面、模拟考、存储降级、题库拆包、IndexedDB 回退、深链兜底、复习队列与接口安全 |
+| `tests/` | 249 项回归测试，覆盖数据保护、公式渲染、通知、进度、界面、模拟考、存储降级、题库拆包、IndexedDB 回退、深链兜底、复习队列与接口安全 |
 
 仓库内的 `src/` 不含 `src/data/` 题库数据，单独克隆仓库不能直接构建单文件网页；完整构建请先解压 `source.zip`。
 

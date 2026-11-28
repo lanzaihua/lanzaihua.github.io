@@ -66,6 +66,26 @@ async function shareUnpackText(token) {
   return await textPromise;
 }
 
+function shareSafeData(value, depth) {
+  depth = depth || 0;
+  if (depth > 6) return null;
+  if (value == null) return null;
+  if (typeof value === 'number') return isFinite(value) ? value : null;
+  if (typeof value === 'boolean') return value;
+  if (typeof value === 'string') return value.slice(0, 30000);
+  if (Array.isArray(value)) return value.slice(0, 300).map(function (x) { return shareSafeData(x, depth + 1); });
+  if (typeof value === 'object') {
+    var out = {};
+    Object.keys(value).forEach(function (k) {
+      if (/^(?:apiKey|token|secret|password|attachments|draw|strokes|image|src|dataUrl)$/i.test(k)) return;
+      var v = shareSafeData(value[k], depth + 1);
+      if (v !== null && v !== undefined) out[k] = v;
+    });
+    return out;
+  }
+  return null;
+}
+
 function shareBaseUrl() {
   // file:// 页面复制出的链接只能在当前这台机器打开，不能冒充跨设备分享。
   if (String(location.protocol || '') === 'file:') return '';
@@ -196,18 +216,21 @@ async function shareBuildPayload(kind, id, index) {
       if (fbq) payload.questionFigure = fbq;
       if (fbs) payload.solutionFigure = fbs;
     }
+    payload.data = it;
   } else if (kind === 'template') {
     var t = (typeof templatesOf === 'function' ? templatesOf(subject) : []).filter(function (x) { return x.id === id; })[0];
     if (!t) throw new Error('这张模板不存在');
     payload.title = shareCleanText(t.title || ('模板 ' + t.id), 200);
     payload.subject = t.subject || subject;
     payload.markdown = String(templateMarkdown(t) || '');
+    payload.data = t;
   } else if (kind === 'entry') {
     var e = (typeof findEntry === 'function') ? findEntry(subject, id) : null;
     if (!e) throw new Error('这道错题不存在');
     payload.title = shareCleanText((e.code ? e.code + ' · ' : '') + entryTitle(e), 200);
     payload.subject = e.subject || subject;
     payload.markdown = String(entryMarkdown(e) || '');
+    payload.data = e;
     var efigs = Array.isArray(e.attachments) ? e.attachments.filter(function (a) { return a && a.figure; }) : [];
     efigs.forEach(function (a) {
       if (/^(original|question|stem)$/.test(a.block || '') && !payload.questionFigure) payload.questionFigure = a.figure;
@@ -219,6 +242,7 @@ async function shareBuildPayload(kind, id, index) {
     payload.title = shareCleanText(p.title || '模拟卷', 200);
     payload.subject = p.subject || subject;
     payload.markdown = sharePaperMarkdown(p);
+    payload.data = p;
     payload.figures = [];
     (p.items || []).forEach(function (item, i) {
       if (item.questionFigure) payload.figures.push({ label: '第 ' + (i + 1) + ' 题 · 题目配图', spec: item.questionFigure });
@@ -230,6 +254,7 @@ async function shareBuildPayload(kind, id, index) {
     payload.title = shareCleanText(m.title || '模拟考记录', 200);
     payload.subject = m.subject || subject;
     payload.markdown = shareExamMarkdown(m);
+    payload.data = m;
     payload.figures = [];
     (m.questions || []).forEach(function (q, i) {
       if (q.questionFigure) payload.figures.push({ label: '第 ' + (i + 1) + ' 题 · 题目配图', spec: q.questionFigure });
@@ -241,6 +266,8 @@ async function shareBuildPayload(kind, id, index) {
     payload.title = shareCleanText(n.title || '知识笔记', 200);
     payload.subject = '';
     payload.markdown = '# ' + payload.title + '\n\n' + String(n.body || '');
+    payload.data = n;
+    payload.figures = (n.figures || []).map(function (f, i) { return { label: '配图 ' + (i + 1), spec: f.spec || f }; });
   } else if (kind === 'notebook') {
     payload = Object.assign(payload, await shareBuildNotebook(Number(index)));
   } else {
@@ -283,6 +310,7 @@ function shareValidatePayload(payload, kind) {
     };
     p.questionFigure = safeFigure(payload.questionFigure);
     p.solutionFigure = safeFigure(payload.solutionFigure);
+    p.data = shareSafeData(payload.data);
     p.figures = (Array.isArray(payload.figures) ? payload.figures.slice(0, 60) : []).map(function (x) {
       var fig = safeFigure(x && x.spec);
       return fig ? { label: shareCleanText(x.label || '配图', 80), spec: fig } : null;
@@ -326,11 +354,97 @@ function shareDisplayMarkdown(md) {
   return String(md || '').replace(/^\s*#\s+[^\n]*\n+/, '').trim();
 }
 
+function shareImportLabel(kind) {
+  return ({
+    bank: '加入我的题库', template: '加入我的模板库', entry: '加入我的错题本',
+    paper: '加入我的模拟卷', exam: '加入我的模拟考记录', kb: '加入我的知识笔记', notebook: '加入我的笔记库'
+  })[kind] || '';
+}
+
 function shareToolbarHtml(payload) {
+  var imp = shareImportLabel(payload.kind);
   return '<div class="share-toolbar">' +
     '<span class="share-readonly"><span class="share-lock" aria-hidden="true">只读</span>分享内容固定在这条链接里，不读取或修改你的本机数据。</span>' +
-    '<span class="share-actions"><button class="btn btn-xs" data-act="share-copy-current" type="button">复制本页链接</button><button class="btn btn-xs" data-act="share-go-home" type="button">打开我的错题本</button></span>' +
+    '<span class="share-actions"><button class="btn btn-xs" data-act="share-copy-current" type="button">复制本页链接</button>' +
+    (imp ? '<button class="btn btn-xs btn-primary" data-act="share-import" type="button">' + imp + '</button>' : '') +
+    '<button class="btn btn-xs" data-act="share-go-home" type="button">打开我的错题本</button></span>' +
   '</div>';
+}
+
+function shareUniqueId(id, exists) {
+  var base = String(id || ('share-' + Date.now().toString(36)));
+  if (!exists(base)) return base;
+  var i = 2;
+  while (exists(base + '-' + i)) i++;
+  return base + '-' + i;
+}
+
+function shareImportCurrent() {
+  var p = shareView.payload;
+  if (!p || !p.data) { toast('这条分享没有可加入的结构化内容，只能阅读'); return; }
+  var subject = (p.subject && SUBJ_BY_ID[p.subject]) ? p.subject : state.activeSubject;
+  var data = JSON.parse(JSON.stringify(p.data));
+  try {
+    if (p.kind === 'bank') {
+      state.userBank = state.userBank || {};
+      var bList = state.userBank[subject] = state.userBank[subject] || [];
+      if (bList.some(function (x) { return x.id === data.id; }) || bankOf(subject).some(function (x) { return x.id === data.id; })) { toast('题库里已经有这道题'); return; }
+      data.id = shareUniqueId(data.id, function (id) { return bankOf(subject).some(function (x) { return x.id === id; }); });
+      data.subject = subject;
+      bList.push(data);
+    } else if (p.kind === 'template') {
+      state.userTemplates = state.userTemplates || {};
+      var tList = state.userTemplates[subject] = state.userTemplates[subject] || [];
+      data.id = shareUniqueId(data.id, function (id) { return templatesOf(subject).some(function (x) { return x.id === id; }); });
+      data.subject = subject;
+      tList.push(data);
+    } else if (p.kind === 'entry') {
+      state.entries = state.entries || {};
+      var eList = state.entries[subject] = state.entries[subject] || [];
+      data.id = shareUniqueId(data.id, function (id) { return eList.some(function (x) { return x.id === id; }); });
+      data.subject = subject;
+      data.createdAt = data.createdAt || nowIso();
+      data.updatedAt = nowIso();
+      eList.unshift(data);
+    } else if (p.kind === 'paper') {
+      state.finalExam = state.finalExam || {};
+      state.finalExam.papers = state.finalExam.papers || [];
+      data.id = shareUniqueId(data.id, function (id) { return state.finalExam.papers.some(function (x) { return x.id === id; }); });
+      data.subject = subject;
+      data.createdAt = data.createdAt || nowIso();
+      state.finalExam.papers.unshift(data);
+    } else if (p.kind === 'exam') {
+      state.finalExam = state.finalExam || {};
+      state.finalExam.examHistory = state.finalExam.examHistory || [];
+      data.id = shareUniqueId(data.id, function (id) { return state.finalExam.examHistory.some(function (x) { return x.id === id; }); });
+      data.subject = subject;
+      state.finalExam.examHistory.unshift(data);
+    } else if (p.kind === 'kb') {
+      state.knowledgeNotes = kbNotes();
+      data.id = shareUniqueId(data.id, function (id) { return kbNotes().some(function (x) { return x.id === id; }); });
+      data.title = data.title || p.title || '分享的知识笔记';
+      data.body = data.body || p.markdown.replace(/^#\s+[^\n]*\n+/, '');
+      data.createdAt = data.createdAt || nowIso();
+      data.updatedAt = nowIso();
+      state.knowledgeNotes.push(data);
+    } else if (p.kind === 'notebook') {
+      var books = noteNotebooks();
+      var pages = (p.pages || []).map(function (pg, i) {
+        return { id: 'np-' + Date.now().toString(36) + '-' + i + '-' + Math.random().toString(36).slice(2, 6), title: pg.title || ('第 ' + (i + 1) + ' 页'), background: pg.image, width: 1240, height: 1754, strokes: [], items: [], createdAt: nowIso(), updatedAt: nowIso() };
+      });
+      if (!pages.length) throw new Error('分享里没有笔记页');
+      books.push({ id: noteNotebookId(), title: p.title || '分享的笔记', createdAt: nowIso(), updatedAt: nowIso(), pages: pages });
+      ui.noteBookIndex = books.length - 1;
+      ui.notePageIndex = 0;
+    } else {
+      throw new Error('不支持的分享类型');
+    }
+    markDirty();
+    render();
+    toast('已加入「' + shareImportLabel(p.kind).replace('加入我的', '') + '」');
+  } catch (e) {
+    toast('加入失败：' + (e && e.message ? e.message : '未知错误'));
+  }
 }
 
 function shareNotebookHtml(payload) {

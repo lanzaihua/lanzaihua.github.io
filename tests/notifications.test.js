@@ -48,4 +48,7 @@ test('notification categories keep the four filters meaningful and always render
   assert.match(css, /\.notif-head,\.notif-toolbar,\.notif-filters\{flex:0 0 auto;?\}/);
   assert.match(css, /\.notif-filters\{[^}]*min-height:46px[^}]*\}/);
   assert.match(css, /@media \(max-width: 640px\) \{\s*\.notif-panel \{ height: 78dvh; \}/);
+  assert.match(css, /@media \(max-width: 430px\)[\s\S]*\.notif-filters \.notif-filter \{ flex: 0 0 calc\(50% - 3px\) !important/);
+  assert.match(css, /\.exam-foot \{ padding: 14px 16px 10px !important/);
+  assert.match(css, /@media \(max-width: 760px\)[\s\S]*\.exam-foot \{ padding: 12px 14px calc\(12px \+ env\(safe-area-inset-bottom/);
 });

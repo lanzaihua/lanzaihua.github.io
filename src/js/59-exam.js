@@ -363,11 +363,12 @@ function finalExamQuestionsForDuration(duration, subject, chapters, strictSelect
   var pool = FINAL_CURATED_EXAM.filter(function (q) { return q.subject === subject && (!selected || selected.indexOf(q.chapter) >= 0); }).map(function (q, idx) { return Object.assign({}, q, { difficulty: q.difficulty || ([1, 3, 4, 5][idx % 4]) }); });
   if (!strictSelected && pool.length < 5) pool = FINAL_CURATED_EXAM.filter(function (q) { return q.subject === subject; }).map(function (q, idx) { return Object.assign({}, q, { difficulty: q.difficulty || ([1, 3, 4, 5][idx % 4]) }); });
   var target = finalExamTargetCount(duration);
-  var seen = {};
+  var seen = [];
   pool = pool.concat(finalExamBankPool(subject, selected, sectionMap)).filter(function (q) {
     var fp = finalExamQuestionFingerprint(q);
-    if (!fp || seen[fp]) return false;
-    seen[fp] = true;
+    if (!fp) return false;
+    if (seen.some(function (k) { return finalExamQuestionsSimilar(k, fp); })) return false;
+    seen.push(fp);
     return true;
   });
   pool = finalExamShuffle(pool);
@@ -1332,8 +1333,19 @@ function finalExamChapterCanonical(raw, selected) {
   return '';
 }
 function finalExamQuestionFingerprint(q) {
-  var options = Array.isArray(q && q.options) ? q.options.map(function (o) { return String(o && o.text || ''); }).join('|') : '';
-  return String((q && q.question) || '').replace(/\s+/g, '') + '|' + String((q && q.title) || '').replace(/\s+/g, '') + '|' + options + '|' + String((q && q.answer) || '').slice(0, 80);
+  return String((q && q.question) || '')
+    .replace(/\s+/g, '')
+    .replace(/[，。；：、！？（）()【】\[\]《》“”'"$]/g, '')
+    .toLowerCase();
+}
+
+function finalExamQuestionsSimilar(a, b) {
+  if (!a || !b) return false;
+  if (a === b) return true;
+  if (a.length < 24 || b.length < 24) return false;
+  var short = a.length < b.length ? a : b, long = a.length < b.length ? b : a;
+  if (short.length / long.length < 0.72) return false;
+  return long.indexOf(short) >= 0;
 }
 function finalSalvageJsonObjects(text) {
   var s = String(text || '');
@@ -1405,7 +1417,7 @@ async function finalGenerateExamQuestions(count, subject, chapters, onProgress, 
   report({ loaded: 0, step: 1, percent: 4, stage: '正在分批命题…', detail: '资料已就绪，准备生成 ' + total + ' 道题。' });
   var plan = finalExamDifficultyPlan(total);
   var sys = '你是大学四科期末命题老师。只输出一个 JSON 对象，不要输出代码围栏或解释。所有题目必须有唯一、可验证的标准答案；选择题必须有一个正确选项；主观题必须给出完整标准解答、详细解析、最终答案、要点和易错点。题目类型应为硕士研究生招生考试中出现过的类型：计算题、证明题、概念辨析或判断题、公式或条件填空题等；不要求全部为计算题，但每题必须有唯一、可验证的标准答案。选择题四个选项必须互斥，填空题答案唯一。';
-  var collected = [], seen = {}, attempts = 0;
+  var collected = [], seen = [], attempts = 0;
   while (collected.length < total && attempts < 7) {
     var need = Math.min(6, total - collected.length);
     var titles = collected.map(function (q) { return q.title || ''; }).filter(Boolean);
@@ -1447,8 +1459,8 @@ async function finalGenerateExamQuestions(count, subject, chapters, onProgress, 
       if (selected && selected.length && !canonical) return;
       q.chapter = canonical || q.chapter;
       var fp = finalExamQuestionFingerprint(q);
-      if (!fp || seen[fp]) return;
-      seen[fp] = true;
+      if (!fp || seen.some(function (k) { return finalExamQuestionsSimilar(k, fp); })) return;
+      seen.push(fp);
       collected.push(q);
       added++;
     });
@@ -1462,13 +1474,13 @@ async function finalGenerateExamQuestions(count, subject, chapters, onProgress, 
   var picked = finalExamPickBalanced(collected, count);
   if (picked.length < count) {
     var fill = finalExamQuestionsForDuration(finalData().duration, subject, selected, true);
-    var have = {};
-    picked.forEach(function (q) { have[finalExamQuestionFingerprint(q)] = true; });
+    var have = [];
+    picked.forEach(function (q) { var fp = finalExamQuestionFingerprint(q); if (fp) have.push(fp); });
     fill.forEach(function (q) {
       if (picked.length >= count) return;
       var fp = finalExamQuestionFingerprint(q);
-      if (!fp || have[fp]) return;
-      have[fp] = true;
+      if (!fp || have.some(function (k) { return finalExamQuestionsSimilar(k, fp); })) return;
+      have.push(fp);
       picked.push(Object.assign({}, q, { difficulty: Number(q.difficulty) || 3 }));
     });
   }

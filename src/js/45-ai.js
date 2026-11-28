@@ -1170,10 +1170,36 @@ function aiResultIssues(r) {
   return issues;
 }
 
+function aiQuestionKey(s) {
+  return String(s || '').replace(/\s+/g, '').replace(/[，。；：、！？（）()【】\[\]《》“”'"$]/g, '').toLowerCase();
+}
+
+function aiFindDuplicateEntry(subject, question) {
+  var key = aiQuestionKey(question);
+  if (key.length < 8) return null;
+  var list = entriesOf(subject);
+  for (var i = 0; i < list.length; i++) {
+    var other = aiQuestionKey(list[i] && list[i].question);
+    if (!other) continue;
+    if (other === key) return list[i];
+    var short = Math.min(other.length, key.length), long = Math.max(other.length, key.length);
+    if (short >= 24 && short / long >= 0.72 && (other.indexOf(key) >= 0 || key.indexOf(other) >= 0)) return list[i];
+  }
+  return null;
+}
+
 function aiAutoSaveResult() {
   if (!aiState.result || !aiState.result.result) return null;
   if (aiState.autoSaved && aiState.savedEntryId) return findEntry(aiState.subject, aiState.savedEntryId);
   var e = aiBuildDraft();
+  var dup = aiFindDuplicateEntry(e.subject, e.question);
+  if (dup) {
+    aiState.savedEntryId = dup.id;
+    aiState.savedCode = dup.code;
+    aiState.autoSaved = true;
+    toast('这道题已经在错题本里（' + (dup.code || '已有条目') + '），没有重复添加');
+    return dup;
+  }
   var list = entriesOf(e.subject);
   if (list.some(function (x) { return x.code === e.code; })) e.code = nextCode(e.subject);
   e.id = e.subject + '-' + e.code;

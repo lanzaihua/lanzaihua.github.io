@@ -10430,3 +10430,20 @@ body.share-mode .home-screen { display:none !important; }
   .kb-rel-why { grid-column: 2; }
   .kb-graph-detail { padding: 12px; }
 }
+
+/* exam footer spacing: keep the hint and submit button off the card edge */
+.exam-foot { padding: 14px 16px 10px !important; align-items: center !important; gap: 14px !important; }
+.exam-foot > span { min-width: 0; line-height: 1.5; }
+.exam-foot .btn { flex: 0 0 auto; margin: 0 !important; }
+@media (max-width: 760px) {
+  .exam-foot { padding: 12px 14px calc(12px + env(safe-area-inset-bottom, 0px)) !important; gap: 12px !important; flex-wrap: nowrap !important; }
+  .exam-foot > span { font-size: 10.5px; }
+  .exam-foot .btn { min-height: 40px; padding-left: 16px; padding-right: 16px; }
+}
+
+/* notification categories: all four stay visible on narrow phones */
+@media (max-width: 430px) {
+  .notif-filters { flex-wrap: wrap !important; overflow: visible !important; gap: 6px !important; }
+  .notif-filters .notif-filter { flex: 0 0 calc(50% - 3px) !important; justify-content: center; min-height: 36px !important; }
+}
+.notif-panel { max-width: calc(100vw - 20px); }

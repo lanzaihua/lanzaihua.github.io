@@ -451,8 +451,6 @@ function openSettings() {
       }).join('') + '</div></div>' +
     '<div class="setting-row setting-row-name"><div><div class="st">你的称呼</div><div class="sd">只用于首页问候；留空就不显示名字</div></div>' +
       '<div class="multi-actions user-name-actions"><input id="userNameInput" class="user-name-input" type="text" maxlength="16" autocomplete="off" value="' + attr((state.prefs && state.prefs.userName) || '') + '" placeholder="例如：小林"><button class="btn btn-xs" data-act="save-user-name" type="button">保存</button></div></div>' +
-    '<div class="setting-row"><div><div class="st">绘图使用提示</div><div class="sd">首次打开图形板会教学；重置后下次再讲一遍</div></div>' +
-      '<button class="btn btn-xs" data-act="figure-tutorial-reset" type="button">恢复提示</button></div>' +
     '</div>' +
 languageRow +
 '<div class="settings-section"><div class="settings-section-head"><span class="settings-section-title">AI与智能录入</span><span class="settings-section-note">AI</span></div>' +
@@ -488,6 +486,10 @@ languageRow +
     deferRow +
     '<div class="setting-row"><div><div class="st">录入后 AI 自动补全</div><div class="sd">新错题保存后在 10 分钟内自动调用对应 skill，补全考试标准解答、详细解析、答案、模板要点与变式；页面关闭会顺延到下次打开。当前待补全 ' + (typeof autoAiPendingCount === 'function' ? autoAiPendingCount() : 0) + ' 条。</div></div>' +
       '<button class="btn btn-xs' + (autoAiEnabled() ? ' btn-primary' : '') + '" data-act="toggle-auto-ai" type="button">' + (autoAiEnabled() ? '已开启' : '已关闭') + '</button></div>' +
+    '</div>' +
+'<div class="settings-section"><div class="settings-section-head"><span class="settings-section-title">绘图与笔记</span><span class="settings-section-note">CANVAS</span></div>' +
+    '<div class="setting-row"><div><div class="st">绘图使用提示</div><div class="sd">首次打开图形板会教学；重置后下次再讲一遍。题库、错题、试卷、笔记和知识笔记都可以配图。</div></div>' +
+      '<button class="btn btn-xs" data-act="figure-tutorial-reset" type="button">恢复提示</button></div>' +
     '</div>' +
 '<div class="settings-section"><div class="settings-section-head"><span class="settings-section-title">同步与数据</span><span class="settings-section-note">SYNC</span></div>' +
     '<div class="setting-row"><div><div class="st">同步状态</div><div class="sd"><span class="sync-pill"><span class="sync-dot" data-sync-dot></span><span data-sync-text>本机保存</span></span></div></div>' +

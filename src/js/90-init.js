@@ -261,6 +261,7 @@ function handleAction(act, el) {
     case 'note-insert-text': noteOpenTextDialog(''); break;
     case 'note-text-confirm': noteConfirmText(); break;
     case 'note-insert-image': { var ni = qs('#noteInsertImageFile'); if (ni) ni.click(); break; }
+    case 'note-insert-figure': if (typeof noteInsertFigure === 'function') noteInsertFigure(state.activeSubject); break;
     case 'note-scan-a4': { var ns = qs('#noteScanA4File'); if (ns) ns.click(); break; }
     case 'note-scan-close': noteScanClose(); break;
     case 'open-knowledge': { ui.noteKb = true; ui.noteLibrary = false; ui.kbGraph = false; if (state.activeView !== 'notes') { state.activeView = 'notes'; } setHash('#/notes/kb'); render(); break; }
@@ -269,6 +270,8 @@ function handleAction(act, el) {
     case 'kb-note': kbOpen(el.getAttribute('data-id')); break;
     case 'kb-delete': kbDelete(el.getAttribute('data-id')); break;
     case 'kb-mode': if (ui.kbGraph) { ui.kbGraph = false; } else { ui.kbPreview = !ui.kbPreview; } render(); break;
+    case 'kb-insert-figure': if (typeof kbInsertFigure === 'function') kbInsertFigure(); break;
+    case 'kb-remove-figure': if (typeof kbRemoveFigure === 'function') kbRemoveFigure(el.getAttribute('data-id')); break;
     case 'kb-graph': ui.kbGraph = !ui.kbGraph; render(); break;
     case 'kb-tag': { var kbt = el.getAttribute('data-tag'); ui.kbTag = ui.kbTag === kbt ? '' : kbt; render(); break; }
     case 'kb-link': kbOpenLink(el.getAttribute('data-title')); break;
@@ -439,6 +442,7 @@ function handleAction(act, el) {
       break;
     }
     case 'share-copy-current': shareCopyCurrent(); break;
+    case 'share-import': shareImportCurrent(); break;
     case 'share-go-home': document.body.classList.remove('share-mode'); location.hash = '#/'; break;
     case 'copy-template-md': {
       var tplId = el.getAttribute('data-template');

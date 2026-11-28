@@ -67,12 +67,50 @@ function kbBacklinks(note) {
   });
 }
 
+function kbFiguresHtml(note, editable) {
+  var figs = note && Array.isArray(note.figures) ? note.figures : [];
+  if (!figs.length) return editable ? '<div class="kb-figures-empty">还没有配图。可以插入函数图像、几何图形或示意图。</div>' : '';
+  return '<div class="kb-figures' + (editable ? ' is-editable' : '') + '">' + figs.map(function (f) {
+    var fig = f && (f.spec || f);
+    if (!fig || typeof figureHtml !== 'function') return '';
+    return '<figure class="kb-figure">' + figureHtml(fig, { caption: '' }) +
+      (editable ? '<button class="btn btn-xs btn-danger kb-figure-del" data-act="kb-remove-figure" data-id="' + attr(f.id || '') + '" type="button">删除配图</button>' : '') + '</figure>';
+  }).join('') + '</div>';
+}
+
 function kbPreviewHtml(note) {
   var html = renderMarkdown(note && note.body || '');
-  return html.replace(/\[\[([^\]|#]+)(?:#[^\]|]+)?(?:\|([^\]]+))?\]\]/g, function (m, title, label) {
+  html = html.replace(/\[\[([^\]|#]+)(?:#[^\]|]+)?(?:\|([^\]]+))?\]\]/g, function (m, title, label) {
     var hit = kbFindTitle(title);
     return '<button type="button" class="kb-wikilink' + (hit ? '' : ' is-missing') + '" data-act="kb-link" data-title="' + attr(String(title || '').trim()) + '">' + esc(String(label || title || '').trim()) + '</button>';
   });
+  return html + kbFiguresHtml(note, false);
+}
+
+function kbInsertFigure() {
+  var n = kbCurrent();
+  if (!n) return;
+  if (typeof figureOpenEditor !== 'function') { toast('图形板尚未加载，请刷新页面后再试'); return; }
+  figureOpenEditor(null, {
+    onSave: function (spec) {
+      if (!n.figures) n.figures = [];
+      n.figures.push({ id: 'fig-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6), spec: spec });
+      n.updatedAt = nowIso();
+      markDirty();
+      render();
+      toast('图形已加入知识笔记');
+    }
+  });
+}
+
+function kbRemoveFigure(id) {
+  var n = kbCurrent();
+  if (!n || !Array.isArray(n.figures)) return;
+  n.figures = n.figures.filter(function (f) { return String(f.id || '') !== String(id || ''); });
+  n.updatedAt = nowIso();
+  markDirty();
+  render();
+  toast('已删除配图');
 }
 
 function kbFiltered() {
@@ -170,9 +208,10 @@ function kbEditorHtml(note) {
   var tagHtml = tags.map(function (t) { return '<button class="kb-chip" data-act="kb-tag" data-tag="' + attr(t) + '" type="button">#' + esc(t) + '</button>'; }).join('');
   return '<section class="kb-main">' +
     '<div class="kb-editor-head"><input id="kbTitle" class="kb-title-input" value="' + attr(note.title || '未命名笔记') + '" aria-label="笔记标题" placeholder="笔记标题">' +
-      '<div class="kb-head-actions"><button class="btn btn-xs" data-act="share" data-share-kind="kb" data-share-id="' + attr(note.id) + '" type="button">复制链接</button><button class="btn btn-xs" data-act="kb-mode" type="button">' + (preview ? '编辑' : '预览') + '</button><button class="btn btn-xs btn-danger" data-act="kb-delete" data-id="' + attr(note.id) + '" type="button">删除</button></div></div>' +
+      '<div class="kb-head-actions"><button class="btn btn-xs" data-act="share" data-share-kind="kb" data-share-id="' + attr(note.id) + '" type="button">复制链接</button><button class="btn btn-xs" data-act="kb-insert-figure" type="button">插入图形</button><button class="btn btn-xs" data-act="kb-mode" type="button">' + (preview ? '编辑' : '预览') + '</button><button class="btn btn-xs btn-danger" data-act="kb-delete" data-id="' + attr(note.id) + '" type="button">删除</button></div></div>' +
     '<div class="kb-editor-meta"><span id="kbSaved">已保存</span><span>' + String(note.body || '').length + ' 字符</span><span>' + esc(timeAgo(note.updatedAt)) + '</span></div>' +
     '<div class="kb-editor-body">' + body + '</div>' +
+    (preview ? '' : '<div class="kb-figures-wrap"><div class="kb-detail-label">配图</div>' + kbFiguresHtml(note, true) + '</div>') +
     '<div class="kb-detail-row"><div><span class="kb-detail-label">双链</span><div class="kb-chips">' + (linkChips || '<span class="kb-empty-line">输入 [[标题]] 连接另一条笔记</span>') + '</div></div>' +
       '<div><span class="kb-detail-label">标签</span><div class="kb-chips">' + (tagHtml || '<span class="kb-empty-line">输入 #标签 归类</span>') + '</div></div></div>' +
     '<div class="kb-backlinks"><span class="kb-detail-label">反向链接</span><div class="kb-chips">' + (backHtml || '<span class="kb-empty-line">还没有反向链接</span>') + '</div></div>' +

@@ -90,3 +90,55 @@ test('figure entry points are wired into bank, entry, paper, exam, share and set
   assert.ok(read('src/js/05-share.js').includes('payload.questionFigure'));
   assert.ok(read('src/js/90-init.js').includes('figureInsertEntry'));
 });
+
+test('3D surface renderer projects a real mesh without NaN or scripts', () => {
+  const spec = F.figureNormalize({ view: { xmin: -3, xmax: 3, ymin: -3, ymax: 3 }, grid: false, axes: false, caption: '抛物面', objects: [
+    { kind: 'surface3d', expr: 'x^2+y^2', urange: [-2, 2], vrange: [-2, 2], mesh: 16, label: 'z = x^2 + y^2' }
+  ] });
+  const svg = F.figureSvg(spec, { width: 640, height: 480 });
+  assert.ok((svg.match(/<path/g) || []).length >= 2);
+  assert.ok(svg.includes('z = x^2 + y^2'));
+  assert.ok(!/NaN|undefined/.test(svg));
+  assert.ok(!svg.includes('<script') && !svg.includes('<foreignObject'));
+});
+
+test('notes and knowledge notes expose figure editors and keep figures on save', () => {
+  const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
+  const notes = read('src/js/49-notes.js');
+  assert.ok(notes.includes('note-insert-figure'));
+  assert.ok(notes.includes('function noteInsertFigure'));
+  assert.ok(notes.includes('figureToPngDataUrl(spec, 1200, 800)'));
+  const kb = read('src/js/51-knowledge.js');
+  assert.ok(kb.includes('kbInsertFigure'));
+  assert.ok(kb.includes('kbRemoveFigure'));
+  assert.ok(kb.includes('note.figures'));
+  assert.ok(read('src/js/90-init.js').includes("case 'note-insert-figure'"));
+  assert.ok(read('src/js/90-init.js').includes("case 'kb-insert-figure'"));
+});
+
+test('AI entry and exam generation deduplicate normalised questions', () => {
+  const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
+  const ai = read('src/js/45-ai.js');
+  assert.ok(ai.includes('function aiQuestionKey'));
+  assert.ok(ai.includes('function aiFindDuplicateEntry'));
+  assert.ok(ai.includes('aiFindDuplicateEntry(e.subject, e.question)'));
+  const exam = read('src/js/59-exam.js');
+  assert.ok(exam.includes('function finalExamQuestionsSimilar'));
+  assert.ok(exam.includes('seen.some(function (k) { return finalExamQuestionsSimilar(k, fp); })'));
+  assert.ok(exam.includes('var collected = [], seen = [], attempts = 0;'));
+});
+
+test('share payloads carry importable data and import into the matching library', () => {
+  const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
+  const share = read('src/js/05-share.js');
+  assert.ok(share.includes('payload.data = it'));
+  assert.ok(share.includes('payload.data = t'));
+  assert.ok(share.includes('payload.data = p'));
+  assert.ok(share.includes('function shareSafeData'));
+  assert.ok(share.includes('p.data = shareSafeData(payload.data)'));
+  assert.ok(share.includes('function shareImportCurrent'));
+  assert.ok(share.includes("state.userTemplates[subject]"));
+  assert.ok(share.includes("state.finalExam.papers.unshift(data)"));
+  assert.ok(share.includes("state.knowledgeNotes.push(data)"));
+  assert.ok(read('src/js/90-init.js').includes("case 'share-import'"));
+});
