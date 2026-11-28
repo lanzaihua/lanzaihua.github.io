@@ -5,10 +5,19 @@ out = os.environ.get('RELEASE_OUT', os.path.join(root, '..', 'release-assets'))
 TAG = 'v2026.11.28'
 STATIC = 'sike-cuotiben-static-v2026.11.28.zip'
 url = subprocess.run(['git', '-C', root, 'remote', 'get-url', 'origin'], capture_output=True, text=True, encoding='utf-8').stdout.strip()
-m = re.search(r'https://([^@]+)@github\.com/([^/]+)/(.+?)(?:\.git)?$', url)
-token, owner, repo = m.groups()
-if token.startswith('x-access-token:'):
-    token = token.split(':', 1)[1]
+token = os.environ.get('GITHUB_TOKEN', '')
+m = re.search(r'https://(?:([^@]+)@)?github\.com/([^/]+)/(.+?)(?:\.git)?$', url)
+if m:
+    cred, owner, repo = m.groups()
+    if cred:
+        token = cred.split(':', 1)[1] if cred.startswith('x-access-token:') else cred
+else:
+    m = re.search(r'git@github\.com:([^/]+)/(.+?)(?:\.git)?$', url)
+    if not m:
+        raise SystemExit('cannot parse git remote: ' + url)
+    owner, repo = m.groups()
+if not token:
+    raise SystemExit('GITHUB_TOKEN is required when the remote is SSH')
 base = 'https://api.github.com/repos/%s/%s' % (owner, repo)
 headers = {'Authorization': 'Bearer ' + token, 'Accept': 'application/vnd.github+json', 'User-Agent': 'dsh-release'}
 def api(path, method='GET', data=None, ctype='application/json'):
@@ -30,7 +39,7 @@ body = r'''## 四科错题本 v2026.11.28 · 分享短链接与图形
 
 ### 本轮更新
 - 分享链接：题库题、错题、模板、模拟卷、模拟考记录、手写笔记与知识笔记新增「复制链接」；内容压缩进 URL，打开后只读展示题目、解答、试卷或笔记页，不依赖分享者的本机 IndexedDB，也不写入查看者的数据。手写笔记最多带 40 页压缩图；链接超过浏览器可处理长度时明确提示，不静默截断；用 file:// 打开的本机文件会提示链接不能跨设备，不复制假链接。
-- 图形板：四科新增点、线段、直线、圆、多边形、向量、函数、参数曲线、圆锥曲线、区域与文字工具；题目、标准解答、详细解析、错题、模拟卷、模拟考和分享链接都能配图，DOCX 导出写入 word/media PNG。首次使用有三步提示，设置里可恢复。首批 11 道作图题（解析几何二次曲线、数学分析函数图像、西经 IS-LM）已配图并核对残差；题库补入 GE-TX201/GE-TX188 两道 3D 曲面（线框）；其余作图题仍在校对，不冒充全部完成。
+- 图形板：四科新增点、线段、直线、圆、多边形、向量、函数、参数曲线、圆锥曲线、区域与文字工具；题目、标准解答、详细解析、错题、模拟卷、模拟考和分享链接都能配图，DOCX 导出写入 word/media PNG。首次使用有三步提示，设置里可恢复。首批 11 道作图题（解析几何二次曲线、数学分析函数图像、西经 IS-LM）已配图并核对残差；另补 6 道二次曲面 3D 线框（旋转抛物面、圆锥面、双叶双曲面、椭圆抛物面、双曲抛物面），3D 曲面题共 8 道。题库其余函数图像题按需配图，不冒充全库每题都有图。
 - 交互收口：分享页可一键加入对应库；AI 录入与 AI 出卷先做题干去重（相似度 >50% 视为重复）；模拟考底栏与 360px 通知筛选不再贴边或挤成 3+1；设置页新增「绘图与笔记」，绘图提示回到正确位置；笔记与知识笔记可直接插入图形板画的图。
 - 短链接：题库题、错题、模板、模拟卷、模拟考记录、手写笔记与知识笔记可选择 9 位短链接；内容压缩后经用户明确同意上传到 Cloudflare Worker + D1，任何设备可读；撤销令牌只存本机，撤销后立即清空云端载荷；未配置服务时自动禁用并保留长链接。
 - 关系图谱：知识笔记正文里的科目、章节、574 个知识点与标签参与匹配，显式 [[双链]] 保留方向；共同知识点、同章、同标签或正文高度相近才连线，只表示科目的宽泛标签不单独连线。节点自动布局并避让标签，可拖动、滚轮缩放；点节点显示完整依据，双击打开笔记。手机端打开图谱时直接显示画布，不再先滚过笔记列表；返回编辑只保留一处。

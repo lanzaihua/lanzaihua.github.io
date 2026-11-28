@@ -37,8 +37,8 @@
 ## 三、当前已准备好的内容
 
 - `main` HEAD：`3676629`（`ci: deploy static Pages artifact through GitHub Actions`）。
-- `gh-pages` HEAD：`ea13815`，内容为 `dist-pages/` 的完整静态产物：`index.html` 4,063,291 B、四科题库分片、`404.html`、`_headers`、`sw.js`、`.nojekyll`。
-- 生产构建号：`2026.11.28-4b5c8122`；题库 2429 / 8352 / 1241 / 2988。
+- `gh-pages` HEAD：`ea13815`，内容为 `dist-pages/` 的完整静态产物：`index.html` 4,065,936 B、四科题库分片、`404.html`、`_headers`、`sw.js`、`.nojekyll`。
+- 生产构建号：`2026.11.28-603a8883`；题库 2429 / 8352 / 1241 / 2988。
 - 前端已注入：
   - `window.__SHORTLINK_API_BASE__ = "https://four-subject-shortlink.lanzaihua.workers.dev"`
   - `window.__SHORTLINK_TURNSTILE_SITE_KEY__ = "0x4AAAAAAGXCoHTpX5KkMS_z"`
@@ -48,7 +48,7 @@
 ## 四、恢复后的验收顺序
 
 1. `curl -I https://lanzaihua.github.io/` 返回 200。
-2. 打开首页，确认构建号 `2026.11.28-4b5c8122`。
+2. 打开首页，确认构建号 `2026.11.28-603a8883`。
 3. 打开 `https://lanzaihua.github.io/gaodai/bank`，确认深链恢复。
 4. 在浏览器中创建一条短链，换无痕窗口读取，撤销后确认 410，创建 60 秒有效期的短链并等待过期后确认 410。
 5. 四条链路全部通过后，才把 README 的 `PAGES-PENDING` 改为在线徽章，并发同日唯一一条 Release。

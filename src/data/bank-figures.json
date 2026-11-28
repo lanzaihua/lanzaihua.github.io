@@ -857,5 +857,223 @@
         }
       ]
     }
+  },
+  "GE-B452": {
+    "question": {
+      "view": {
+        "xmin": -4,
+        "xmax": 4,
+        "ymin": -4,
+        "ymax": 4
+      },
+      "grid": false,
+      "axes": false,
+      "caption": "yOz 平面上的抛物线 y²=6z 绕 z 轴旋转所得旋转抛物面 x² + y² = 6z",
+      "objects": [
+        {
+          "kind": "surface3d",
+          "expr": "(x^2+y^2)/6",
+          "urange": [
+            -3.5,
+            3.5
+          ],
+          "vrange": [
+            -3.5,
+            3.5
+          ],
+          "mesh": 26,
+          "yaw": -0.66,
+          "pitch": 0.5,
+          "label": "x² + y² = 6z"
+        }
+      ]
+    }
+  },
+  "GE-B455": {
+    "question": {
+      "view": {
+        "xmin": -4,
+        "xmax": 4,
+        "ymin": -4,
+        "ymax": 4
+      },
+      "grid": false,
+      "axes": false,
+      "caption": "旋转曲面方程：x² + y² = 6z（旋转抛物面）",
+      "objects": [
+        {
+          "kind": "surface3d",
+          "expr": "(x^2+y^2)/6",
+          "urange": [
+            -3.5,
+            3.5
+          ],
+          "vrange": [
+            -3.5,
+            3.5
+          ],
+          "mesh": 26,
+          "yaw": -0.7,
+          "pitch": 0.52,
+          "label": "x² + y² = 6z"
+        }
+      ]
+    }
+  },
+  "GE-B456": {
+    "question": {
+      "view": {
+        "xmin": -4,
+        "xmax": 4,
+        "ymin": -4,
+        "ymax": 4
+      },
+      "grid": false,
+      "axes": false,
+      "caption": "以原点为顶点、准线为 z=1 上圆 x²+y²=4 的圆锥面：x² + y² = 4z²（上下两腔）",
+      "objects": [
+        {
+          "kind": "surface3d",
+          "expr": "sqrt((x^2+y^2)/4)",
+          "urange": [
+            -3.2,
+            3.2
+          ],
+          "vrange": [
+            -3.2,
+            3.2
+          ],
+          "mesh": 26,
+          "yaw": -0.62,
+          "pitch": 0.48,
+          "label": "x² + y² = 4z²"
+        },
+        {
+          "kind": "surface3d",
+          "expr": "-sqrt((x^2+y^2)/4)",
+          "urange": [
+            -3.2,
+            3.2
+          ],
+          "vrange": [
+            -3.2,
+            3.2
+          ],
+          "mesh": 26,
+          "yaw": -0.62,
+          "pitch": 0.48,
+          "label": ""
+        }
+      ]
+    }
+  },
+  "GE-B460": {
+    "question": {
+      "view": {
+        "xmin": -7,
+        "xmax": 7,
+        "ymin": -7,
+        "ymax": 7
+      },
+      "grid": false,
+      "axes": false,
+      "caption": "双叶双曲面 x²/9 + y²/9 − z²/16 = −1：z = ±4√(1 + (x²+y²)/9)，上下两叶",
+      "objects": [
+        {
+          "kind": "surface3d",
+          "expr": "4*sqrt(1+(x^2+y^2)/9)",
+          "urange": [
+            -5,
+            5
+          ],
+          "vrange": [
+            -5,
+            5
+          ],
+          "mesh": 28,
+          "yaw": -0.58,
+          "pitch": 0.46,
+          "label": "x²/9 + y²/9 − z²/16 = −1"
+        },
+        {
+          "kind": "surface3d",
+          "expr": "-4*sqrt(1+(x^2+y^2)/9)",
+          "urange": [
+            -5,
+            5
+          ],
+          "vrange": [
+            -5,
+            5
+          ],
+          "mesh": 28,
+          "yaw": -0.58,
+          "pitch": 0.46,
+          "label": ""
+        }
+      ]
+    }
+  },
+  "GE-B461": {
+    "question": {
+      "view": {
+        "xmin": -5,
+        "xmax": 5,
+        "ymin": -5,
+        "ymax": 5
+      },
+      "grid": false,
+      "axes": false,
+      "caption": "椭圆抛物面 x² + y²/9 = 2z：开口沿 z 轴向上，x 向比 y 向窄",
+      "objects": [
+        {
+          "kind": "surface3d",
+          "expr": "(x^2+y^2/9)/2",
+          "urange": [
+            -4,
+            4
+          ],
+          "vrange": [
+            -4,
+            4
+          ],
+          "mesh": 28,
+          "yaw": -0.64,
+          "pitch": 0.5,
+          "label": "x² + y²/9 = 2z"
+        }
+      ]
+    }
+  },
+  "GE-B462": {
+    "question": {
+      "view": {
+        "xmin": -6,
+        "xmax": 6,
+        "ymin": -6,
+        "ymax": 6
+      },
+      "grid": false,
+      "axes": false,
+      "caption": "双曲抛物面（马鞍面）x²/16 − y²/16 = 2z：沿 x 向上弯、沿 y 向下弯",
+      "objects": [
+        {
+          "kind": "surface3d",
+          "expr": "(x^2-y^2)/32",
+          "urange": [
+            -5,
+            5
+          ],
+          "vrange": [
+            -5,
+            5
+          ],
+          "mesh": 30,
+          "yaw": -0.72,
+          "pitch": 0.5,
+          "label": "x²/16 − y²/16 = 2z"
+        }
+      ]
+    }
   }
 }

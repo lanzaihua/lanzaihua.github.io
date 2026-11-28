@@ -3,7 +3,7 @@
 日期：2026-11-28（Asia/Shanghai）
 分支：main（短链功能已合并）
 基线：2a8e83d50f60（merge: shortlink sharing v1 with live acceptance）
-最终生产构建号：2026.11.28-4b5c8122
+最终生产构建号：2026.11.28-603a8883
 最近部署提交：main 3676629（其后 9a913e4、3e4d5f5 为文档与索引提交）；gh-pages ea13815
 
 ## 1. 结论先行
@@ -83,7 +83,7 @@
 | PAGE_URL=http://127.0.0.1:4201 node tools/qa-responsive.js | 8 视口全绿，404 深链恢复通过 |
 | node tools/qa-site-consistency.js | ok true，2429/8352/1241/2988，32 天 |
 | npm run verify:pages | EXIT 0 |
-| 构建 | 4,063,291 B；build 2026.11.28-4b5c8122 |
+| 构建 | 4,065,936 B；build 2026.11.28-603a8883 |
 | 浏览器 320/360/390 考试底栏 | 无贴边、无重叠、无横向溢出 |
 | 浏览器 320/360/390 全路由 | documentElement 无横向溢出 |
 
