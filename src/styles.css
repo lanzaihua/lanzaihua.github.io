@@ -10447,3 +10447,70 @@ body.share-mode .home-screen { display:none !important; }
   .notif-filters .notif-filter { flex: 0 0 calc(50% - 3px) !important; justify-content: center; min-height: 36px !important; }
 }
 .notif-panel { max-width: calc(100vw - 20px); }
+
+.shortlink-page { max-width: 1080px; margin: 0 auto; padding: 26px 0 56px; }
+.shortlink-page-head { margin-bottom: 18px; }
+.shortlink-records { display: grid; gap: 10px; }
+.shortlink-record { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 14px; align-items: center; padding: 16px 18px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; }
+.shortlink-record-main { min-width: 0; }
+.shortlink-record-top { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
+.shortlink-code { font: 600 12px/1.4 ui-monospace, SFMono-Regular, Consolas, monospace; letter-spacing: .08em; color: var(--ink); background: var(--surface-2); border: 1px solid var(--line); border-radius: 6px; padding: 3px 7px; }
+.shortlink-url { display: block; margin-top: 7px; color: var(--accent); font: 500 13px/1.5 ui-monospace, SFMono-Regular, Consolas, monospace; overflow-wrap: anywhere; text-decoration: none; }
+.shortlink-url:hover { text-decoration: underline; }
+.shortlink-record-meta { margin: 7px 0 0; color: var(--muted); font-size: 12.5px; line-height: 1.6; }
+.shortlink-record-meta span { display: block; color: var(--faint); font-size: 11.5px; }
+.shortlink-record-actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; max-width: 300px; }
+.shortlink-status { display: inline-flex; align-items: center; min-height: 22px; padding: 0 8px; border-radius: 999px; font-size: 11px; border: 1px solid var(--line); color: var(--muted); background: var(--surface-2); }
+.shortlink-status.is-active { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 40%, var(--line)); background: color-mix(in srgb, var(--ok) 9%, var(--surface)); }
+.shortlink-status.is-revoked, .shortlink-status.is-expired, .shortlink-status.is-missing { color: var(--muted); background: var(--surface-2); }
+.shortlink-note { margin: 16px 0 0; color: var(--muted); font-size: 12px; line-height: 1.7; }
+.shortlink-page .empty-state { margin-top: 18px; }
+#shortlinkDialog { width: min(760px, calc(100vw - 24px)); }
+#shortlinkDialog .dlg-body { display: grid; gap: 15px; align-content: start; }
+.shortlink-intro { display: grid; gap: 7px; }
+.shortlink-kicker { margin: 0; color: var(--accent); font-size: 10px; letter-spacing: .18em; font-weight: 700; }
+.shortlink-heading { margin: 0; font-size: clamp(19px, 2.4vw, 24px); line-height: 1.45; letter-spacing: -.01em; }
+.shortlink-copy { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.8; }
+.shortlink-options { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-content: start; }
+.shortlink-option { display: flex; flex-direction: column; gap: 9px; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.shortlink-option-head { display: flex; gap: 9px; align-items: flex-start; }
+.shortlink-option-icon { display: inline-grid; place-items: center; width: 28px; height: 28px; flex: 0 0 auto; border-radius: 8px; background: var(--surface-2); color: var(--accent); font-size: 15px; }
+.shortlink-option-head b { display: block; font-size: 14px; }
+.shortlink-option-head span:not(.shortlink-option-icon) { display: block; margin-top: 2px; color: var(--faint); font-size: 11px; line-height: 1.5; }
+.shortlink-option p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.7; }
+.shortlink-option .btn { align-self: flex-start; margin-top: auto; }
+.shortlink-warn { margin: 0; color: var(--muted); font-size: 11.5px; line-height: 1.65; }
+.shortlink-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding-top: 10px; border-top: 1px solid var(--line); }
+.shortlink-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.shortlink-consent-box { display: grid; gap: 12px; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); }
+.shortlink-check { display: flex; gap: 9px; align-items: flex-start; color: var(--ink-soft); font-size: 13px; line-height: 1.65; cursor: pointer; }
+.shortlink-check input { width: 18px; height: 18px; margin: 2px 0 0; flex: 0 0 auto; accent-color: var(--accent); }
+.shortlink-turnstile { min-height: 65px; }
+.shortlink-error { margin: 0; color: var(--accent); font-size: 12.5px; line-height: 1.65; }
+.shortlink-loading, .shortlink-state { display: grid; justify-items: center; gap: 10px; padding: 36px 16px; text-align: center; }
+.shortlink-spinner { width: 22px; height: 22px; border: 2px solid var(--line-strong); border-top-color: var(--accent); border-radius: 50%; animation: shortlink-spin .8s linear infinite; }
+@keyframes shortlink-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .shortlink-spinner { animation-duration: 2.4s; } }
+.shortlink-state-title { margin: 0; font-size: 16px; }
+.shortlink-state-text { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.7; }
+.shortlink-key { display: grid; gap: 6px; padding: 12px; border: 1px dashed var(--line-strong); border-radius: 10px; background: var(--surface-2); }
+.shortlink-key-label { color: var(--faint); font-size: 11px; letter-spacing: .12em; }
+.shortlink-key code { overflow-wrap: anywhere; font: 500 12px/1.6 ui-monospace, SFMono-Regular, Consolas, monospace; color: var(--ink-soft); }
+.shortlink-key .faint { margin: 0; font-size: 11.5px; line-height: 1.6; }
+.share-shortlink-tag { margin: 5px 0 0; color: var(--accent); font-size: 10px; letter-spacing: .16em; font-variant-numeric: tabular-nums; }
+@media (max-width: 760px) {
+  .shortlink-page { padding-top: 16px; }
+  .shortlink-record { grid-template-columns: minmax(0,1fr); }
+  .shortlink-record-actions { justify-content: flex-start; max-width: none; }
+  .shortlink-options { grid-template-columns: 1fr; }
+  .shortlink-actions .btn { flex: 1 1 auto; min-height: 40px; }
+  #shortlinkDialog .dlg-body { padding: 16px; gap: 13px; }
+  .shortlink-foot { align-items: flex-start; }
+}
+@media (max-width: 430px) {
+  .shortlink-record { padding: 13px; }
+  .shortlink-actions { display: grid; grid-template-columns: 1fr; }
+  .shortlink-actions .btn { width: 100%; }
+  .shortlink-record-actions .btn { min-height: 36px; }
+  .shortlink-option { padding: 12px; }
+}

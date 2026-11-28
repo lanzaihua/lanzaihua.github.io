@@ -461,7 +461,8 @@ function viewShare() {
   if (shareView.status === 'error') {
     return '<section class="share-page share-error"><p class="share-kicker">READ ONLY SHARE</p><h1>这条链接打不开</h1><p class="share-error-text">' + esc(shareView.error || '分享链接不完整') + '</p>' +
       '<p class="share-hint">请让分享者重新点一次「复制链接」；如果链接被聊天软件截断，请改用文件或邮件发送完整链接。</p>' +
-      '<div class="share-actions"><button class="btn btn-primary" data-act="share-go-home" type="button">打开我的错题本</button></div></section>';
+      '<div class="share-actions">' + (shareView.retryCode ? '<button class="btn btn-primary" data-act="shortlink-retry" type="button">重试</button>' : '') +
+      '<button class="btn' + (shareView.retryCode ? '' : ' btn-primary') + '" data-act="share-go-home" type="button">打开我的错题本</button></div></section>';
   }
   var p = shareView.payload;
   if (!p) return '';
@@ -481,6 +482,7 @@ function viewShare() {
       '<p class="share-kicker">READ ONLY SHARE · ' + esc(shareKindLabel(p.kind)) + '</p>' +
       '<h1 class="share-title">' + esc(p.title) + '</h1>' +
       '<p class="share-meta">' + esc(shareMetaLine(p)) + '</p>' +
+      (p.shortCode ? '<p class="share-shortlink-tag">SHORT LINK · ' + esc(p.shortCode) + '</p>' : '') +
     '</header>' +
     shareToolbarHtml(p) +
     '<div class="share-card">' + body + '</div>' +

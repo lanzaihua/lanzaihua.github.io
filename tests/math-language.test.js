@@ -23,6 +23,11 @@ test('formula QA ignores MathML text nodes so braces inside formulas are not fal
   for (const token of ['scripted', 'is-wide', 'MSUP', 'MTABLE', 'MFRAC', 'MSTYLE']) {
     assert.ok(qa.includes(token), 'fraction size check must skip script-level fractions: ' + token);
   }
+  assert.ok(qa.includes('tall inline formula unmarked'), 'tall formula overflow must be gated');
+  const md = read('src/js/10-markdown.js');
+  assert.ok(md.includes('getBoundingClientRect().height > 26'), 'rendered msubsup sums must be marked tall');
+  const css = read('src/styles.css');
+  assert.ok(css.includes('.math-inline-scroll.has-tall:not(.is-wide)'), 'has-tall needs inline-block layout');
 });
 
 test('mathify only escapes set braces and never guesses equation boundaries', () => {

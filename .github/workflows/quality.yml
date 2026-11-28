@@ -5,7 +5,7 @@ permissions:
 jobs:
   regression:
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -21,6 +21,9 @@ jobs:
       - name: Install browser for real interaction tests
         run: npx playwright-core install --with-deps chromium
       - name: Build single-file and static-site artifacts
+        env:
+          SHORTLINK_API_BASE: https://four-subject-shortlink.lanzaihua.workers.dev
+          SHORTLINK_TURNSTILE_SITE_KEY: 0x4AAAAAAGXCoHTpX5KkMS_z
         run: npm run build && npm run build:pages && npm run prepare:pages
       - name: Committed artifacts must match this build
         run: |
@@ -59,6 +62,7 @@ jobs:
           PAGE_URL=http://127.0.0.1:4173 npm run qa:share
           PAGE_URL=http://127.0.0.1:4173 npm run qa:figure
           PAGE_URL=http://127.0.0.1:4173 npm run qa:kb-graph
+          PAGE_URL=http://127.0.0.1:4173 npm run qa:shortlink
       - name: Formula rendering regression
         run: npm run qa:formulas
 

@@ -1102,7 +1102,12 @@ function refreshInlineMathWidths(root) {
   scope.querySelectorAll('.math-inline-scroll').forEach(function (wrap) {
     wrap.classList.remove('is-wide');
     wrap.classList.toggle('has-matrix', !!wrap.querySelector('mtable'));
-    wrap.classList.toggle('has-tall', !!wrap.querySelector('mtable, mfrac, msqrt, mroot, munderover, munder, mover'));
+    var mathEl = wrap.querySelector('math');
+    var tallMarkup = !!wrap.querySelector('mtable, mfrac, msqrt, mroot, munderover, munder, mover');
+    // 求和/积分上下限常用 msubsup 而不是 munderover；它同样会撑高行盒。
+    // 以实际渲染高度兜底，避免只有特定公式偶发贴行。
+    var tallRendered = !!(mathEl && mathEl.getBoundingClientRect().height > 26);
+    wrap.classList.toggle('has-tall', tallMarkup || tallRendered);
     var host = wrap.closest('p, li, td, th, .exam-qbody, .exam-opt, .exam-result-q, .entry-body, .md') || wrap.parentElement;
     if (!host || !host.clientWidth) return;
     if (wrap.getBoundingClientRect().width > host.clientWidth + 2 || wrap.scrollWidth > wrap.clientWidth + 2) {

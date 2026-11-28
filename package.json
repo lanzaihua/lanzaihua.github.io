@@ -12,7 +12,7 @@
     "qa": "node tools/qa2.js",
     "shots": "node tools/shots2.js",
     "test": "node --test tests/*.test.js",
-    "check": "node tools/verify-release.js --self-test && node tools/check-bank-baseline.js && npm test && node tools/qa-bank-latex.js && npm run qa:bank-consistency && node tools/qa-bank-strict.js --strict-difficulty && npm run qa:difficulty && node tools/qa-site-consistency.js && node tools/check_repo_languages.js && python tools/audit_bank.py --strict-difficulty && node tools/audit-rendered-bank.js && node tools/audit-math-language.js && npm run qa:memory && npm run qa:docx",
+    "check": "node tools/verify-release.js --self-test && npm run test:shortlink-worker && node tools/check-bank-baseline.js && npm test && node tools/qa-bank-latex.js && npm run qa:bank-consistency && node tools/qa-bank-strict.js --strict-difficulty && npm run qa:difficulty && node tools/qa-site-consistency.js && node tools/check_repo_languages.js && python tools/audit_bank.py --strict-difficulty && node tools/audit-rendered-bank.js && node tools/audit-math-language.js && npm run qa:memory && npm run qa:docx",
     "prepare:pages": "node tools/publish-pages.js",
     "verify:pages": "node tools/publish-pages.js --check",
     "qa:py": "python tools/audit_bank.py --strict-difficulty",
@@ -46,7 +46,10 @@
     "qa:ai-entry": "node tools/qa-ai-entry.js",
     "qa:share": "node tools/qa-share.js",
     "qa:figure": "node tools/qa-figure.js",
-    "qa:kb-graph": "node tools/qa-kb-graph.js"
+    "qa:kb-graph": "node tools/qa-kb-graph.js",
+    "test:shortlink-worker": "node --test infrastructure/shortlink-worker/test/*.test.mjs",
+    "qa:shortlink": "node tools/qa-shortlink.js",
+    "qa:shortlink:online": "node tools/acceptance-shortlink-online.js"
   },
   "devDependencies": {
     "axe-core": "^4.14.0",

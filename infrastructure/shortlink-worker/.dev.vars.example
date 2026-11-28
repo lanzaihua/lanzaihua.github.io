@@ -1,0 +1,4 @@
+# 本地 wrangler dev 使用；不要提交真实值。
+OWNER_TOKEN_PEPPER=dev-only-change-me
+TURNSTILE_SECRET_KEY=
+ALLOW_INSECURE_DEV=true

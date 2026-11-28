@@ -1,0 +1,39 @@
+name: Online shortlink acceptance
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: shortlink-online-acceptance
+  cancel-in-progress: false
+
+jobs:
+  accept:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Install browser
+        run: npx playwright-core install --with-deps chromium
+      - name: Run online acceptance against Pages and Worker
+        env:
+          PAGE_URL: https://lanzaihua.github.io
+          SHORTLINK_API_BASE: https://four-subject-shortlink.lanzaihua.workers.dev
+          TURNSTILE_TIMEOUT_MS: '90000'
+          ACCEPTANCE_OUT: debug/shortlink-online
+        run: node tools/acceptance-shortlink-online.js
+      - name: Upload acceptance evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: shortlink-online-evidence
+          path: debug/shortlink-online
+          if-no-files-found: warn
