@@ -66,6 +66,19 @@ async function api(token, p) {
   try { git(['fetch', '--quiet', 'origin', 'main']); } catch (e) { notes.push('无法 fetch origin/main：' + e.message); }
   let head = '', remote = '';
   try { head = git(['rev-parse', 'HEAD']); remote = git(['rev-parse', 'origin/main']); } catch (e) { problems.push('读取 HEAD/origin/main 失败：' + e.message); }
+  if (online && head && remote && head !== remote) {
+    // 本机直连 github.com 常被重置，本地 origin/main 可能落后；用 API 读远端 main 再判断。
+    try {
+      const cfg = parseRemote();
+      if (cfg && cfg.token) {
+        const ref = await api(cfg.token, '/git/ref/heads/main');
+        if (ref && ref.object && ref.object.sha) {
+          notes.push('本地 origin/main 过期，已用 GitHub API 校验远端 ' + ref.object.sha.slice(0, 10));
+          remote = ref.object.sha;
+        }
+      }
+    } catch (e) { notes.push('无法用 API 读取远端 main：' + e.message); }
+  }
   if (head && remote && head !== remote) problems.push('HEAD 与 origin/main 不一致：' + head.slice(0, 10) + ' vs ' + remote.slice(0, 10) + '（发布必须推送到 main）');
   let tagsAtHead = [];
   try { tagsAtHead = git(['tag', '--points-at', 'HEAD']).split('\n').filter(Boolean); } catch (e) { /* ignore */ }
