@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>四科错题本</title>
-<script>window.__BUILD_ID__="2026.11.29-efa7ba94";</script>
+<script>window.__BUILD_ID__="2026.11.29-fe958468";</script>
   <meta name="application-name" content="四科错题本">
 <meta name="description" content="高等代数、数学分析、解析几何、西方经济学四科错题本合一的在线复习台：掌握标记、考研同型题库、AI 智能录入、期末复习、随时编辑。">
 <meta name="theme-color" content="#f4f1e9">
@@ -3599,7 +3599,7 @@ dialog.image-lightbox::backdrop { background: rgba(18, 17, 15, .82); backdrop-fi
 .final-empty b { color: var(--ink); font-size: 13px; }
 .final-empty p { margin: 5px 0 0; font-size: 11px; line-height: 1.7; }
 .final-empty.is-warn { border-color: color-mix(in srgb, var(--warn) 45%, var(--line)); }
-.final-empty-actions { display: flex; justify-content: center; gap: 7px; flex-wrap: wrap; margin-top: 10px; }
+.final-empty-actions, .fr-empty-actions { display: flex; justify-content: center; gap: 7px; flex-wrap: wrap; margin-top: 10px; }
 .final-material-list { display: grid; gap: 7px; max-height: 440px; overflow-y: auto; }
 .final-material { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto 24px; align-items: center; gap: 8px; padding: 8px 0; border-top: 1px solid var(--line); }
 .final-material:first-child { border-top: 0; }
@@ -10576,6 +10576,62 @@ body.share-mode .home-screen { display:none !important; }
   .shortlink-option { padding: 12px; }
 }
 
+/* ---------- Final review queue (04) ---------- */
+@media (min-width:1100px){
+  .final-section-tabs{grid-template-columns:repeat(4,minmax(0,1fr))!important}
+}
+.final-review-panel{overflow:visible!important}
+.final-review-summary{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,2fr);gap:0;border-bottom:1px solid var(--ui-line);background:var(--ui-surface-muted)}
+.frs-main{display:grid;justify-items:start;gap:3px;padding:18px 20px;border-right:1px solid var(--ui-line)}
+.frs-kicker{font-size:9.5px;letter-spacing:.16em;color:var(--ui-primary-strong);font-weight:600}
+.frs-main b{font-family:var(--font-serif);font-size:38px;line-height:1;font-weight:600;color:var(--ui-ink);font-variant-numeric:tabular-nums}
+.frs-label{font-size:12px;color:var(--ui-ink);font-weight:600}
+.frs-main small{font-size:10.5px;line-height:1.6;color:var(--ui-ink-secondary)}
+.frs-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 18px;align-content:center;padding:16px 20px}
+.frs-stats span{display:grid;gap:2px;font-size:10.5px;color:var(--ui-ink-faint);line-height:1.5}
+.frs-stats b{font-family:var(--font-serif);font-size:22px;line-height:1.1;font-weight:600;color:var(--ui-ink);font-variant-numeric:tabular-nums}
+.final-review-rule{display:flex;gap:10px;align-items:baseline;padding:12px 20px;border-bottom:1px solid var(--ui-line);font-size:11px;line-height:1.7;color:var(--ui-ink-secondary)}
+.final-review-rule b{flex:0 0 auto;font-size:9.5px;letter-spacing:.12em;color:var(--ui-primary-strong);text-transform:uppercase}
+.final-review-list{display:grid}
+.final-review-card{display:grid;gap:9px;padding:16px 20px 18px;border-bottom:1px solid var(--ui-line);background:var(--ui-surface)}
+.final-review-card:last-child{border-bottom:0}
+.final-review-card.is-late{box-shadow:inset 3px 0 0 var(--ui-primary)}
+.fr-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:5px 10px}
+.fr-code{font:600 10.5px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace;color:var(--ui-primary-strong);letter-spacing:.04em}
+.fr-title{flex:1 1 260px;min-width:0;font-family:var(--font-serif);font-size:16px;font-weight:600;line-height:1.45;color:var(--ui-ink);overflow-wrap:anywhere}
+.fr-due{flex:0 0 auto;padding:2px 8px;border:1px solid var(--ui-line);border-radius:999px;font-size:10px;color:var(--ui-ink-secondary);background:var(--ui-surface-muted)}
+.fr-due.is-late{border-color:color-mix(in srgb,var(--ui-primary) 45%,var(--ui-line));color:var(--ui-primary-strong);background:var(--ui-primary-soft)}
+.fr-meta{font-size:10.5px;color:var(--ui-ink-faint);line-height:1.6}
+.fr-question{font-size:13px;line-height:1.85;color:var(--ui-ink)}
+.fr-question .katex,.fr-detail-block .katex{font-size:1em}
+.fr-more{border-top:1px dashed var(--ui-line);padding-top:8px}
+.fr-more summary{cursor:pointer;font-size:11.5px;font-weight:600;color:var(--ui-primary-strong);min-height:28px;display:flex;align-items:center;gap:5px}
+.fr-more summary::marker{color:var(--ui-primary)}
+.fr-more-body{display:grid;gap:12px;padding:10px 0 2px}
+.fr-detail-block{display:grid;gap:5px}
+.fr-detail-block>b{font-size:9.5px;letter-spacing:.12em;color:var(--ui-primary-strong);text-transform:uppercase}
+.fr-detail-block .md{font-size:12.5px;line-height:1.85;color:var(--ui-ink-secondary);overflow-wrap:anywhere}
+.fr-detail-empty{margin:0;font-size:11.5px;color:var(--ui-ink-faint)}
+.fr-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:2px}
+.fr-actions .btn{min-height:34px;font-size:12px}
+.fr-actions .btn-primary{flex:1 1 auto;justify-content:center}
+@media (max-width:900px){
+  .final-review-summary{grid-template-columns:1fr}
+  .frs-main{border-right:0;border-bottom:1px solid var(--ui-line);padding:15px 16px}
+  .frs-stats{grid-template-columns:repeat(2,minmax(0,1fr));padding:14px 16px}
+  .final-review-rule{padding:11px 16px}
+  .final-review-card{padding:14px 16px 16px}
+}
+@media (max-width:520px){
+  .frs-main b{font-size:32px}
+  .frs-stats{gap:10px 12px}
+  .fr-title{flex-basis:100%;order:3}
+  .fr-head{gap:4px 8px}
+  .fr-due{margin-left:auto}
+  .fr-actions{display:grid;grid-template-columns:1fr}
+  .fr-actions .btn{width:100%}
+}
+
 </style>
 </head>
 <body>
@@ -15471,7 +15527,7 @@ function migrateState(st) {
   if (!st.prefs || typeof st.prefs !== 'object' || Array.isArray(st.prefs)) st.prefs = {};
   if (!st.prefs.theme) st.prefs.theme = 'auto';
   if (typeof st.prefs.figureTutorialSeen !== 'boolean') st.prefs.figureTutorialSeen = false;
-  if (st.prefs.finalSection !== 'paper' && st.prefs.finalSection !== 'exam') st.prefs.finalSection = 'plan';
+  if (st.prefs.finalSection !== 'paper' && st.prefs.finalSection !== 'exam' && st.prefs.finalSection !== 'review') st.prefs.finalSection = 'plan';
   if (typeof st.prefs.lastRoute !== 'string') st.prefs.lastRoute = '';
   if (typeof st.prefs.userName !== 'string') st.prefs.userName = '';
   if (typeof st.prefs.apiNoticeDismissed !== 'boolean') st.prefs.apiNoticeDismissed = false;
@@ -27400,8 +27456,8 @@ var UPDATE_LOG = [
     "date": "2026-11-29",
     "title": "站点恢复与短链修复",
     "historyTitle": "站点恢复与短链修复",
-    "summary": "GitHub Pages 改由 Actions 发布，短链恢复可创建；同源工作量证明替代第三方人机页并写明校验依据；有效期 10 秒至 3 年共 21 档；我的分享同时管理长短链接；修复未到期误判、过期分享与返回首页、AI 录入查重，并整理关系图谱。279 项测试通过。",
-    "notifySummary": "GitHub Pages 已恢复，短链可直接创建；同源工作量证明与 10 秒至 3 年共 21 档有效期；上传前校验写明依据与构建号；我的分享同时管理长短链接；修复未到期误判、过期分享、返回首页与 AI 录入查重，并整理关系图谱。279 项测试通过。",
+    "summary": "GitHub Pages 改由 Actions 发布，短链恢复可创建；同源工作量证明替代第三方人机页并写明校验依据；有效期 10 秒至 3 年共 21 档；我的分享同时管理长短链接；修复未到期误判、过期分享与返回首页、AI 录入查重，整理关系图谱，并把期末复习接入真实复习队列。280 项测试通过。",
+    "notifySummary": "GitHub Pages 已恢复，短链可直接创建；同源工作量证明与 10 秒至 3 年共 21 档有效期；上传前校验写明依据与构建号；我的分享同时管理长短链接；修复未到期误判、过期分享、返回首页与 AI 录入查重，整理关系图谱，并把期末复习接入真实复习队列。280 项测试通过。",
     "notifyItems": [
       {
         "group": "短链修复",
@@ -27434,6 +27490,10 @@ var UPDATE_LOG = [
       {
         "group": "关系图谱",
         "text": "知识笔记关系图谱的长关系说明不再被挤成每行一个字；科目图例分色分距，不再黏成一串。密集图按权重剪枝：超过 6 条笔记时每个节点最多保留 3–4 条普通边，显式双链始终保留，同时收紧同标签、同章节与共同知识点的连线上限，减少交叉斜线。"
+      },
+      {
+        "group": "复习模块",
+        "text": "期末复习新增「今日复习」入口：按每道错题第一个未打卡节点列出今天到期与逾期题目，逾期优先；卡片显示题号、章节、到期节点与题干，展开可看答案、考试标准解答与详细解析，打卡即推进到下一复习节点。顶部同时显示待复习、逾期、今日完成与全科进度，空态区分「还没有错题」与「今天没有到期错题」；路由 #/final/review 可刷新恢复。"
       }
     ],
     "items": [
@@ -27468,6 +27528,10 @@ var UPDATE_LOG = [
       {
         "group": "关系图谱",
         "text": "知识笔记关系图谱的长关系说明不再被挤成每行一个字；科目图例分色分距，不再黏成一串。密集图按权重剪枝：超过 6 条笔记时每个节点最多保留 3–4 条普通边，显式双链始终保留，同时收紧同标签、同章节与共同知识点的连线上限，减少交叉斜线。"
+      },
+      {
+        "group": "复习模块",
+        "text": "期末复习新增「今日复习」入口：按每道错题第一个未打卡节点列出今天到期与逾期题目，逾期优先；卡片显示题号、章节、到期节点与题干，展开可看答案、考试标准解答与详细解析，打卡即推进到下一复习节点。顶部同时显示待复习、逾期、今日完成与全科进度，空态区分「还没有错题」与「今天没有到期错题」；路由 #/final/review 可刷新恢复。"
       }
     ]
   },
@@ -39942,7 +40006,7 @@ function finalPapersHtml() {
 
 function finalSectionValue() {
   var s = ui.finalSection;
-  return s === 'exam' || s === 'paper' ? s : 'plan';
+  return s === 'exam' || s === 'paper' || s === 'review' ? s : 'plan';
 }
 function finalSectionTabsHtml() {
   var section = finalSectionValue();
@@ -39951,6 +40015,7 @@ function finalSectionTabsHtml() {
     '<button class="final-section-tab' + (section === 'plan' ? ' is-on' : '') + '" data-act="final-section" data-section="plan" role="tab" aria-selected="' + (section === 'plan') + '" type="button"><em>01</em><span class="final-tab-copy"><b>复习计划</b><span>每日知识点、例题、记忆法</span></span></button>' +
     '<button class="final-section-tab' + (section === 'paper' ? ' is-on' : '') + '" data-act="final-section" data-section="paper" role="tab" aria-selected="' + (section === 'paper') + '" type="button"><em>02</em><span class="final-tab-copy"><b>出模拟卷</b><span>选题、编辑、导出</span></span></button>' +
     '<button class="final-section-tab' + (section === 'exam' ? ' is-on' : '') + '" data-act="final-section" data-section="exam" role="tab" aria-selected="' + (section === 'exam') + '" type="button"><em>03</em><span class="final-tab-copy"><b>进行模拟考</b><span>限时、标准/AI 批改、历史</span></span></button>' +
+    '<button class="final-section-tab' + (section === 'review' ? ' is-on' : '') + '" data-act="final-section" data-section="review" role="tab" aria-selected="' + (section === 'review') + '" type="button"><em>04</em><span class="final-tab-copy"><b>今日复习</b><span>到期错题、打卡、看解析</span></span></button>' +
   '</div></div>';
 }
 
@@ -39966,6 +40031,82 @@ function finalExamStartPanelHtml() {
     finalExamSummaryHtml() + finalExamHistoryHtml() + '</section>';
 }
 
+function finalReviewNext(entry) {
+  var keys = reviewPlanKeys(entry);
+  for (var i = 0; i < keys.length; i++) if (!(entry.review && entry.review[keys[i]])) return keys[i];
+  return '';
+}
+
+function finalReviewDueText(entry, day, nowMs) {
+  var at = reviewDayAvailableAt(entry, day);
+  if (at == null) return '可复习';
+  var today = new Date(nowMs == null ? Date.now() : nowMs);
+  today.setHours(0, 0, 0, 0);
+  var start = today.getTime();
+  if (at < start) {
+    return '逾期 ' + Math.max(1, Math.ceil((start - at) / 86400000)) + ' 天';
+  }
+  return '今日到期';
+}
+
+function finalReviewCardHtml(e, day, nowMs) {
+  var due = finalReviewDueText(e, day, nowMs);
+  var late = due.indexOf('逾期') === 0;
+  var q = entryQuestionText(e) || entryTitle(e) || '（没有题干）';
+  var answer = e.answer || entryBlockMd(e, ['answer'], /答案|结论/);
+  var standard = e.standardSolution || entryBlockMd(e, ['standard', 'solution'], /标准解答|解答过程|标准答案/);
+  var analysis = e.detailedAnalysis || entryBlockMd(e, ['analysis', 'detail'], /详细解析|解析/);
+  var detail = '';
+  if (answer) detail += '<div class="fr-detail-block"><b>答案 / 结论</b><div class="md">' + renderMarkdown(answer) + '</div></div>';
+  if (standard) detail += '<div class="fr-detail-block"><b>考试标准解答</b><div class="md">' + renderMarkdown(standard) + '</div></div>';
+  if (analysis) detail += '<div class="fr-detail-block"><b>详细解析</b><div class="md">' + renderMarkdown(analysis) + '</div></div>';
+  if (!detail) detail = '<p class="fr-detail-empty">这条错题还没有答案与解析，先到错题本里补全。</p>';
+  return '<article class="final-review-card' + (late ? ' is-late' : '') + '" id="final-review-' + attr(e.id) + '">' +
+    '<div class="fr-head"><span class="fr-code">' + esc(e.code || e.id || '') + '</span><b class="fr-title">' + renderInline(entryTitle(e) || q) + '</b><span class="fr-due' + (late ? ' is-late' : '') + '">' + esc(due) + '</span></div>' +
+    '<div class="fr-meta">' + esc(subjectOf(finalSubject()).name) + (e.chapter ? ' · ' + esc(e.chapter) : '') + ' · 到期节点 ' + esc(reviewDayLabel(day)) + '</div>' +
+    '<div class="md fr-question">' + renderMarkdown(stripTypePrefix(q)) + '</div>' +
+    '<details class="fr-more"><summary>看答案与解析</summary><div class="fr-more-body">' + detail + '</div></details>' +
+    '<div class="fr-actions"><button class="btn btn-primary btn-sm" data-act="final-review-check" data-id="' + attr(e.id) + '" data-subject="' + attr(finalSubject()) + '" data-day="' + attr(day) + '" type="button">完成 ' + esc(reviewDayLabel(day)) + ' 打卡</button><a class="btn btn-sm" href="#/' + attr(finalSubject()) + '/entries">在错题本里打开</a></div>' +
+  '</article>';
+}
+
+function finalReviewTodayHtml() {
+  var now = Date.now();
+  var today = new Date(now);
+  today.setHours(0, 0, 0, 0);
+  var start = today.getTime();
+  var end = start + 86400000;
+  var subject = finalSubject();
+  var q = reviewQueueStats(now);
+  var subjectInfo = subjectOf(subject);
+  var rows = entriesOf(subject).map(function (e) {
+    var day = finalReviewNext(e);
+    if (!day) return null;
+    var at = reviewDayAvailableAt(e, day);
+    if (at == null || at >= end) return null;
+    return { e: e, day: day, at: at };
+  }).filter(Boolean).sort(function (a, b) { return a.at - b.at; });
+  var cards = rows.map(function (x) { return finalReviewCardHtml(x.e, x.day, now); }).join('');
+  var late = rows.filter(function (x) { return x.at < start; }).length;
+  var dueCount = rows.length;
+  var totalEntries = entriesOf(subject).length;
+  var empty = '<div class="final-empty"><b>' + (totalEntries ? '今天没有到期错题' : '当前科目还没有错题') + '</b><p>' + (totalEntries ? '复习队列已经清空；明天到期的题会自动出现在这里。也可以先去错题本把还没到期的题按顺序看一遍。' : '先在错题本里记下第一道错题，系统会按 D1、D2、D4… 自动生成复习队列，到期后在这里打卡。') + '</p><div class="fr-empty-actions"><a class="btn" href="#/' + attr(subject) + '/entries">去错题本</a><a class="btn" href="#/' + attr(subject) + '/bank">去题库挑题</a></div></div>';
+  var summary = '<div class="final-review-summary">' +
+    '<div class="frs-main"><span class="frs-kicker">TODAY\'S REVIEW</span><b>' + dueCount + '</b><span class="frs-label">' + esc(subjectInfo.name) + ' 今日待复习</span><small>' + (late ? '其中逾期 ' + late + ' 道，先清逾期再补今天。' : '全部是今天到期，按到期节点顺序完成即可。') + '</small></div>' +
+    '<div class="frs-stats">' +
+      '<span><b>' + (q.overdue || 0) + '</b>全科逾期</span>' +
+      '<span><b>' + (q.dueToday || 0) + '</b>全科今日待复习</span>' +
+      '<span><b>' + (q.completedToday || 0) + '</b>今日已完成</span>' +
+      '<span><b>' + (q.progress || 0) + '%</b>四科计划进度</span>' +
+    '</div></div>';
+  return '<section class="final-panel card final-review-panel" id="final-review-today">' +
+    '<div class="final-panel-head"><div><span class="final-kicker">REVIEW QUEUE</span><h2>今日复习</h2></div><span>按 D1 / D2 / D4 / D7 顺序打卡</span></div>' +
+    summary +
+    '<div class="final-review-rule"><b>怎么用</b><span>先遮住答案独立做一遍，再展开对照；确认会做后点「完成打卡」，系统会按计划排下一个节点。</span></div>' +
+    '<div class="final-review-list">' + (cards || empty) + '</div>' +
+  '</section>';
+}
+
 function viewFinal() {
   if (typeof finalExamView === 'function') { var ev = finalExamView(); if (ev) return ev; }
   var fe = finalData();
@@ -39973,7 +40114,7 @@ function viewFinal() {
   var count = plan.empty || plan.past ? '—' : String(plan.total);
   var countLabel = plan.empty ? '设定考试日期后开始' : (plan.past ? '日期已过，请修改' : '距离期末考试还有');
   var section = finalSectionValue();
-  var setup = section === 'exam' ? '' : '<section class="final-setup card">' +
+  var setup = (section === 'exam' || section === 'review') ? '' : '<section class="final-setup card">' +
       '<div class="final-setup-fields"><label class="field"><span>期末考试日期</span><input class="input" type="date" data-final-field="date" value="' + attr(fe.date) + '"></label>' +
       '<label class="field"><span>考试时长（分钟）</span><input class="input" type="number" min="30" max="300" step="5" data-final-field="duration" value="' + attr(fe.duration) + '"></label>' +
       '<span class="final-setup-hint">改日期或时长后，复习计划和组卷题数会同步更新。</span></div>' +
@@ -39984,6 +40125,8 @@ function viewFinal() {
   var body;
   if (section === 'exam') {
     body = finalExamStartPanelHtml();
+  } else if (section === 'review') {
+    body = finalReviewTodayHtml();
   } else if (section === 'paper') {
     body = '<div class="final-grid">' +
         '<section class="final-panel card"><div class="final-panel-head"><h2>复习材料</h2><span>' + finalMaterials().length + ' 题</span></div>' + finalMaterialsHtml() + '</section>' +
@@ -39996,7 +40139,7 @@ function viewFinal() {
       finalPlanHtml() + '</section>';
   }
   return '<div class="final-page">' +
-    '<div class="page-head final-page-head"><div class="final-head-main"><p class="eyebrow">FINAL REVIEW / 复习与模拟卷</p><h1 class="page-title">期末复习</h1><p class="page-sub">复习计划、出模拟卷、模拟考三个入口分开；<br class="page-break-wide">按章节与<span class="page-nb">考试时间</span>排程，每天给知识点、出处、例题与<span class="page-nb">记忆法</span>。</p></div><div class="final-head-side"><div class="page-actions"><a class="btn" href="#/' + attr(state.activeSubject) + '/entries">挑错题</a><a class="btn" href="#/' + attr(state.activeSubject) + '/bank">挑题库题</a></div></div></div>' +
+    '<div class="page-head final-page-head"><div class="final-head-main"><p class="eyebrow">FINAL REVIEW / 复习与模拟卷</p><h1 class="page-title">期末复习</h1><p class="page-sub">复习计划、出模拟卷、模拟考、今日复习四个入口分开；<br class="page-break-wide">按章节与<span class="page-nb">考试时间</span>排程，每天给知识点、出处、例题与<span class="page-nb">记忆法</span>。</p></div><div class="final-head-side"><div class="page-actions"><a class="btn" href="#/' + attr(state.activeSubject) + '/entries">挑错题</a><a class="btn" href="#/' + attr(state.activeSubject) + '/bank">挑题库题</a></div></div></div>' +
     subjectJumpHtml('final') + finalSectionTabsHtml() + setup + body +
     (ui.finalAiChaptersOpen && typeof finalExamChapterHtml === 'function' ? finalExamChapterHtml() : '') +
     (ui.examRulesOpen && typeof finalExamRulesHtml === 'function' ? finalExamRulesHtml() : '') +
@@ -43134,7 +43277,8 @@ document.addEventListener('click', function (e) {
   if (!el) return;
   var act = el.getAttribute('data-act');
   if (act === 'final-subject') { e.preventDefault(); finalData().subject = el.getAttribute('data-subject') || finalSubject(); ui.finalPaperId = ''; ui.finalPickerChecked = {}; ui.finalPickerChapter = ''; markDirty(); render(); }
-  else if (act === 'final-section') { e.preventDefault(); var fsec = el.getAttribute('data-section'); ui.finalSection = fsec === 'exam' || fsec === 'paper' ? fsec : 'plan'; if (state.prefs) { state.prefs.finalSection = ui.finalSection; if (typeof markDirty === 'function') markDirty(); } if (typeof updateHash === 'function') updateHash(); render(); }
+  else if (act === 'final-section') { e.preventDefault(); var fsec = el.getAttribute('data-section'); ui.finalSection = fsec === 'exam' || fsec === 'paper' || fsec === 'review' ? fsec : 'plan'; if (state.prefs) { state.prefs.finalSection = ui.finalSection; if (typeof markDirty === 'function') markDirty(); } if (typeof updateHash === 'function') updateHash(); render(); }
+  else if (act === 'final-review-check') { e.preventDefault(); var rsub = el.getAttribute('data-subject'); if (rsub && SUBJ_BY_ID[rsub]) state.activeSubject = rsub; if (typeof finalData === 'function' && finalData().subject !== state.activeSubject) finalData().subject = state.activeSubject; var rid = el.getAttribute('data-id'); var rday = el.getAttribute('data-day'); if (rid && rday && typeof toggleReview === 'function') toggleReview(rid, rday); }
   else if (act === 'final-start-exam') { e.preventDefault(); finalStartExam(); }
   else if (act === 'final-ai-exam') { e.preventDefault(); finalStartAiExam(); }
   else if (act === 'final-exam-history-view') { e.preventDefault(); finalExamHistoryView(el.getAttribute('data-id')); }
@@ -43918,7 +44062,7 @@ function rememberedHash(hash) {
   var h = String(hash || '').replace(/\?.*$/, '');
   if (!h || h === '#') return '#/';
   if (h === '#/final') h = '#/final/' + ((ui && (ui.finalSection === 'paper' || ui.finalSection === 'exam')) ? ui.finalSection : 'plan');
-  if (!/^#\/(?:$|shares$|final\/(?:plan|paper|exam)$|notes(?:\/kb)?$|[a-z]+(?:\/(?:overview|stats|entries|bank|templates|guide))?$)/.test(h)) return '';
+  if (!/^#\/(?:$|shares$|final\/(?:plan|paper|exam|review)$|notes(?:\/kb)?$|[a-z]+(?:\/(?:overview|stats|entries|bank|templates|guide))?$)/.test(h)) return '';
   return h;
 }
 
@@ -43999,10 +44143,10 @@ function parseHash() {
     state.activeView = 'final';
     ui.noteKb = false;
     var fsec = parts[1];
-    if (fsec === 'paper' || fsec === 'exam' || fsec === 'plan') ui.finalSection = fsec;
+    if (fsec === 'paper' || fsec === 'exam' || fsec === 'plan' || fsec === 'review') ui.finalSection = fsec;
     else {
       var savedSec = state.prefs && state.prefs.finalSection;
-      ui.finalSection = savedSec === 'paper' || savedSec === 'exam' ? savedSec : 'plan';
+      ui.finalSection = savedSec === 'paper' || savedSec === 'exam' || savedSec === 'review' ? savedSec : 'plan';
     }
     if (state.prefs) state.prefs.finalSection = ui.finalSection;
     return;

@@ -363,3 +363,60 @@ test('AI 排程完成后显示已排程状态，不再同时出现正在排程�
   assert.match(gen, /catch \(e\) \{[\s\S]*ui\.finalAiPlanBusy = false;[\s\S]*ui\.finalAiPlanError =/,
     '失败时也必须先清 busy 再显示错误');
 });
+
+
+test('今日复习按真实队列列出到期错题，路由与偏好接受第四个入口', () => {
+  const ctx = finalContext();
+  const now = Date.now();
+  const entry = {
+    id: 'gaodai-r1', code: 'R-001', subject: 'gaodai', date: '2026-11-01 09:00 星期日',
+    stars: 3, chapter: '第一章 多项式', review: {},
+    blocks: [
+      { key: 'original', title: '题目', md: '设 $f(x)=x^3-1$，求除以 $x-2$ 的余式。' },
+      { key: 'standard', title: '考试标准解答', md: '余式为 $f(2)=7$。' },
+      { key: 'analysis', title: '详细解析', md: '代入 $x=2$。' }
+    ]
+  };
+  ctx.state.finalExam = { date: '2026-12-20', duration: 120, subject: 'gaodai', items: [], papers: [], done: {} };
+  ctx.ui = { finalSection: 'review' };
+  ctx.entriesOf = () => [entry];
+  ctx.reviewPlanKeys = () => ['d1', 'd2'];
+  ctx.reviewDayAvailableAt = () => now - 3 * 86400000;
+  ctx.reviewQueueStats = () => ({ overdue: 4, dueToday: 5, completedToday: 2, progress: 37, bySubject: {} });
+  ctx.reviewDayLabel = (d) => String(d).toUpperCase();
+  ctx.entryTitle = (e) => e.code + ' 错题';
+  ctx.entryQuestionText = (e) => e.blocks[0].md;
+  ctx.entryBlockMd = (e, keys) => {
+    const found = e.blocks.find((b) => keys.indexOf(b.key) >= 0);
+    return found ? found.md : '';
+  };
+  const html = ctx.finalReviewTodayHtml();
+  assert.match(html, /id="final-review-today"/);
+  assert.match(html, /final-review-card/);
+  assert.match(html, /R-001/);
+  assert.match(html, /逾期/);
+  assert.match(html, /今日待复习/);
+  assert.match(html, /data-act="final-review-check"[^>]*data-day="d1"/);
+  assert.match(html, /看答案与解析/);
+  assert.match(html, /全科逾期/);
+
+  const tabs = ctx.finalSectionTabsHtml();
+  assert.equal((tabs.match(/data-act="final-section"/g) || []).length, 4);
+  assert.match(tabs, /data-section="review"/);
+  assert.match(ctx.finalSectionValue(), /review/);
+  ctx.ui.finalSection = 'unknown';
+  assert.equal(ctx.finalSectionValue(), 'plan');
+
+  const exam = read('src/js/59-exam.js');
+  assert.match(exam, /fsec === 'exam' \|\| fsec === 'paper' \|\| fsec === 'review'/,
+    '期末子页处理器必须接受 review，不能退回 plan');
+  const init = read('src/js/90-init.js');
+  assert.match(init, /plan\|paper\|exam\|review/, '刷新恢复必须允许 final/review');
+  assert.match(init, /savedSec === 'review'/, '偏好恢复必须允许 review');
+  const core = read('src/js/00-core.js');
+  assert.match(core, /finalSection[\s\S]{0,120}review/, '偏好归一化必须保留 review');
+  const css = read('src/styles.css');
+  assert.match(css, /\.final-review-panel/);
+  assert.match(css, /\.final-review-card\.is-late/);
+  assert.match(css, /\.fr-empty-actions/);
+});

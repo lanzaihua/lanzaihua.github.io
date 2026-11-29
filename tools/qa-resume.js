@@ -2,7 +2,7 @@
 'use strict';
 
 /**
- * 刷新记忆门禁：刷新后恢复上次打开的页面与期末子页（复习计划 / 出模拟卷 / 模拟考）。
+ * 刷新记忆门禁：刷新后恢复上次打开的页面与期末子页（复习计划 / 出模拟卷 / 模拟考 / 今日复习）。
  * 用法：node tools/qa-resume.js [baseUrl]
  */
 
@@ -52,7 +52,7 @@ async function runWidth(browser, width) {
   // 线上首访会先渲染本机提示与题库缓存，期末三入口晚于骨架出现；等入口挂载后再计数。
   await page.waitForSelector('[data-act="final-section"]', { timeout: 12000 }).catch(() => {});
   const tabs = await page.locator('[data-act="final-section"]').count();
-  if (tabs !== 3) push(failures, width, '期末页不是三个入口');
+  if (tabs !== 4) push(failures, width, '期末页不是四个入口');
 
   await page.locator('[data-act="final-section"][data-section="paper"]').click();
   await page.waitForFunction(() => location.hash === '#/final/paper', null, { timeout: 5000 }).catch(() => {});
@@ -65,6 +65,18 @@ async function runWidth(browser, width) {
   paper = await activeSection(page);
   if (paper.section !== 'paper' || !paper.paper) push(failures, width, '刷新后没有恢复出模拟卷：' + paper.section);
   if (paper.hash !== '#/final/paper') push(failures, width, '刷新后地址丢失出模拟卷：' + paper.hash);
+
+  await page.locator('[data-act="final-section"][data-section="review"]').click();
+  await page.waitForFunction(() => location.hash === '#/final/review', null, { timeout: 5000 }).catch(() => {});
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForTimeout(1200);
+  const review = await page.evaluate(() => ({
+    hash: location.hash,
+    section: (document.querySelector('.final-section-tab.is-on') || {}).dataset ? document.querySelector('.final-section-tab.is-on').dataset.section : '',
+    panel: !!document.querySelector('.final-review-panel')
+  }));
+  if (review.hash !== '#/final/review') push(failures, width, '刷新后地址丢失今日复习：' + review.hash);
+  if (review.section !== 'review' || !review.panel) push(failures, width, '刷新后没有恢复到今日复习：' + review.section);
 
   await page.locator('[data-act="final-section"][data-section="exam"]').click();
   await page.waitForFunction(() => location.hash === '#/final/exam', null, { timeout: 5000 }).catch(() => {});
@@ -118,5 +130,5 @@ async function runWidth(browser, width) {
     console.error(JSON.stringify({ ok: false, failures }, null, 2));
     process.exit(1);
   }
-  console.log(JSON.stringify({ ok: true, widths: WIDTHS, checks: ['paper reload', 'exam reload', 'bank reload', 'root restore', 'explicit home'] }, null, 2));
+  console.log(JSON.stringify({ ok: true, widths: WIDTHS, checks: ['paper reload', 'review reload', 'exam reload', 'bank reload', 'root restore', 'explicit home'] }, null, 2));
 })();

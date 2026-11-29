@@ -1465,7 +1465,7 @@ function finalPapersHtml() {
 
 function finalSectionValue() {
   var s = ui.finalSection;
-  return s === 'exam' || s === 'paper' ? s : 'plan';
+  return s === 'exam' || s === 'paper' || s === 'review' ? s : 'plan';
 }
 function finalSectionTabsHtml() {
   var section = finalSectionValue();
@@ -1474,6 +1474,7 @@ function finalSectionTabsHtml() {
     '<button class="final-section-tab' + (section === 'plan' ? ' is-on' : '') + '" data-act="final-section" data-section="plan" role="tab" aria-selected="' + (section === 'plan') + '" type="button"><em>01</em><span class="final-tab-copy"><b>复习计划</b><span>每日知识点、例题、记忆法</span></span></button>' +
     '<button class="final-section-tab' + (section === 'paper' ? ' is-on' : '') + '" data-act="final-section" data-section="paper" role="tab" aria-selected="' + (section === 'paper') + '" type="button"><em>02</em><span class="final-tab-copy"><b>出模拟卷</b><span>选题、编辑、导出</span></span></button>' +
     '<button class="final-section-tab' + (section === 'exam' ? ' is-on' : '') + '" data-act="final-section" data-section="exam" role="tab" aria-selected="' + (section === 'exam') + '" type="button"><em>03</em><span class="final-tab-copy"><b>进行模拟考</b><span>限时、标准/AI 批改、历史</span></span></button>' +
+    '<button class="final-section-tab' + (section === 'review' ? ' is-on' : '') + '" data-act="final-section" data-section="review" role="tab" aria-selected="' + (section === 'review') + '" type="button"><em>04</em><span class="final-tab-copy"><b>今日复习</b><span>到期错题、打卡、看解析</span></span></button>' +
   '</div></div>';
 }
 
@@ -1489,6 +1490,82 @@ function finalExamStartPanelHtml() {
     finalExamSummaryHtml() + finalExamHistoryHtml() + '</section>';
 }
 
+function finalReviewNext(entry) {
+  var keys = reviewPlanKeys(entry);
+  for (var i = 0; i < keys.length; i++) if (!(entry.review && entry.review[keys[i]])) return keys[i];
+  return '';
+}
+
+function finalReviewDueText(entry, day, nowMs) {
+  var at = reviewDayAvailableAt(entry, day);
+  if (at == null) return '可复习';
+  var today = new Date(nowMs == null ? Date.now() : nowMs);
+  today.setHours(0, 0, 0, 0);
+  var start = today.getTime();
+  if (at < start) {
+    return '逾期 ' + Math.max(1, Math.ceil((start - at) / 86400000)) + ' 天';
+  }
+  return '今日到期';
+}
+
+function finalReviewCardHtml(e, day, nowMs) {
+  var due = finalReviewDueText(e, day, nowMs);
+  var late = due.indexOf('逾期') === 0;
+  var q = entryQuestionText(e) || entryTitle(e) || '（没有题干）';
+  var answer = e.answer || entryBlockMd(e, ['answer'], /答案|结论/);
+  var standard = e.standardSolution || entryBlockMd(e, ['standard', 'solution'], /标准解答|解答过程|标准答案/);
+  var analysis = e.detailedAnalysis || entryBlockMd(e, ['analysis', 'detail'], /详细解析|解析/);
+  var detail = '';
+  if (answer) detail += '<div class="fr-detail-block"><b>答案 / 结论</b><div class="md">' + renderMarkdown(answer) + '</div></div>';
+  if (standard) detail += '<div class="fr-detail-block"><b>考试标准解答</b><div class="md">' + renderMarkdown(standard) + '</div></div>';
+  if (analysis) detail += '<div class="fr-detail-block"><b>详细解析</b><div class="md">' + renderMarkdown(analysis) + '</div></div>';
+  if (!detail) detail = '<p class="fr-detail-empty">这条错题还没有答案与解析，先到错题本里补全。</p>';
+  return '<article class="final-review-card' + (late ? ' is-late' : '') + '" id="final-review-' + attr(e.id) + '">' +
+    '<div class="fr-head"><span class="fr-code">' + esc(e.code || e.id || '') + '</span><b class="fr-title">' + renderInline(entryTitle(e) || q) + '</b><span class="fr-due' + (late ? ' is-late' : '') + '">' + esc(due) + '</span></div>' +
+    '<div class="fr-meta">' + esc(subjectOf(finalSubject()).name) + (e.chapter ? ' · ' + esc(e.chapter) : '') + ' · 到期节点 ' + esc(reviewDayLabel(day)) + '</div>' +
+    '<div class="md fr-question">' + renderMarkdown(stripTypePrefix(q)) + '</div>' +
+    '<details class="fr-more"><summary>看答案与解析</summary><div class="fr-more-body">' + detail + '</div></details>' +
+    '<div class="fr-actions"><button class="btn btn-primary btn-sm" data-act="final-review-check" data-id="' + attr(e.id) + '" data-subject="' + attr(finalSubject()) + '" data-day="' + attr(day) + '" type="button">完成 ' + esc(reviewDayLabel(day)) + ' 打卡</button><a class="btn btn-sm" href="#/' + attr(finalSubject()) + '/entries">在错题本里打开</a></div>' +
+  '</article>';
+}
+
+function finalReviewTodayHtml() {
+  var now = Date.now();
+  var today = new Date(now);
+  today.setHours(0, 0, 0, 0);
+  var start = today.getTime();
+  var end = start + 86400000;
+  var subject = finalSubject();
+  var q = reviewQueueStats(now);
+  var subjectInfo = subjectOf(subject);
+  var rows = entriesOf(subject).map(function (e) {
+    var day = finalReviewNext(e);
+    if (!day) return null;
+    var at = reviewDayAvailableAt(e, day);
+    if (at == null || at >= end) return null;
+    return { e: e, day: day, at: at };
+  }).filter(Boolean).sort(function (a, b) { return a.at - b.at; });
+  var cards = rows.map(function (x) { return finalReviewCardHtml(x.e, x.day, now); }).join('');
+  var late = rows.filter(function (x) { return x.at < start; }).length;
+  var dueCount = rows.length;
+  var totalEntries = entriesOf(subject).length;
+  var empty = '<div class="final-empty"><b>' + (totalEntries ? '今天没有到期错题' : '当前科目还没有错题') + '</b><p>' + (totalEntries ? '复习队列已经清空；明天到期的题会自动出现在这里。也可以先去错题本把还没到期的题按顺序看一遍。' : '先在错题本里记下第一道错题，系统会按 D1、D2、D4… 自动生成复习队列，到期后在这里打卡。') + '</p><div class="fr-empty-actions"><a class="btn" href="#/' + attr(subject) + '/entries">去错题本</a><a class="btn" href="#/' + attr(subject) + '/bank">去题库挑题</a></div></div>';
+  var summary = '<div class="final-review-summary">' +
+    '<div class="frs-main"><span class="frs-kicker">TODAY\'S REVIEW</span><b>' + dueCount + '</b><span class="frs-label">' + esc(subjectInfo.name) + ' 今日待复习</span><small>' + (late ? '其中逾期 ' + late + ' 道，先清逾期再补今天。' : '全部是今天到期，按到期节点顺序完成即可。') + '</small></div>' +
+    '<div class="frs-stats">' +
+      '<span><b>' + (q.overdue || 0) + '</b>全科逾期</span>' +
+      '<span><b>' + (q.dueToday || 0) + '</b>全科今日待复习</span>' +
+      '<span><b>' + (q.completedToday || 0) + '</b>今日已完成</span>' +
+      '<span><b>' + (q.progress || 0) + '%</b>四科计划进度</span>' +
+    '</div></div>';
+  return '<section class="final-panel card final-review-panel" id="final-review-today">' +
+    '<div class="final-panel-head"><div><span class="final-kicker">REVIEW QUEUE</span><h2>今日复习</h2></div><span>按 D1 / D2 / D4 / D7 顺序打卡</span></div>' +
+    summary +
+    '<div class="final-review-rule"><b>怎么用</b><span>先遮住答案独立做一遍，再展开对照；确认会做后点「完成打卡」，系统会按计划排下一个节点。</span></div>' +
+    '<div class="final-review-list">' + (cards || empty) + '</div>' +
+  '</section>';
+}
+
 function viewFinal() {
   if (typeof finalExamView === 'function') { var ev = finalExamView(); if (ev) return ev; }
   var fe = finalData();
@@ -1496,7 +1573,7 @@ function viewFinal() {
   var count = plan.empty || plan.past ? '—' : String(plan.total);
   var countLabel = plan.empty ? '设定考试日期后开始' : (plan.past ? '日期已过，请修改' : '距离期末考试还有');
   var section = finalSectionValue();
-  var setup = section === 'exam' ? '' : '<section class="final-setup card">' +
+  var setup = (section === 'exam' || section === 'review') ? '' : '<section class="final-setup card">' +
       '<div class="final-setup-fields"><label class="field"><span>期末考试日期</span><input class="input" type="date" data-final-field="date" value="' + attr(fe.date) + '"></label>' +
       '<label class="field"><span>考试时长（分钟）</span><input class="input" type="number" min="30" max="300" step="5" data-final-field="duration" value="' + attr(fe.duration) + '"></label>' +
       '<span class="final-setup-hint">改日期或时长后，复习计划和组卷题数会同步更新。</span></div>' +
@@ -1507,6 +1584,8 @@ function viewFinal() {
   var body;
   if (section === 'exam') {
     body = finalExamStartPanelHtml();
+  } else if (section === 'review') {
+    body = finalReviewTodayHtml();
   } else if (section === 'paper') {
     body = '<div class="final-grid">' +
         '<section class="final-panel card"><div class="final-panel-head"><h2>复习材料</h2><span>' + finalMaterials().length + ' 题</span></div>' + finalMaterialsHtml() + '</section>' +
@@ -1519,7 +1598,7 @@ function viewFinal() {
       finalPlanHtml() + '</section>';
   }
   return '<div class="final-page">' +
-    '<div class="page-head final-page-head"><div class="final-head-main"><p class="eyebrow">FINAL REVIEW / 复习与模拟卷</p><h1 class="page-title">期末复习</h1><p class="page-sub">复习计划、出模拟卷、模拟考三个入口分开；<br class="page-break-wide">按章节与<span class="page-nb">考试时间</span>排程，每天给知识点、出处、例题与<span class="page-nb">记忆法</span>。</p></div><div class="final-head-side"><div class="page-actions"><a class="btn" href="#/' + attr(state.activeSubject) + '/entries">挑错题</a><a class="btn" href="#/' + attr(state.activeSubject) + '/bank">挑题库题</a></div></div></div>' +
+    '<div class="page-head final-page-head"><div class="final-head-main"><p class="eyebrow">FINAL REVIEW / 复习与模拟卷</p><h1 class="page-title">期末复习</h1><p class="page-sub">复习计划、出模拟卷、模拟考、今日复习四个入口分开；<br class="page-break-wide">按章节与<span class="page-nb">考试时间</span>排程，每天给知识点、出处、例题与<span class="page-nb">记忆法</span>。</p></div><div class="final-head-side"><div class="page-actions"><a class="btn" href="#/' + attr(state.activeSubject) + '/entries">挑错题</a><a class="btn" href="#/' + attr(state.activeSubject) + '/bank">挑题库题</a></div></div></div>' +
     subjectJumpHtml('final') + finalSectionTabsHtml() + setup + body +
     (ui.finalAiChaptersOpen && typeof finalExamChapterHtml === 'function' ? finalExamChapterHtml() : '') +
     (ui.examRulesOpen && typeof finalExamRulesHtml === 'function' ? finalExamRulesHtml() : '') +

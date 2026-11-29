@@ -19,7 +19,17 @@ const seed = {
   updatedAt: new Date().toISOString(),
   activeSubject: 'gaodai',
   activeView: 'overview',
-  entries: { gaodai: [], shufen: [], jieji: [], xijing: [] },
+  entries: { gaodai: [{
+    id: 'gaodai-r1', code: 'R-001', subject: 'gaodai', date: '2026-11-01 09:00 星期日', weekday: '',
+    stars: 3, chapter: '第一章 多项式', chapterCode: '', section: '§1.1', points: [], templateId: 'T-01',
+    templateTitle: '多项式带余除法', source: '', errorTypes: [], errorNote: '', summary: '复习队列验收题',
+    status: 'unmastered', aiStatus: 'none', aiAttempts: 0, aiDueAt: 0, aiDeadline: 0, aiError: '', aiSkill: '',
+    aiGeneratedAt: '', aiModel: '', review: {}, blocks: [
+      { key: 'original', title: '题目', md: '设 $f(x)=x^3-1$，用带余除法求 $f(x)$ 除以 $x-2$ 的余式。' },
+      { key: 'standard', title: '考试标准解答', md: '由余数定理，余式为 $f(2)=2^3-1=7$。' },
+      { key: 'analysis', title: '详细解析', md: '把 $x=2$ 代入即可，不需要真的做长除法。' }
+    ], variants: [], createdAt: '2026-11-01T09:00:00+08:00', updatedAt: '2026-11-01T09:00:00+08:00'
+  }], shufen: [], jieji: [], xijing: [] },
   notes: { gaodai: [], shufen: [], jieji: [], xijing: [] },
   notifications: [],
   userTemplates: { gaodai: [], shufen: [], jieji: [], xijing: [] },
@@ -126,7 +136,7 @@ async function dailySnapshot(page) {
       await page.waitForTimeout(600);
 
       const initial = await planSnapshot(page);
-      if (initial.tabs !== 3) push(failures, width, 'expected 3 section tabs, got ' + initial.tabs);
+      if (initial.tabs !== 4) push(failures, width, 'expected 4 section tabs, got ' + initial.tabs);
       if (!initial.aiButton) push(failures, width, 'AI plan button missing');
       if (initial.aiButton && !initial.aiInsideIntro) push(failures, width, 'AI plan button outside plan intro');
       if (initial.aiButton && initial.aiHeight < 30) push(failures, width, 'AI plan button too short ' + initial.aiHeight);
@@ -143,6 +153,50 @@ async function dailySnapshot(page) {
       if (initial.rawMath) push(failures, width, 'unrendered math in plan');
       if (initial.overflow > 1) push(failures, width, 'page overflow ' + initial.overflow);
       details.push({ width, stage: 'initial', ...initial, sources: initial.sources.slice(0, 3) });
+
+      // 今日复习：到期错题可见、解析可展开、打卡后队列前移
+      await page.locator('.final-section-tab[data-section="review"]').click();
+      await page.waitForSelector('.final-review-panel', { timeout: 10000 });
+      await page.waitForTimeout(300);
+      const reviewBefore = await page.evaluate(() => {
+        const panel = document.querySelector('.final-review-panel');
+        const app = document.querySelector('.app') || document.body;
+        return {
+          cards: document.querySelectorAll('.final-review-card').length,
+          text: panel ? panel.innerText : '',
+          tabOn: !!document.querySelector('.final-section-tab[data-section="review"].is-on'),
+          panelCount: document.querySelectorAll('.final-review-panel').length,
+          overflow: app.scrollWidth - app.clientWidth,
+          setup: document.querySelectorAll('.final-setup').length
+        };
+      });
+      if (!reviewBefore.tabOn) push(failures, width, 'review tab not active');
+      if (reviewBefore.panelCount !== 1) push(failures, width, 'review panel count ' + reviewBefore.panelCount);
+      if (reviewBefore.setup !== 0) push(failures, width, 'review tab should not show exam setup');
+      if (reviewBefore.cards !== 1) push(failures, width, 'review cards ' + reviewBefore.cards + ' != 1');
+      if (reviewBefore.text.indexOf('逾期') < 0) push(failures, width, 'review card missing overdue label');
+      if (reviewBefore.text.indexOf('今日待复习') < 0) push(failures, width, 'review summary missing due count');
+      if (reviewBefore.overflow > 1) push(failures, width, 'review page overflow ' + reviewBefore.overflow);
+      await page.locator('.fr-more summary').first().click();
+      await page.waitForTimeout(200);
+      const reviewDetail = await page.evaluate(() => ({
+        blocks: document.querySelectorAll('.fr-more-body .fr-detail-block').length,
+        text: (document.querySelector('.fr-more-body') || {}).innerText || ''
+      }));
+      if (reviewDetail.blocks < 2) push(failures, width, 'review details missing answer/solution');
+      if (reviewDetail.text.indexOf('7') < 0) push(failures, width, 'review details missing answer value');
+      await page.locator('[data-act="final-review-check"]').first().click();
+      await page.waitForTimeout(900);
+      const reviewAfter = await page.evaluate(() => ({
+        text: (document.querySelector('.final-review-list') || {}).innerText || '',
+        cards: document.querySelectorAll('.final-review-card').length,
+        toast: (document.querySelector('.toast, .toast-stack') || {}).innerText || ''
+      }));
+      if (reviewAfter.cards !== 0) push(failures, width, 'review card remained after check-in');
+      if (reviewAfter.text.indexOf('今天没有到期错题') < 0) push(failures, width, 'review empty state missing after check-in');
+      details.push({ width, stage: 'review', before: reviewBefore, detail: reviewDetail, after: reviewAfter });
+      await page.locator('.final-section-tab[data-section="plan"]').click();
+      await page.waitForTimeout(600);
 
       // 四科：章节数、知识点、出处、模板、记忆法、横向溢出
       for (const [subjectId, expectedModules] of SUBJECTS) {
