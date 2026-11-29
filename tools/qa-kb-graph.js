@@ -73,6 +73,40 @@ function text(el) { return (el && el.innerText || '').replace(/\s+/g, ' ').trim(
       if (data.detail.includes('\\det') || data.detail.includes('\\mathscr')) fail('raw LaTeX in detail');
       if (!data.detail.includes('关系依据')) fail('detail has no evidence heading');
 
+      const subjectLegend = await page.evaluate(() => {
+        const box = document.querySelector('.kb-graph-subjects');
+        const items = Array.from(document.querySelectorAll('.kb-graph-subject'));
+        const style = box ? getComputedStyle(box) : null;
+        return {
+          count: items.length,
+          display: style ? style.display : '',
+          gap: style ? style.columnGap : '',
+          widths: items.map(x => Math.round(x.getBoundingClientRect().width))
+        };
+      });
+      if (subjectLegend.count < 2) fail('subject legend missing');
+      if (subjectLegend.display !== 'flex') fail('subject legend is not a flex row');
+      if (subjectLegend.gap === '0px' || subjectLegend.gap === 'normal') fail('subject legend has no gap');
+      if (subjectLegend.widths.some(w => w < 20)) fail('subject legend item squeezed: ' + subjectLegend.widths.join(','));
+
+      const longSummary = await page.evaluate(() => {
+        const host = document.querySelector('#kbGraphDetail') || document.querySelector('.kb-graph-main');
+        const list = document.createElement('ul');
+        list.className = 'kb-graph-rel-list';
+        const item = document.createElement('li');
+        item.className = 'kb-graph-more';
+        item.textContent = '另有 12 条关系，图中按权重显示。';
+        list.appendChild(item);
+        host.appendChild(list);
+        const rect = item.getBoundingClientRect();
+        const out = { width: rect.width, height: rect.height };
+        list.remove();
+        return out;
+      });
+      if (longSummary.width < 160) fail('long relation summary squeezed to ' + longSummary.width + 'px');
+      if (longSummary.height > 80) fail('long relation summary stacked to ' + longSummary.height + 'px');
+
+
       await page.locator('.kb-graph-main').screenshot({ path: 'debug/qa-kb-graph-' + w + '.png' }).catch(async () => {
         await page.screenshot({ path: 'debug/qa-kb-graph-' + w + '.png', fullPage: true });
       });

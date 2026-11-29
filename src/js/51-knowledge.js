@@ -455,11 +455,11 @@ function kbGraphModel(force) {
     })) return false;
     return true;
   }
-  analyses.forEach(function (a) { a._bucket = a.tags.filter(usefulTag); });
+  analyses.forEach(function (a) { a._bucket = a.tags.filter(usefulTag).slice(0, 4); });
   buckets(analyses, function (t) { return t; }, 'tag', function (t) { return '同标签 #' + t; }, function (t) { return KB_GRAPH_GENERIC_TAGS[t] ? 0.9 : 1.3; });
-  analyses.forEach(function (a) { a._bucket = a.points; });
+  analyses.forEach(function (a) { a._bucket = a.points.slice(0, 3); });
   buckets(analyses, function (h) { return h.point.subject + '|' + h.point.name; }, 'point', function (h) { return '同知识点「' + kbGraphReadable(h.point.name) + '」'; }, function (h) { return 1.4 + Math.min(1.4, h.score / 5); });
-  analyses.forEach(function (a) { a._bucket = a.chapters; });
+  analyses.forEach(function (a) { a._bucket = a.chapters.slice(0, 2); });
   buckets(analyses, function (c) { return c.subject + '|' + c.chapter; }, 'chapter', function (c) { return '同章「' + c.chapter + '」'; }, function () { return 1.2; });
   if (analyses.length <= 160) {
     for (var i = 0; i < analyses.length; i++) for (var j = i + 1; j < analyses.length; j++) {
@@ -468,10 +468,22 @@ function kbGraphModel(force) {
       if (a.key.length < 60 || b.key.length < 60) continue;
       var shared = 0;
       Object.keys(a.terms).forEach(function (k) { if (b.terms[k]) shared++; });
-      if (shared < 4) continue;
+      if (shared < 5) continue;
       var sim = kbGraphCosine(a.terms, b.terms);
-      if (sim >= 0.34) addEdge(a, b, 'text', '正文相近 ' + Math.round(sim * 100) + '%', 0.8 + sim);
+      if (sim >= 0.42) addEdge(a, b, 'text', '正文相近 ' + Math.round(sim * 100) + '%', 0.8 + sim);
     }
+  }
+  var graphNodeCount = analyses.length;
+  if (graphNodeCount > 6) {
+    var graphDegree = {}, graphKeep = [];
+    var graphCap = graphNodeCount > 12 ? 3 : 4;
+    var graphScore = function (e) { return (e.kinds.link ? 1000 : 0) + (e.kinds.point ? 100 : 0) + (e.kinds.text ? 50 : 0) + (e.kinds.tag ? 20 : 0) + (e.kinds.chapter ? 10 : 0) + e.weight; };
+    model.edges.slice().sort(function (x, y) { return graphScore(y) - graphScore(x); }).forEach(function (e) {
+      var da = graphDegree[e.a.note.id] || 0, db = graphDegree[e.b.note.id] || 0;
+      if (!e.kinds.link && (da >= graphCap || db >= graphCap)) return;
+      graphKeep.push(e); graphDegree[e.a.note.id] = da + 1; graphDegree[e.b.note.id] = db + 1;
+    });
+    model.edges = graphKeep;
   }
   model.edges.forEach(function (e) {
     e.kind = kbGraphPrimaryKind(e);

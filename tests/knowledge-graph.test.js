@@ -94,6 +94,34 @@ test('knowledge view exposes graph mode and gateable structure', () => {
   }
 });
 
+test('long relation summaries stay horizontal instead of one character per line', () => {
+  const css = fs.readFileSync(path.join(ROOT, 'src/styles.css'), 'utf8');
+  const rule = css.match(/\.kb-graph-rel-list li\.kb-graph-more[^{]*\{[^}]*\}/);
+  assert.ok(rule, 'long relation summary rule');
+  assert.ok(rule[0].includes('display: block'));
+  assert.ok(rule[0].includes('width: 100%'));
+  assert.ok(rule[0].includes('grid-column: 1 / -1'));
+  assert.ok(rule[0].includes('white-space: normal'));
+  assert.ok(CODE.includes("class=\"kb-graph-more\""));
+});
+
+test('dense graphs keep a readable number of edges per note', () => {
+  const notes = [];
+  for (let i = 0; i < 15; i++) {
+    notes.push({ id: 'd' + i, title: '同章笔记 ' + i, body: '高等代数 第七章 线性变换。特征值与特征向量。 #共同', updatedAt: String(i) });
+  }
+  const box = load(notes);
+  const model = box.kbGraphModel();
+  assert.ok(model.edges.length <= 45, 'too many edges: ' + model.edges.length);
+  const degree = {};
+  model.edges.forEach(e => {
+    assert.ok(!e.kinds.link);
+    degree[e.a.note.id] = (degree[e.a.note.id] || 0) + 1;
+    degree[e.b.note.id] = (degree[e.b.note.id] || 0) + 1;
+  });
+  Object.keys(degree).forEach(id => assert.ok(degree[id] <= 3, id + ' degree ' + degree[id]));
+});
+
 test('subject-wide tags alone do not create relations', () => {
   const box = load([
     { id: 'a', title: 'A', body: '高等代数内容。 #高等代数', updatedAt: '1' },

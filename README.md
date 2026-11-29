@@ -9,7 +9,7 @@
 <a href="https://github.com/lanzaihua/lanzaihua.github.io"><img src="https://img.shields.io/badge/SOURCE-MIT-C2410C?style=for-the-badge&labelColor=7C2D12" alt="Source MIT"></a>
 <a href="https://lanzaihua.github.io/"><img src="https://img.shields.io/badge/LIVE-online-0F766E?style=for-the-badge&labelColor=134E4A" alt="Site online"></a>
 <a href="docs/RELEASE.md"><img src="https://img.shields.io/badge/RELEASE-v2026.11.29-15803D?style=for-the-badge&labelColor=14532D" alt="Release v2026.11.29"></a>
-<a href="#更新记录"><img src="https://img.shields.io/badge/VERSION-2026.11.29--a525e105-1D4ED8?style=for-the-badge&labelColor=1E3A8A" alt="Version"></a>
+<a href="#更新记录"><img src="https://img.shields.io/badge/VERSION-2026.11.29--ad8828f6-1D4ED8?style=for-the-badge&labelColor=1E3A8A" alt="Version"></a>
 <a href="#隐私与限制"><img src="https://img.shields.io/badge/DATA-local%20first-B45309?style=for-the-badge&labelColor=78350F" alt="Local first"></a>
 <a href="#技术说明"><img src="https://img.shields.io/badge/MODE-single%20%2B%20split-6D28D9?style=for-the-badge&labelColor=4C1D95" alt="Single file"></a>
 <a href="https://lanzaihua.github.io/"><img src="https://img.shields.io/badge/HOST-GitHub%20Pages-A21CAF?style=for-the-badge&labelColor=701A75" alt="GitHub Pages"></a>
@@ -154,13 +154,13 @@
 
 ## 更新记录
 
-<p><sub>日期均为北京时间（UTC+8），最近一次更新 2026-11-29 11:55；网页内的时间跟随设备本地时区。</sub></p>
+<p><sub>日期均为北京时间（UTC+8），最近一次更新 2026-11-29 15:25；网页内的时间跟随设备本地时区。</sub></p>
 
 ### 2026-11-29 · 站点恢复与短链修复
 
-**7 项 · 7 组**
+**8 项 · 8 组**
 
-GitHub Pages 改由 Actions 发布，短链恢复可直接打开；新增同源工作量证明，无需第三方人机页即可创建；有效期扩到 10 秒至 3 年共 21 档；我的分享可同时管理长短链接；修复未到期误判、过期分享误操作、返回首页与 AI 录入查重。276 项测试通过。
+GitHub Pages 改由 Actions 发布，短链恢复可创建；同源工作量证明替代第三方人机页；有效期 10 秒至 3 年共 21 档；我的分享同时管理长短链接；修复未到期误判、过期分享与返回首页、AI 录入查重，并整理关系图谱。278 项测试通过。
 
 | 分组 | 本次更新 |
 |---|---|
@@ -171,6 +171,7 @@ GitHub Pages 改由 Actions 发布，短链恢复可直接打开；新增同源�
 | **分享修复** | 分享页标题不再把 LaTeX 源码原样显示，编号里的连字符也不再误排成公式。过期或已撤销的分享只保留阅读与返回首页，不再显示“加入错题本/题库”按钮，避免把空内容误报成“不是正常分享内容”；“打开我的错题本”会真正回到总览。 |
 | **我的分享** | 我的分享同时列出复制过的长链接与生成的短链接：长链接只记在本机、完全不上传，短链接可撤销；顶部按全部、短链接、长链接筛选并显示计数。从任一条分享页点返回会回到我的分享，不再跳回总览。 |
 | **失效修复** | 短链偶尔未到期就显示失效：服务端把秒与历史毫秒时间戳统一归一，早期毫秒记录不再被提前判过期；前端不再把一次网络错误或旧缓存当成终止状态，已缓存的过期记录会重新回源核对，状态接口同时返回服务端时间与真实到期时间。AI 录入会同时查题库与错题本（含手工录入的题目块），命中就提示无需重复添加。Worker 回归 19 项。 |
+| **关系图谱** | 知识笔记关系图谱的长关系说明不再被挤成每行一个字；科目图例分色分距，不再黏成一串。密集图按权重剪枝：超过 6 条笔记时每个节点最多保留 3–4 条普通边，显式双链始终保留，同时收紧同标签、同章节与共同知识点的连线上限，减少交叉斜线。 |
 
 <img src="assets/v2/20261129-changelog.png" alt="网页内站点恢复与短链修复更新记录" width="820">
 
@@ -1093,7 +1094,7 @@ AI 排程完成后按钮改为「AI 已排程」，不再和「恢复本地排�
 | `src/styles.css` · `src/index.template.html` | 全站样式与页面模板 |
 | `build.js` · `server.js` · `skills.js` | 构建、局域网同步服务与技能索引 |
 | `tools/` | 题库 QA、站点一致性、构建/技能包校验、8 视口交互与性能测试、发布与源码打包脚本 |
-| `tests/` | 276 项回归测试，覆盖数据保护、公式渲染、通知、进度、界面、模拟考、存储降级、题库拆包、IndexedDB 回退、深链兜底、复习队列与接口安全 |
+| `tests/` | 278 项回归测试，覆盖数据保护、公式渲染、通知、进度、界面、模拟考、存储降级、题库拆包、IndexedDB 回退、深链兜底、复习队列与接口安全 |
 
 仓库内的 `src/` 不含 `src/data/` 题库数据，单独克隆仓库不能直接构建单文件网页；完整构建请先解压 `source.zip`。
 

@@ -4,7 +4,7 @@
 
 ## 1. 结论
 
-- 线上构建 **2026.11.29-a525e105**，含 #/s/ 路由、shortlinkApiBase()、非空 API base 与生产 Turnstile sitekey。
+- 线上构建 **2026.11.29-ad8828f6**，含 #/s/ 路由、shortlinkApiBase()、非空 API base 与生产 Turnstile sitekey。
 - 生产创建不再依赖第三方挑战域：前端向同一后端申请挑战，本地计算 SHA-256 前导零后提交证明；Turnstile 仍保留为服务端兜底。
 - 生产四链路已实测：创建、跨设备读取、撤销、10 秒过期。撤销后读取 410，过期后读取 410，且都不再显示加入按钮。
 - 有效期共 21 档：10 秒、30 秒、1 分钟、5 分钟、10 分钟、30 分钟、1 小时、6 小时、12 小时、1 天、3 天、5 天、7 天、14 天、1 个月、3 个月、半年、1 年、3 年、永久、自定义；自定义范围 10 秒至 3 年。
@@ -21,7 +21,7 @@
 
     npm test
 
-结果：**276/276 通过，0 失败**。其中 tests/shortlink.test.js 16 项、tests/share.test.js 5 项，覆盖本地优先、显式上传同意、21 档有效期与自定义、撤销、路由、长链接记录与筛选、构建注入、产物守卫、Worker 合同、PoW 前端与部署工作流不泄密。
+结果：**278/278 通过，0 失败**。其中 tests/shortlink.test.js 16 项、tests/share.test.js 5 项，覆盖本地优先、显式上传同意、21 档有效期与自定义、撤销、路由、长链接记录与筛选、构建注入、产物守卫、Worker 合同、PoW 前端与部署工作流不泄密。
 
 ## 4. 浏览器 QA
 
@@ -59,7 +59,7 @@
 
 ## 6. 构建与站点
 
-- 构建：**2026.11.29-a525e105**；root、dist、dist-pages 三处一致；verify:build problems []；verify:shortlink-build 通过。
+- 构建：**2026.11.29-ad8828f6**；root、dist、dist-pages 三处一致；verify:build problems []；verify:shortlink-build 通过。
 - 站点一致性：四科 2429 / 8352 / 1241 / 2988，更新记录 33 天。
 - qa-size：root 3.91 MB、dist 38.06 MB、pages 3.91 MB，ratio 10.3%，problems []。
 - GitHub Pages 由 Actions 部署；线上首页实测 BUILD_ID 与构建号一致。
