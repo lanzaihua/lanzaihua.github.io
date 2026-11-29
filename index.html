@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>四科错题本</title>
-<script>window.__BUILD_ID__="2026.11.29-16e013a9";</script>
+<script>window.__BUILD_ID__="2026.11.29-60c97405";</script>
   <meta name="application-name" content="四科错题本">
 <meta name="description" content="高等代数、数学分析、解析几何、西方经济学四科错题本合一的在线复习台：掌握标记、考研同型题库、AI 智能录入、期末复习、随时编辑。">
 <meta name="theme-color" content="#f4f1e9">
@@ -26982,14 +26982,14 @@ var __BUILD_DAY = __BUILD_DAY_MATCH ? __BUILD_DAY_MATCH[1] + '-' + __BUILD_DAY_M
 var UPDATE_LOG = [
 {
     "date": "2026-11-29",
-    "title": "短链接上线与界面收口",
-    "historyTitle": "短链接上线与界面收口",
-    "summary": "短链接在 Cloudflare Pages 镜像上线：生产只读 13/13，staging 创建、跨设备、撤销与过期 31/31；修复旧更新通知缺摘要、模拟考跳题遮挡、分享弹窗 Turnstile 复用。264 项测试通过；GitHub Pages 仍待账号恢复。",
-    "notifySummary": "短链接在 Cloudflare Pages 镜像上线：生产只读 13/13，staging 四链路 31/31；修复旧通知缺摘要、模拟考遮挡与 Turnstile 复用。264 项测试；GitHub Pages 待恢复。",
+    "title": "站点恢复与短链修复",
+    "historyTitle": "站点恢复与短链修复",
+    "summary": "GitHub Pages 改由 Actions 发布，短链恢复可直接打开；修复旧构建缺短链、Turnstile 复用与模拟考遮挡，并加入发布前产物检查。266 项测试通过。",
+    "notifySummary": "GitHub Pages 已恢复，短链可直接打开；修复旧构建缺短链、Turnstile 复用与模拟考遮挡，并加入发布前产物检查。266 项测试通过。",
     "notifyItems": [
       {
-        "group": "短链接上线",
-        "text": "站点镜像 https://four-subject-notebook.pages.dev 由 Cloudflare Pages 托管，前端经同源 /api 转发到 Worker four-subject-shortlink；D1 独立库，Turnstile 生产 sitekey 已配置。staging 用官方测试 key 完成创建、跨设备读取、撤销、60 秒过期 31/31；生产只读验收 13/13，创建仍需真人 Turnstile。GitHub Pages 因账号匿名不可见仍 404，未冒充已恢复。"
+        "group": "短链修复",
+        "text": "GitHub Pages 改由 Actions 发布，旧构建不含短链代码的问题已修复；短链读取改走可达的 Pages /api 转发，不再依赖本机无法连接的 workers.dev。既有短链记录仍为有效，读取链路恢复；发布前新增产物检查，缺短链路由或后端配置会直接失败。"
       },
       {
         "group": "通知修复",
@@ -27006,8 +27006,8 @@ var UPDATE_LOG = [
     ],
     "items": [
       {
-        "group": "短链接上线",
-        "text": "站点镜像 https://four-subject-notebook.pages.dev 由 Cloudflare Pages 托管，前端经同源 /api 转发到 Worker four-subject-shortlink；D1 独立库，Turnstile 生产 sitekey 已配置。staging 用官方测试 key 完成创建、跨设备读取、撤销、60 秒过期 31/31；生产只读验收 13/13，创建仍需真人 Turnstile。GitHub Pages 因账号匿名不可见仍 404，未冒充已恢复。"
+        "group": "短链修复",
+        "text": "GitHub Pages 改由 Actions 发布，旧构建不含短链代码的问题已修复；短链读取改走可达的 Pages /api 转发，不再依赖本机无法连接的 workers.dev。既有短链记录仍为有效，读取链路恢复；发布前新增产物检查，缺短链路由或后端配置会直接失败。"
       },
       {
         "group": "通知修复",

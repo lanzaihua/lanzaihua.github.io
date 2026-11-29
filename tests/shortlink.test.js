@@ -57,6 +57,28 @@ test('shortlink build config is injected without hardcoding a worker URL', () =>
   assert.doesNotMatch(build, /four-subject-shortlink\.[A-Za-z0-9.-]+\.workers\.dev/);
 });
 
+test('GitHub Pages workflow publishes a shortlink-capable artifact', () => {
+  const wf = read('.github/workflows/pages.yml');
+  assert.match(wf, /SHORTLINK_API_BASE: https:\/\/[^\s]+/);
+  assert.doesNotMatch(wf, /workers.dev/, 'GitHub Pages must not point at an unreachable workers.dev API');
+  assert.match(wf, /verify:shortlink-build/);
+});
+
+test('artifact guard rejects a Pages build with empty shortlink config', () => {
+  const os = require('node:os');
+  const { spawnSync } = require('node:child_process');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'shortlink-guard-'));
+  const page = path.join(dir, 'index.html');
+  fs.writeFileSync(page, '<html><head><meta name="description" content="x"></head><body></body></html>');
+  const run = spawnSync(process.execPath, [path.join(ROOT, 'tools/verify-shortlink-build.js')], {
+    env: Object.assign({}, process.env, { PAGES_INDEX: page }),
+    encoding: 'utf8'
+  });
+  assert.notEqual(run.status, 0, 'empty config must fail the guard');
+  assert.match(run.stderr, /SHORTLINK_API_BASE 为空/);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
 test('shortlink security headers allow Turnstile but keep frame ancestors closed', () => {
   const server = read('server.js');
   assert.match(server, /script-src[^\n]*https:\/\/challenges\.cloudflare\.com/);

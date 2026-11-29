@@ -7,12 +7,12 @@
 
 <p>
 <a href="https://github.com/lanzaihua/lanzaihua.github.io"><img src="https://img.shields.io/badge/SOURCE-MIT-C2410C?style=for-the-badge&labelColor=7C2D12" alt="Source MIT"></a>
-<a href="docs/RELEASE.md"><img src="https://img.shields.io/badge/GITHUB.IO-404-B91C1C?style=for-the-badge&labelColor=7F1D1D" alt="GitHub Pages 404"></a>
+<a href="https://lanzaihua.github.io/"><img src="https://img.shields.io/badge/LIVE-online-0F766E?style=for-the-badge&labelColor=134E4A" alt="Site online"></a>
 <a href="docs/RELEASE.md"><img src="https://img.shields.io/badge/RELEASE-v2026.11.29-15803D?style=for-the-badge&labelColor=14532D" alt="Release v2026.11.29"></a>
-<a href="#更新记录"><img src="https://img.shields.io/badge/VERSION-2026.11.29--16e013a9-1D4ED8?style=for-the-badge&labelColor=1E3A8A" alt="Version"></a>
+<a href="#更新记录"><img src="https://img.shields.io/badge/VERSION-2026.11.29--60c97405-1D4ED8?style=for-the-badge&labelColor=1E3A8A" alt="Version"></a>
 <a href="#隐私与限制"><img src="https://img.shields.io/badge/DATA-local%20first-B45309?style=for-the-badge&labelColor=78350F" alt="Local first"></a>
 <a href="#技术说明"><img src="https://img.shields.io/badge/MODE-single%20%2B%20split-6D28D9?style=for-the-badge&labelColor=4C1D95" alt="Single file"></a>
-<a href="https://four-subject-notebook.pages.dev/"><img src="https://img.shields.io/badge/HOST-Cloudflare%20Pages-A21CAF?style=for-the-badge&labelColor=701A75" alt="Cloudflare Pages"></a>
+<a href="https://lanzaihua.github.io/"><img src="https://img.shields.io/badge/HOST-GitHub%20Pages-A21CAF?style=for-the-badge&labelColor=701A75" alt="GitHub Pages"></a>
 <a href="#功能"><img src="https://img.shields.io/badge/UI-中文%2BAI-0E7490?style=for-the-badge&labelColor=155E75" alt="Built-in Chinese, other languages with AI"></a>
 <a href="#屏幕适配"><img src="https://img.shields.io/badge/DOCS-3%20DEVICES-492669?style=for-the-badge&labelColor=334155" alt="Three device classes"></a>
 </p>
@@ -29,7 +29,7 @@
 
 ## 快速开始
 
-1. 线上镜像打开 <https://four-subject-notebook.pages.dev/>；GitHub Pages（<https://lanzaihua.github.io/>）因账号匿名不可见仍返回 404，恢复后可用同一提交发布。本地可先运行 <code>npm run build</code> 后打开 <code>dist/index.html</code>。
+1. 线上打开 <https://lanzaihua.github.io/>；GitHub Pages 由 Actions 从主分支自动发布。本地可先运行 <code>npm run build</code> 后打开 <code>dist/index.html</code>。
 2. 选择一科，手动新增错题，或者把题目交给 AI 智能录入。
 3. 先自己做一遍，再对照标准解答、详细解析和模板；用题库做同类型变式。
 
@@ -154,22 +154,22 @@
 
 ## 更新记录
 
-<p><sub>日期均为北京时间（UTC+8），最近一次更新 2026-11-29 02:24；网页内的时间跟随设备本地时区。</sub></p>
+<p><sub>日期均为北京时间（UTC+8），最近一次更新 2026-11-29 10:15；网页内的时间跟随设备本地时区。</sub></p>
 
-### 2026-11-29 · 短链接上线与界面收口
+### 2026-11-29 · 站点恢复与短链修复
 
 **4 项 · 4 组**
 
-短链接在 Cloudflare Pages 镜像上线：生产只读 13/13，staging 创建、跨设备、撤销与过期 31/31；修复旧更新通知缺摘要、模拟考跳题遮挡、分享弹窗 Turnstile 复用。264 项测试通过；GitHub Pages 仍待账号恢复。
+GitHub Pages 改由 Actions 发布，短链恢复可直接打开；修复旧构建缺短链、Turnstile 复用与模拟考遮挡，并加入发布前产物检查。266 项测试通过。
 
 | 分组 | 本次更新 |
 |---|---|
-| **短链接上线** | 站点镜像 https://four-subject-notebook.pages.dev 由 Cloudflare Pages 托管，前端经同源 /api 转发到 Worker four-subject-shortlink；D1 独立库，Turnstile 生产 sitekey 已配置。staging 用官方测试 key 完成创建、跨设备读取、撤销、60 秒过期 31/31；生产只读验收 13/13，创建仍需真人 Turnstile。GitHub Pages 因账号匿名不可见仍 404，未冒充已恢复。 |
+| **短链修复** | GitHub Pages 改由 Actions 从主分支发布，旧构建不含短链代码的问题已修复；短链读取改走可达的同源转发，不再依赖本机无法连接的 workers.dev。既有短链记录仍为有效，读取链路恢复；发布前新增产物检查，缺短链路由或后端配置会直接失败。 |
 | **通知修复** | 旧版本留下的“网页已更新”通知缺少摘要与条目；打开通知面板时会从对应日期的更新记录原地补全，不新增第二条、不重复推送，同一天多次更新仍只保留一条。 |
 | **考试遮挡** | 模拟考跳题或滚动时题首会被 124px 吸顶考试栏遮住；现按真实顶栏高度写入 --exam-anchor-offset，同时设置 scroll-padding 与 scroll-margin，390/768/1440 跳题后题干完整可见。 |
 | **分享修复** | 分享弹窗第二次打开时旧 Turnstile widget 未清理，导致拿不到 token；现在挂载前先 remove 并清空容器，再重新 render，创建短链可重复进行。 |
 
-<img src="assets/v2/20261129-changelog.png" alt="网页内短链接上线与界面收口更新记录" width="820">
+<img src="assets/v2/20261129-changelog.png" alt="网页内站点恢复与短链修复更新记录" width="820">
 
 <details>
 <summary>历史更新 · 2026-11-28 及更早 · 32 个版本</summary>
@@ -1071,7 +1071,7 @@ AI 排程完成后按钮改为「AI 已排程」，不再和「恢复本地排�
 
 ## 源码、构建与开源
 
-仓库按公开方式维护：<https://github.com/lanzaihua/lanzaihua.github.io>，默认分支 `main`。运行代码直接放在仓库里，方便查看、检索和对照；题库数据体积较大，完整可构建源码随 v2026.11.29 Release 提供。GitHub 账号目前仍未对匿名访问可见，Pages 构建待恢复；可用镜像 https://four-subject-notebook.pages.dev/，恢复进度见 [docs/PAGES-RECOVERY.md](docs/PAGES-RECOVERY.md)。
+仓库按公开方式维护：<https://github.com/lanzaihua/lanzaihua.github.io>，默认分支 `main`。运行代码直接放在仓库里，方便查看、检索和对照；题库数据体积较大，完整可构建源码随 v2026.11.29 Release 提供。GitHub Pages 已由 Actions 从主分支自动发布，入口为 <https://lanzaihua.github.io/>；恢复过程见 [docs/PAGES-RECOVERY.md](docs/PAGES-RECOVERY.md)。
 
 ### 仓库与许可证
 
@@ -1090,7 +1090,7 @@ AI 排程完成后按钮改为「AI 已排程」，不再和「恢复本地排�
 | `src/styles.css` · `src/index.template.html` | 全站样式与页面模板 |
 | `build.js` · `server.js` · `skills.js` | 构建、局域网同步服务与技能索引 |
 | `tools/` | 题库 QA、站点一致性、构建/技能包校验、8 视口交互与性能测试、发布与源码打包脚本 |
-| `tests/` | 264 项回归测试，覆盖数据保护、公式渲染、通知、进度、界面、模拟考、存储降级、题库拆包、IndexedDB 回退、深链兜底、复习队列与接口安全 |
+| `tests/` | 266 项回归测试，覆盖数据保护、公式渲染、通知、进度、界面、模拟考、存储降级、题库拆包、IndexedDB 回退、深链兜底、复习队列与接口安全 |
 
 仓库内的 `src/` 不含 `src/data/` 题库数据，单独克隆仓库不能直接构建单文件网页；完整构建请先解压 `source.zip`。
 

@@ -27,9 +27,11 @@ jobs:
       - run: npm ci --ignore-scripts
       - name: Build static Pages artifact
         env:
-          SHORTLINK_API_BASE: https://four-subject-shortlink.lanzaihua.workers.dev
+          SHORTLINK_API_BASE: https://four-subject-notebook.pages.dev/api
           SHORTLINK_TURNSTILE_SITE_KEY: 0x4AAAAAAGXCoHTpX5KkMS_z
         run: npm run build:pages
+      - name: Verify the artifact really contains working short links
+        run: npm run verify:shortlink-build
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
