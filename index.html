@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>四科错题本</title>
-<script>window.__BUILD_ID__="2026.11.29-9ef02abc";</script>
+<script>window.__BUILD_ID__="2026.11.30-c5cc697b";</script>
   <meta name="application-name" content="四科错题本">
 <meta name="description" content="高等代数、数学分析、解析几何、西方经济学四科错题本合一的在线复习台：掌握标记、考研同型题库、AI 智能录入、期末复习、随时编辑。">
 <meta name="theme-color" content="#f4f1e9">
@@ -27466,8 +27466,8 @@ var UPDATE_LOG = [
     "date": "2026-11-29",
     "title": "站点恢复与短链修复",
     "historyTitle": "站点恢复与短链修复",
-    "summary": "GitHub Pages 改由 Actions 发布，短链恢复可创建；同源工作量证明替代第三方人机页并写明校验依据；有效期 10 秒至 3 年共 21 档；我的分享同时管理长短链接；修复未到期误判、过期分享与返回首页、AI 录入查重，整理关系图谱，并把期末复习接入真实复习队列。281 项测试通过，并完成一轮安全加固。",
-    "notifySummary": "GitHub Pages 已恢复，短链可直接创建；同源工作量证明与 10 秒至 3 年共 21 档有效期；上传前校验写明依据与构建号；我的分享同时管理长短链接；修复未到期误判、过期分享、返回首页与 AI 录入查重，整理关系图谱，并把期末复习接入真实复习队列。281 项测试通过。",
+    "summary": "GitHub Pages 与短链恢复，21 档有效期、上传前校验与我的分享可用；修复通知、分享、AI 查重与关系图谱，加入今日复习并完成安全加固。284 项测试通过。",
+    "notifySummary": "GitHub Pages 与短链已恢复；21 档有效期、上传前校验、我的分享与今日复习上线；修复通知、分享、AI 查重与关系图谱，并完成安全加固。284 项测试通过。",
     "notifyItems": [
       {
         "group": "短链修复",
@@ -40978,13 +40978,22 @@ function finalExamEnsureCategoryDiversity(list, pool) {
   (list || []).forEach(function (q) { if (q && q.category) present[q.category] = true; });
   required.forEach(function (cat) {
     if (present[cat]) return;
-    var candidate = (pool || []).filter(function (q) { return q && q.category === cat; })[0];
-    if (!candidate) return;
-    var victim = (list || []).filter(function (q) { return q && q.category !== '计算题' && q.category !== '证明题' && q.type === candidate.type; }).pop() || (list || []).filter(function (q) { return q && q.category !== '计算题' && q.category !== '证明题'; }).pop();
-    if (!victim) return;
-    var idx = list.indexOf(victim);
-    list[idx] = Object.assign({}, candidate, { score: 0 });
-    present[cat] = true;
+    var candidates = (pool || []).filter(function (q) {
+      return q && q.category === cat && !(list || []).some(function (x) { return x && x.id === q.id; });
+    });
+    for (var ci = 0; ci < candidates.length; ci++) {
+      var candidate = candidates[ci];
+      var fp = finalExamQuestionFingerprint(candidate);
+      if (!fp) continue;
+      var victim = (list || []).filter(function (q) { return q && q.category !== '计算题' && q.category !== '证明题' && q.type === candidate.type; }).pop() || (list || []).filter(function (q) { return q && q.category !== '计算题' && q.category !== '证明题'; }).pop();
+      if (!victim) return;
+      var idx = list.indexOf(victim);
+      var keep = (list || []).filter(function (q, i) { return q && i !== idx; });
+      if (keep.some(function (x) { var k = finalExamQuestionFingerprint(x); return k && finalExamQuestionsSimilar(k, fp); })) continue;
+      list[idx] = Object.assign({}, candidate, { score: 0 });
+      present[cat] = true;
+      break;
+    }
   });
   return list;
 }
@@ -41011,7 +41020,36 @@ function finalExamQuestionsForDuration(duration, subject, chapters, strictSelect
     finalExamEnsureStandardTypes(out, subject, selected, pool);
     finalExamEnsureFill(out);
   }
+  out = finalExamUniqueQuestions(out, pool, Math.min(pool.length, target));
   return finalSmartScoreItems(out, 100);
+}
+function finalExamUniqueQuestions(list, pool, n) {
+  var out = [];
+  var seen = [];
+  var used = {};
+  var usedTemplates = {};
+  function add(q) {
+    if (!q) return false;
+    var fp = finalExamQuestionFingerprint(q);
+    if (!fp) return false;
+    if (q.id && used[q.id]) return false;
+    if (seen.some(function (k) { return finalExamQuestionsSimilar(k, fp); })) return false;
+    var tpl = String(q.templateId || '').trim();
+    // 同一模板在同一份卷子里只出一题：题干里的多项式或参数换掉后，
+    // 整套设问仍然高度相似，必须在组卷阶段就挡掉，而不是只比对题干全文。
+    if (tpl && usedTemplates[tpl]) return false;
+    seen.push(fp);
+    if (tpl) usedTemplates[tpl] = true;
+    if (q.id) used[q.id] = true;
+    out.push(Object.assign({}, q, { score: Number(q.score) || 0 }));
+    return true;
+  }
+  (list || []).forEach(add);
+  var want = Math.max(0, Number(n) || out.length);
+  if (out.length < want) {
+    (pool || []).forEach(function (q) { if (out.length < want) add(q); });
+  }
+  return out;
 }
 function finalExamAiFallback(message, subject, selected) {
   finalExamStopGenerate();

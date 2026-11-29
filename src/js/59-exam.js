@@ -348,13 +348,22 @@ function finalExamEnsureCategoryDiversity(list, pool) {
   (list || []).forEach(function (q) { if (q && q.category) present[q.category] = true; });
   required.forEach(function (cat) {
     if (present[cat]) return;
-    var candidate = (pool || []).filter(function (q) { return q && q.category === cat; })[0];
-    if (!candidate) return;
-    var victim = (list || []).filter(function (q) { return q && q.category !== '计算题' && q.category !== '证明题' && q.type === candidate.type; }).pop() || (list || []).filter(function (q) { return q && q.category !== '计算题' && q.category !== '证明题'; }).pop();
-    if (!victim) return;
-    var idx = list.indexOf(victim);
-    list[idx] = Object.assign({}, candidate, { score: 0 });
-    present[cat] = true;
+    var candidates = (pool || []).filter(function (q) {
+      return q && q.category === cat && !(list || []).some(function (x) { return x && x.id === q.id; });
+    });
+    for (var ci = 0; ci < candidates.length; ci++) {
+      var candidate = candidates[ci];
+      var fp = finalExamQuestionFingerprint(candidate);
+      if (!fp) continue;
+      var victim = (list || []).filter(function (q) { return q && q.category !== '计算题' && q.category !== '证明题' && q.type === candidate.type; }).pop() || (list || []).filter(function (q) { return q && q.category !== '计算题' && q.category !== '证明题'; }).pop();
+      if (!victim) return;
+      var idx = list.indexOf(victim);
+      var keep = (list || []).filter(function (q, i) { return q && i !== idx; });
+      if (keep.some(function (x) { var k = finalExamQuestionFingerprint(x); return k && finalExamQuestionsSimilar(k, fp); })) continue;
+      list[idx] = Object.assign({}, candidate, { score: 0 });
+      present[cat] = true;
+      break;
+    }
   });
   return list;
 }
@@ -381,7 +390,36 @@ function finalExamQuestionsForDuration(duration, subject, chapters, strictSelect
     finalExamEnsureStandardTypes(out, subject, selected, pool);
     finalExamEnsureFill(out);
   }
+  out = finalExamUniqueQuestions(out, pool, Math.min(pool.length, target));
   return finalSmartScoreItems(out, 100);
+}
+function finalExamUniqueQuestions(list, pool, n) {
+  var out = [];
+  var seen = [];
+  var used = {};
+  var usedTemplates = {};
+  function add(q) {
+    if (!q) return false;
+    var fp = finalExamQuestionFingerprint(q);
+    if (!fp) return false;
+    if (q.id && used[q.id]) return false;
+    if (seen.some(function (k) { return finalExamQuestionsSimilar(k, fp); })) return false;
+    var tpl = String(q.templateId || '').trim();
+    // 同一模板在同一份卷子里只出一题：题干里的多项式或参数换掉后，
+    // 整套设问仍然高度相似，必须在组卷阶段就挡掉，而不是只比对题干全文。
+    if (tpl && usedTemplates[tpl]) return false;
+    seen.push(fp);
+    if (tpl) usedTemplates[tpl] = true;
+    if (q.id) used[q.id] = true;
+    out.push(Object.assign({}, q, { score: Number(q.score) || 0 }));
+    return true;
+  }
+  (list || []).forEach(add);
+  var want = Math.max(0, Number(n) || out.length);
+  if (out.length < want) {
+    (pool || []).forEach(function (q) { if (out.length < want) add(q); });
+  }
+  return out;
 }
 function finalExamAiFallback(message, subject, selected) {
   finalExamStopGenerate();
