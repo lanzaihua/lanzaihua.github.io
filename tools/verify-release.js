@@ -152,10 +152,15 @@ async function api(token, p) {
         }
       } catch (e) { problems.push('Release ' + tag + ' 不存在或不可读：' + e.message); }
       try {
-        const builds = await api(cfg.token, '/pages/builds/latest');
-        if (builds && builds.commit && head && builds.commit !== head) problems.push('GitHub Pages 最新构建提交 ' + String(builds.commit).slice(0, 10) + ' 与 HEAD ' + head.slice(0, 10) + ' 不一致');
-        if (!builds || !builds.commit) problems.push('GitHub Pages 最新构建没有 commit');
-      } catch (e) { problems.push('Pages builds API 不可用：' + e.message); }
+        // 仓库使用 Actions artifact 部署（build_type=workflow）。Pages 旧 /pages/builds 列表不记录
+        // artifact 部署，仍会停在很久以前的 legacy 构建上；判断部署是否对应 HEAD 必须看部署工作流。
+        const runs = await api(cfg.token, '/actions/workflows/pages.yml/runs?branch=main&per_page=1');
+        const run = runs && runs.workflow_runs && runs.workflow_runs[0];
+        if (!run) problems.push('Deploy Pages 工作流没有运行记录');
+        else if (run.head_sha !== head) problems.push('Deploy Pages 最近运行提交 ' + String(run.head_sha).slice(0, 10) + ' 与 HEAD ' + head.slice(0, 10) + ' 不一致');
+        else if (run.status !== 'completed' || run.conclusion !== 'success') problems.push('Deploy Pages 最近运行未成功：' + run.status + '/' + run.conclusion);
+        else notes.push('Deploy Pages run ' + run.id + ' success (' + String(run.head_sha).slice(0, 7) + ')');
+      } catch (e) { problems.push('Deploy Pages 工作流 API 不可用：' + e.message); }
       try {
         const res = await fetch('https://' + cfg.owner + '.github.io/', { headers: { 'User-Agent': 'dsh-release-check' } });
         const html = await res.text();
