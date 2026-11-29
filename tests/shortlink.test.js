@@ -31,6 +31,27 @@ test('shortlink frontend keeps local-first data and explicit cloud consent', () 
   assert.ok(src.includes('/^https?:\\/\\//i'), 'shortlinkSafeUrl must allow only http(s)');
 });
 
+test('shortlink expiry offers presets plus validated custom duration', () => {
+  const src = read('src/js/06-shortlink.js');
+  for (const seconds of ['600', '1800', '3600', '21600', '43200', '86400', '259200', '432000', '604800', '1209600', '2592000', '7776000', '15552000', '31536000', '94608000']) {
+    assert.ok(src.includes("value: '" + seconds + "'"), 'missing expiry preset ' + seconds);
+  }
+  assert.match(src, /value: '', label: '永久'/);
+  assert.match(src, /value: 'custom', label: '自定义'/);
+  assert.match(src, /id="shortlinkExpiryAmount"/);
+  assert.match(src, /id="shortlinkExpiryUnit"/);
+  assert.match(src, /id="shortlinkExpiryHint"/);
+  assert.match(src, /SHORTLINK_EXPIRY_MAX = 3 \* 365 \* 24 \* 60 \* 60/);
+  assert.match(src, /有效期需在 1 分钟到 3 年之间/);
+  assert.match(src, /shortlinkTurnstileHost === host/);
+  assert.match(src, /btn\.disabled = true; btn\.textContent = '正在生成…'/);
+});
+
+test('worker allows the same three-year maximum as the UI', () => {
+  const app = read('infrastructure/shortlink-worker/src/app.js');
+  assert.match(app, /MAX_EXPIRES_SECONDS = 3 \* 365 \* 24 \* 60 \* 60/);
+});
+
 test('shortlink routing is additive and legacy share routes stay intact', () => {
   const init = read('src/js/90-init.js');
   assert.match(init, /parts\[0\] === 's'/);

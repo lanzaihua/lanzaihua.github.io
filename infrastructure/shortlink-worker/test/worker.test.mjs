@@ -132,6 +132,10 @@ test('unsupported version, bad expires and invalid json are rejected', async () 
   assert.equal((await createShare(app, 'x', { payloadVersion: 2 })).res.status, 400);
   assert.equal((await createShare(app, 'x', { expiresInSeconds: 2 })).res.status, 400);
   assert.equal((await createShare(app, 'x', { expiresInSeconds: -100 })).res.status, 400);
+  assert.equal((await createShare(app, 'x', { expiresInSeconds: 94608001 })).res.status, 400);
+  const maxOk = await createShare(app, 'g.max-exp', { expiresInSeconds: 94608000 });
+  assert.equal(maxOk.res.status, 201);
+  assert.equal(maxOk.json.data.expiresAt, clock + 94608000);
   const bad = await app.fetch(req('POST', '/v1/shares', '{oops'));
   assert.equal(bad.status, 400);
 });

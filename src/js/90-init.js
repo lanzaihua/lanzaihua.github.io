@@ -744,6 +744,14 @@ function bindEvents() {
       ui.notifSelected = {};
       if (t.checked) (state.notifications || []).forEach(function (n) { ui.notifSelected[n.id] = true; });
       if (typeof renderNotifications === 'function') renderNotifications();
+    } else if (t && t.id === 'shortlinkExpiry') {
+      shortlinkShare.expiry = t.value;
+      if (typeof shortlinkUpdateExpiryUi === 'function') shortlinkUpdateExpiryUi();
+    } else if (t && t.id === 'shortlinkExpiryUnit') {
+      shortlinkShare.customUnit = t.value;
+      if (typeof shortlinkUpdateExpiryUi === 'function') shortlinkUpdateExpiryUi();
+    } else if (t && t.id === 'shortlinkCloudConsent') {
+      shortlinkShare.cloudConsent = !!t.checked;
     } else if (t.matches('[data-filter]')) {
       var key = t.getAttribute('data-filter');
       filterFor(state.activeSubject)[key] = t.value;
@@ -799,6 +807,11 @@ function bindEvents() {
 });
 
 document.addEventListener('input', function (e) {
+    if (e.target && e.target.id === 'shortlinkExpiryAmount') {
+      shortlinkShare.customAmount = e.target.value;
+      if (typeof shortlinkUpdateExpiryUi === 'function') shortlinkUpdateExpiryUi();
+      return;
+    }
     if (e.target && e.target.id === 'aiModel') { aiRefreshModelMenu(e.target.value); if (typeof aiUpdateModelHint === 'function') aiUpdateModelHint(); }
   });
   document.addEventListener('keydown', function (e) {

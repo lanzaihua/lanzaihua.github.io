@@ -36,8 +36,9 @@ test('latest update block and README share the same date, counts and current fac
   const latestText = JSON.stringify(latest);
   assert.strictEqual(latest.date, '2026-11-29');
   assert.strictEqual(latest.title, '站点恢复与短链修复');
-  assert.strictEqual(latest.items.length, 4);
+  assert.strictEqual(latest.items.length, 5);
   assert.ok(latest.items.some((row) => row.group === '短链修复'), '最新更新块缺少短链修复');
+  assert.ok(latest.items.some((row) => row.group === '有效期'), '最新更新块缺少有效期');
   assert.ok(latest.items.some((row) => row.group === '通知修复'), '最新更新块缺少通知修复');
   assert.ok(latest.items.some((row) => row.group === '考试遮挡'), '最新更新块缺少考试遮挡');
   assert.ok(latest.items.some((row) => row.group === '分享修复'), '最新更新块缺少分享修复');
@@ -50,11 +51,12 @@ test('latest update block and README share the same date, counts and current fac
   assert.ok(readme.includes('### 2026-11-29 · 站点恢复与短链修复'), 'README 最新更新块日期或标题不一致');
   assert.ok(readme.includes('### 2026-11-22 · 通知、难度与题库收口'), 'README 缺少 11-22 更新块');
   assert.ok(readme.includes('### 2026-11-19 · 排程状态收口'), 'README 缺少 11-19 更新块');
-  assert.ok(readme.includes('**4 项 · 4 组**'), 'README 最新更新块计数不一致');
+  assert.ok(readme.includes('**5 项 · 5 组**'), 'README 最新更新块计数不一致');
   assert.ok(readme.includes('assets/v2/20261127-home.png'), 'README 首页截图未更新到当前版本');
   assert.ok(!readme.includes('assets/v2/20261118-home.png'), 'README 仍引用旧首页截图');
   assert.ok(readme.includes(latest.summary), 'README 最新更新摘要与网页不一致');
-  assert.ok(readme.includes('| **短链修复** |'), 'README 最新更新块缺少短链接上线行');
+  assert.ok(readme.includes('| **短链修复** |'), 'README 最新更新块缺少短链修复行');
+  assert.ok(readme.includes('| **有效期** |'), 'README 最新更新块缺少有效期行');
   assert.ok(readme.includes('| **通知修复** |'), 'README 最新更新块缺少通知修复行');
   assert.ok(readme.includes('| **考试遮挡** |'), 'README 最新更新块缺少考试遮挡行');
   assert.ok(readme.includes('| **分享修复** |'), 'README 最新更新块缺少分享修复行');
@@ -65,7 +67,7 @@ test('latest update block and README share the same date, counts and current fac
   assert.strictEqual(sandbox.__UPDATE_LOG__.filter((b) => b.date === '2026-11-15').length, 1, '11-15 更新块只能有一块');
   assert.ok(readme.includes('默认 IndexedDB'), 'README 数据方式仍写 localStorage');
   const changelogMd = read('CHANGELOG.md');
-  assert.ok(changelogMd.includes('## 站点恢复与短链修复\n\n2026-11-29\n\n**4 项 · 4 组**'), 'CHANGELOG 最新块未同步');
+  assert.ok(changelogMd.includes('## 站点恢复与短链修复\n\n2026-11-29\n\n**5 项 · 5 组**'), 'CHANGELOG 最新块未同步');
   assert.ok(changelogMd.includes('## 通知、难度与题库收口\n\n2026-11-22\n\n**9 项 · 9 组**'), 'CHANGELOG 缺少 11-22 块');
   assert.ok(changelogMd.includes('## 排程状态收口\n\n2026-11-19\n\n**2 项 · 2 组**'), 'CHANGELOG 缺少 11-18 块');
   assert.ok(changelogMd.includes('## 复习计划与记录收口\n\n2026-11-17\n\n**6 项 · 6 组**'), 'CHANGELOG 缺少 11-17 块');

@@ -8,11 +8,33 @@ var SHORTLINK_DB_VERSION = 1;
 var SHORTLINK_MAX_BYTES = 256 * 1024;
 var SHORTLINK_CODE_RE = /^[0-9A-Za-z]{9}$/;
 var SHORTLINK_STATUS_LABEL = { active: '有效', expired: '已过期', revoked: '已撤销', not_found: '不存在' };
+var SHORTLINK_EXPIRY_PRESETS = [
+  { value: '600', label: '10 分钟' },
+  { value: '1800', label: '30 分钟' },
+  { value: '3600', label: '1 小时' },
+  { value: '21600', label: '6 小时' },
+  { value: '43200', label: '12 小时' },
+  { value: '86400', label: '1 天' },
+  { value: '259200', label: '3 天' },
+  { value: '432000', label: '5 天' },
+  { value: '604800', label: '7 天' },
+  { value: '1209600', label: '14 天' },
+  { value: '2592000', label: '1 个月' },
+  { value: '7776000', label: '3 个月' },
+  { value: '15552000', label: '半年' },
+  { value: '31536000', label: '1 年' },
+  { value: '94608000', label: '3 年' },
+  { value: '', label: '永久' },
+  { value: 'custom', label: '自定义' }
+];
+var SHORTLINK_EXPIRY_MIN = 60;
+var SHORTLINK_EXPIRY_MAX = 3 * 365 * 24 * 60 * 60;
 var shortlinkDbPromise = null;
 var shortlinkTurnstilePromise = null;
 var shortlinkManager = { status: 'idle', items: [], error: '', refreshing: false };
-var shortlinkShare = { step: 'loading', kind: '', id: '', index: null, payload: null, token: '', longUrl: '', record: null, error: '', busy: false, turnstileToken: '', turnstileError: '' };
+var shortlinkShare = { step: 'loading', kind: '', id: '', index: null, payload: null, token: '', longUrl: '', record: null, error: '', busy: false, turnstileToken: '', turnstileError: '', expiry: '', customAmount: '30', customUnit: 'minutes', cloudConsent: false };
 var shortlinkTurnstileWidget = null;
+var shortlinkTurnstileHost = null;
 
 function shortlinkApiBase() {
   var v = (typeof window !== 'undefined' && window.__SHORTLINK_API_BASE__) ? String(window.__SHORTLINK_API_BASE__) : '';
@@ -54,6 +76,60 @@ function shortlinkShortDate(seconds) {
   if (!seconds) return '永久';
   try { return formatDate(new Date(Number(seconds) * 1000).toISOString()).slice(0, 16); }
   catch (e) { return String(seconds); }
+}
+
+function shortlinkExpiryOptionsHtml(selected) {
+  var value = selected == null ? '' : String(selected);
+  var found = SHORTLINK_EXPIRY_PRESETS.some(function (p) { return p.value === value; });
+  if (!found) value = '';
+  return SHORTLINK_EXPIRY_PRESETS.map(function (p) {
+    return '<option value="' + attr(p.value) + '"' + (p.value === value ? ' selected' : '') + '>' + esc(p.label) + '</option>';
+  }).join('');
+}
+function shortlinkExpiryCustomUnitHtml(selected) {
+  var units = [{ value: 'minutes', label: '分钟' }, { value: 'hours', label: '小时' }, { value: 'days', label: '天' }];
+  var unit = selected || 'minutes';
+  return units.map(function (u) {
+    return '<option value="' + u.value + '"' + (u.value === unit ? ' selected' : '') + '>' + u.label + '</option>';
+  }).join('');
+}
+function shortlinkReadExpiry() {
+  var select = qs('#shortlinkExpiry');
+  var value = select ? select.value : (shortlinkShare.expiry || '');
+  if (value !== 'custom') return { value: value, seconds: value ? Number(value) : null };
+  var amountEl = qs('#shortlinkExpiryAmount');
+  var unitEl = qs('#shortlinkExpiryUnit');
+  var raw = amountEl ? String(amountEl.value || '').trim() : '';
+  var amount = Number(raw);
+  var unit = unitEl ? unitEl.value : (shortlinkShare.customUnit || 'minutes');
+  if (!raw || !isFinite(amount) || Math.floor(amount) !== amount || amount <= 0) {
+    return { value: 'custom', error: '自定义有效期请填写大于 0 的整数。' };
+  }
+  var factor = unit === 'days' ? 86400 : (unit === 'hours' ? 3600 : 60);
+  var seconds = amount * factor;
+  if (seconds < SHORTLINK_EXPIRY_MIN || seconds > SHORTLINK_EXPIRY_MAX) {
+    return { value: 'custom', error: '有效期需在 1 分钟到 3 年之间。' };
+  }
+  return { value: 'custom', seconds: seconds };
+}
+function shortlinkExpiryHintText() {
+  var choice = shortlinkReadExpiry();
+  if (choice.error) return choice.error;
+  if (!choice.seconds) return '永久有效，直到你主动撤销。';
+  var when = formatDate(new Date((Math.floor(Date.now() / 1000) + choice.seconds) * 1000).toISOString());
+  return '将在 ' + when + ' 到期（按本机时间）。';
+}
+function shortlinkUpdateExpiryUi() {
+  var select = qs('#shortlinkExpiry');
+  var custom = qs('#shortlinkExpiryCustom');
+  var hint = qs('#shortlinkExpiryHint');
+  var isCustom = !!(select && select.value === 'custom');
+  if (custom) custom.hidden = !isCustom;
+  if (hint) {
+    var choice = shortlinkReadExpiry();
+    hint.textContent = choice.error || (choice.seconds ? '将在 ' + formatDate(new Date((Math.floor(Date.now() / 1000) + choice.seconds) * 1000).toISOString()) + ' 到期（按本机时间）。' : '永久有效，直到你主动撤销。');
+    hint.classList.toggle('is-error', !!choice.error);
+  }
 }
 
 function shortlinkDbOpen() {
@@ -241,8 +317,10 @@ function shortlinkChoiceHtml(s) {
 function shortlinkConsentHtml(s) {
   return '<div class="shortlink-intro"><p class="shortlink-kicker">云端上传确认</p><h3 class="shortlink-heading">选择有效期，然后确认上传</h3>' +
     '<p class="shortlink-copy">生成短链接需要将本次分享内容上传至 Cloudflare 云端存储。任何获得有效分享链接的人都可能查看该内容。原有长链接分享仍可在本地生成，无需上传数据。</p></div>' +
-    '<div class="shortlink-consent-box"><label class="shortlink-check"><input type="checkbox" id="shortlinkCloudConsent"> <span>我已了解并同意把本次分享内容上传到云端。</span></label>' +
-    '<label class="field"><span>有效期</span><select id="shortlinkExpiry" class="select"><option value="">永久</option><option value="604800">7 天</option><option value="2592000">30 天</option><option value="31536000">1 年</option></select></label>' +
+    '<div class="shortlink-consent-box"><label class="shortlink-check"><input type="checkbox" id="shortlinkCloudConsent"' + (s.cloudConsent ? ' checked' : '') + '> <span>我已了解并同意把本次分享内容上传到云端。</span></label>' +
+    '<label class="field"><span>有效期</span><select id="shortlinkExpiry" class="select">' + shortlinkExpiryOptionsHtml(s.expiry) + '</select></label>' +
+    '<div class="shortlink-expiry-custom" id="shortlinkExpiryCustom"' + (s.expiry === 'custom' ? '' : ' hidden') + '><label class="field"><span>自定义时长</span><input id="shortlinkExpiryAmount" class="input" type="number" inputmode="numeric" min="1" step="1" value="' + attr(s.customAmount || '30') + '"></label><label class="field"><span>单位</span><select id="shortlinkExpiryUnit" class="select">' + shortlinkExpiryCustomUnitHtml(s.customUnit) + '</select></label></div>' +
+    '<p class="shortlink-expiry-hint" id="shortlinkExpiryHint" aria-live="polite">' + esc(shortlinkExpiryHintText()) + '</p>' +
     (shortlinkTurnstileSiteKey() ? '<div class="shortlink-turnstile" id="shortlinkTurnstile"></div>' : '<p class="shortlink-warn">当前没有配置 Turnstile Site Key；如果服务端要求人机验证，生成会被拒绝，请改用长链接。</p>') +
     '</div>' +
     '<div class="shortlink-actions"><button class="btn" data-act="shortlink-back" type="button">取消，用长链接</button><button class="btn btn-primary" data-act="shortlink-create" type="button"' + (s.busy ? ' disabled' : '') + '>' + (s.busy ? '正在生成…' : '确认生成短链接') + '</button></div>' +
@@ -254,6 +332,7 @@ function shortlinkDoneHtml(s) {
   return '<div class="shortlink-intro"><p class="shortlink-kicker">短链接已生成</p><h3 class="shortlink-heading">把链接发给同学吧</h3>' +
     '<p class="shortlink-copy">内容已经上传；换设备、换浏览器或未登录都能打开。撤销密钥只保存在这台浏览器，清除浏览数据后将无法撤销。</p></div>' +
     '<label class="field"><span>短链接</span><input id="shortlinkResultUrl" class="input" type="text" readonly value="' + attr(rec.shortUrl || '') + '"></label>' +
+    '<p class="shortlink-expiry-hint">' + (rec.expiresAt ? '有效期至 ' + esc(shortlinkDate(rec.expiresAt)) + '，过期后自动失效。' : '永久有效，直到你主动撤销。') + '</p>' +
     '<div class="shortlink-actions"><button class="btn btn-primary" data-act="shortlink-copy-url" type="button">复制短链接</button>' +
       '<button class="btn" data-act="shortlink-copy-token" type="button">复制撤销密钥</button>' +
       '<button class="btn" data-act="shortlink-export" type="button">导出撤销信息</button></div>' +
@@ -300,10 +379,12 @@ async function shortlinkMountTurnstile() {
   if (!siteKey) return;
   var host = qs('#shortlinkTurnstile');
   if (!host) return;
+  if (shortlinkTurnstileHost === host && shortlinkTurnstileWidget !== null) return;
   if (shortlinkTurnstileWidget !== null && window.turnstile && typeof window.turnstile.remove === 'function') {
     try { window.turnstile.remove(shortlinkTurnstileWidget); } catch (e) {}
     shortlinkTurnstileWidget = null;
   }
+  shortlinkTurnstileHost = host;
   host.innerHTML = '';
   var ok = await shortlinkLoadTurnstile();
   if (!ok) {
@@ -320,12 +401,13 @@ async function shortlinkMountTurnstile() {
     });
   } catch (e) {
     shortlinkTurnstileWidget = null;
+    shortlinkTurnstileHost = null;
     host.innerHTML = '<p class="shortlink-error" role="alert">人机验证初始化失败，请改用长链接。</p>';
   }
 }
 
 async function shortlinkOpenShare(kind, id, index) {
-  shortlinkShare = { step: 'loading', kind: kind, id: id, index: index, payload: null, token: '', tokenBytes: 0, longUrl: '', record: null, error: '', busy: false, turnstileToken: '', turnstileError: '' };
+  shortlinkShare = { step: 'loading', kind: kind, id: id, index: index, payload: null, token: '', tokenBytes: 0, longUrl: '', record: null, error: '', busy: false, turnstileToken: '', turnstileError: '', expiry: '', customAmount: '30', customUnit: 'minutes', cloudConsent: false };
   shortlinkOpenDialog();
   shortlinkRenderDialog();
   try {
@@ -360,16 +442,19 @@ async function shortlinkCreateCurrent() {
   var checkbox = qs('#shortlinkCloudConsent');
   if (!checkbox || !checkbox.checked) { shortlinkShare.error = '请先勾选同意上传本次分享内容。'; shortlinkRenderDialog(); return; }
   if (s.busy) return;
+  var choice = shortlinkReadExpiry();
+  if (choice.error) { shortlinkShare.error = choice.error; shortlinkRenderDialog(); return; }
   if (shortlinkTurnstileSiteKey() && !s.turnstileToken) {
     shortlinkShare.error = s.turnstileError || '请先完成人机验证。';
     shortlinkRenderDialog();
     return;
   }
-  var expiryEl = qs('#shortlinkExpiry');
-  var expiry = expiryEl && expiryEl.value ? Number(expiryEl.value) : null;
+  var expiry = choice.seconds || null;
   shortlinkShare.busy = true;
   shortlinkShare.error = '';
-  shortlinkRenderDialog();
+  shortlinkShare.cloudConsent = true;
+  var btn = qs('[data-act="shortlink-create"]');
+  if (btn) { btn.disabled = true; btn.textContent = '正在生成…'; }
   try {
     var data = await shortlinkCreate(s.token, expiry, s.turnstileToken);
     var record = {

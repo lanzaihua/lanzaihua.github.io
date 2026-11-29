@@ -73,7 +73,7 @@ D1 不可用时 503。
 
 - `payload`：必填，非空字符串；按 UTF-8 字节 ≤ 262144（256 KiB）。
 - `payloadVersion`：必填，必须是 1。
-- `expiresInSeconds`：可选；`null`/省略为永久；否则 60–31536000 的整数。
+- `expiresInSeconds`：可选；`null`/省略为永久；否则 60–94608000（3 年）的整数。
 - `turnstileToken`：生产环境配置 Secret 时必填，≤2048 字符。
 
 成功 201：

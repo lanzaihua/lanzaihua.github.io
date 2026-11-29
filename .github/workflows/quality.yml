@@ -22,9 +22,11 @@ jobs:
         run: npx playwright-core install --with-deps chromium
       - name: Build single-file and static-site artifacts
         env:
-          SHORTLINK_API_BASE: https://four-subject-shortlink.lanzaihua.workers.dev
+          SHORTLINK_API_BASE: https://four-subject-notebook.pages.dev/api
           SHORTLINK_TURNSTILE_SITE_KEY: 0x4AAAAAAGXCoHTpX5KkMS_z
         run: npm run build && npm run build:pages && npm run prepare:pages
+      - name: Verify shortlink injection before artifact comparison
+        run: npm run verify:shortlink-build
       - name: Committed artifacts must match this build
         run: |
           git diff --exit-code -- index.html data 404.html favicon.svg manifest.webmanifest robots.txt sitemap.xml sw.js _headers .nojekyll

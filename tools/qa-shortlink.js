@@ -81,6 +81,14 @@ async function openShareDialog(page) {
     check('long link copied without upload', /#\/share\/bank\//.test(longUrl) && longUrl.length > 200, String(longUrl.length));
     await p.locator('[data-act="shortlink-consent"]:visible').click();
     await p.waitForTimeout(150);
+    const expiryOptions = await p.locator('#shortlinkExpiry option').allInnerTexts();
+    check('expiry presets cover minutes through three years', ['10 分钟', '30 分钟', '1 小时', '6 小时', '12 小时', '1 天', '3 天', '5 天', '7 天', '14 天', '1 个月', '3 个月', '半年', '1 年', '3 年', '永久', '自定义'].every(x => expiryOptions.includes(x)), JSON.stringify(expiryOptions));
+    await p.selectOption('#shortlinkExpiry', 'custom');
+    await p.fill('#shortlinkExpiryAmount', '10');
+    await p.selectOption('#shortlinkExpiryUnit', 'minutes');
+    const expiryHint = await p.locator('#shortlinkExpiryHint').innerText();
+    check('custom expiry explains the deadline', /到期/.test(expiryHint), expiryHint);
+    await p.screenshot({ path: 'debug/qa-shortlink-expiry-custom-390.png' });
     await p.locator('[data-act="shortlink-create"]:visible').click();
     await p.waitForTimeout(400);
     check('consent required before create', await p.locator('.shortlink-error').count() === 1 && await p.locator('#shortlinkResultUrl').count() === 0);
@@ -97,6 +105,7 @@ async function openShareDialog(page) {
     const shortUrl = await p.locator('#shortlinkResultUrl').inputValue();
     const ownerToken = await p.locator('#shortlinkOwnerToken').innerText();
     check('short url created', /#\/s\/[0-9A-Za-z]{9}$/.test(shortUrl), shortUrl);
+    check('done page states the chosen expiry', /有效期至/.test(await p.locator('.shortlink-expiry-hint').innerText()));
     check('owner token returned once', ownerToken.length >= 40);
     const localStorageText = await p.evaluate(() => { try { return Object.keys(localStorage).map(k => localStorage.getItem(k)).join('\n'); } catch (e) { return ''; } });
     check('owner token not in localStorage', localStorageText.indexOf(ownerToken) < 0);

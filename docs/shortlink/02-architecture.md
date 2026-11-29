@@ -38,7 +38,7 @@ Cloudflare
 1. 用户从题库/错题/模板/模拟卷/模拟考记录/笔记/知识笔记点分享。
 2. `shareBuildPayload` 生成只读结构；`shareEncodePayload` 压缩为 token。
 3. 弹窗先展示长链接，用户选择“短链接”。
-4. 勾选“同意上传”，可选 7 天/30 天/1 年；如配置 Turnstile，先完成人机验证。
+4. 勾选“同意上传”，选择 10 分钟到 3 年的预设有效期或自定义时长；如配置 Turnstile，先完成人机验证。
 5. 前端 `shortlinkCreate` 以 UTF-8 字节校验 token ≤ 256KB，POST `/v1/shares`。
 6. Worker 验证 Content-Type、JSON、payloadVersion、UTF-8 字节、有效期、Turnstile、限流。
 7. Worker 生成 9 位 Base62 短码与 32 字节随机撤销令牌；D1 只保存 `HMAC-SHA256(pepper, ownerToken)`。
@@ -63,7 +63,7 @@ Cloudflare
 
 ## 6. 过期与清理
 
-- 创建时可设 60 秒至 365 天，或永久。
+- 创建时可设 60 秒至 3 年，或永久。
 - 读取时实时判断过期；过期返回 410。
 - 每日定时任务：把到期 active 记录置 expired 并清空 payload；30 天后删除 expired/revoked 墓碑；清理 7 天前限流窗口。
 
