@@ -5,7 +5,7 @@ var __BUILD_DAY_MATCH = String((typeof window !== 'undefined' && window.__BUILD_
 var __BUILD_DAY = __BUILD_DAY_MATCH ? __BUILD_DAY_MATCH[1] + '-' + __BUILD_DAY_MATCH[2] + '-' + __BUILD_DAY_MATCH[3] : '';
 var UPDATE_LOG = [
 {
-    "date": "2026-11-29",
+    "date": "2026-11-30",
     "title": "站点恢复与短链修复",
     "historyTitle": "站点恢复与短链修复",
     "summary": "GitHub Pages 与短链恢复，21 档有效期、上传前校验与我的分享可用；修复通知、分享、AI 查重与关系图谱，加入今日复习并完成安全加固。284 项测试通过。",

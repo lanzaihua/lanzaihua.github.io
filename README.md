@@ -9,7 +9,7 @@
 <a href="https://github.com/lanzaihua/lanzaihua.github.io"><img src="https://img.shields.io/badge/SOURCE-MIT-C2410C?style=for-the-badge&labelColor=7C2D12" alt="Source MIT"></a>
 <a href="https://lanzaihua.github.io/"><img src="https://img.shields.io/badge/LIVE-online-0F766E?style=for-the-badge&labelColor=134E4A" alt="Site online"></a>
 <a href="docs/RELEASE.md"><img src="https://img.shields.io/badge/RELEASE-v2026.11.29-15803D?style=for-the-badge&labelColor=14532D" alt="Release v2026.11.29"></a>
-<a href="#更新记录"><img src="https://img.shields.io/badge/VERSION-2026.11.30--c5cc697b-1D4ED8?style=for-the-badge&labelColor=1E3A8A" alt="Version"></a>
+<a href="#更新记录"><img src="https://img.shields.io/badge/VERSION-2026.11.30--0ee027a9-1D4ED8?style=for-the-badge&labelColor=1E3A8A" alt="Version"></a>
 <a href="#隐私与限制"><img src="https://img.shields.io/badge/DATA-local%20first-B45309?style=for-the-badge&labelColor=78350F" alt="Local first"></a>
 <a href="#技术说明"><img src="https://img.shields.io/badge/MODE-single%20%2B%20split-6D28D9?style=for-the-badge&labelColor=4C1D95" alt="Single file"></a>
 <a href="https://lanzaihua.github.io/"><img src="https://img.shields.io/badge/HOST-GitHub%20Pages-A21CAF?style=for-the-badge&labelColor=701A75" alt="GitHub Pages"></a>
@@ -154,9 +154,9 @@
 
 ## 更新记录
 
-<p><sub>日期均为北京时间（UTC+8），最近一次更新 2026-11-29 20:10；网页内的时间跟随设备本地时区。</sub></p>
+<p><sub>日期均为北京时间（UTC+8），最近一次更新 2026-11-30 00:39；网页内的时间跟随设备本地时区。</sub></p>
 
-### 2026-11-29 · 站点恢复与短链修复
+### 2026-11-30 · 站点恢复与短链修复
 
 **10 项 · 10 组**
 
@@ -175,7 +175,7 @@ GitHub Pages 与短链恢复，21 档有效期、上传前校验与我的分享�
 | **复习模块** | 期末复习新增「今日复习」入口：按每道错题第一个未打卡节点列出今天到期与逾期题目，逾期优先；卡片显示题号、章节、到期节点与题干，展开可看答案、考试标准解答与详细解析，打卡即推进到下一复习节点。顶部同时显示待复习、逾期、今日完成与全科进度，空态区分「还没有错题」与「今天没有到期错题」；路由 #/final/review 可刷新恢复。 |
 | **安全加固** | 图形填充色、笔记文字色与 DOCX 图片地址都改为白名单校验，分享或导入数据无法再借样式注入脚本；构建注入转义 HTML 注释与行分隔符，Service Worker 缓存写入纳入事件生命周期；GitHub Actions 全部固定到提交 SHA，发布源码包不再混入版本库。 |
 
-<img src="assets/v2/20261129-changelog.png" alt="网页内站点恢复与短链修复更新记录" width="820">
+<img src="assets/v2/20261130-changelog.png" alt="网页内站点恢复与短链修复更新记录" width="820">
 
 <details>
 <summary>历史更新 · 2026-11-28 及更早 · 32 个版本</summary>

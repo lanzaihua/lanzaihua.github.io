@@ -34,7 +34,7 @@ test('latest update block and README share the same date, counts and current fac
   vm.runInNewContext(changelog + '\n;globalThis.__UPDATE_LOG__ = UPDATE_LOG;', sandbox, { filename: '48-changelog.js' });
   const latest = sandbox.__UPDATE_LOG__[0];
   const latestText = JSON.stringify(latest);
-  assert.strictEqual(latest.date, '2026-11-29');
+  assert.strictEqual(latest.date, '2026-11-30');
   assert.strictEqual(latest.title, '站点恢复与短链修复');
   assert.strictEqual(latest.items.length, 10);
   assert.ok(latest.items.some((row) => row.group === '短链修复'), '最新更新块缺少短链修复');
@@ -53,7 +53,7 @@ test('latest update block and README share the same date, counts and current fac
   assert.ok(latest.notifyItems.every((it) => latest.items.some((row) => row.group === it.group && row.text === it.text)), '通知条目必须与更新记录正文一致');
   assert.ok(!/99 项|题库仍为 9163|1900 余字|v2026\.11\.15|证明成立（详见标准解答）|按 4MB 预算检查/.test(latestText), '最新更新块仍含旧的同日数值');
   const readme = read('README.md');
-  assert.ok(readme.includes('### 2026-11-29 · 站点恢复与短链修复'), 'README 最新更新块日期或标题不一致');
+  assert.ok(readme.includes('### 2026-11-30 · 站点恢复与短链修复'), 'README 最新更新块日期或标题不一致');
   assert.ok(readme.includes('### 2026-11-22 · 通知、难度与题库收口'), 'README 缺少 11-22 更新块');
   assert.ok(readme.includes('### 2026-11-19 · 排程状态收口'), 'README 缺少 11-19 更新块');
   assert.ok(readme.includes('**10 项 · 10 组**'), 'README 最新更新块计数不一致');
@@ -77,7 +77,7 @@ test('latest update block and README share the same date, counts and current fac
   assert.strictEqual(sandbox.__UPDATE_LOG__.filter((b) => b.date === '2026-11-15').length, 1, '11-15 更新块只能有一块');
   assert.ok(readme.includes('默认 IndexedDB'), 'README 数据方式仍写 localStorage');
   const changelogMd = read('CHANGELOG.md');
-  assert.ok(changelogMd.includes('## 站点恢复与短链修复\n\n2026-11-29\n\n**10 项 · 10 组**'), 'CHANGELOG 最新块未同步');
+  assert.ok(changelogMd.includes('## 站点恢复与短链修复\n\n2026-11-30\n\n**10 项 · 10 组**'), 'CHANGELOG 最新块未同步');
   assert.ok(changelogMd.includes('## 通知、难度与题库收口\n\n2026-11-22\n\n**9 项 · 9 组**'), 'CHANGELOG 缺少 11-22 块');
   assert.ok(changelogMd.includes('## 排程状态收口\n\n2026-11-19\n\n**2 项 · 2 组**'), 'CHANGELOG 缺少 11-18 块');
   assert.ok(changelogMd.includes('## 复习计划与记录收口\n\n2026-11-17\n\n**6 项 · 6 组**'), 'CHANGELOG 缺少 11-17 块');
