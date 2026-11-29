@@ -10,7 +10,7 @@ try {
   $word.Visible = $false
   $word.DisplayAlerts = 0
   $word.AutomationSecurity = 3
-  $doc = $word.Documents.Open((Resolve-Path $Docx).Path, $false, $true, $false)
+  $doc = $word.Documents.OpenNoRepairDialog((Resolve-Path $Docx).Path, $false, $true)
   $pages = $doc.ComputeStatistics(2)
   $words = $doc.ComputeStatistics(0)
   $doc.ExportAsFixedFormat((Join-Path (Split-Path -Parent $Pdf) (Split-Path -Leaf $Pdf)), 17)
