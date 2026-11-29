@@ -236,3 +236,27 @@ test('deployment workflow is opt-in and never prints secrets', () => {
   assert.match(wf, /migrations apply/);
   assert.doesNotMatch(wf, /echo .*SECRET/);
 });
+test('share dialog explains the real upload checks and never contradicts long links', () => {
+  const src = read('src/js/06-shortlink.js');
+  assert.match(src, /function shortlinkVerifyFactsHtml/);
+  assert.match(src, /服务器申请一次性挑战，5 分钟内有效/);
+  assert.match(src, /校验挑战签名、时效与来源白名单/);
+  assert.match(src, /每 10 分钟最多 10 条/);
+  assert.match(src, /撤销即清空云端载荷/);
+  assert.match(src, /当前构建号|shortlink-verify-build/);
+  assert.match(src, /上传前校验已完成，可以生成/);
+  assert.match(src, /链接可跨设备打开/);
+  assert.match(src, /生成时不需要上传/);
+  assert.match(src, /只管理这台浏览器创建的分享记录/);
+  assert.doesNotMatch(src, /完全离线/);
+  assert.doesNotMatch(src, /人机验证没有通过/);
+  const settings = read('src/js/40-editor.js');
+  assert.match(settings, /我的分享 · 长短链接/);
+  assert.match(settings, /长链接、短链接与撤销密钥/);
+  const styles = read('src/styles.css');
+  assert.match(styles, /\.shortlink-verify\s*\{[^}]*display:\s*grid/s);
+  assert.match(styles, /\.shortlink-verify-list\s*\{[^}]*display:\s*grid/s);
+  assert.match(styles, /\.shortlink-verify-build\s*\{[^}]*overflow-wrap:\s*anywhere/s);
+  assert.match(styles, /\.shortlink-pow-wait\.shortlink-spinner|.shortlink-pow-wait \.shortlink-spinner/s);
+  assert.match(src, /is-error[\s\S]*shortlink-pow-retry/);
+});

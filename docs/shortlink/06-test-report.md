@@ -4,7 +4,7 @@
 
 ## 1. 结论
 
-- 线上构建 **2026.11.29-ad8828f6**，含 #/s/ 路由、shortlinkApiBase()、非空 API base 与生产 Turnstile sitekey。
+- 线上构建 **2026.11.29-efa7ba94**，含 #/s/ 路由、shortlinkApiBase()、非空 API base 与生产 Turnstile sitekey。
 - 生产创建不再依赖第三方挑战域：前端向同一后端申请挑战，本地计算 SHA-256 前导零后提交证明；Turnstile 仍保留为服务端兜底。
 - 生产四链路已实测：创建、跨设备读取、撤销、10 秒过期。撤销后读取 410，过期后读取 410，且都不再显示加入按钮。
 - 有效期共 21 档：10 秒、30 秒、1 分钟、5 分钟、10 分钟、30 分钟、1 小时、6 小时、12 小时、1 天、3 天、5 天、7 天、14 天、1 个月、3 个月、半年、1 年、3 年、永久、自定义；自定义范围 10 秒至 3 年。
@@ -21,13 +21,13 @@
 
     npm test
 
-结果：**278/278 通过，0 失败**。其中 tests/shortlink.test.js 16 项、tests/share.test.js 5 项，覆盖本地优先、显式上传同意、21 档有效期与自定义、撤销、路由、长链接记录与筛选、构建注入、产物守卫、Worker 合同、PoW 前端与部署工作流不泄密。
+结果：**279/279 通过，0 失败**。其中 tests/shortlink.test.js 17 项、tests/share.test.js 5 项，覆盖本地优先、显式上传同意、21 档有效期与自定义、撤销、路由、长链接记录与筛选、构建注入、产物守卫、Worker 合同、PoW 前端与部署工作流不泄密。
 
 ## 4. 浏览器 QA
 
     PAGE_URL=http://127.0.0.1:4202 node tools/qa-shortlink.js
 
-结果：**32 checks / 0 failures**，覆盖 390/768/1440：长链与短链双选项、未勾选同意不创建、长链离线可用、创建 9 位短码并写入本机 IndexedDB、localStorage 不含 ownerToken、新上下文跨设备读取、公式渲染、撤销后 410、API 断开时长链仍可用、21 档有效期、自定义到期提示、完成页有效期标注、10 秒过期后无加入按钮、返回首页、长链接与短链接筛选、无横向溢出。
+结果：**37 checks / 0 failures**，覆盖 390/768/1440：长链与短链双选项、未勾选同意不创建、长链离线可用、创建 9 位短码并写入本机 IndexedDB、localStorage 不含 ownerToken、新上下文跨设备读取、公式渲染、撤销后 410、API 断开时长链仍可用、21 档有效期、自定义到期提示、完成页有效期标注、10 秒过期后无加入按钮、返回首页、长链接与短链接筛选、无横向溢出；分享弹窗显示校验状态、构建号、挑战/签名/限流/撤销四条事实，768 与 1440 使用内容高度而非整屏空白。
 
 其他浏览器 QA：
 
@@ -59,7 +59,7 @@
 
 ## 6. 构建与站点
 
-- 构建：**2026.11.29-ad8828f6**；root、dist、dist-pages 三处一致；verify:build problems []；verify:shortlink-build 通过。
+- 构建：**2026.11.29-efa7ba94**；root、dist、dist-pages 三处一致；verify:build problems []；verify:shortlink-build 通过。
 - 站点一致性：四科 2429 / 8352 / 1241 / 2988，更新记录 33 天。
 - qa-size：root 3.91 MB、dist 38.06 MB、pages 3.91 MB，ratio 10.3%，problems []。
 - GitHub Pages 由 Actions 部署；线上首页实测 BUILD_ID 与构建号一致。

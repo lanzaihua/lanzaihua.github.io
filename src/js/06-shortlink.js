@@ -62,7 +62,7 @@ function shortlinkMessage(error) {
   var map = {
     PAYLOAD_TOO_LARGE: '这份内容超过 256KB，短链接无法保存。请改用「复制长链接」，它只在本地生成。',
     UNSUPPORTED_VERSION: '短链接载荷版本不兼容，请刷新页面后重试。',
-    TURNSTILE_FAILED: '人机验证没有通过，请重试；如果一直失败，请改用长链接。',
+    TURNSTILE_FAILED: '上传前校验没有通过，请重试；如果一直失败，请改用长链接。',
     RATE_LIMITED: '生成太频繁了，请稍后再试；长链接随时可用。',
     SHARE_NOT_FOUND: '这条短链接不存在，可能已被删除。',
     SHARE_EXPIRED: '这条短链接已经过期。',
@@ -391,16 +391,16 @@ function shortlinkChoiceHtml(s) {
   return '<div class="shortlink-intro"><p class="shortlink-kicker">选择分享方式</p><h3 class="shortlink-heading">' + esc(meta) + '</h3>' +
     '<p class="shortlink-copy">长链接在本地生成，不上传；短链接会先把这份内容保存到 Cloudflare，再把 9 位短码放进网址。</p></div>' +
     '<div class="shortlink-options">' +
-      '<section class="shortlink-option"><div class="shortlink-option-head"><span class="shortlink-option-icon" aria-hidden="true">↗</span><div><b>长链接</b><span>本地生成 · 不上传 · 换设备也能看</span></div></div>' +
-        '<p>链接较长，但完全离线，适合题目和整份模拟卷。</p><button class="btn btn-primary" data-act="shortlink-copy-long" type="button">复制长链接</button></section>' +
+      '<section class="shortlink-option"><div class="shortlink-option-head"><span class="shortlink-option-icon" aria-hidden="true">↗</span><div><b>长链接</b><span>本地生成 · 不上传 · 链接可跨设备打开</span></div></div>' +
+        '<p>链接较长，生成时不需要上传，适合题目和整份模拟卷。</p><button class="btn btn-primary" data-act="shortlink-copy-long" type="button">复制长链接</button></section>' +
       '<section class="shortlink-option"><div class="shortlink-option-head"><span class="shortlink-option-icon" aria-hidden="true">⌁</span><div><b>短链接</b><span>9 位短码 · 需要上传 · 可撤销</span></div></div>' +
-        '<p>内容保存到云端，任何拿到链接的人都能查看；可以设置有效期。</p>' +
+        '<p>内容保存到 Cloudflare，任何拿到链接的人都能查看；可以设置有效期，也可以随时撤销。</p>' +
         '<button class="btn" data-act="shortlink-consent" type="button"' + (configured && !tooLarge ? '' : ' disabled') + '>生成短链接</button>' +
         (!configured ? '<p class="shortlink-warn">短链接服务尚未配置。部署 Worker 后，把地址写入 <code>SHORTLINK_API_BASE</code> 再重新构建。</p>' : '') +
         (tooLarge ? '<p class="shortlink-warn">这份内容压缩后约 ' + Math.ceil(Number(s.tokenBytes || 0) / 1024) + 'KB，超过短链接 256KB 上限。请改用长链接。</p>' : '') +
       '</section>' +
     '</div>' +
-    '<div class="shortlink-foot"><button class="linkish" data-act="shortlink-open-manager" type="button">我的分享</button><span class="faint">只管理这台浏览器创建的短链接</span></div>';
+    '<div class="shortlink-foot"><button class="linkish" data-act="shortlink-open-manager" type="button">我的分享</button><span class="faint">只管理这台浏览器创建的分享记录</span></div>';
 }
 
 function shortlinkConsentHtml(s) {
@@ -454,10 +454,34 @@ function shortlinkSha256Hex(text) {
   });
 }
 
+function shortlinkVerifyFactsHtml() {
+  return '<ul class="shortlink-verify-list">' +
+    '<li><b>挑战</b>：创建前向服务器申请一次性挑战，5 分钟内有效。</li>' +
+    '<li><b>签名</b>：创建时校验挑战签名、时效与来源白名单，写进请求的挑战不能伪造。</li>' +
+    '<li><b>限流</b>：按来源 IP 限制创建频率，每 10 分钟最多 10 条。</li>' +
+    '<li><b>可控</b>：生成后可在“我的分享”随时撤销，撤销即清空云端载荷。</li>' +
+    '</ul>';
+}
+
 function shortlinkPowStatusHtml(s) {
-  if (s.pow) return '<p class="shortlink-pow-ok">本地校验完成，可以生成。</p>';
-  if (s.powError) return '<p class="shortlink-error" role="alert">' + esc(s.powError) + '</p><button class="btn" data-act="shortlink-pow-retry" type="button">重新校验</button>';
-  return '<p class="shortlink-pow-wait"><span class="shortlink-spinner" aria-hidden="true"></span>正在准备本地校验（几秒内完成）…</p>';
+  var build = String((typeof window !== 'undefined' && window.__BUILD_ID__) || 'dev');
+  var head = '<div class="shortlink-verify-head"><span class="shortlink-verify-badge">' +
+    (s.pow ? '校验通过' : (s.powError ? '校验未通过' : '正在校验')) +
+    '</span><span class="shortlink-verify-build">构建 ' + esc(build) + '</span></div>';
+  if (s.pow) {
+    return '<div class="shortlink-verify is-ok">' + head +
+      '<p class="shortlink-verify-title">上传前校验已完成，可以生成。服务器会再核对一次挑战，通过后才写入云端。</p>' +
+      shortlinkVerifyFactsHtml() + '</div>';
+  }
+  if (s.powError) {
+    return '<div class="shortlink-verify is-error">' + head +
+      '<p class="shortlink-error" role="alert">' + esc(s.powError) + '</p>' +
+      '<button class="btn" data-act="shortlink-pow-retry" type="button">重新校验</button>' +
+      shortlinkVerifyFactsHtml() + '</div>';
+  }
+  return '<div class="shortlink-verify is-wait">' + head +
+    '<p class="shortlink-pow-wait"><span class="shortlink-spinner" aria-hidden="true"></span>正在向服务器申请限时挑战并在本地求解，通常几秒完成…</p>' +
+    shortlinkVerifyFactsHtml() + '</div>';
 }
 
 async function shortlinkSolvePow(challenge) {

@@ -504,7 +504,7 @@ languageRow +
     '<div class="setting-row"><div><div class="st">数据备份</div><div class="sd">' + esc(backupStatusText()) + '</div></div>' +
       '<div class="multi-actions"><button class="btn btn-xs" data-act="export-state" type="button">导出</button>' +
       '<button class="btn btn-xs" data-act="import-state" type="button">导入</button></div></div>' +
-    '<div class="setting-row"><div><div class="st">我的分享 · 短链接</div><div class="sd">' + (typeof shortlinkConfigured === 'function' && shortlinkConfigured() ? '短链接服务已配置；只管理这台浏览器创建的链接与撤销密钥' : '短链接服务尚未配置；长链接分享不受影响，随时可用') + '</div></div>' +
+    '<div class="setting-row"><div><div class="st">我的分享 · 长短链接</div><div class="sd">' + (typeof shortlinkConfigured === 'function' && shortlinkConfigured() ? '短链接服务已配置；管理这台浏览器创建的长链接、短链接与撤销密钥' : '短链接服务尚未配置；复制的长链接仍会记在这里，随时可用') + '</div></div>' +
       '<button class="btn btn-xs" data-act="shortlink-open-manager" type="button">管理</button></div>' +
     '<div class="setting-row"><div><div class="st">数据完整性</div><div class="sd">检查条目编号、必填字段、题库与模板重复 ID；异常只提示，不会自动删除你的数据</div></div>' +
       '<span class="chip ' + (typeof dataIntegrityReport === 'function' && dataIntegrityReport().ok ? 'chip-ok' : '') + '">' + (typeof dataIntegrityReport === 'function' ? (dataIntegrityReport().ok ? '正常' : dataIntegrityReport().count + ' 项待查') : '未检查') + '</span></div>' +

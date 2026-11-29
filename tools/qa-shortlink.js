@@ -86,6 +86,12 @@ async function openShareDialog(page) {
     check('no third-party human widget blocks creation', await p.locator('iframe[src*="challenges.cloudflare.com"]').count() === 0 && !(await p.locator('#shortlinkPow').innerText()).includes('Verify you are human'));
     await p.waitForFunction(() => /本地校验完成|可以生成/.test((document.querySelector('#shortlinkPow') || {}).textContent || ''), { timeout: 15000 });
     check('same-origin proof of work becomes ready', /本地校验完成|可以生成/.test(await p.locator('#shortlinkPow').innerText()));
+    const verifyText = await p.locator('#shortlinkPow').innerText();
+    check('upload checks name the challenge, signature, rate limit, revoke and build', /上传前校验已完成/.test(verifyText) && /构建/.test(verifyText) && /5 分钟内有效/.test(verifyText) && /每 10 分钟最多 10 条/.test(verifyText) && /撤销即清空/.test(verifyText), verifyText);
+    const verifyBox = await p.locator('#shortlinkPow .shortlink-verify').boundingBox();
+    const consentBox = await p.locator('.shortlink-consent-box').boundingBox();
+    check('verify card stays inside the consent box', !!verifyBox && !!consentBox && verifyBox.x >= consentBox.x - 1 && verifyBox.x + verifyBox.width <= consentBox.x + consentBox.width + 1, JSON.stringify({ verifyBox, consentBox }));
+    check('share dialog never claims the long link is fully offline', !verifyText.includes('完全离线') && !(await p.locator('#shortlinkDialog').innerText()).includes('完全离线'));
     await p.selectOption('#shortlinkExpiry', 'custom');
     await p.fill('#shortlinkExpiryAmount', '10');
     await p.selectOption('#shortlinkExpiryUnit', 'minutes');
@@ -214,6 +220,11 @@ async function openShareDialog(page) {
       check(width + ' options side by side', boxes.length === 2 && Math.abs(boxes[0].top - boxes[1].top) < 2, JSON.stringify(boxes));
       const overflow = await v.page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       check(width + ' no page horizontal overflow', overflow <= 1, String(overflow));
+      await v.page.locator('[data-act="shortlink-consent"]:visible').click();
+      await v.page.waitForFunction(() => /可以生成/.test((document.querySelector('#shortlinkPow') || {}).textContent || ''), { timeout: 15000 });
+      const dbox = await v.page.locator('#shortlinkDialog').boundingBox();
+      const vh = await v.page.evaluate(() => innerHeight);
+      check(width + ' dialog uses content height instead of a full-screen blank', !!dbox && dbox.height < vh - 80, JSON.stringify({ dialog: dbox, vh }));
       await v.page.screenshot({ path: 'debug/qa-shortlink-choose-' + width + '.png' });
       await v.context.close();
     }
