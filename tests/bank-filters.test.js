@@ -30,7 +30,7 @@ test('题库筛选栏跨端门禁被 package 与 CI 同时引用', () => {
   assert.equal(pkg.scripts['qa:filters'], 'node tools/qa-bank-filters.js');
   const gatePath = path.join(root, 'tools/qa-bank-filters.js');
   assert.ok(fs.existsSync(gatePath));
-  const ci = read('.github/workflows/quality.yml');
+  const ci = read('.github/workflows/quality.yml') + '\n' + read('tools/ci-browser-flows.sh');
   assert.match(ci, /npm run qa:filters/);
   const gate = fs.readFileSync(gatePath, 'utf8');
   assert.match(gate, /320, 360, 375, 390, 414, 430, 480, 540, 600, 700, 768, 834, 900, 918, 1024, 1097, 1112, 1200, 1280, 1360, 1440, 1920/);

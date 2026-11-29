@@ -172,7 +172,7 @@ test('期末复习跨端门禁被 package 与 CI 同时引用', () => {
   assert.equal(pkg.scripts['qa:final'], 'node tools/qa-final-review.js');
   const gatePath = path.join(root, 'tools/qa-final-review.js');
   assert.ok(fs.existsSync(gatePath), '缺少 tools/qa-final-review.js');
-  const ci = read('.github/workflows/quality.yml');
+  const ci = read('.github/workflows/quality.yml') + '\n' + read('tools/ci-browser-flows.sh');
   assert.match(ci, /npm run qa:final/);
   const gate = fs.readFileSync(gatePath, 'utf8');
   assert.match(gate, /390, 768, 1440/);

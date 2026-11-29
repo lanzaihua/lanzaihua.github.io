@@ -54,7 +54,7 @@ function limitFor(width) {
       }
       if (!(await page.locator('.final-editor-head').count())) {
         failures.push(width + 'px / 模拟卷编辑卡未渲染');
-        await page.close();
+        await page.context().close();
         continue;
       }
       const data = await page.evaluate(() => {
@@ -189,7 +189,7 @@ function limitFor(width) {
         }
       }
       console.log(width + 'px  head=' + data.headH + 'px  title=' + (title ? title.inputW : '?') + 'px  buttons=' + data.buttons.length + '  ' + (failures.length ? 'FAIL' : 'ok'));
-      await page.close();
+      await page.context().close();
     }
   } finally {
     await browser.close();

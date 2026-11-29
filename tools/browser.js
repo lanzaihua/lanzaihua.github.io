@@ -14,7 +14,7 @@ async function launchChromium() {
   if (process.platform === 'win32' && !process.env.PLAYWRIGHT_CHANNEL) attempts.push({ channel: 'msedge' });
   let last;
   for (const options of attempts) {
-    try { return await chromium.launch(Object.assign({ headless }, options)); }
+    try { return await chromium.launch(Object.assign({ headless, args: ['--disable-dev-shm-usage'] }, options)); }
     catch (e) { last = e; }
   }
   throw new Error('无法启动浏览器。CI 请先运行 npx playwright-core install --with-deps chromium；Windows 本机可安装 Edge 或设置 PLAYWRIGHT_CHANNEL=msedge。原始错误：' + (last && last.message));

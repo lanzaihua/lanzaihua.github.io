@@ -225,7 +225,7 @@ test('D1 migration and queries are parameterized', () => {
 });
 
 test('deployment workflow is opt-in and never prints secrets', () => {
-  const quality = read('.github/workflows/quality.yml');
+  const quality = read('.github/workflows/quality.yml') + '\n' + read('tools/ci-browser-flows.sh');
   assert.match(quality, /npm run qa:shortlink/);
   const pkg = JSON.parse(read('package.json'));
   assert.equal(pkg.scripts['qa:shortlink'], 'node tools/qa-shortlink.js');

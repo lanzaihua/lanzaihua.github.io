@@ -78,10 +78,12 @@ test('UI polish gate is wired into scripts, CI and the current update block', ()
   assert.strictEqual(pkg.scripts['qa:ai-entry'], 'node tools/qa-ai-entry.js');
   assert.ok(pkg.scripts.check.includes('npm run qa:docx'), 'check 没有运行全库 DOCX 文本审计');
   const workflow = read('.github/workflows/quality.yml');
-  assert.ok(workflow.includes('npm run qa:polish'), 'CI 没有运行 qa:polish');
-  assert.ok(workflow.includes('npm run qa:resume'), 'CI 没有运行 qa:resume');
-  assert.ok(workflow.includes('npm run qa:search'), 'CI 没有运行 qa:search');
-  assert.ok(workflow.includes('npm run qa:ai-entry'), 'CI 没有运行 qa:ai-entry');
+  assert.ok(workflow.includes('tools/ci-browser-flows.sh'), 'CI 没有调用浏览器门禁脚本');
+  const browserFlows = read('tools/ci-browser-flows.sh');
+  assert.ok(browserFlows.includes('npm run qa:polish'), 'CI 没有运行 qa:polish');
+  assert.ok(browserFlows.includes('npm run qa:resume'), 'CI 没有运行 qa:resume');
+  assert.ok(browserFlows.includes('npm run qa:search'), 'CI 没有运行 qa:search');
+  assert.ok(browserFlows.includes('npm run qa:ai-entry'), 'CI 没有运行 qa:ai-entry');
   assert.ok(read('tools/qa-ai-entry.js').includes('ai entry pseudo notation remains'), 'AI 录入门禁没有检查伪 LaTeX');
   const searchGate = read('tools/qa-search.js');
   assert.ok(searchGate.includes('const WIDTHS = [390, 768, 1440];'), '搜索门禁没有覆盖手机/平板/桌面');

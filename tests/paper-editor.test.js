@@ -27,7 +27,7 @@ test('跨端门禁被 package 与 CI 同时引用', () => {
   const pkg = JSON.parse(read('package.json'));
   assert.equal(pkg.scripts['qa:paper'], 'node tools/qa-paper-editor.js');
   assert.ok(fs.existsSync(path.join(root, 'tools/qa-paper-editor.js')));
-  const ci = read('.github/workflows/quality.yml');
+  const ci = read('.github/workflows/quality.yml') + '\n' + read('tools/ci-browser-flows.sh');
   assert.match(ci, /npm run qa:paper/);
   const gate = read('tools/qa-paper-editor.js');
   assert.match(gate, /320, 360, 390, 414, 480, 540, 600, 700, 768, 834, 900, 918, 1024, 1112, 1200, 1280, 1360, 1440/);
