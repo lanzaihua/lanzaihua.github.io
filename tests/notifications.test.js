@@ -162,3 +162,21 @@ test('legacy update notification without metadata rebuilds from the matching edi
   const again = ctx.state.notifications.find(n => n.kind === 'update');
   assert.equal((again.body.match(/从更新记录补回的摘要/g) || []).length, 1, 'summary is not duplicated');
 });
+
+test('four notification filters count and isolate each category', () => {
+  const ctx = notifications();
+  const items = [
+    { id: 'u1', kind: 'update', title: '网页已更新', body: '版本说明' },
+    { id: 'r1', kind: 'review', title: '复习提醒', body: '今天有 2 道题' },
+    { id: 't1', kind: 'tip', title: '已保存', body: '已保存 1 条错题' },
+    { id: 'w1', kind: 'warn', title: '操作未完成', body: '存储空间不足' }
+  ];
+  assert.deepEqual(JSON.parse(JSON.stringify(ctx.notifCategoryCounts(items))), { all: 4, learning: 1, operation: 1, system: 2 });
+  for (const [filter, ids] of Object.entries({ all: ['u1','r1','t1','w1'], learning: ['r1'], operation: ['t1'], system: ['u1','w1'] })) {
+    ctx.ui.notifFilter = filter;
+    assert.deepEqual(ctx.notifFilteredItems(items).map(n => n.id), ids, filter);
+    assert.match(ctx.notifFiltersHtml(items), new RegExp('data-filter="' + filter + '"'));
+  }
+  ctx.ui.notifFilter = 'learning';
+  assert.equal((ctx.notifFiltersHtml(items).match(/data-act="notif-filter"/g) || []).length, 4, 'all four chips render');
+});

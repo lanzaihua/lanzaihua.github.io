@@ -4,11 +4,16 @@
    ========================================================= */
 var SHORTLINK_DB = 'sanke-shortlink-v1';
 var SHORTLINK_STORE = 'shares';
-var SHORTLINK_DB_VERSION = 1;
+var SHORTLINK_LONG_STORE = 'longlinks';
+var SHORTLINK_DB_VERSION = 2;
 var SHORTLINK_MAX_BYTES = 256 * 1024;
 var SHORTLINK_CODE_RE = /^[0-9A-Za-z]{9}$/;
 var SHORTLINK_STATUS_LABEL = { active: '有效', expired: '已过期', revoked: '已撤销', not_found: '不存在' };
 var SHORTLINK_EXPIRY_PRESETS = [
+  { value: '10', label: '10 秒' },
+  { value: '30', label: '30 秒' },
+  { value: '60', label: '1 分钟' },
+  { value: '300', label: '5 分钟' },
   { value: '600', label: '10 分钟' },
   { value: '1800', label: '30 分钟' },
   { value: '3600', label: '1 小时' },
@@ -27,12 +32,13 @@ var SHORTLINK_EXPIRY_PRESETS = [
   { value: '', label: '永久' },
   { value: 'custom', label: '自定义' }
 ];
-var SHORTLINK_EXPIRY_MIN = 60;
+var SHORTLINK_EXPIRY_MIN = 10;
 var SHORTLINK_EXPIRY_MAX = 3 * 365 * 24 * 60 * 60;
 var shortlinkDbPromise = null;
 var shortlinkTurnstilePromise = null;
-var shortlinkManager = { status: 'idle', items: [], error: '', refreshing: false };
-var shortlinkShare = { step: 'loading', kind: '', id: '', index: null, payload: null, token: '', longUrl: '', record: null, error: '', busy: false, turnstileToken: '', turnstileError: '', expiry: '', customAmount: '30', customUnit: 'minutes', cloudConsent: false };
+var shortlinkManager = { status: 'idle', items: [], longItems: [], filter: 'all', error: '', refreshing: false };
+var SHARE_RETURN_KEY = 'sike-share-return';
+var shortlinkShare = { step: 'loading', kind: '', id: '', index: null, payload: null, token: '', longUrl: '', record: null, error: '', busy: false, turnstileToken: '', turnstileError: '', pow: null, powStatus: '', powError: '', expiry: '', customAmount: '30', customUnit: 'minutes', cloudConsent: false };
 var shortlinkTurnstileWidget = null;
 var shortlinkTurnstileHost = null;
 
@@ -84,6 +90,15 @@ function shortlinkShortDate(seconds) {
   try { return formatDate(new Date(n * 1000).toISOString()).slice(0, 16); }
   catch (e) { return String(seconds); }
 }
+/* 10 秒/30 秒的有效期必须显示到秒，否则提示看起来像已经到期。 */
+function shortlinkPreciseDate(seconds) {
+  var n = shortlinkEpochSeconds(seconds);
+  if (!n) return '永久';
+  var d = new Date(n * 1000);
+  var pad = function (v) { return (v < 10 ? '0' : '') + v; };
+  return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' +
+    pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
+}
 
 function shortlinkExpiryOptionsHtml(selected) {
   var value = selected == null ? '' : String(selected);
@@ -94,7 +109,7 @@ function shortlinkExpiryOptionsHtml(selected) {
   }).join('');
 }
 function shortlinkExpiryCustomUnitHtml(selected) {
-  var units = [{ value: 'minutes', label: '分钟' }, { value: 'hours', label: '小时' }, { value: 'days', label: '天' }];
+  var units = [{ value: 'seconds', label: '秒' }, { value: 'minutes', label: '分钟' }, { value: 'hours', label: '小时' }, { value: 'days', label: '天' }];
   var unit = selected || 'minutes';
   return units.map(function (u) {
     return '<option value="' + u.value + '"' + (u.value === unit ? ' selected' : '') + '>' + u.label + '</option>';
@@ -112,10 +127,10 @@ function shortlinkReadExpiry() {
   if (!raw || !isFinite(amount) || Math.floor(amount) !== amount || amount <= 0) {
     return { value: 'custom', error: '自定义有效期请填写大于 0 的整数。' };
   }
-  var factor = unit === 'days' ? 86400 : (unit === 'hours' ? 3600 : 60);
+  var factor = unit === 'days' ? 86400 : (unit === 'hours' ? 3600 : (unit === 'minutes' ? 60 : 1));
   var seconds = amount * factor;
   if (seconds < SHORTLINK_EXPIRY_MIN || seconds > SHORTLINK_EXPIRY_MAX) {
-    return { value: 'custom', error: '有效期需在 1 分钟到 3 年之间。' };
+    return { value: 'custom', error: '有效期需在 10 秒到 3 年之间。' };
   }
   return { value: 'custom', seconds: seconds };
 }
@@ -123,7 +138,7 @@ function shortlinkExpiryHintText() {
   var choice = shortlinkReadExpiry();
   if (choice.error) return choice.error;
   if (!choice.seconds) return '永久有效，直到你主动撤销。';
-  var when = formatDate(new Date((Math.floor(Date.now() / 1000) + choice.seconds) * 1000).toISOString());
+  var when = shortlinkPreciseDate(Math.floor(Date.now() / 1000) + choice.seconds);
   return '将在 ' + when + ' 到期（按本机时间）。';
 }
 function shortlinkUpdateExpiryUi() {
@@ -134,7 +149,7 @@ function shortlinkUpdateExpiryUi() {
   if (custom) custom.hidden = !isCustom;
   if (hint) {
     var choice = shortlinkReadExpiry();
-    hint.textContent = choice.error || (choice.seconds ? '将在 ' + formatDate(new Date((Math.floor(Date.now() / 1000) + choice.seconds) * 1000).toISOString()) + ' 到期（按本机时间）。' : '永久有效，直到你主动撤销。');
+    hint.textContent = choice.error || (choice.seconds ? '将在 ' + shortlinkPreciseDate(Math.floor(Date.now() / 1000) + choice.seconds) + ' 到期（按本机时间）。' : '永久有效，直到你主动撤销。');
     hint.classList.toggle('is-error', !!choice.error);
   }
 }
@@ -149,6 +164,7 @@ function shortlinkDbOpen() {
     req.onupgradeneeded = function () {
       var db = req.result;
       if (!db.objectStoreNames.contains(SHORTLINK_STORE)) db.createObjectStore(SHORTLINK_STORE, { keyPath: 'code' });
+      if (!db.objectStoreNames.contains(SHORTLINK_LONG_STORE)) db.createObjectStore(SHORTLINK_LONG_STORE, { keyPath: 'id' });
     };
     req.onsuccess = function () { resolve(req.result); };
     req.onerror = function () { reject(req.error || new Error('短链接记录库打开失败')); };
@@ -202,6 +218,71 @@ function shortlinkDbDelete(code) {
   });
 }
 
+function longlinkDbAll() {
+  return shortlinkDbOpen().then(function (db) {
+    return new Promise(function (resolve, reject) {
+      var tx = db.transaction(SHORTLINK_LONG_STORE, 'readonly');
+      var req = tx.objectStore(SHORTLINK_LONG_STORE).getAll();
+      req.onsuccess = function () {
+        var rows = (req.result || []).slice().sort(function (a, b) { return Number(b.createdAt) - Number(a.createdAt); });
+        resolve(rows);
+      };
+      req.onerror = function () { reject(req.error || new Error('读取长链接记录失败')); };
+    });
+  });
+}
+function longlinkDbPut(record) {
+  return shortlinkDbOpen().then(function (db) {
+    return new Promise(function (resolve, reject) {
+      var tx = db.transaction(SHORTLINK_LONG_STORE, 'readwrite');
+      tx.objectStore(SHORTLINK_LONG_STORE).put(record);
+      tx.oncomplete = function () { resolve(record); };
+      tx.onerror = function () { reject(tx.error || new Error('保存长链接记录失败')); };
+      tx.onabort = function () { reject(tx.error || new Error('保存长链接记录中止')); };
+    });
+  });
+}
+function longlinkDbDelete(id) {
+  return shortlinkDbOpen().then(function (db) {
+    return new Promise(function (resolve, reject) {
+      var tx = db.transaction(SHORTLINK_LONG_STORE, 'readwrite');
+      tx.objectStore(SHORTLINK_LONG_STORE).delete(id);
+      tx.oncomplete = function () { resolve(true); };
+      tx.onerror = function () { reject(tx.error || new Error('删除长链接记录失败')); };
+    });
+  });
+}
+/* 只有复制成功的长链接才登记；长链接本身不上传，记录只留给“我的分享”查看。 */
+function shortlinkRememberLong(kind, payload, url) {
+  var u = String(url || '');
+  if (!u || u.length > 400000) return Promise.resolve(null);
+  var id = 'L' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  var record = {
+    id: id, url: u, kind: kind || '', title: (payload && payload.title) || '',
+    label: (typeof shareKindLabel === 'function' ? shareKindLabel(kind) : (kind || '分享')),
+    createdAt: Date.now()
+  };
+  return longlinkDbPut(record).then(function () {
+    shortlinkManager.longItems = [record].concat(shortlinkManager.longItems || []);
+    if (state.activeView === 'shares' && typeof render === 'function') render();
+    return record;
+  }).catch(function () { return null; });
+}
+function shortlinkRememberLongFromView() {
+  var p = shareView && shareView.payload;
+  if (!p || !shareView.token) return;
+  shortlinkRememberLong(p.kind, p, shareUrl(p.kind, shareView.token));
+}
+function shareReturnToShares() {
+  try { sessionStorage.setItem(SHARE_RETURN_KEY, '#/shares'); } catch (e) { /* 隐私模式不阻断查看 */ }
+}
+function shareReturnTarget() {
+  try { return sessionStorage.getItem(SHARE_RETURN_KEY) === '#/shares' ? '#/shares' : ''; } catch (e) { return ''; }
+}
+function shareClearReturn() {
+  try { sessionStorage.removeItem(SHARE_RETURN_KEY); } catch (e) { /* 隐私模式不阻断查看 */ }
+}
+
 async function shortlinkRequest(path, options, timeoutMs) {
   var base = shortlinkApiBase();
   if (!base) throw shortlinkError('SERVICE_UNAVAILABLE', '短链接服务尚未配置');
@@ -227,7 +308,7 @@ async function shortlinkRequest(path, options, timeoutMs) {
   return body.data;
 }
 
-async function shortlinkCreate(payloadText, expiresInSeconds, turnstileToken) {
+async function shortlinkCreate(payloadText, expiresInSeconds, pow) {
   var bytes = new TextEncoder().encode(String(payloadText || '')).length;
   if (!payloadText) throw shortlinkError('INVALID_REQUEST', '分享载荷为空');
   if (bytes > SHORTLINK_MAX_BYTES) throw shortlinkError('PAYLOAD_TOO_LARGE');
@@ -237,7 +318,8 @@ async function shortlinkCreate(payloadText, expiresInSeconds, turnstileToken) {
     body: JSON.stringify({
       payload: payloadText, payloadVersion: SHARE_VERSION,
       expiresInSeconds: expiresInSeconds == null ? null : Number(expiresInSeconds),
-      turnstileToken: turnstileToken || ''
+      pow: pow || null,
+      turnstileToken: ''
     })
   }, 20000);
 }
@@ -292,7 +374,7 @@ function shortlinkRenderDialog() {
   }
   if (s.step === 'consent') {
     body.innerHTML = shortlinkConsentHtml(s);
-    shortlinkMountTurnstile();
+    shortlinkPreparePow();
     return;
   }
   if (s.step === 'done') {
@@ -328,7 +410,7 @@ function shortlinkConsentHtml(s) {
     '<label class="field"><span>有效期</span><select id="shortlinkExpiry" class="select">' + shortlinkExpiryOptionsHtml(s.expiry) + '</select></label>' +
     '<div class="shortlink-expiry-custom" id="shortlinkExpiryCustom"' + (s.expiry === 'custom' ? '' : ' hidden') + '><label class="field"><span>自定义时长</span><input id="shortlinkExpiryAmount" class="input" type="number" inputmode="numeric" min="1" step="1" value="' + attr(s.customAmount || '30') + '"></label><label class="field"><span>单位</span><select id="shortlinkExpiryUnit" class="select">' + shortlinkExpiryCustomUnitHtml(s.customUnit) + '</select></label></div>' +
     '<p class="shortlink-expiry-hint" id="shortlinkExpiryHint" aria-live="polite">' + esc(shortlinkExpiryHintText()) + '</p>' +
-    (shortlinkTurnstileSiteKey() ? '<div class="shortlink-turnstile" id="shortlinkTurnstile"></div>' : '<p class="shortlink-warn">当前没有配置 Turnstile Site Key；如果服务端要求人机验证，生成会被拒绝，请改用长链接。</p>') +
+    '<div class="shortlink-pow" id="shortlinkPow" aria-live="polite"></div>' +
     '</div>' +
     '<div class="shortlink-actions"><button class="btn" data-act="shortlink-back" type="button">取消，用长链接</button><button class="btn btn-primary" data-act="shortlink-create" type="button"' + (s.busy ? ' disabled' : '') + '>' + (s.busy ? '正在生成…' : '确认生成短链接') + '</button></div>' +
     (s.error ? '<p class="shortlink-error" role="alert">' + esc(s.error) + '</p>' : '');
@@ -339,7 +421,7 @@ function shortlinkDoneHtml(s) {
   return '<div class="shortlink-intro"><p class="shortlink-kicker">短链接已生成</p><h3 class="shortlink-heading">把链接发给同学吧</h3>' +
     '<p class="shortlink-copy">内容已经上传；换设备、换浏览器或未登录都能打开。撤销密钥只保存在这台浏览器，清除浏览数据后将无法撤销。</p></div>' +
     '<label class="field"><span>短链接</span><input id="shortlinkResultUrl" class="input" type="text" readonly value="' + attr(rec.shortUrl || '') + '"></label>' +
-    '<p class="shortlink-expiry-hint">' + (rec.expiresAt ? '有效期至 ' + esc(shortlinkDate(rec.expiresAt)) + '，过期后自动失效。' : '永久有效，直到你主动撤销。') + '</p>' +
+    '<p class="shortlink-expiry-hint">' + (rec.expiresAt ? '有效期至 ' + esc(shortlinkPreciseDate(rec.expiresAt)) + '，过期后自动失效。' : '永久有效，直到你主动撤销。') + '</p>' +
     '<div class="shortlink-actions"><button class="btn btn-primary" data-act="shortlink-copy-url" type="button">复制短链接</button>' +
       '<button class="btn" data-act="shortlink-copy-token" type="button">复制撤销密钥</button>' +
       '<button class="btn" data-act="shortlink-export" type="button">导出撤销信息</button></div>' +
@@ -353,7 +435,7 @@ function shortlinkDownloadRecord(rec) {
     '短码：' + (rec.code || '') + '\n' +
     '撤销密钥：' + (rec.ownerToken || '') + '\n' +
     '创建时间：' + shortlinkDate(rec.createdAt) + '\n' +
-    '有效期：' + (rec.expiresAt ? shortlinkDate(rec.expiresAt) : '永久') + '\n\n' +
+    '有效期：' + (rec.expiresAt ? shortlinkPreciseDate(rec.expiresAt) : '永久') + '\n\n' +
     '请妥善保存。清除浏览器数据后，若没有这份备份，将无法撤销该链接。\n';
   var blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
   var url = URL.createObjectURL(blob);
@@ -364,6 +446,49 @@ function shortlinkDownloadRecord(rec) {
   a.click();
   a.remove();
   setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+}
+
+function shortlinkSha256Hex(text) {
+  return crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)).then(function (buf) {
+    return Array.prototype.map.call(new Uint8Array(buf), function (b) { return b.toString(16).padStart(2, '0'); }).join('');
+  });
+}
+
+function shortlinkPowStatusHtml(s) {
+  if (s.pow) return '<p class="shortlink-pow-ok">本地校验完成，可以生成。</p>';
+  if (s.powError) return '<p class="shortlink-error" role="alert">' + esc(s.powError) + '</p><button class="btn" data-act="shortlink-pow-retry" type="button">重新校验</button>';
+  return '<p class="shortlink-pow-wait"><span class="shortlink-spinner" aria-hidden="true"></span>正在准备本地校验（几秒内完成）…</p>';
+}
+
+async function shortlinkSolvePow(challenge) {
+  var difficulty = Number(challenge.difficulty || 0);
+  if (!challenge.challenge || !difficulty || !challenge.signature) throw new Error('校验参数不完整');
+  var prefix = new Array(difficulty + 1).join('0');
+  for (var nonce = 0; nonce < 500000; nonce += 1) {
+    var hash = await shortlinkSha256Hex(challenge.challenge + ':' + nonce);
+    if (hash.indexOf(prefix) === 0) {
+      return { challenge: challenge.challenge, nonce: String(nonce), signature: challenge.signature, difficulty: difficulty, expiresAt: challenge.expiresAt };
+    }
+    if (nonce % 400 === 0) await new Promise(function (resolve) { setTimeout(resolve, 0); });
+  }
+  throw new Error('本地校验超时，请重试');
+}
+
+async function shortlinkPreparePow() {
+  var host = qs('#shortlinkPow');
+  shortlinkShare.pow = null;
+  shortlinkShare.powError = '';
+  if (host) host.innerHTML = shortlinkPowStatusHtml(shortlinkShare);
+  try {
+    var challenge = await shortlinkRequest('/v1/challenge', { method: 'GET' }, 12000);
+    var pow = await shortlinkSolvePow(challenge);
+    shortlinkShare.pow = pow;
+  } catch (e) {
+    shortlinkShare.pow = null;
+    shortlinkShare.powError = (e && e.message) ? e.message : '本地校验没有完成，请重试。';
+  }
+  host = qs('#shortlinkPow');
+  if (host) host.innerHTML = shortlinkPowStatusHtml(shortlinkShare);
 }
 
 function shortlinkLoadTurnstile() {
@@ -414,7 +539,7 @@ async function shortlinkMountTurnstile() {
 }
 
 async function shortlinkOpenShare(kind, id, index) {
-  shortlinkShare = { step: 'loading', kind: kind, id: id, index: index, payload: null, token: '', tokenBytes: 0, longUrl: '', record: null, error: '', busy: false, turnstileToken: '', turnstileError: '', expiry: '', customAmount: '30', customUnit: 'minutes', cloudConsent: false };
+  shortlinkShare = { step: 'loading', kind: kind, id: id, index: index, payload: null, token: '', tokenBytes: 0, longUrl: '', record: null, error: '', busy: false, turnstileToken: '', turnstileError: '', pow: null, powStatus: '', powError: '', expiry: '', customAmount: '30', customUnit: 'minutes', cloudConsent: false };
   shortlinkOpenDialog();
   shortlinkRenderDialog();
   try {
@@ -440,7 +565,8 @@ async function shortlinkCopyLong() {
   if (!s.longUrl) { toast('长链接还没有生成'); return; }
   copyPlain(s.longUrl, function () {
     var size = Math.round(s.longUrl.length / 1024);
-    toast(size > 120 ? '长链接已复制（约 ' + size + ' KB），请用邮件或文件完整发送' : '长链接已复制，完全在本机生成，没有上传');
+    shortlinkRememberLong(s.kind, s.payload, s.longUrl);
+    toast(size > 120 ? '长链接已复制（约 ' + size + ' KB），已记入我的分享，请用邮件或文件完整发送' : '长链接已复制，完全在本机生成，已记入我的分享');
   });
 }
 
@@ -451,10 +577,9 @@ async function shortlinkCreateCurrent() {
   if (s.busy) return;
   var choice = shortlinkReadExpiry();
   if (choice.error) { shortlinkShare.error = choice.error; shortlinkRenderDialog(); return; }
-  if (shortlinkTurnstileSiteKey() && !s.turnstileToken) {
-    shortlinkShare.error = s.turnstileError || '请先完成人机验证。';
-    shortlinkRenderDialog();
-    return;
+  if (!s.pow) {
+    await shortlinkPreparePow();
+    if (!shortlinkShare.pow) { shortlinkShare.error = shortlinkShare.powError || '本地校验没有完成，请重试。'; shortlinkRenderDialog(); return; }
   }
   var expiry = choice.seconds || null;
   shortlinkShare.busy = true;
@@ -463,7 +588,16 @@ async function shortlinkCreateCurrent() {
   var btn = qs('[data-act="shortlink-create"]');
   if (btn) { btn.disabled = true; btn.textContent = '正在生成…'; }
   try {
-    var data = await shortlinkCreate(s.token, expiry, s.turnstileToken);
+    var data;
+    try {
+      data = await shortlinkCreate(s.token, expiry, s.pow);
+    } catch (firstError) {
+      if (!firstError || firstError.code !== 'TURNSTILE_FAILED') throw firstError;
+      await shortlinkPreparePow();
+      if (!shortlinkShare.pow) throw firstError;
+      s.pow = shortlinkShare.pow;
+      data = await shortlinkCreate(s.token, expiry, s.pow);
+    }
     var record = {
       code: data.code, shortUrl: data.shortUrl, ownerToken: data.ownerToken,
       createdAt: data.createdAt, expiresAt: data.expiresAt || null,
@@ -502,7 +636,9 @@ async function shortlinkManagerLoad(force) {
   shortlinkManager.status = 'loading';
   if (state.activeView === 'shares' && typeof render === 'function') render();
   try {
-    shortlinkManager.items = await shortlinkDbAll();
+    var loaded = await Promise.all([shortlinkDbAll(), longlinkDbAll()]);
+    shortlinkManager.items = loaded[0];
+    shortlinkManager.longItems = loaded[1];
     shortlinkManager.status = 'ready';
     shortlinkManager.error = '';
   } catch (e) {
@@ -553,35 +689,72 @@ function shortlinkSafeUrl(url, code) {
 function shortlinkStatusClass(status) {
   return status === 'active' ? 'is-active' : (status === 'revoked' ? 'is-revoked' : (status === 'expired' ? 'is-expired' : 'is-missing'));
 }
+function shortlinkLongHref(url) {
+  var u = String(url || '');
+  return /^(?:https?:\/\/#?|#\/)/i.test(u) ? u : '';
+}
+function shortlinkFilterCounts() {
+  return { all: (shortlinkManager.items || []).length + (shortlinkManager.longItems || []).length, short: (shortlinkManager.items || []).length, long: (shortlinkManager.longItems || []).length };
+}
+function shortlinkManagerFiltersHtml() {
+  var counts = shortlinkFilterCounts();
+  var current = shortlinkManager.filter || 'all';
+  var defs = [{ key: 'all', label: '全部', n: counts.all }, { key: 'short', label: '短链接', n: counts.short }, { key: 'long', label: '长链接', n: counts.long }];
+  return '<div class="notif-filters shortlink-filters" role="tablist" aria-label="筛选我的分享">' + defs.map(function (d) {
+    return '<button class="notif-filter' + (current === d.key ? ' is-on' : '') + '" data-act="shortlink-filter" data-filter="' + d.key + '" type="button" role="tab" aria-selected="' + (current === d.key ? 'true' : 'false') + '">' + d.label + ' <span>' + d.n + '</span></button>';
+  }).join('') + '</div>';
+}
+function shortlinkLongRecordHtml(rec) {
+  var href = shortlinkLongHref(rec.url);
+  var url = String(rec.url || '');
+  var shown = url.length > 150 ? url.slice(0, 150) + '…' : url;
+  return '<article class="shortlink-record shortlink-record-is-long"><div class="shortlink-record-main"><div class="shortlink-record-top"><code class="shortlink-code">长链接</code>' +
+    '<span class="shortlink-status is-local">仅本机</span></div>' +
+    (href ? '<a class="shortlink-url" href="' + attr(href) + '" target="_blank" rel="noopener">' + esc(shown) + '</a>' : '<span class="shortlink-url">' + esc(shown) + '</span>') +
+    '<p class="shortlink-record-meta">' + esc(rec.label || '分享') + (rec.title ? ' · ' + esc(rec.title) : '') + '<span>创建 ' + esc(shortlinkShortDate(rec.createdAt)) + ' · 本地生成，不上传</span></p></div>' +
+    '<div class="shortlink-record-actions">' +
+      '<button class="btn btn-xs" data-act="shortlink-copy-long-record" data-id="' + attr(rec.id) + '" type="button">复制链接</button>' +
+      '<button class="btn btn-xs" data-act="shortlink-open-long-record" data-id="' + attr(rec.id) + '" type="button">查看</button>' +
+      '<button class="btn btn-xs" data-act="shortlink-delete-long-record" data-id="' + attr(rec.id) + '" type="button">移除记录</button>' +
+    '</div></article>';
+}
 function shortlinkManagerHtml() {
   if (shortlinkManager.status === 'error') {
     return '<section class="shortlink-page"><div class="shortlink-state is-error"><p class="shortlink-state-title">我的分享打不开</p><p class="shortlink-state-text">' + esc(shortlinkManager.error) + '</p><button class="btn" data-act="shortlink-manager-retry" type="button">重试</button></div></section>';
   }
   if (shortlinkManager.status === 'loading') {
-    return '<section class="shortlink-page"><div class="shortlink-loading" aria-live="polite"><span class="shortlink-spinner" aria-hidden="true"></span><p>正在读取本机短链接记录…</p></div></section>';
+    return '<section class="shortlink-page"><div class="shortlink-loading" aria-live="polite"><span class="shortlink-spinner" aria-hidden="true"></span><p>正在读取本机分享记录…</p></div></section>';
   }
-  var rows = shortlinkManager.items;
-  var head = '<header class="page-head shortlink-page-head"><div><p class="page-eyebrow">SHORTLINKS · LOCAL RECORDS</p><h1 class="page-title">我的分享</h1><p class="page-sub">只列出这台浏览器创建并保存了撤销密钥的短链接；不会读取其他人的分享。</p></div>' +
+  var head = '<header class="page-head shortlink-page-head"><div><p class="page-eyebrow">MY SHARES · LOCAL RECORDS</p><h1 class="page-title">我的分享</h1><p class="page-sub">只列出这台浏览器创建并保存的短链接与长链接；短链接可撤销，长链接完全不上传，也不会读取其他人的分享。</p></div>' +
     '<div class="page-actions"><button class="btn" data-act="shortlink-manager-refresh" type="button">刷新状态</button><button class="btn" data-act="shortlink-open-share-demo" type="button">去题库挑一道</button></div></header>';
-  if (!rows.length) {
-    return '<section class="shortlink-page">' + head + '<div class="empty-state"><p class="es-title">还没有短链接</p><p class="es-text">在题库、错题、模板、模拟卷或笔记里点「分享 / 复制链接」，选择「短链接」并确认上传后，记录会出现在这里。</p></div></section>';
+  var filter = shortlinkManager.filter || 'all';
+  var counts = shortlinkFilterCounts();
+  var shorts = filter === 'long' ? [] : (shortlinkManager.items || []);
+  var longs = filter === 'short' ? [] : (shortlinkManager.longItems || []);
+  if (!counts.all) {
+    return '<section class="shortlink-page">' + head + '<div class="empty-state"><p class="es-title">还没有分享记录</p><p class="es-text">在题库、错题、模板、模拟卷或笔记里点「分享 / 复制链接」：复制长链接会记在这里，生成短链接并确认上传后也会记在这里。</p></div></section>';
   }
-  var list = rows.map(function (rec) {
-    var active = rec.status === 'active';
-    return '<article class="shortlink-record"><div class="shortlink-record-main"><div class="shortlink-record-top"><code class="shortlink-code">' + esc(rec.code) + '</code>' +
-      '<span class="shortlink-status ' + shortlinkStatusClass(rec.status) + '">' + esc(SHORTLINK_STATUS_LABEL[rec.status] || rec.status || '未知') + '</span></div>' +
-      '<a class="shortlink-url" href="' + attr(shortlinkSafeUrl(rec.shortUrl, rec.code)) + '" target="_blank" rel="noopener">' + esc(shortlinkSafeUrl(rec.shortUrl, rec.code)) + '</a>' +
-      '<p class="shortlink-record-meta">' + esc(rec.label || '分享') + (rec.title ? ' · ' + esc(rec.title) : '') + '<span>创建 ' + esc(shortlinkShortDate(rec.createdAt)) + ' · ' + (rec.expiresAt ? '到期 ' + esc(shortlinkShortDate(rec.expiresAt)) : '永久') + '</span></p></div>' +
-      '<div class="shortlink-record-actions">' +
-        '<button class="btn btn-xs" data-act="shortlink-copy-record" data-code="' + attr(rec.code) + '" type="button">复制链接</button>' +
-        '<button class="btn btn-xs" data-act="shortlink-open-record" data-code="' + attr(rec.code) + '" type="button">查看</button>' +
-        '<button class="btn btn-xs" data-act="shortlink-export-record" data-code="' + attr(rec.code) + '" type="button">导出密钥</button>' +
-        (active ? '<button class="btn btn-xs btn-danger" data-act="shortlink-revoke-record" data-code="' + attr(rec.code) + '" type="button">撤销</button>' : '') +
-        '<button class="btn btn-xs" data-act="shortlink-delete-record" data-code="' + attr(rec.code) + '" type="button">移除记录</button>' +
-      '</div></article>';
-  }).join('');
-  return '<section class="shortlink-page">' + head + '<div class="shortlink-records">' + list + '</div>' +
-    '<p class="shortlink-note">短链接内容保存在 Cloudflare；撤销后立即清空云端载荷，本机记录只保留状态。清除浏览器数据会同时丢失撤销密钥。</p></section>';
+  var list = '';
+  if (!shorts.length && !longs.length) {
+    list = '<div class="empty-state"><p class="es-title">这个筛选下还没有记录</p><p class="es-text">切换到「全部」查看，或去题库复制一条长链接。</p></div>';
+  } else {
+    list = shorts.map(function (rec) {
+      var active = rec.status === 'active';
+      return '<article class="shortlink-record"><div class="shortlink-record-main"><div class="shortlink-record-top"><code class="shortlink-code">' + esc(rec.code) + '</code>' +
+        '<span class="shortlink-status ' + shortlinkStatusClass(rec.status) + '">' + esc(SHORTLINK_STATUS_LABEL[rec.status] || rec.status || '未知') + '</span></div>' +
+        '<a class="shortlink-url" href="' + attr(shortlinkSafeUrl(rec.shortUrl, rec.code)) + '" target="_blank" rel="noopener">' + esc(shortlinkSafeUrl(rec.shortUrl, rec.code)) + '</a>' +
+        '<p class="shortlink-record-meta">' + esc(rec.label || '分享') + (rec.title ? ' · ' + esc(rec.title) : '') + '<span>创建 ' + esc(shortlinkShortDate(rec.createdAt)) + ' · ' + (rec.expiresAt ? '到期 ' + esc(shortlinkShortDate(rec.expiresAt)) : '永久') + '</span></p></div>' +
+        '<div class="shortlink-record-actions">' +
+          '<button class="btn btn-xs" data-act="shortlink-copy-record" data-code="' + attr(rec.code) + '" type="button">复制链接</button>' +
+          '<button class="btn btn-xs" data-act="shortlink-open-record" data-code="' + attr(rec.code) + '" type="button">查看</button>' +
+          '<button class="btn btn-xs" data-act="shortlink-export-record" data-code="' + attr(rec.code) + '" type="button">导出密钥</button>' +
+          (active ? '<button class="btn btn-xs btn-danger" data-act="shortlink-revoke-record" data-code="' + attr(rec.code) + '" type="button">撤销</button>' : '') +
+          '<button class="btn btn-xs" data-act="shortlink-delete-record" data-code="' + attr(rec.code) + '" type="button">移除记录</button>' +
+        '</div></article>';
+    }).join('') + longs.map(shortlinkLongRecordHtml).join('');
+  }
+  return '<section class="shortlink-page">' + head + shortlinkManagerFiltersHtml() + '<div class="shortlink-records">' + list + '</div>' +
+    '<p class="shortlink-note">短链接内容保存在 Cloudflare；撤销后立即清空云端载荷，本机记录只保留状态。长链接完全不上传。清除浏览器数据会同时丢失撤销密钥与长链接记录。</p></section>';
 }
 
 function shortlinkRecordByCode(code) {
@@ -593,7 +766,32 @@ function shortlinkCopyRecord(code) {
   copyPlain(rec.shortUrl, function () { toast('短链接已复制'); });
 }
 function shortlinkOpenRecord(code) {
+  shareReturnToShares();
   location.hash = '#/s/' + code;
+}
+function shortlinkOpenLongRecord(id) {
+  var rec = (shortlinkManager.longItems || []).filter(function (x) { return x.id === id; })[0];
+  if (!rec) { toast('记录不存在'); return; }
+  shareReturnToShares();
+  var hash = String(rec.url || '').replace(/^[^#]*/, '');
+  location.hash = hash || '#/share/' + encodeURIComponent(rec.kind || 'entry') + '/' + String(rec.url || '').split('/').pop();
+}
+function shortlinkCopyLongRecord(id) {
+  var rec = (shortlinkManager.longItems || []).filter(function (x) { return x.id === id; })[0];
+  if (!rec) { toast('记录不存在'); return; }
+  copyPlain(rec.url, function () { toast('长链接已复制'); });
+}
+function shortlinkDeleteLongRecord(id) {
+  var rec = (shortlinkManager.longItems || []).filter(function (x) { return x.id === id; })[0];
+  if (!rec) return;
+  confirmDialog('移除这条长链接记录？', '只删除本机的链接记录，已经发给别人的长链接仍可打开。', async function () {
+    try {
+      await longlinkDbDelete(id);
+      shortlinkManager.longItems = shortlinkManager.longItems.filter(function (x) { return x.id !== id; });
+      render();
+      toast('本机记录已移除');
+    } catch (e) { toast('移除失败：' + (e && e.message ? e.message : '未知错误')); }
+  }, false, '移除记录');
 }
 function shortlinkExportRecord(code) {
   var rec = shortlinkRecordByCode(code);

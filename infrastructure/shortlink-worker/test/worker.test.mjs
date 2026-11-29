@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createApp, MAX_PAYLOAD_BYTES } from '../src/app.js';
+import { createApp, MAX_PAYLOAD_BYTES, MIN_EXPIRES_SECONDS, POW_DIFFICULTY } from '../src/app.js';
 
 class MemoryStore {
   constructor() { this.rows = new Map(); this.rates = new Map(); this.fail = ''; this.duplicateOnce = false; }
@@ -53,6 +53,16 @@ async function createShare(app, payload, extra) {
   return { res, json };
 }
 
+async function solvePow(challenge) {
+  const prefix = '0'.repeat(challenge.difficulty);
+  for (let nonce = 0; nonce < 500000; nonce += 1) {
+    const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(challenge.challenge + ':' + nonce));
+    const hex = [...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, '0')).join('');
+    if (hex.startsWith(prefix)) return { challenge: challenge.challenge, nonce: String(nonce), signature: challenge.signature, difficulty: challenge.difficulty, expiresAt: challenge.expiresAt };
+  }
+  throw new Error('pow not solved');
+}
+
 test('health reports service without secrets', async () => {
   const { app } = setup();
   const res = await app.fetch(req('GET', '/v1/health'));
@@ -60,6 +70,24 @@ test('health reports service without secrets', async () => {
   const body = await res.json();
   assert.deepEqual(body, { ok: true, service: 'four-subject-shortlink', version: '1.0.0' });
   assert.equal(body.env, undefined);
+});
+
+test('challenge and proof-of-work allow creation without Turnstile', async () => {
+  const { app } = setup({ ENVIRONMENT: 'production' });
+  const challengeRes = await app.fetch(req('GET', '/v1/challenge'));
+  assert.equal(challengeRes.status, 200);
+  const challenge = (await challengeRes.json()).data;
+  assert.match(challenge.challenge, /^[0-9a-f]{32}$/);
+  assert.equal(challenge.difficulty, POW_DIFFICULTY);
+  assert.match(challenge.signature, /^[0-9a-f]{64}$/);
+  const rejected = await createShare(app, 'g.no-pow', { turnstileToken: '' });
+  assert.equal(rejected.res.status, 403);
+  const pow = await solvePow(challenge);
+  const created = await createShare(app, 'g.pow', { pow: pow, turnstileToken: '' });
+  assert.equal(created.res.status, 201);
+  assert.equal(created.json.ok, true);
+  const wrong = await createShare(app, 'g.bad-pow', { pow: Object.assign({}, pow, { nonce: String(Number(pow.nonce) + 1) }), turnstileToken: '' });
+  assert.equal(wrong.res.status, 403);
 });
 
 test('create, read, status and revoke happy path', async () => {
@@ -130,9 +158,12 @@ test('malformed percent-encoded code is rejected without a crash', async () => {
 test('unsupported version, bad expires and invalid json are rejected', async () => {
   const { app } = setup();
   assert.equal((await createShare(app, 'x', { payloadVersion: 2 })).res.status, 400);
-  assert.equal((await createShare(app, 'x', { expiresInSeconds: 2 })).res.status, 400);
+  assert.equal((await createShare(app, 'x', { expiresInSeconds: 9 })).res.status, 400);
   assert.equal((await createShare(app, 'x', { expiresInSeconds: -100 })).res.status, 400);
   assert.equal((await createShare(app, 'x', { expiresInSeconds: 94608001 })).res.status, 400);
+  const tenSeconds = await createShare(app, 'g.ten-exp', { expiresInSeconds: 10 });
+  assert.equal(tenSeconds.res.status, 201);
+  assert.equal(tenSeconds.json.data.expiresAt, clock + 10);
   const maxOk = await createShare(app, 'g.max-exp', { expiresInSeconds: 94608000 });
   assert.equal(maxOk.res.status, 201);
   assert.equal(maxOk.json.data.expiresAt, clock + 94608000);

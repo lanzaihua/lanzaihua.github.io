@@ -526,6 +526,7 @@ function openAiDialog(subjectId, prefill) {
     savedEntryId: null,
     savedCode: '',
     autoSaved: false,
+    duplicateKind: '',
     statusNote: '正在检查 AI 服务…'
   };
   var dlg = qs('#aiDialog');
@@ -959,8 +960,16 @@ function clearAiStage() {
   aiState.stageTimer = null;
 }
 
+function aiResetSaveState() {
+  aiState.autoSaved = false;
+  aiState.savedEntryId = null;
+  aiState.savedCode = '';
+  aiState.duplicateKind = '';
+}
+
 function aiSubmit() {
   if (aiState.busy) return;
+  aiResetSaveState();
   var ta = qs('#aiText');
   if (ta) aiState.text = ta.value;
   var hint = qs('#aiHint');
@@ -1200,12 +1209,27 @@ function aiQuestionSimilarity(a, b) {
   return 2 * hit / (A.size + B.size);
 }
 
+function aiEntryQuestionKey(e) {
+  if (!e) return '';
+  var raw = e.question;
+  if (!raw) {
+    var blocks = e.blocks || [];
+    for (var i = 0; i < blocks.length; i++) {
+      var b = blocks[i];
+      if (!b) continue;
+      if (b.key === 'question' || b.key === 'original' || /题目|原题/.test(String(b.title || ''))) { raw = b.md; break; }
+    }
+  }
+  if (!raw) raw = e.summary || '';
+  return aiQuestionKey(raw);
+}
+
 function aiFindDuplicateEntry(subject, question) {
   var key = aiQuestionKey(question);
   if (key.length < 8) return null;
   var list = entriesOf(subject);
   for (var i = 0; i < list.length; i++) {
-    var other = aiQuestionKey(list[i] && list[i].question);
+    var other = aiEntryQuestionKey(list[i]);
     if (!other) continue;
     if (aiQuestionSimilarity(key, other) > 0.5) return list[i];
   }
@@ -1233,6 +1257,7 @@ function aiAutoSaveResult() {
     aiState.savedEntryId = null;
     aiState.savedCode = bankDup.id || '题库已有';
     aiState.autoSaved = true;
+    aiState.duplicateKind = 'bank';
     toast('题库中已有这道题（' + (bankDup.id || '已有题目') + '），无需重复添加');
     return null;
   }
@@ -1241,6 +1266,7 @@ function aiAutoSaveResult() {
     aiState.savedEntryId = dup.id;
     aiState.savedCode = dup.code;
     aiState.autoSaved = true;
+    aiState.duplicateKind = 'entry';
     toast('这道题已经在错题本里（' + (dup.code || '已有条目') + '），没有重复添加');
     return dup;
   }
@@ -1255,6 +1281,7 @@ function aiAutoSaveResult() {
   aiState.savedEntryId = e.id;
   aiState.savedCode = e.code;
   aiState.autoSaved = true;
+  aiState.duplicateKind = '';
   if (aiState.deferId) { aiDeferRemove(aiState.deferId, true); aiState.deferId = ''; }
   markDirty();
   render();
@@ -1297,7 +1324,12 @@ function renderAiResult(data, elapsedMs, issues) {
   }
   var saved = (aiState.autoSaved && aiState.savedEntryId) ? findEntry(aiState.subject, aiState.savedEntryId) : null;
   var savedHtml = '';
-  if (saved) {
+  if (aiState.duplicateKind === 'entry') {
+    savedHtml = '<div class="ai-saved"><span class="ai-saved-mark">错题本已有</span>' +
+      '<span>编号 <b>' + esc(aiState.savedCode || '已有条目') + '</b></span>' +
+      '<span>已跳过重复录入</span>' +
+      '</div>';
+  } else if (saved) {
     savedHtml = '<div class="ai-saved"><span class="ai-saved-mark">已自动入库</span>' +
       '<span>编号 <b>' + esc(saved.code) + '</b></span>' +
       '<span>' + esc(formatDate(saved.date)) + '</span>' +
@@ -1416,6 +1448,7 @@ function aiBuildDraft() {
   };
   e.variants = (r.variants || []).slice();
   var original = r.question || aiState.text;
+  e.question = original;
   var standard = r.standardSolution || '';
   var analysis = r.detailedAnalysis || '';
   var answer = r.answer || '';
@@ -1530,6 +1563,7 @@ function aiSaveEdit() {
 function aiRetry() {
   aiState.result = null;
   aiState.busy = false;
+  aiResetSaveState();
   renderAiForm();
 }
 

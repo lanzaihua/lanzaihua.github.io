@@ -9,7 +9,11 @@ export const VERSION = '1.0.0';
 export const MAX_PAYLOAD_BYTES = 256 * 1024;
 export const CODE_LENGTH = 9;
 export const PAYLOAD_VERSION = 1;
+export const MIN_EXPIRES_SECONDS = 10;
 export const MAX_EXPIRES_SECONDS = 3 * 365 * 24 * 60 * 60;
+/* Turnstile 在部分网络下无法连接挑战节点，提供同源的轻量工作量校验作为兜底。 */
+export const POW_DIFFICULTY = 3;
+export const POW_TTL_SECONDS = 300;
 export const CODE_RE = /^[0-9A-Za-z]{9}$/;
 export const TOMBSTONE_SECONDS = 30 * 24 * 60 * 60;
 const MAX_JSON_BYTES = 2 * 1024 * 1024;
@@ -24,7 +28,7 @@ const ERRORS = {
   PAYLOAD_TOO_LARGE: [400, '分享数据过大'],
   UNSUPPORTED_VERSION: [400, '不支持的载荷版本'],
   INVALID_OWNER_TOKEN: [401, '撤销令牌错误'],
-  TURNSTILE_FAILED: [403, '人机验证失败'],
+  TURNSTILE_FAILED: [403, '人机校验失败，请重试'],
   SHARE_NOT_FOUND: [404, '分享链接不存在'],
   SHARE_EXPIRED: [410, '分享已过期'],
   SHARE_REVOKED: [410, '分享已撤销'],
@@ -153,6 +157,50 @@ function statusOf(row, now) {
   return 'active';
 }
 
+async function sha256Hex(text) {
+  const digest = await crypto.subtle.digest('SHA-256', encoder().encode(text));
+  return [...new Uint8Array(digest)].map(function (b) { return b.toString(16).padStart(2, '0'); }).join('');
+}
+
+function powIpHash(env, request) {
+  return hmacHex(env.OWNER_TOKEN_PEPPER || 'shortlink-pow', 'powip:' + clientIp(request));
+}
+
+async function powSignature(env, request, challenge, difficulty, expiresAt) {
+  const ipHash = await powIpHash(env, request);
+  return await hmacHex(env.OWNER_TOKEN_PEPPER || 'shortlink-pow', 'pow:' + challenge + ':' + difficulty + ':' + expiresAt + ':' + ipHash);
+}
+
+async function makeChallenge(request, env, origin) {
+  const challenge = bytesHex(16);
+  const difficulty = POW_DIFFICULTY;
+  const expiresAt = Math.floor(Date.now() / 1000) + POW_TTL_SECONDS;
+  const signature = await powSignature(env, request, challenge, difficulty, expiresAt);
+  return ok({ challenge: challenge, difficulty: difficulty, expiresAt: expiresAt, signature: signature }, 200, origin);
+}
+
+function bytesHex(n) {
+  const buf = crypto.getRandomValues(new Uint8Array(n));
+  return [...buf].map(function (b) { return b.toString(16).padStart(2, '0'); }).join('');
+}
+
+async function verifyPow(request, env, pow) {
+  if (!pow || typeof pow !== 'object') return false;
+  const challenge = String(pow.challenge || '');
+  const nonce = String(pow.nonce || '');
+  const signature = String(pow.signature || '');
+  const difficulty = Number(pow.difficulty);
+  const expiresAt = Number(pow.expiresAt);
+  if (!/^[0-9a-f]{32}$/.test(challenge) || !/^[0-9]{1,12}$/.test(nonce)) return false;
+  if (!Number.isInteger(difficulty) || difficulty < 1 || difficulty > 5) return false;
+  if (!Number.isFinite(expiresAt) || expiresAt < Math.floor(Date.now() / 1000)) return false;
+  if (expiresAt > Math.floor(Date.now() / 1000) + POW_TTL_SECONDS + 30) return false;
+  const expected = await powSignature(env, request, challenge, difficulty, expiresAt);
+  if (!constantTimeEqual(expected, signature)) return false;
+  const hash = await sha256Hex(challenge + ':' + nonce);
+  return hash.startsWith('0'.repeat(difficulty));
+}
+
 async function verifyTurnstile(request, env, token) {
   if (!env.TURNSTILE_SECRET_KEY) {
     // 生产环境缺少 Secret 时失败关闭，避免误把无验证服务上线。
@@ -218,11 +266,12 @@ export function createApp(options) {
     if (typeof body.payload !== 'string' || !body.payload) return fail('INVALID_REQUEST', origin, 'payload 必填');
     if (!Number.isInteger(body.payloadVersion) || body.payloadVersion !== PAYLOAD_VERSION) return fail('UNSUPPORTED_VERSION', origin);
     if (body.expiresInSeconds !== null && body.expiresInSeconds !== undefined) {
-      if (!Number.isInteger(body.expiresInSeconds) || body.expiresInSeconds < 60 || body.expiresInSeconds > MAX_EXPIRES_SECONDS) return fail('INVALID_REQUEST', origin, '有效期无效');
+      if (!Number.isInteger(body.expiresInSeconds) || body.expiresInSeconds < MIN_EXPIRES_SECONDS || body.expiresInSeconds > MAX_EXPIRES_SECONDS) return fail('INVALID_REQUEST', origin, '有效期无效');
     }
     const payloadBytes = encoder().encode(body.payload).length;
     if (payloadBytes > MAX_PAYLOAD_BYTES) return fail('PAYLOAD_TOO_LARGE', origin);
-    if (!await verifyTurnstile(request, env, body.turnstileToken)) return fail('TURNSTILE_FAILED', origin);
+    const powOk = await verifyPow(request, env, body.pow);
+    if (!powOk && !await verifyTurnstile(request, env, body.turnstileToken)) return fail('TURNSTILE_FAILED', origin);
     const pepper = env.OWNER_TOKEN_PEPPER || '';
     if (!pepper) return fail('SERVICE_UNAVAILABLE', origin, '服务未完成安全配置');
     const ipHash = await hmacHex(pepper, 'ip:' + clientIp(request));
@@ -317,6 +366,7 @@ export function createApp(options) {
       }
       if (request.method === 'OPTIONS') return preflight(request, env);
       if (path === '/v1/health' && request.method === 'GET') return health(origin);
+      if (path === '/v1/challenge' && request.method === 'GET') return makeChallenge(request, env, origin);
       if (path === '/v1/shares' && request.method === 'POST') return create(request, origin);
       const m = path.match(/^\/v1\/shares\/([^/]+)(\/status)?$/);
       if (m) {

@@ -9,7 +9,7 @@
 <a href="https://github.com/lanzaihua/lanzaihua.github.io"><img src="https://img.shields.io/badge/SOURCE-MIT-C2410C?style=for-the-badge&labelColor=7C2D12" alt="Source MIT"></a>
 <a href="https://lanzaihua.github.io/"><img src="https://img.shields.io/badge/LIVE-online-0F766E?style=for-the-badge&labelColor=134E4A" alt="Site online"></a>
 <a href="docs/RELEASE.md"><img src="https://img.shields.io/badge/RELEASE-v2026.11.29-15803D?style=for-the-badge&labelColor=14532D" alt="Release v2026.11.29"></a>
-<a href="#更新记录"><img src="https://img.shields.io/badge/VERSION-2026.11.29--498809a9-1D4ED8?style=for-the-badge&labelColor=1E3A8A" alt="Version"></a>
+<a href="#更新记录"><img src="https://img.shields.io/badge/VERSION-2026.11.29--a525e105-1D4ED8?style=for-the-badge&labelColor=1E3A8A" alt="Version"></a>
 <a href="#隐私与限制"><img src="https://img.shields.io/badge/DATA-local%20first-B45309?style=for-the-badge&labelColor=78350F" alt="Local first"></a>
 <a href="#技术说明"><img src="https://img.shields.io/badge/MODE-single%20%2B%20split-6D28D9?style=for-the-badge&labelColor=4C1D95" alt="Single file"></a>
 <a href="https://lanzaihua.github.io/"><img src="https://img.shields.io/badge/HOST-GitHub%20Pages-A21CAF?style=for-the-badge&labelColor=701A75" alt="GitHub Pages"></a>
@@ -158,18 +158,19 @@
 
 ### 2026-11-29 · 站点恢复与短链修复
 
-**6 项 · 6 组**
+**7 项 · 7 组**
 
-GitHub Pages 改由 Actions 发布，短链恢复可直接打开；修复旧构建缺短链、Turnstile 复用、未到期误判失效与模拟考遮挡，加入发布前产物检查；短链新增 17 档有效期与自定义时长。271 项测试通过。
+GitHub Pages 改由 Actions 发布，短链恢复可直接打开；新增同源工作量证明，无需第三方人机页即可创建；有效期扩到 10 秒至 3 年共 21 档；我的分享可同时管理长短链接；修复未到期误判、过期分享误操作、返回首页与 AI 录入查重。276 项测试通过。
 
 | 分组 | 本次更新 |
 |---|---|
-| **短链修复** | GitHub Pages 改由 Actions 从主分支发布，旧构建不含短链代码的问题已修复；短链读取改走可达的 Pages /api 转发，跨域已授权，不再依赖本机无法连接的 workers.dev。既有短链记录仍为有效，读取链路恢复；发布前新增产物检查，缺短链路由或后端配置会直接失败。 |
-| **有效期** | 短链接新增 10 分钟、30 分钟、1 小时、6 小时、12 小时、1 天、3 天、5 天、7 天、14 天、1 个月、3 个月、半年、1 年、3 年与永久，也可自定义 1 分钟到 3 年；创建前显示到期时间，完成页与撤销信息同步标注。 |
-| **通知修复** | 旧版本留下的“网页已更新”通知缺少摘要与条目；打开通知面板时会从对应日期的更新记录原地补全，不新增第二条、不重复推送，同一天多次更新仍只保留一条。 |
+| **短链修复** | GitHub Pages 改由 Actions 从主分支发布，旧构建不含短链代码的问题已修复；读取改走可达的 Pages /api 转发，跨域已授权，不再依赖本机无法连接的 workers.dev。创建新增同源工作量证明，不再被不可达的第三方人机页卡住，仍受来源白名单与每分钟创建上限约束。既有短链记录保持有效；发布前检查产物，缺短链路由或后端配置会直接失败。 |
+| **有效期** | 短链接有效期扩为 10 秒、30 秒、1 分钟、5 分钟、10 分钟、30 分钟、1 小时、6 小时、12 小时、1 天、3 天、5 天、7 天、14 天、1 个月、3 个月、半年、1 年、3 年、永久与自定义，共 21 档；自定义范围 10 秒到 3 年，创建前、完成页与撤销信息都显示到秒。 |
+| **通知修复** | 旧版本留下的“网页已更新”通知缺少摘要与条目；打开通知面板时会从对应日期的更新记录原地补全，不新增第二条、不重复推送，同一天多次更新仍只保留一条。通知四类筛选固定显示计数，选中后列表即时收窄，窄屏排成 2×2。 |
 | **考试遮挡** | 模拟考跳题或滚动时题首会被 124px 吸顶考试栏遮住；现按真实顶栏高度写入 --exam-anchor-offset，同时设置 scroll-padding 与 scroll-margin，390/768/1440 跳题后题干完整可见。 |
-| **分享修复** | 分享弹窗第二次打开时旧 Turnstile widget 未清理，导致拿不到 token；现在挂载前先 remove 并清空容器，再重新 render，创建短链可重复进行。 |
-| **失效修复** | 短链偶尔未到期就显示失效：服务端把秒与历史毫秒时间戳统一归一，早期毫秒记录不再被提前判过期；前端不再把一次网络错误或旧缓存当成终止状态，已缓存的过期记录会重新回源核对，状态接口同时返回服务端时间与真实到期时间。Worker 回归 18 项。 |
+| **分享修复** | 分享页标题不再把 LaTeX 源码原样显示，编号里的连字符也不再误排成公式。过期或已撤销的分享只保留阅读与返回首页，不再显示“加入错题本/题库”按钮，避免把空内容误报成“不是正常分享内容”；“打开我的错题本”会真正回到总览。 |
+| **我的分享** | 我的分享同时列出复制过的长链接与生成的短链接：长链接只记在本机、完全不上传，短链接可撤销；顶部按全部、短链接、长链接筛选并显示计数。从任一条分享页点返回会回到我的分享，不再跳回总览。 |
+| **失效修复** | 短链偶尔未到期就显示失效：服务端把秒与历史毫秒时间戳统一归一，早期毫秒记录不再被提前判过期；前端不再把一次网络错误或旧缓存当成终止状态，已缓存的过期记录会重新回源核对，状态接口同时返回服务端时间与真实到期时间。AI 录入会同时查题库与错题本（含手工录入的题目块），命中就提示无需重复添加。Worker 回归 19 项。 |
 
 <img src="assets/v2/20261129-changelog.png" alt="网页内站点恢复与短链修复更新记录" width="820">
 
@@ -1092,7 +1093,7 @@ AI 排程完成后按钮改为「AI 已排程」，不再和「恢复本地排�
 | `src/styles.css` · `src/index.template.html` | 全站样式与页面模板 |
 | `build.js` · `server.js` · `skills.js` | 构建、局域网同步服务与技能索引 |
 | `tools/` | 题库 QA、站点一致性、构建/技能包校验、8 视口交互与性能测试、发布与源码打包脚本 |
-| `tests/` | 271 项回归测试，覆盖数据保护、公式渲染、通知、进度、界面、模拟考、存储降级、题库拆包、IndexedDB 回退、深链兜底、复习队列与接口安全 |
+| `tests/` | 276 项回归测试，覆盖数据保护、公式渲染、通知、进度、界面、模拟考、存储降级、题库拆包、IndexedDB 回退、深链兜底、复习队列与接口安全 |
 
 仓库内的 `src/` 不含 `src/data/` 题库数据，单独克隆仓库不能直接构建单文件网页；完整构建请先解压 `source.zip`。
 

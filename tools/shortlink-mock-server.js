@@ -7,6 +7,22 @@ const PORT = Number(process.env.PORT || 8787);
 const rows = new Map();
 const rates = new Map();
 const ALPHABET = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
+const POW_SECRET = 'qa-pow-secret';
+const POW_DIFFICULTY = 2;
+function hmac(text) { return crypto.createHmac('sha256', POW_SECRET).update(text).digest('hex'); }
+function sha256(text) { return crypto.createHash('sha256').update(text).digest('hex'); }
+function powOk(pow) {
+  if (!pow || typeof pow !== 'object') return false;
+  if (!/^[0-9a-f]{32}$/.test(String(pow.challenge || ''))) return false;
+  if (!/^\d{1,12}$/.test(String(pow.nonce || ''))) return false;
+  if (Number(pow.difficulty) !== POW_DIFFICULTY) return false;
+  const now = Math.floor(Date.now() / 1000);
+  const exp = Number(pow.expiresAt);
+  if (!Number.isFinite(exp) || exp <= now || exp > now + 330) return false;
+  const expect = hmac('pow:' + pow.challenge + ':' + pow.difficulty + ':' + exp + ':qa');
+  if (String(pow.signature) !== expect) return false;
+  return sha256(pow.challenge + ':' + pow.nonce).startsWith('0'.repeat(POW_DIFFICULTY));
+}
 function code() {
   let s = '';
   while (s.length < 9) s += ALPHABET[crypto.randomBytes(1)[0] % 62];
@@ -44,6 +60,15 @@ const server = http.createServer(async (req, res) => {
   }
   const url = new URL(req.url, 'http://127.0.0.1');
   if (url.pathname === '/v1/health') { json(res, 200, { ok: true, service: 'four-subject-shortlink', version: '1.0.0' }, origin); return; }
+  if (url.pathname === '/v1/challenge' && req.method === 'GET') {
+    if (!origin) { error(res, 403, 'INVALID_REQUEST', 'origin', ''); return; }
+    const challenge = crypto.randomBytes(16).toString('hex');
+    const now = Math.floor(Date.now() / 1000);
+    const expiresAt = now + 300;
+    const signature = hmac('pow:' + challenge + ':' + POW_DIFFICULTY + ':' + expiresAt + ':qa');
+    json(res, 200, { ok: true, data: { challenge: challenge, difficulty: POW_DIFFICULTY, expiresAt: expiresAt, signature: signature } }, origin);
+    return;
+  }
   if (url.pathname === '/v1/shares' && req.method === 'POST') {
     if (!/^application\/json/i.test(req.headers['content-type'] || '')) { error(res, 400, 'INVALID_REQUEST', 'content-type', origin); return; }
     let body;
@@ -51,6 +76,7 @@ const server = http.createServer(async (req, res) => {
     if (!body || typeof body.payload !== 'string' || !body.payload) { error(res, 400, 'INVALID_REQUEST', 'payload', origin); return; }
     if (body.payloadVersion !== 1) { error(res, 400, 'UNSUPPORTED_VERSION', 'version', origin); return; }
     if (Buffer.byteLength(body.payload, 'utf8') > 256 * 1024) { error(res, 400, 'PAYLOAD_TOO_LARGE', 'size', origin); return; }
+    if (!powOk(body.pow)) { error(res, 403, 'TURNSTILE_FAILED', 'pow', origin); return; }
     const ip = req.socket.remoteAddress || 'local';
     const bucket = 'create:' + ip;
     const count = (rates.get(bucket) || 0) + 1;
@@ -71,7 +97,7 @@ const server = http.createServer(async (req, res) => {
     if (m[2] && req.method === 'GET') {
       if (!row) { json(res, 200, { ok: true, data: { code: c, status: 'not_found' } }, origin); return; }
       const st = row.status === 'revoked' ? 'revoked' : (row.expiresAt && row.expiresAt <= Math.floor(Date.now() / 1000) ? 'expired' : 'active');
-      json(res, 200, { ok: true, data: { code: c, status: st } }, origin);
+      json(res, 200, { ok: true, data: { code: c, status: st, serverTime: Math.floor(Date.now() / 1000), createdAt: row.createdAt, expiresAt: row.expiresAt, revokedAt: row.status === 'revoked' ? Math.floor(Date.now() / 1000) : null } }, origin);
       return;
     }
     if (req.method === 'GET') {

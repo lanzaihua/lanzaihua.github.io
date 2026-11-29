@@ -371,16 +371,20 @@ function shareAltImportTarget(kind) {
   return '';
 }
 
+function shareHomeLabel() {
+  return (typeof shareReturnTarget === 'function' && shareReturnTarget()) ? '返回我的分享' : '打开我的错题本';
+}
 function shareToolbarHtml(payload) {
-  var imp = shareImportLabel(payload.kind, payload.kind);
+  var canImport = !!(payload && payload.data);
+  var imp = canImport ? shareImportLabel(payload.kind, payload.kind) : '';
   var altTarget = shareAltImportTarget(payload.kind);
-  var alt = altTarget ? shareImportLabel(payload.kind, altTarget) : '';
+  var alt = canImport && altTarget ? shareImportLabel(payload.kind, altTarget) : '';
   return '<div class="share-toolbar">' +
     '<span class="share-readonly"><span class="share-lock" aria-hidden="true">只读</span>分享内容固定在这条链接里，不读取或修改你的本机数据。</span>' +
     '<span class="share-actions"><button class="btn btn-xs" data-act="share-copy-current" type="button">复制本页链接</button>' +
     (imp ? '<button class="btn btn-xs btn-primary" data-act="share-import" data-share-target="' + attr(payload.kind) + '" type="button">' + imp + '</button>' : '') +
     (alt ? '<button class="btn btn-xs" data-act="share-import" data-share-target="' + attr(altTarget) + '" type="button">' + alt + '</button>' : '') +
-    '<button class="btn btn-xs" data-act="share-go-home" type="button">打开我的错题本</button></span>' +
+    '<button class="btn btn-xs" data-act="share-go-home" type="button">' + shareHomeLabel() + '</button></span>' +
   '</div>';
 }
 
@@ -472,7 +476,7 @@ function shareImportEntryAsBank(p, subject, data) {
 
 function shareImportCurrent(target) {
   var p = shareView.payload;
-  if (!p || !p.data) { toast('这条分享没有可加入的结构化内容，只能阅读'); return; }
+  if (!p || !p.data) { toast(shareView.status === 'error' ? '这条分享已过期或已撤销，内容不能加入。' : '这条分享没有可加入的结构化内容，只能阅读'); return; }
   var subject = (p.subject && SUBJ_BY_ID[p.subject]) ? p.subject : state.activeSubject;
   var data = JSON.parse(JSON.stringify(p.data));
   target = target || p.kind;
@@ -576,7 +580,7 @@ function viewShare() {
     return '<section class="share-page share-error"><p class="share-kicker">READ ONLY SHARE</p><h1>这条链接打不开</h1><p class="share-error-text">' + esc(shareView.error || '分享链接不完整') + '</p>' +
       '<p class="share-hint">请让分享者重新点一次「复制链接」；如果链接被聊天软件截断，请改用文件或邮件发送完整链接。</p>' +
       '<div class="share-actions">' + (shareView.retryCode ? '<button class="btn btn-primary" data-act="shortlink-retry" type="button">重试</button>' : '') +
-      '<button class="btn' + (shareView.retryCode ? '' : ' btn-primary') + '" data-act="share-go-home" type="button">打开我的错题本</button></div></section>';
+      '<button class="btn' + (shareView.retryCode ? '' : ' btn-primary') + '" data-act="share-go-home" type="button">' + shareHomeLabel() + '</button></div></section>';
   }
   var p = shareView.payload;
   if (!p) return '';

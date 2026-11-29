@@ -81,7 +81,7 @@ test('status refresh rechecks cached expired links and never turns errors into e
 
 test('shortlink expiry offers presets plus validated custom duration', () => {
   const src = read('src/js/06-shortlink.js');
-  for (const seconds of ['600', '1800', '3600', '21600', '43200', '86400', '259200', '432000', '604800', '1209600', '2592000', '7776000', '15552000', '31536000', '94608000']) {
+  for (const seconds of ['10', '30', '60', '300', '600', '1800', '3600', '21600', '43200', '86400', '259200', '432000', '604800', '1209600', '2592000', '7776000', '15552000', '31536000', '94608000']) {
     assert.ok(src.includes("value: '" + seconds + "'"), 'missing expiry preset ' + seconds);
   }
   assert.match(src, /value: '', label: '永久'/);
@@ -89,15 +89,52 @@ test('shortlink expiry offers presets plus validated custom duration', () => {
   assert.match(src, /id="shortlinkExpiryAmount"/);
   assert.match(src, /id="shortlinkExpiryUnit"/);
   assert.match(src, /id="shortlinkExpiryHint"/);
+  assert.match(src, /SHORTLINK_EXPIRY_MIN = 10/);
   assert.match(src, /SHORTLINK_EXPIRY_MAX = 3 \* 365 \* 24 \* 60 \* 60/);
-  assert.match(src, /有效期需在 1 分钟到 3 年之间/);
+  assert.match(src, /有效期需在 10 秒到 3 年之间/);
+  assert.match(src, /label: '10 秒'/);
+  assert.match(src, /label: '30 秒'/);
+  assert.match(src, /label: '1 分钟'/);
+  assert.match(src, /label: '5 分钟'/);
+  assert.match(src, /shortlinkPreciseDate/);
   assert.match(src, /shortlinkTurnstileHost === host/);
   assert.match(src, /btn\.disabled = true; btn\.textContent = '正在生成…'/);
 });
 
-test('worker allows the same three-year maximum as the UI', () => {
+test('worker allows the same ten-second minimum and three-year maximum as the UI', () => {
   const app = read('infrastructure/shortlink-worker/src/app.js');
+  assert.match(app, /MIN_EXPIRES_SECONDS = 10/);
   assert.match(app, /MAX_EXPIRES_SECONDS = 3 \* 365 \* 24 \* 60 \* 60/);
+  assert.match(app, /expiresInSeconds < MIN_EXPIRES_SECONDS/);
+});
+
+test('share-home button returns to the notebook overview or my shares instead of leaving the share view active', () => {
+  const init = read('src/js/90-init.js');
+  assert.match(init, /case 'share-go-home': \{[\s\S]*?shareReturnTarget\(\)[\s\S]*?setHash\(shareBack\);\s*parseHash\(\);\s*render\(\);/, 'share-home must honour the my-shares return route and render immediately');
+  assert.match(init, /if \(!parts\.length\) \{\s*state\.activeView = 'overview';/, 'root hash must leave the share view');
+  const shorts = read('src/js/06-shortlink.js');
+  assert.match(shorts, /sessionStorage\.setItem\(SHARE_RETURN_KEY, '#\/shares'\)/);
+  assert.match(shorts, /function shareClearReturn/);
+  const share = read('src/js/05-share.js');
+  assert.match(share, /function shareHomeLabel/);
+});
+
+test('my shares records long links alongside short links with filters and a return path', () => {
+  const src = read('src/js/06-shortlink.js');
+  assert.match(src, /SHORTLINK_LONG_STORE = 'longlinks'/);
+  assert.match(src, /SHORTLINK_DB_VERSION = 2/);
+  assert.match(src, /function longlinkDbAll/);
+  assert.match(src, /shortlinkRememberLong\(s\.kind, s\.payload, s\.longUrl\)/, 'copying a long link must register it locally');
+  assert.match(src, /shortlinkManager\.longItems/);
+  assert.match(src, /data-act="shortlink-filter" data-filter="' \+ d\.key/);
+  assert.match(src, /\{ key: 'short', label: '短链接'/);
+  assert.match(src, /\{ key: 'long', label: '长链接'/);
+  assert.match(src, /data-act="shortlink-copy-long-record"/);
+  assert.match(src, /data-act="shortlink-open-long-record"/);
+  assert.match(src, /function shortlinkDeleteLongRecord/);
+  const init = read('src/js/90-init.js');
+  assert.match(init, /case 'shortlink-filter': shortlinkManager\.filter = el\.getAttribute\('data-filter'\)/);
+  assert.match(init, /case 'shortlink-open-long-record': shortlinkOpenLongRecord/);
 });
 
 test('shortlink routing is additive and legacy share routes stay intact', () => {

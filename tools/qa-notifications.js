@@ -78,11 +78,13 @@ async function run(width) {
   for (const key of ['learning', 'operation', 'system', 'all']) {
     await page.locator('.notif-filter[data-filter="' + key + '"]').click();
     await page.waitForTimeout(180);
-    const state = await page.evaluate(() => {
+    const state = await page.evaluate((filterKey) => {
       const f = document.querySelector('#notifFilters').getBoundingClientRect();
-      return { y: f.y, active: document.querySelector('.notif-filter.is-on')?.getAttribute('data-filter'), count: document.querySelectorAll('.notif-item').length, panel: document.querySelector('#notifPanel').getBoundingClientRect().height };
-    });
+      const chip = document.querySelector('.notif-filter[data-filter="' + filterKey + '"]');
+      return { y: f.y, active: document.querySelector('.notif-filter.is-on')?.getAttribute('data-filter'), count: document.querySelectorAll('.notif-item').length, expected: Number((chip && chip.querySelector('span') || {}).textContent || 0), panel: document.querySelector('#notifPanel').getBoundingClientRect().height };
+    }, key);
     check(state.active === key, width + ' 筛选 ' + key + ' 未激活');
+    check(state.count === state.expected, width + ' 筛选 ' + key + ' 实际 ' + state.count + ' 条与计数 ' + state.expected + ' 不一致');
     check(Math.abs(state.y - initial.y) <= 1, width + ' 筛选 ' + key + ' 后筛选栏位置跳动 ' + (state.y - initial.y).toFixed(1) + 'px');
     check(Math.abs(state.panel - initial.panel) <= 1, width + ' 筛选 ' + key + ' 后面板高度跳动');
   }

@@ -62,14 +62,17 @@ test('share validation rejects bad versions and empty notebook payloads', async 
 test('share toolbar offers both bank and entry destinations for a question', () => {
   const rt = shareRuntime();
   rt.attr = (v) => String(v == null ? '' : v);
-  const bank = rt.shareToolbarHtml({ kind: 'bank' });
+  const bank = rt.shareToolbarHtml({ kind: 'bank', data: { id: 'GE-B1' } });
   assert.match(bank, /data-share-target="bank"/);
   assert.match(bank, /data-share-target="entry"/);
   assert.match(bank, /加入我的错题本/);
-  const entry = rt.shareToolbarHtml({ kind: 'entry' });
+  const entry = rt.shareToolbarHtml({ kind: 'entry', data: { id: 'e1' } });
   assert.match(entry, /data-share-target="entry"/);
   assert.match(entry, /data-share-target="bank"/);
   assert.match(entry, /加入我的题库/);
+  const empty = rt.shareToolbarHtml({ kind: 'entry' });
+  assert.equal(empty.includes('data-act="share-import"'), false, 'missing payload must not offer import actions');
+  assert.match(empty, /data-act="share-go-home"/);
 });
 
 test('share links are self-contained and wired into every requested surface', () => {

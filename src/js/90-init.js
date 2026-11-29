@@ -77,6 +77,12 @@ function parseHash() {
     shareLoad(parts[1] || '', parts.slice(2).join('/'));
     return;
   }
+  if (!parts.length) {
+    state.activeView = 'overview';
+    ui.noteKb = false;
+    ui.noteLibrary = true;
+    return;
+  }
   if (parts[0] === 'home' || parts[0] === 'welcome') return;
   if (parts[0] === 'final') {
     state.activeView = 'final';
@@ -459,11 +465,20 @@ function handleAction(act, el) {
     }
     case 'share-copy-current': shareCopyCurrent(); break;
     case 'share-import': shareImportCurrent(el.getAttribute('data-share-target')); break;
-    case 'share-go-home': document.body.classList.remove('share-mode'); location.hash = '#/'; break;
+    case 'share-go-home': {
+      var shareBack = (typeof shareReturnTarget === 'function' && shareReturnTarget()) || '#/';
+      if (typeof shareClearReturn === 'function') shareClearReturn();
+      document.body.classList.remove('share-mode');
+      setHash(shareBack);
+      parseHash();
+      render();
+      break;
+    }
     case 'shortlink-copy-long': shortlinkCopyLong(); break;
-    case 'shortlink-consent': shortlinkShare.step = 'consent'; shortlinkShare.error = ''; shortlinkRenderDialog(); break;
+    case 'shortlink-consent': shortlinkShare.step = 'consent'; shortlinkShare.error = ''; shortlinkShare.pow = null; shortlinkShare.powError = ''; shortlinkRenderDialog(); break;
     case 'shortlink-back': shortlinkShare.step = 'choose'; shortlinkShare.error = ''; shortlinkRenderDialog(); break;
     case 'shortlink-create': shortlinkCreateCurrent(); break;
+    case 'shortlink-pow-retry': shortlinkPreparePow(); break;
     case 'shortlink-retry-build': shortlinkRetryBuild(); break;
     case 'shortlink-copy-url': {
       var su = qs('#shortlinkResultUrl');
@@ -485,6 +500,10 @@ function handleAction(act, el) {
     case 'shortlink-export-record': shortlinkExportRecord(el.getAttribute('data-code')); break;
     case 'shortlink-revoke-record': shortlinkRevokeRecord(el.getAttribute('data-code')); break;
     case 'shortlink-delete-record': shortlinkDeleteRecord(el.getAttribute('data-code')); break;
+    case 'shortlink-filter': shortlinkManager.filter = el.getAttribute('data-filter') || 'all'; render(); break;
+    case 'shortlink-copy-long-record': shortlinkCopyLongRecord(el.getAttribute('data-id')); break;
+    case 'shortlink-open-long-record': shortlinkOpenLongRecord(el.getAttribute('data-id')); break;
+    case 'shortlink-delete-long-record': shortlinkDeleteLongRecord(el.getAttribute('data-id')); break;
     case 'shortlink-retry': if (shareView.retryCode) shortlinkLoad(shareView.retryCode); break;
     case 'copy-template-md': {
       var tplId = el.getAttribute('data-template');

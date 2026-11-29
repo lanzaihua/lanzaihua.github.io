@@ -80,9 +80,12 @@ async function openShareDialog(page) {
     const longUrl = await p.evaluate(() => navigator.clipboard.readText());
     check('long link copied without upload', /#\/share\/bank\//.test(longUrl) && longUrl.length > 200, String(longUrl.length));
     await p.locator('[data-act="shortlink-consent"]:visible').click();
-    await p.waitForTimeout(150);
+    await p.waitForSelector('#shortlinkPow', { timeout: 8000 });
     const expiryOptions = await p.locator('#shortlinkExpiry option').allInnerTexts();
-    check('expiry presets cover minutes through three years', ['10 分钟', '30 分钟', '1 小时', '6 小时', '12 小时', '1 天', '3 天', '5 天', '7 天', '14 天', '1 个月', '3 个月', '半年', '1 年', '3 年', '永久', '自定义'].every(x => expiryOptions.includes(x)), JSON.stringify(expiryOptions));
+    check('expiry presets cover ten seconds through three years', ['10 秒', '30 秒', '1 分钟', '5 分钟', '10 分钟', '30 分钟', '1 小时', '6 小时', '12 小时', '1 天', '3 天', '5 天', '7 天', '14 天', '1 个月', '3 个月', '半年', '1 年', '3 年', '永久', '自定义'].every(x => expiryOptions.includes(x)) && expiryOptions.length === 21, JSON.stringify(expiryOptions));
+    check('no third-party human widget blocks creation', await p.locator('iframe[src*="challenges.cloudflare.com"]').count() === 0 && !(await p.locator('#shortlinkPow').innerText()).includes('Verify you are human'));
+    await p.waitForFunction(() => /本地校验完成|可以生成/.test((document.querySelector('#shortlinkPow') || {}).textContent || ''), { timeout: 15000 });
+    check('same-origin proof of work becomes ready', /本地校验完成|可以生成/.test(await p.locator('#shortlinkPow').innerText()));
     await p.selectOption('#shortlinkExpiry', 'custom');
     await p.fill('#shortlinkExpiryAmount', '10');
     await p.selectOption('#shortlinkExpiryUnit', 'minutes');
@@ -134,14 +137,14 @@ async function openShareDialog(page) {
 
     // 3) 管理、撤销、撤销后读取
     await p.evaluate(() => { const d = document.querySelector('#shortlinkDialog'); if (d && d.open) d.close(); location.hash = '#/shares'; });
-    await p.waitForSelector('.shortlink-record', { timeout: 8000 });
-    check('manager lists created record', await p.locator('.shortlink-record').count() === 1);
+    await p.waitForFunction(() => document.querySelectorAll('.shortlink-record:not(.shortlink-record-is-long)').length === 1 && document.querySelectorAll('.shortlink-record-is-long').length >= 1, { timeout: 8000 });
+    check('manager lists created short link and copied long link', await p.locator('.shortlink-record:not(.shortlink-record-is-long)').count() === 1 && await p.locator('.shortlink-record-is-long').count() >= 1);
     await p.screenshot({ path: 'debug/qa-shortlink-manager-390.png' });
     await p.locator('[data-act="shortlink-revoke-record"]:visible').click();
     await p.waitForSelector('#confirm[open]', { timeout: 3000 });
     await p.locator('#confirmOk').click();
     await p.waitForTimeout(1000);
-    check('manager shows revoked state', (await p.locator('.shortlink-status').innerText()).indexOf('已撤销') >= 0);
+    check('manager shows revoked state', (await p.locator('.shortlink-record:not(.shortlink-record-is-long) .shortlink-status').innerText()).indexOf('已撤销') >= 0);
     await op.goto(shortUrl, { waitUntil: 'domcontentloaded' });
     await op.waitForSelector('.share-error', { timeout: 12000 });
     check('revoked link is blocked', (await op.locator('.share-error-text').innerText()).indexOf('撤销') >= 0);
@@ -156,7 +159,7 @@ async function openShareDialog(page) {
     await down.page.locator('#shortlinkCloudConsent').check();
     await down.page.locator('[data-act="shortlink-create"]:visible').click();
     await down.page.waitForSelector('.shortlink-error', { timeout: 8000 });
-    check('API outage shows retryable error', (await down.page.locator('.shortlink-error').innerText()).length > 0);
+    check('API outage shows retryable error', (await down.page.locator('.shortlink-error').last().innerText()).length > 0);
     await down.page.locator('[data-act="shortlink-back"]:visible').click();
     await down.page.locator('[data-act="shortlink-copy-long"]:visible').click();
     await down.page.waitForTimeout(250);
@@ -164,6 +167,41 @@ async function openShareDialog(page) {
     check('local long link unaffected by API outage', /#\/share\/bank\//.test(downLong));
     await down.page.screenshot({ path: 'debug/qa-shortlink-offline-390.png' });
     await down.context.close();
+
+    // 4b) 十秒过期：过期后不显示加入按钮，返回首页能真正离开分享页
+    const exp = await makePage(browser, 390);
+    await openBank(exp.page);
+    await openShareDialog(exp.page);
+    await exp.page.locator('[data-act="shortlink-consent"]:visible').click();
+    await exp.page.waitForSelector('#shortlinkPow', { timeout: 8000 });
+    await exp.page.selectOption('#shortlinkExpiry', 'custom');
+    await exp.page.fill('#shortlinkExpiryAmount', '10');
+    await exp.page.selectOption('#shortlinkExpiryUnit', 'seconds');
+    await exp.page.locator('#shortlinkCloudConsent').check();
+    await exp.page.locator('[data-act="shortlink-create"]:visible').click();
+    await exp.page.waitForSelector('#shortlinkResultUrl', { timeout: 15000 });
+    const tenSecondUrl = await exp.page.locator('#shortlinkResultUrl').inputValue();
+    const tenSecondHint = await exp.page.locator('.shortlink-expiry-hint').innerText();
+    check('custom ten-second expiry is accepted', /有效期至/.test(tenSecondHint), tenSecondHint);
+    await new Promise(r => setTimeout(r, 11500));
+    const expired = await browser.newContext({ viewport: { width: 390, height: 1000 } });
+    const ep = await expired.newPage();
+    await ep.route('**/api/state', route => route.abort());
+    await ep.addInitScript(base => {
+      Object.defineProperty(window, '__SHORTLINK_API_BASE__', { configurable: true, get: () => base, set: () => {} });
+      Object.defineProperty(window, '__SHORTLINK_TURNSTILE_SITE_KEY__', { configurable: true, get: () => '', set: () => {} });
+    }, MOCK);
+    await ep.goto(tenSecondUrl, { waitUntil: 'domcontentloaded' });
+    await ep.waitForSelector('.share-error', { timeout: 12000 });
+    check('expired share explains expiry', /过期/.test(await ep.locator('.share-error-text').innerText()));
+    check('expired share hides import buttons', await ep.locator('.share-actions [data-act="share-import"]').count() === 0);
+    await ep.locator('[data-act="share-go-home"]:visible').click();
+    await ep.waitForFunction(() => location.hash === '#/' || /^#\/(gaodai|shufen|jieji|xijing)\/overview$/.test(location.hash), { timeout: 8000 });
+    await ep.waitForTimeout(300);
+    check('share-home leaves the share view', await ep.locator('.share-page').count() === 0 && await ep.locator('#homeGreeting').count() === 1, await ep.evaluate(() => location.hash));
+    await ep.screenshot({ path: 'debug/qa-shortlink-expired-home-390.png' });
+    await expired.close();
+    await exp.context.close();
     await main.context.close();
 
     // 5) 平板/桌面布局
