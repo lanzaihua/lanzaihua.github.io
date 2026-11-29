@@ -17,7 +17,7 @@
 <a href="#屏幕适配"><img src="https://img.shields.io/badge/DOCS-3%20DEVICES-492669?style=for-the-badge&labelColor=334155" alt="Three device classes"></a>
 </p>
 
-<p><b>联系</b> <a href="mailto:3554833568@qq.com">3554833568@qq.com</a> · <b>118</b> 解答模板 · <b>15010</b> 道题库 · <b>4</b> 科 · <b>内置中文</b> · <b>0</b> 注册</p>
+<p><b>联系</b> <a href="mailto:3554833568@qq.com"><b>3554833568@qq.com</b></a> · <b>118</b> 解答模板 · <b>15010</b> 道题库 · <b>4</b> 科 · <b>内置中文</b> · <b>0</b> 注册</p>
 
 <p><a href="docs/RELEASE.md"><b>发布与部署</b></a> · <a href="#功能">功能</a> · <a href="#界面">界面</a> · <a href="#更新记录">更新记录</a> · <a href="#隐私与限制">隐私与限制</a></p>
 
@@ -29,7 +29,7 @@
 
 ## 快速开始
 
-1. 线上打开 <https://lanzaihua.github.io/>；GitHub Pages 由 Actions 从主分支自动发布。本地可先运行 <code>npm run build</code> 后打开 <code>dist/index.html</code>。
+1. 线上打开 **[https://lanzaihua.github.io](https://lanzaihua.github.io)**；GitHub Pages 由 Actions 从主分支自动发布。本地可先运行 <code>npm run build</code> 后打开 <code>dist/index.html</code>。
 2. 选择一科，手动新增错题，或者把题目交给 AI 智能录入。
 3. 先自己做一遍，再对照标准解答、详细解析和模板；用题库做同类型变式。
 
@@ -1073,7 +1073,7 @@ AI 排程完成后按钮改为「AI 已排程」，不再和「恢复本地排�
 
 ## 源码、构建与开源
 
-仓库按公开方式维护：<https://github.com/lanzaihua/lanzaihua.github.io>，默认分支 `main`。运行代码直接放在仓库里，方便查看、检索和对照；题库数据体积较大，完整可构建源码随 v2026.11.29 Release 提供。GitHub Pages 已由 Actions 从主分支自动发布，入口为 <https://lanzaihua.github.io/>；恢复过程见 [docs/PAGES-RECOVERY.md](docs/PAGES-RECOVERY.md)。
+仓库按公开方式维护：<https://github.com/lanzaihua/lanzaihua.github.io>，默认分支 `main`。运行代码直接放在仓库里，方便查看、检索和对照；题库数据体积较大，完整可构建源码随 v2026.11.29 Release 提供。GitHub Pages 已由 Actions 从主分支自动发布，入口为 <https://lanzaihua.github.io>；恢复过程见 [docs/PAGES-RECOVERY.md](docs/PAGES-RECOVERY.md)。
 
 ### 仓库与许可证
 
