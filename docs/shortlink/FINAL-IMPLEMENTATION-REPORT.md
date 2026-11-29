@@ -2,7 +2,7 @@
 
 日期：2026-11-29（Asia/Shanghai）
 分支：main
-最终生产构建号：**2026.11.29-a7249307**
+最终生产构建号：**2026.11.29-498809a9**
 正式站点：<https://lanzaihua.github.io/>
 发布方式：GitHub Actions 从 main 构建并部署 GitHub Pages
 
@@ -11,7 +11,7 @@
 **短链接分享 v1.0 已在正式站点上线，图片中的短链 <https://lanzaihua.github.io/#/s/7OFyLwKED> 已用真实浏览器打开验证。**
 
 - GitHub Pages 已从 build_type=legacy 切换为 build_type=workflow，由 .github/workflows/pages.yml 在每次 push main 后构建并部署。
-- 线上 BUILD_ID 为 2026.11.29-a7249307，产物包含 #/s/ 路由、shortlinkApiBase()、非空 API base 与生产 Turnstile sitekey。
+- 线上 BUILD_ID 为 2026.11.29-498809a9，产物包含 #/s/ 路由、shortlinkApiBase()、非空 API base 与生产 Turnstile sitekey。
 - 真实浏览器（390×1000）打开 #/s/7OFyLwKED：HTTP 200，标题为 E-010 西方经济学错题，SHORT LINK · 7OFyLwKED 标记存在，公式渲染 105 个 math 元素，无 pageerror、无 console error。
 - 短链读写经 Cloudflare 内部 HTTPS 转发端点到达 Worker four-subject-shortlink，再由 D1 读写；该端点地址不写进公开文档，前端构建时注入。
 - staging 全链路 **31/31**：创建 9 位短链、ownerToken 只返回一次、跨设备读取、公式渲染、撤销、撤销后 410、60 秒过期、过期后 410。
@@ -73,7 +73,7 @@
 
 | 命令 / 检查 | 结果 |
 |---|---|
-| npm test | **268 / 268 通过** |
+| npm test | **271 / 271 通过** |
 | npm run test:shortlink-worker | **16 / 16 通过** |
 | node tools/qa-shortlink.js（mock） | **26 checks，0 failures** |
 | staging 全链路 acceptance-shortlink-online.js | **31 / 31 PASS**，debug/acceptance-staging/summary.json |

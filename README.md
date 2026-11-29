@@ -9,7 +9,7 @@
 <a href="https://github.com/lanzaihua/lanzaihua.github.io"><img src="https://img.shields.io/badge/SOURCE-MIT-C2410C?style=for-the-badge&labelColor=7C2D12" alt="Source MIT"></a>
 <a href="https://lanzaihua.github.io/"><img src="https://img.shields.io/badge/LIVE-online-0F766E?style=for-the-badge&labelColor=134E4A" alt="Site online"></a>
 <a href="docs/RELEASE.md"><img src="https://img.shields.io/badge/RELEASE-v2026.11.29-15803D?style=for-the-badge&labelColor=14532D" alt="Release v2026.11.29"></a>
-<a href="#更新记录"><img src="https://img.shields.io/badge/VERSION-2026.11.29--a7249307-1D4ED8?style=for-the-badge&labelColor=1E3A8A" alt="Version"></a>
+<a href="#更新记录"><img src="https://img.shields.io/badge/VERSION-2026.11.29--498809a9-1D4ED8?style=for-the-badge&labelColor=1E3A8A" alt="Version"></a>
 <a href="#隐私与限制"><img src="https://img.shields.io/badge/DATA-local%20first-B45309?style=for-the-badge&labelColor=78350F" alt="Local first"></a>
 <a href="#技术说明"><img src="https://img.shields.io/badge/MODE-single%20%2B%20split-6D28D9?style=for-the-badge&labelColor=4C1D95" alt="Single file"></a>
 <a href="https://lanzaihua.github.io/"><img src="https://img.shields.io/badge/HOST-GitHub%20Pages-A21CAF?style=for-the-badge&labelColor=701A75" alt="GitHub Pages"></a>
@@ -154,13 +154,13 @@
 
 ## 更新记录
 
-<p><sub>日期均为北京时间（UTC+8），最近一次更新 2026-11-29 10:35；网页内的时间跟随设备本地时区。</sub></p>
+<p><sub>日期均为北京时间（UTC+8），最近一次更新 2026-11-29 11:55；网页内的时间跟随设备本地时区。</sub></p>
 
 ### 2026-11-29 · 站点恢复与短链修复
 
-**5 项 · 5 组**
+**6 项 · 6 组**
 
-GitHub Pages 改由 Actions 发布，短链恢复可直接打开；修复旧构建缺短链、Turnstile 复用与模拟考遮挡，加入发布前产物检查；短链新增 17 档有效期与自定义时长。268 项测试通过。
+GitHub Pages 改由 Actions 发布，短链恢复可直接打开；修复旧构建缺短链、Turnstile 复用、未到期误判失效与模拟考遮挡，加入发布前产物检查；短链新增 17 档有效期与自定义时长。271 项测试通过。
 
 | 分组 | 本次更新 |
 |---|---|
@@ -169,6 +169,7 @@ GitHub Pages 改由 Actions 发布，短链恢复可直接打开；修复旧构�
 | **通知修复** | 旧版本留下的“网页已更新”通知缺少摘要与条目；打开通知面板时会从对应日期的更新记录原地补全，不新增第二条、不重复推送，同一天多次更新仍只保留一条。 |
 | **考试遮挡** | 模拟考跳题或滚动时题首会被 124px 吸顶考试栏遮住；现按真实顶栏高度写入 --exam-anchor-offset，同时设置 scroll-padding 与 scroll-margin，390/768/1440 跳题后题干完整可见。 |
 | **分享修复** | 分享弹窗第二次打开时旧 Turnstile widget 未清理，导致拿不到 token；现在挂载前先 remove 并清空容器，再重新 render，创建短链可重复进行。 |
+| **失效修复** | 短链偶尔未到期就显示失效：服务端把秒与历史毫秒时间戳统一归一，早期毫秒记录不再被提前判过期；前端不再把一次网络错误或旧缓存当成终止状态，已缓存的过期记录会重新回源核对，状态接口同时返回服务端时间与真实到期时间。Worker 回归 18 项。 |
 
 <img src="assets/v2/20261129-changelog.png" alt="网页内站点恢复与短链修复更新记录" width="820">
 
@@ -1091,7 +1092,7 @@ AI 排程完成后按钮改为「AI 已排程」，不再和「恢复本地排�
 | `src/styles.css` · `src/index.template.html` | 全站样式与页面模板 |
 | `build.js` · `server.js` · `skills.js` | 构建、局域网同步服务与技能索引 |
 | `tools/` | 题库 QA、站点一致性、构建/技能包校验、8 视口交互与性能测试、发布与源码打包脚本 |
-| `tests/` | 268 项回归测试，覆盖数据保护、公式渲染、通知、进度、界面、模拟考、存储降级、题库拆包、IndexedDB 回退、深链兜底、复习队列与接口安全 |
+| `tests/` | 271 项回归测试，覆盖数据保护、公式渲染、通知、进度、界面、模拟考、存储降级、题库拆包、IndexedDB 回退、深链兜底、复习队列与接口安全 |
 
 仓库内的 `src/` 不含 `src/data/` 题库数据，单独克隆仓库不能直接构建单文件网页；完整构建请先解压 `source.zip`。
 

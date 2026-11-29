@@ -232,3 +232,36 @@ test('cleanup expires payloads and keeps recent tombstones', async () => {
   assert.equal(store.rows.get(code).payload, null);
   assert.equal(store.rows.get(code).status, 'expired');
 });
+
+test('legacy millisecond timestamps do not expire a link early', async () => {
+  const { app, store } = setup();
+  clock = 1795850000;
+  const created = await createShare(app, 'g.ms-epoch', { expiresInSeconds: 3600 });
+  const code = created.json.data.code;
+  const row = store.rows.get(code);
+  row.created_at = row.created_at * 1000;
+  row.expires_at = row.expires_at * 1000;
+  const read = await app.fetch(req('GET', '/v1/shares/' + code));
+  assert.equal(read.status, 200, 'a millisecond expiry in the future must still be active');
+  const status = await app.fetch(req('GET', '/v1/shares/' + code + '/status'));
+  const body = await status.json();
+  assert.equal(body.data.status, 'active');
+  assert.equal(body.data.expiresAt, Math.floor((clock + 3600)));
+  assert.equal(body.data.serverTime, clock);
+  clock += 3601;
+  assert.equal((await app.fetch(req('GET', '/v1/shares/' + code))).status, 410);
+});
+
+test('string timestamps from D1 are normalized instead of compared lexically', async () => {
+  const { app, store } = setup();
+  clock = 1795850000;
+  const created = await createShare(app, 'g.string-epoch', { expiresInSeconds: 600 });
+  const code = created.json.data.code;
+  const row = store.rows.get(code);
+  row.created_at = String(row.created_at);
+  row.expires_at = String(row.expires_at);
+  const status = await app.fetch(req('GET', '/v1/shares/' + code + '/status'));
+  assert.equal((await status.json()).data.status, 'active');
+  clock += 601;
+  assert.equal((await app.fetch(req('GET', '/v1/shares/' + code))).status, 410);
+});

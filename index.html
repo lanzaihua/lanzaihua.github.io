@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>四科错题本</title>
-<script>window.__BUILD_ID__="2026.11.29-a7249307";</script>
+<script>window.__BUILD_ID__="2026.11.29-498809a9";</script>
   <meta name="application-name" content="四科错题本">
 <meta name="description" content="高等代数、数学分析、解析几何、西方经济学四科错题本合一的在线复习台：掌握标记、考研同型题库、AI 智能录入、期末复习、随时编辑。">
 <meta name="theme-color" content="#f4f1e9">
@@ -16630,6 +16630,22 @@ function shareNotebookHtml(payload) {
   }).join('') + '</div>';
 }
 
+/* 标题只渲染显式 $...$ 公式：整行交给 renderInline 会把编号里的连字符和“·”误判成公式。 */
+function shareTitleHtml(title) {
+  var text = String(title || '');
+  if (typeof renderMath !== 'function') return esc(text);
+  var out = '';
+  var last = 0;
+  text.replace(/\$([^$\n]+)\$/g, function (match, tex, offset) {
+    out += esc(text.slice(last, offset));
+    out += '<span class="math-inline-scroll">' + renderMath(tex, false) + '</span>';
+    last = offset + match.length;
+    return match;
+  });
+  out += esc(text.slice(last));
+  return out;
+}
+
 function viewShare() {
   if (shareView.status === 'loading' || shareView.status === 'idle') {
     return '<section class="share-page share-loading" aria-live="polite"><p class="share-kicker">READ ONLY SHARE</p><h1>正在打开分享内容…</h1><p>链接里的内容在本机解压，不会上传到服务器。</p><div class="share-skeleton"></div></section>';
@@ -16643,7 +16659,7 @@ function viewShare() {
   var p = shareView.payload;
   if (!p) return '';
   document.body.classList.add('share-mode');
-  document.title = p.title + ' · 四科错题本';
+  document.title = (typeof plainText === 'function' ? plainText(p.title) : p.title) + ' · 四科错题本';
   var shareFig = function (spec, label) {
     return spec && typeof figureHtml === 'function' ? '<div class="share-figure">' + figureHtml(spec, { caption: label || '' }) + '</div>' : '';
   };
@@ -16656,7 +16672,7 @@ function viewShare() {
   return '<section class="share-page" data-share-kind="' + attr(p.kind) + '">' +
     '<header class="share-head">' +
       '<p class="share-kicker">READ ONLY SHARE · ' + esc(shareKindLabel(p.kind)) + '</p>' +
-      '<h1 class="share-title">' + esc(p.title) + '</h1>' +
+      '<h1 class="share-title">' + shareTitleHtml(p.title) + '</h1>' +
       '<p class="share-meta">' + esc(shareMetaLine(p)) + '</p>' +
       (p.shortCode ? '<p class="share-shortlink-tag">SHORT LINK · ' + esc(p.shortCode) + '</p>' : '') +
     '</header>' +
@@ -17072,14 +17088,21 @@ function shortlinkMessage(error) {
   };
   return map[code] || (error && error.message) || '短链接请求失败';
 }
+function shortlinkEpochSeconds(value) {
+  var n = Number(value);
+  if (!isFinite(n) || n <= 0) return null;
+  return n > 1e12 ? Math.floor(n / 1000) : Math.floor(n);
+}
 function shortlinkDate(seconds) {
-  if (!seconds) return '永久';
-  try { return formatDate(new Date(Number(seconds) * 1000).toISOString()); }
+  var n = shortlinkEpochSeconds(seconds);
+  if (!n) return '永久';
+  try { return formatDate(new Date(n * 1000).toISOString()); }
   catch (e) { return String(seconds); }
 }
 function shortlinkShortDate(seconds) {
-  if (!seconds) return '永久';
-  try { return formatDate(new Date(Number(seconds) * 1000).toISOString()).slice(0, 16); }
+  var n = shortlinkEpochSeconds(seconds);
+  if (!n) return '永久';
+  try { return formatDate(new Date(n * 1000).toISOString()).slice(0, 16); }
   catch (e) { return String(seconds); }
 }
 
@@ -17514,20 +17537,30 @@ async function shortlinkManagerLoad(force) {
 async function shortlinkRefreshStatuses() {
   if (shortlinkManager.refreshing || !shortlinkConfigured()) return;
   shortlinkManager.refreshing = true;
+  // 每条都回源核对：本地缓存的 expired/not_found 可能来自一次网络故障或旧后端，
+  // 不能因为缓存是终态就永远不再检查，否则未到期的链接会一直显示失效。
   var items = shortlinkManager.items.slice(0, 30);
   var changed = false;
   for (var i = 0; i < items.length; i++) {
     var rec = items[i];
-    if (!rec || (rec.status !== 'active' && rec.status !== 'not_found')) continue;
+    if (!rec || !rec.code || rec.status === 'revoked') continue;
     try {
       var st = await shortlinkStatus(rec.code);
-      if (st && st.status && st.status !== rec.status) {
-        rec.status = st.status;
-        rec.lastCheckedAt = Date.now();
-        try { await shortlinkDbPut(rec); } catch (e) { /* 状态只是展示 */ }
-        changed = true;
+      if (st && st.status) {
+        var nextStatus = st.status;
+        var nextExpires = st.expiresAt == null ? rec.expiresAt : st.expiresAt;
+        if (nextStatus !== rec.status || nextExpires !== rec.expiresAt) {
+          rec.status = nextStatus;
+          rec.expiresAt = nextExpires || null;
+          rec.lastCheckedAt = Date.now();
+          try { await shortlinkDbPut(rec); } catch (e) { /* 状态只是展示 */ }
+          changed = true;
+        } else if (!rec.lastCheckedAt) {
+          rec.lastCheckedAt = Date.now();
+          changed = true;
+        }
       }
-    } catch (e) { /* 离线时保留本地状态 */ }
+    } catch (e) { /* 离线或服务故障时保留本地状态，绝不把错误当成过期 */ }
   }
   shortlinkManager.refreshing = false;
   if (changed && state.activeView === 'shares' && typeof render === 'function') render();
@@ -27075,8 +27108,8 @@ var UPDATE_LOG = [
     "date": "2026-11-29",
     "title": "站点恢复与短链修复",
     "historyTitle": "站点恢复与短链修复",
-    "summary": "GitHub Pages 改由 Actions 发布，短链恢复可直接打开；修复旧构建缺短链、Turnstile 复用与模拟考遮挡，加入发布前产物检查；短链新增 17 档有效期与自定义时长。268 项测试通过。",
-    "notifySummary": "GitHub Pages 已恢复，短链可直接打开；修复旧构建缺短链、Turnstile 复用与模拟考遮挡，加入发布前产物检查；短链新增 17 档有效期与自定义时长。268 项测试通过。",
+    "summary": "GitHub Pages 改由 Actions 发布，短链恢复可直接打开；修复旧构建缺短链、Turnstile 复用、未到期误判失效与模拟考遮挡，加入发布前产物检查；短链新增 17 档有效期与自定义时长。271 项测试通过。",
+    "notifySummary": "GitHub Pages 已恢复，短链可直接打开；修复旧构建缺短链、Turnstile 复用、未到期误判失效与模拟考遮挡，加入发布前产物检查；短链新增 17 档有效期与自定义时长。271 项测试通过。",
     "notifyItems": [
       {
         "group": "短链修复",
@@ -27096,7 +27129,11 @@ var UPDATE_LOG = [
       },
       {
         "group": "分享修复",
-        "text": "分享弹窗第二次打开时旧 Turnstile widget 未清理，导致拿不到 token；现在挂载前先 remove 并清空容器，再重新 render，创建短链可重复进行。"
+        "text": "分享弹窗第二次打开时旧 Turnstile widget 未清理，导致拿不到 token；现在挂载前先 remove 并清空容器，再重新 render，创建短链可重复进行。分享页标题不再把 LaTeX 源码原样显示，编号里的连字符也不再误排成公式。"
+      },
+      {
+        "group": "失效修复",
+        "text": "短链偶尔未到期就显示失效：服务端把秒与历史毫秒时间戳统一归一，早期毫秒记录不再被提前判过期；前端不再把一次网络错误或旧缓存当成终止状态，已缓存的过期记录会重新回源核对，状态接口同时返回服务端时间与真实到期时间。Worker 回归 18 项。"
       }
     ],
     "items": [
@@ -27118,7 +27155,11 @@ var UPDATE_LOG = [
       },
       {
         "group": "分享修复",
-        "text": "分享弹窗第二次打开时旧 Turnstile widget 未清理，导致拿不到 token；现在挂载前先 remove 并清空容器，再重新 render，创建短链可重复进行。"
+        "text": "分享弹窗第二次打开时旧 Turnstile widget 未清理，导致拿不到 token；现在挂载前先 remove 并清空容器，再重新 render，创建短链可重复进行。分享页标题不再把 LaTeX 源码原样显示，编号里的连字符也不再误排成公式。"
+      },
+      {
+        "group": "失效修复",
+        "text": "短链偶尔未到期就显示失效：服务端把秒与历史毫秒时间戳统一归一，早期毫秒记录不再被提前判过期；前端不再把一次网络错误或旧缓存当成终止状态，已缓存的过期记录会重新回源核对，状态接口同时返回服务端时间与真实到期时间。Worker 回归 18 项。"
       }
     ]
   },

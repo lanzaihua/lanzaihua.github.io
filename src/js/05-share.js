@@ -552,6 +552,22 @@ function shareNotebookHtml(payload) {
   }).join('') + '</div>';
 }
 
+/* 标题只渲染显式 $...$ 公式：整行交给 renderInline 会把编号里的连字符和“·”误判成公式。 */
+function shareTitleHtml(title) {
+  var text = String(title || '');
+  if (typeof renderMath !== 'function') return esc(text);
+  var out = '';
+  var last = 0;
+  text.replace(/\$([^$\n]+)\$/g, function (match, tex, offset) {
+    out += esc(text.slice(last, offset));
+    out += '<span class="math-inline-scroll">' + renderMath(tex, false) + '</span>';
+    last = offset + match.length;
+    return match;
+  });
+  out += esc(text.slice(last));
+  return out;
+}
+
 function viewShare() {
   if (shareView.status === 'loading' || shareView.status === 'idle') {
     return '<section class="share-page share-loading" aria-live="polite"><p class="share-kicker">READ ONLY SHARE</p><h1>正在打开分享内容…</h1><p>链接里的内容在本机解压，不会上传到服务器。</p><div class="share-skeleton"></div></section>';
@@ -565,7 +581,7 @@ function viewShare() {
   var p = shareView.payload;
   if (!p) return '';
   document.body.classList.add('share-mode');
-  document.title = p.title + ' · 四科错题本';
+  document.title = (typeof plainText === 'function' ? plainText(p.title) : p.title) + ' · 四科错题本';
   var shareFig = function (spec, label) {
     return spec && typeof figureHtml === 'function' ? '<div class="share-figure">' + figureHtml(spec, { caption: label || '' }) + '</div>' : '';
   };
@@ -578,7 +594,7 @@ function viewShare() {
   return '<section class="share-page" data-share-kind="' + attr(p.kind) + '">' +
     '<header class="share-head">' +
       '<p class="share-kicker">READ ONLY SHARE · ' + esc(shareKindLabel(p.kind)) + '</p>' +
-      '<h1 class="share-title">' + esc(p.title) + '</h1>' +
+      '<h1 class="share-title">' + shareTitleHtml(p.title) + '</h1>' +
       '<p class="share-meta">' + esc(shareMetaLine(p)) + '</p>' +
       (p.shortCode ? '<p class="share-shortlink-tag">SHORT LINK · ' + esc(p.shortCode) + '</p>' : '') +
     '</header>' +

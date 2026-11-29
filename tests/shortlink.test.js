@@ -31,6 +31,54 @@ test('shortlink frontend keeps local-first data and explicit cloud consent', () 
   assert.ok(src.includes('/^https?:\\/\\//i'), 'shortlinkSafeUrl must allow only http(s)');
 });
 
+test('share title renders only explicit math and escapes the other text', () => {
+  const src = read('src/js/05-share.js');
+  const start = src.indexOf('function shareTitleHtml');
+  const end = src.indexOf('\nfunction viewShare', start);
+  assert.ok(start > 0 && end > start, 'shareTitleHtml must exist before viewShare');
+  const vm = require('node:vm');
+  const context = {
+    esc: value => String(value).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch])),
+    renderMath: tex => '<math>' + tex + '</math>'
+  };
+  vm.runInNewContext(src.slice(start, end) + '\nthis.__shareTitleHtml = shareTitleHtml;', context);
+  const html = context.__shareTitleHtml('E-010 · $U=\\sqrt{x}+3M$ 与 $x=\\frac{1}{36p^2}$。');
+  assert.match(html, /^E-010 · /);
+  assert.match(html, /<span class="math-inline-scroll"><math>U=\\sqrt\{x\}\+3M<\/math><\/span>/);
+  assert.match(html, /<math>x=\\frac\{1\}\{36p\^2\}<\/math>/);
+  assert.doesNotMatch(html, /\$/);
+  assert.equal(context.__shareTitleHtml('A & B < 2'), 'A &amp; B &lt; 2');
+  assert.equal(context.__shareTitleHtml('未闭合 $x+1'), '未闭合 $x+1');
+});
+
+test('shortlink expiry timestamps accept legacy milliseconds without misreading them', () => {
+  const src = read('src/js/06-shortlink.js');
+  const start = src.indexOf('function shortlinkEpochSeconds');
+  const end = src.indexOf('\nfunction shortlinkDate', start);
+  assert.ok(start > 0 && end > start, 'shortlinkEpochSeconds must exist');
+  const vm = require('node:vm');
+  const context = {};
+  vm.runInNewContext(src.slice(start, end) + '\nthis.__toSeconds = shortlinkEpochSeconds;', context);
+  assert.equal(context.__toSeconds(1795919471), 1795919471);
+  assert.equal(context.__toSeconds(1795919471000), 1795919471);
+  assert.equal(context.__toSeconds('1795919471000'), 1795919471);
+  assert.equal(context.__toSeconds(0), null);
+  assert.equal(context.__toSeconds(null), null);
+});
+
+test('status refresh rechecks cached expired links and never turns errors into expiry', () => {
+  const src = read('src/js/06-shortlink.js');
+  const start = src.indexOf('async function shortlinkRefreshStatuses');
+  const end = src.indexOf('\nfunction ', start + 10);
+  assert.ok(start > 0 && end > start, 'shortlinkRefreshStatuses must exist');
+  const block = src.slice(start, end);
+  assert.match(block, /rec\.status === 'revoked'\) continue/, 'only revoked links are terminal');
+  assert.doesNotMatch(block, /rec\.status !== 'active' && rec\.status !== 'not_found'/, 'cached expired links must be rechecked');
+  const catches = block.match(/catch \(e\) \{[^}]*\}/g) || [];
+  assert.ok(catches.length >= 1, 'offline errors must be caught');
+  for (const item of catches) assert.doesNotMatch(item, /rec\.status\s*=/, 'a network error must not mark a link expired');
+});
+
 test('shortlink expiry offers presets plus validated custom duration', () => {
   const src = read('src/js/06-shortlink.js');
   for (const seconds of ['600', '1800', '3600', '21600', '43200', '86400', '259200', '432000', '604800', '1209600', '2592000', '7776000', '15552000', '31536000', '94608000']) {

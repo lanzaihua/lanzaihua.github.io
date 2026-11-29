@@ -67,14 +67,21 @@ function shortlinkMessage(error) {
   };
   return map[code] || (error && error.message) || '短链接请求失败';
 }
+function shortlinkEpochSeconds(value) {
+  var n = Number(value);
+  if (!isFinite(n) || n <= 0) return null;
+  return n > 1e12 ? Math.floor(n / 1000) : Math.floor(n);
+}
 function shortlinkDate(seconds) {
-  if (!seconds) return '永久';
-  try { return formatDate(new Date(Number(seconds) * 1000).toISOString()); }
+  var n = shortlinkEpochSeconds(seconds);
+  if (!n) return '永久';
+  try { return formatDate(new Date(n * 1000).toISOString()); }
   catch (e) { return String(seconds); }
 }
 function shortlinkShortDate(seconds) {
-  if (!seconds) return '永久';
-  try { return formatDate(new Date(Number(seconds) * 1000).toISOString()).slice(0, 16); }
+  var n = shortlinkEpochSeconds(seconds);
+  if (!n) return '永久';
+  try { return formatDate(new Date(n * 1000).toISOString()).slice(0, 16); }
   catch (e) { return String(seconds); }
 }
 
@@ -509,20 +516,30 @@ async function shortlinkManagerLoad(force) {
 async function shortlinkRefreshStatuses() {
   if (shortlinkManager.refreshing || !shortlinkConfigured()) return;
   shortlinkManager.refreshing = true;
+  // 每条都回源核对：本地缓存的 expired/not_found 可能来自一次网络故障或旧后端，
+  // 不能因为缓存是终态就永远不再检查，否则未到期的链接会一直显示失效。
   var items = shortlinkManager.items.slice(0, 30);
   var changed = false;
   for (var i = 0; i < items.length; i++) {
     var rec = items[i];
-    if (!rec || (rec.status !== 'active' && rec.status !== 'not_found')) continue;
+    if (!rec || !rec.code || rec.status === 'revoked') continue;
     try {
       var st = await shortlinkStatus(rec.code);
-      if (st && st.status && st.status !== rec.status) {
-        rec.status = st.status;
-        rec.lastCheckedAt = Date.now();
-        try { await shortlinkDbPut(rec); } catch (e) { /* 状态只是展示 */ }
-        changed = true;
+      if (st && st.status) {
+        var nextStatus = st.status;
+        var nextExpires = st.expiresAt == null ? rec.expiresAt : st.expiresAt;
+        if (nextStatus !== rec.status || nextExpires !== rec.expiresAt) {
+          rec.status = nextStatus;
+          rec.expiresAt = nextExpires || null;
+          rec.lastCheckedAt = Date.now();
+          try { await shortlinkDbPut(rec); } catch (e) { /* 状态只是展示 */ }
+          changed = true;
+        } else if (!rec.lastCheckedAt) {
+          rec.lastCheckedAt = Date.now();
+          changed = true;
+        }
       }
-    } catch (e) { /* 离线时保留本地状态 */ }
+    } catch (e) { /* 离线或服务故障时保留本地状态，绝不把错误当成过期 */ }
   }
   shortlinkManager.refreshing = false;
   if (changed && state.activeView === 'shares' && typeof render === 'function') render();

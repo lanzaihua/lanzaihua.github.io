@@ -137,10 +137,19 @@ function clientIp(request) {
 
 function publicOrigin(env) { return String(env.PUBLIC_ORIGIN || 'https://lanzaihua.github.io').replace(/\/$/, ''); }
 
+function epochSeconds(value) {
+  const n = Number(value);
+  if (!Number.isFinite(n) || n <= 0) return null;
+  // 兼容历史上可能以毫秒写入的时间戳；只做向下归一，不改变有效记录。
+  return n > 1e12 ? Math.floor(n / 1000) : Math.floor(n);
+}
+
 function statusOf(row, now) {
   if (!row) return 'not_found';
-  if (row.status === 'revoked' || row.revoked_at) return 'revoked';
-  if (row.expires_at && row.expires_at <= now) return 'expired';
+  if (row.status === 'revoked' || epochSeconds(row.revoked_at)) return 'revoked';
+  const expiresAt = epochSeconds(row.expires_at);
+  const current = epochSeconds(now) || Math.floor(Date.now() / 1000);
+  if (expiresAt && expiresAt <= current) return 'expired';
   return 'active';
 }
 
@@ -222,7 +231,7 @@ export function createApp(options) {
     try { count = await store.hitRateLimit('create:' + ipHash, windowStart, CREATE_LIMIT); }
     catch (e) { return fail('SERVICE_UNAVAILABLE', origin); }
     if (count > CREATE_LIMIT) return fail('RATE_LIMITED', origin);
-    const createdAt = now();
+    const createdAt = epochSeconds(now()) || Math.floor(Date.now() / 1000);
     const expiresAt = body.expiresInSeconds == null ? null : createdAt + body.expiresInSeconds;
     const ownerToken = randomToken(bytes);
     const ownerHash = await hmacHex(pepper, ownerToken);
@@ -261,7 +270,7 @@ export function createApp(options) {
     if (state === 'expired') return fail('SHARE_EXPIRED', origin);
     return ok({
       code: row.code, payload: row.payload, payloadVersion: row.payload_version,
-      createdAt: row.created_at, expiresAt: row.expires_at || null
+      createdAt: epochSeconds(row.created_at), expiresAt: epochSeconds(row.expires_at)
     }, 200, origin);
   }
 
@@ -270,7 +279,11 @@ export function createApp(options) {
     let row;
     try { row = await store.findByCode(code); }
     catch (e) { return fail('SERVICE_UNAVAILABLE', origin); }
-    return ok({ code: code, status: statusOf(row, now()) }, 200, origin);
+    const current = epochSeconds(now()) || Math.floor(Date.now() / 1000);
+    return ok({
+      code: code, status: statusOf(row, current), serverTime: current,
+      createdAt: epochSeconds(row.created_at), expiresAt: epochSeconds(row.expires_at), revokedAt: epochSeconds(row.revoked_at)
+    }, 200, origin);
   }
 
   async function revoke(request, code, origin) {

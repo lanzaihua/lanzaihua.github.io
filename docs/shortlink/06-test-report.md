@@ -20,7 +20,7 @@
 
     npm test
 
-结果：**268/268 通过，0 失败**。其中 tests/shortlink.test.js 9 项，覆盖本地优先、显式上传同意、有效期预设与自定义、撤销、路由、构建注入、产物守卫、Worker 合同与部署工作流不泄密。
+结果：**271/271 通过，0 失败**。其中 tests/shortlink.test.js 14 项，覆盖本地优先、显式上传同意、有效期预设与自定义、撤销、路由、构建注入、产物守卫、Worker 合同与部署工作流不泄密。
 
 ## 4. 浏览器 QA
 
@@ -44,7 +44,7 @@
 
 ## 5. 站点与线上验收
 
-- 构建：**2026.11.29-a7249307**；root/dist/dist-pages 三处一致；`verify:build` problems []；`verify:shortlink-build` 通过。
+- 构建：**2026.11.29-498809a9**；root/dist/dist-pages 三处一致；`verify:build` problems []；`verify:shortlink-build` 通过。
 - 站点一致性：四科 2429 / 8352 / 1241 / 2988，更新记录 33 天。
 - `qa-pages`：items 2429，首次 network、刷新 IndexedDB。
 - `qa-size`：root 3.89 MB、dist 38.04 MB、pages 3.89 MB，ratio 10.2%，problems []。
