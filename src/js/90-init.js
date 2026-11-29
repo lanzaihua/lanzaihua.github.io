@@ -1024,16 +1024,19 @@ async function boot() {
   await storageHydrate();
   if (typeof aiHydrateKey === 'function') await aiHydrateKey();
   storageEstimate().then(function () { return storageRequestPersist(); });
-  await loadBankData();
-  if (window.__BANK_LOAD_ERROR__) {
-    setTimeout(function () { if (typeof toast === 'function') toast('题库加载失败：' + window.__BANK_LOAD_ERROR__ + '；错题与笔记仍可使用'); }, 0);
-  }
   applyTheme();
   restoreSpaRedirect();
   restoreLastRoute();
   parseHash();
   rememberRoute(location.hash);
   if (typeof finalExamAutoCollectExpired === 'function') finalExamAutoCollectExpired();
+  // 先渲染一次外壳：题库 JSON 有数 MB，慢网下若不先画首页，用户会只看到空白容器。
+  render();
+  await loadBankData();
+  if (window.__BANK_LOAD_ERROR__) {
+    setTimeout(function () { if (typeof toast === 'function') toast('题库加载失败：' + window.__BANK_LOAD_ERROR__ + '；错题与笔记仍可使用'); }, 0);
+  }
+  // 题库到达后再刷新计数与题目列表。
   render();
   if (typeof initNotifications === 'function') initNotifications();
   syncResponsiveLabels();

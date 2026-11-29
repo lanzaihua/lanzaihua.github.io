@@ -283,12 +283,13 @@ function renderHome() {
     var tplN = iv ? iv.totalTemplates : templatesOf(s.id).length;
     var ownN = iv ? (iv.userBank + iv.userTemplates) : 0;
     var count = st.total ? st.total + ' 道错题' : '0 道错题';
+    var bankMeta = (PAGES && !window.__BANK_SOURCE__) ? '题库加载中' : (n + ' 题库' + (ownN ? ' · 自建 ' + ownN : ''));
     return '<a class="home-subject" href="#/' + attr(subjectRouteId(s.id)) + '/entries" style="--subj:var(--' + attr(s.id) + ');--subj-ink:var(--' + attr(s.id) + '-ink)">' +
       '<span class="hs-index">' + pad(i + 1, 2) + '</span>' +
       '<span class="hs-main"><span class="hs-name">' + esc(s.name) + '</span>' +
       '<span class="hs-desc">' + esc(homeSubjectNote(s.id)) + '</span></span>' +
       '<span class="hs-side"><span class="hs-count">' + esc(count) + '</span>' +
-      '<span class="hs-meta">' + tplN + ' 模板 · ' + n + ' 题库' + (ownN ? ' · 自建 ' + ownN : '') + '</span></span>' +
+      '<span class="hs-meta">' + tplN + ' 模板 · ' + bankMeta + '</span></span>' +
       '<span class="hs-arrow" aria-hidden="true">→</span>' +
     '</a>';
   }).join('');

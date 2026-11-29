@@ -17,7 +17,10 @@ test('external bank loader validates shape, caches in IndexedDB and falls back t
   assert.match(js,/bankCacheRead\(version, true\)/);
   assert.match(js,/bankDataComplete/);
   assert.match(js,/__BANK_SOURCE__ = 'idb-stale'/);
-  assert.match(read('src/js/90-init.js'),/await loadBankData\(\)/);
+  const init=read('src/js/90-init.js');
+  assert.match(init,/await loadBankData\(\)/);
+  const shell=init.indexOf('先渲染一次外壳'), load=init.indexOf('await loadBankData()');
+  assert.ok(shell>0 && shell<load,'首页外壳必须在题库 JSON 之前渲染，慢网下才不是空白');
 });
 test('Cloudflare cache rules ship and do not claim a completed migration',()=>{
   const headers=read('src/static/_headers');
@@ -34,4 +37,12 @@ test('AI status parsing and dialog focus have explicit failure paths',()=>{
   assert.match(init,/document\.addEventListener\('close'/);
   assert.match(init,/refocusAfterRender/);
   assert.match(init,/fatal-actions/);
+});
+test('first paint shows subject cards and loading copy before the bank arrives',()=>{
+  const init=read('src/js/90-init.js'),shell=read('src/js/15-shell.js');
+  const render=init.indexOf('先渲染一次外壳'),load=init.indexOf('await loadBankData()');
+  assert.ok(render>0 && render<load,'render() must run before awaiting the external bank');
+  assert.match(shell,/题库加载中/);
+  assert.match(shell,/window\.__BANK_SOURCE__/);
+  assert.ok(shell.indexOf('renderHome')>0);
 });

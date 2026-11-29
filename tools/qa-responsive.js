@@ -75,13 +75,15 @@ async function visibleBox(page, selector) {
     });
     await context.route('**/api/state', (r) => r.abort());
     const page = await context.newPage();
-    page.setDefaultTimeout(6000);
+    page.setDefaultTimeout(30000);
     console.error('device ' + device.name + ' start');
     const pageErrors = [];
     page.on('pageerror', function (e) { pageErrors.push(String(e && e.message || e)); });
     const item = { device: device.name, viewport: device.width + 'x' + device.height, routes: {}, dialogs: {}, interactions: {}, errors: pageErrors };
 
     await goto(page, '#/home');
+    try { await page.waitForSelector('.home-icon-group', { timeout: 15000 }); } catch (e) {}
+    try { await page.waitForSelector('.home-subject', { timeout: 15000 }); } catch (e) {}
     item.homeDock = await page.evaluate(function () {
       var dock = document.querySelector('.home-icon-group');
       var card = document.querySelector('.home-subject:last-of-type');
@@ -118,7 +120,7 @@ async function visibleBox(page, selector) {
       }
       localStorage.setItem(key, JSON.stringify(st));
     });
-    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.reload({ waitUntil: 'domcontentloaded', timeout: 60000 });
     await sleep(page, 500);
     if (await page.locator('#apiWelcomeDialog[open]').count()) {
       const dismissHome = page.locator('#apiWelcomeDialog [data-act="dismiss-api-welcome"], #apiWelcomeDialog [data-act="close-dialog"], #apiWelcomeDialog .dlg-close').first();
