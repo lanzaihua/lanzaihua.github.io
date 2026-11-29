@@ -1042,7 +1042,8 @@ function noteItemsHtml(page) {
     }
     var size = Number(it.fontSize) || 30;
     var align = it.align === 'center' ? 'center' : (it.align === 'right' ? 'right' : 'left');
-    style += 'max-width:' + (it.w * 100).toFixed(3) + '%;color:' + attr(it.color || '#211d18') + ';font-size:calc(var(--note-scale, 1) * ' + size + 'px);text-align:' + align + ';';
+    var textColor = NOTE_COLORS.some(function (c) { return c.color === it.color; }) ? it.color : '#211d18';
+    style += 'max-width:' + (it.w * 100).toFixed(3) + '%;color:' + textColor + ';font-size:calc(var(--note-scale, 1) * ' + size + 'px);text-align:' + align + ';';
     return '<div class="note-item note-item-text' + on + '" data-item-id="' + attr(it.id) + '" style="' + style + '" title="双击修改或删除">' + esc(it.text) + resizeGrip + '</div>';
   }).join('');
 }

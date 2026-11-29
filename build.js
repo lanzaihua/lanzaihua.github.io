@@ -16,7 +16,12 @@ const PAGES = process.argv.indexOf('--pages') >= 0;
 const OUT = path.join(PAGES ? path.join(ROOT, 'dist-pages') : DIST, 'index.html');
 
 function read(p) { return fs.readFileSync(p, 'utf8'); }
-function escScript(s) { return s.replace(/<\/script/gi, '<\\/script'); }
+function escScript(s) {
+  return s.replace(/<\/script/gi, '<\\/script')
+    .replace(/<\!--/g, '<\\!--')
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029');
+}
 
 const template = read(path.join(SRC, 'index.template.html'));
 const styles = read(path.join(SRC, 'styles.css'));

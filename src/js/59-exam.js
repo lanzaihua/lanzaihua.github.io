@@ -1354,7 +1354,7 @@ function finalExamQuestionSimilarity(a, b) {
   if (a === b) return 1;
   var short = a.length < b.length ? a : b, long = a.length < b.length ? b : a;
   if (short.length < 8) return 0;
-  if (long.indexOf(short) >= 0 && short.length / long.length >= 0.5) return short.length / long.length;
+  if (long.indexOf(short) >= 0 && short.length / long.length >= 0.75) return short.length / long.length;
   if (short.length / long.length < 0.34) return 0;
   var A = finalExamBigrams(a), B = finalExamBigrams(b);
   if (!A.size || !B.size) return 0;
@@ -1365,8 +1365,14 @@ function finalExamQuestionSimilarity(a, b) {
   return 2 * hit / (A.size + B.size);
 }
 
+function finalExamObjectiveLike(s) {
+  return /下列说法|下列结论|下列命题|正确的是|错误的是|选项|（\s*）|\(\s*\)/.test(String(s || ''));
+}
+
 function finalExamQuestionsSimilar(a, b) {
-  return finalExamQuestionSimilarity(a, b) > 0.5;
+  // 客观题与主观题之间按更严的 65% 判重，防止选项题干被改写成填空或解答后重复出卷。
+  var threshold = (finalExamObjectiveLike(a) || finalExamObjectiveLike(b)) ? 0.65 : 0.75;
+  return finalExamQuestionSimilarity(a, b) > threshold;
 }
 function finalSalvageJsonObjects(text) {
   var s = String(text || '');

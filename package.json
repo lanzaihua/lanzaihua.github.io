@@ -44,6 +44,8 @@
     "qa:difficulty": "node tools/audit-bank-difficulty.js",
     "qa:notif": "node tools/qa-notifications.js",
     "qa:docx": "node tools/audit-docx-export.js",
+    "qa:docx:pdf": "node tools/qa-docx-pdf.js",
+    "qa:docx:pdf:require-word": "node tools/qa-docx-pdf.js --require-word",
     "qa:ai-entry": "node tools/qa-ai-entry.js",
     "qa:share": "node tools/qa-share.js",
     "qa:figure": "node tools/qa-figure.js",

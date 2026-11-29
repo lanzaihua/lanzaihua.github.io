@@ -23,7 +23,7 @@ function extractFunction(source, name) {
 
 function loadExamFns() {
   const src = fs.readFileSync(path.join(ROOT, 'src/js/59-exam.js'), 'utf8');
-  const code = ['finalExamBigrams', 'finalExamQuestionSimilarity', 'finalExamQuestionsSimilar']
+  const code = ['finalExamBigrams', 'finalExamQuestionSimilarity', 'finalExamObjectiveLike', 'finalExamQuestionsSimilar']
     .map((n) => extractFunction(src, n)).join('\n');
   const ctx = {};
   vm.runInNewContext(code, ctx);
@@ -39,7 +39,7 @@ function loadAiFns() {
   return ctx;
 }
 
-test('exam similarity drops identical and >50% similar stems across formats', () => {
+test('exam similarity drops identical and >75% similar stems across formats', () => {
   const f = loadExamFns();
   const a = '设A为三阶实对称矩阵，证明A的特征值都是实数。';
   const b = '设A为三阶实对称矩阵，证明A的特征值均为实数。';
@@ -47,8 +47,8 @@ test('exam similarity drops identical and >50% similar stems across formats', ()
   assert.equal(f.finalExamQuestionsSimilar(a, a), true);
   assert.equal(f.finalExamQuestionsSimilar(a, b), true);
   assert.equal(f.finalExamQuestionsSimilar(a, c), false);
-  assert.ok(f.finalExamQuestionSimilarity(a, b) > 0.5);
-  assert.ok(f.finalExamQuestionSimilarity(a, c) <= 0.5);
+  assert.ok(f.finalExamQuestionSimilarity(a, b) > 0.75);
+  assert.ok(f.finalExamQuestionSimilarity(a, c) <= 0.75);
 });
 
 test('exam similarity is applied to fill and subjective stems too', () => {

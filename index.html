@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>四科错题本</title>
-<script>window.__BUILD_ID__="2026.11.29-fe958468";</script>
+<script>window.__BUILD_ID__="2026.11.29-e0595d3d";</script>
   <meta name="application-name" content="四科错题本">
 <meta name="description" content="高等代数、数学分析、解析几何、西方经济学四科错题本合一的在线复习台：掌握标记、考研同型题库、AI 智能录入、期末复习、随时编辑。">
 <meta name="theme-color" content="#f4f1e9">
@@ -12110,7 +12110,7 @@ body.share-mode .home-screen { display:none !important; }
         + '|legend|li|link|main|menu|menuitem|meta|nav|noframes|ol|optgroup|option'
         + '|p|param|search|section|summary|table|tbody|td|tfoot|th|thead|title'
         + '|tr|track|ul';
-    const _comment = /<!--(?:-?>|[\s\S]*?(?:-->|$))/;
+    const _comment = /<\!--(?:-?>|[\s\S]*?(?:-->|$))/;
     const html = edit('^ {0,3}(?:' // optional indentation
         + '<(script|pre|style|textarea)[\\s>][\\s\\S]*?(?:</\\1>[^\\n]*\\n+|$)' // (1)
         + '|comment[^\\n]*(\\n+|$)' // (2)
@@ -18022,6 +18022,12 @@ function figureNum(v, fallback) {
 function figureEscape(s) {
   return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
+function figureSafeFill(v, fallback) {
+  var s = String(v == null ? '' : v).trim();
+  if (/^#[0-9a-fA-F]{3,4}$/.test(s) || /^#[0-9a-fA-F]{6}$/.test(s) || /^#[0-9a-fA-F]{8}$/.test(s)) return s;
+  if (/^rgba?\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*(?:,\s*(?:0|1|0?\.\d+)\s*)?\)$/.test(s)) return s;
+  return fallback;
+}
 function figureDefaultView() {
   return { xmin: -6, xmax: 6, ymin: -4, ymax: 4 };
 }
@@ -18057,6 +18063,10 @@ function figureNormalize(spec) {
     x.color = /^#[0-9a-fA-F]{6}$/.test(String(x.color || '')) ? String(x.color) : FIGURE_COLORS[0];
     x.label = String(x.label || '').slice(0, 24);
     x.width = Math.max(1, Math.min(6, figureNum(x.width, 2)));
+    if (x.fill != null) {
+      var fill = figureSafeFill(x.fill, '');
+      if (fill) x.fill = fill; else delete x.fill;
+    }
     if (x.kind === 'polygon' || x.kind === 'area') {
       x.points = (Array.isArray(x.points) ? x.points : []).slice(0, FIGURE_MAX_POINTS).map(function (p) {
         return [figureNum(p && p[0], 0), figureNum(p && p[1], 0)];
@@ -18362,7 +18372,7 @@ function figureSvg(spec, opts) {
     } else if (o.kind === 'polygon') {
       if (o.points.length >= 2) {
         var pts = o.points.map(function (p) { return pr.x(p[0]).toFixed(2) + ',' + pr.y(p[1]).toFixed(2); }).join(' ');
-        body.push('<polygon points="' + pts + '" fill="' + (o.fill || 'rgba(161,75,46,0.10)') + '" stroke="' + color + '" stroke-width="' + width + '"/>');
+        body.push('<polygon points="' + pts + '" fill="' + figureEscape(figureSafeFill(o.fill, 'rgba(161,75,46,0.10)')) + '" stroke="' + color + '" stroke-width="' + width + '"/>');
       }
     } else if (o.kind === 'area') {
       var xa = figureNum(o.x1, v.xmin), xb = figureNum(o.x2, v.xmax);
@@ -18378,7 +18388,7 @@ function figureSvg(spec, opts) {
         if (top.length > 2) {
           var poly = top.map(function (p) { return pr.x(p[0]).toFixed(2) + ',' + pr.y(p[1]).toFixed(2); })
             .concat(bot.reverse().map(function (p) { return pr.x(p[0]).toFixed(2) + ',' + pr.y(p[1]).toFixed(2); })).join(' ');
-          body.push('<polygon points="' + poly + '" fill="' + (o.fill || 'rgba(47,111,98,0.14)') + '" stroke="none"/>');
+          body.push('<polygon points="' + poly + '" fill="' + figureEscape(figureSafeFill(o.fill, 'rgba(47,111,98,0.14)')) + '" stroke="none"/>');
         }
       }
     } else if (o.kind === 'parametric') {
@@ -27456,8 +27466,8 @@ var UPDATE_LOG = [
     "date": "2026-11-29",
     "title": "站点恢复与短链修复",
     "historyTitle": "站点恢复与短链修复",
-    "summary": "GitHub Pages 改由 Actions 发布，短链恢复可创建；同源工作量证明替代第三方人机页并写明校验依据；有效期 10 秒至 3 年共 21 档；我的分享同时管理长短链接；修复未到期误判、过期分享与返回首页、AI 录入查重，整理关系图谱，并把期末复习接入真实复习队列。280 项测试通过。",
-    "notifySummary": "GitHub Pages 已恢复，短链可直接创建；同源工作量证明与 10 秒至 3 年共 21 档有效期；上传前校验写明依据与构建号；我的分享同时管理长短链接；修复未到期误判、过期分享、返回首页与 AI 录入查重，整理关系图谱，并把期末复习接入真实复习队列。280 项测试通过。",
+    "summary": "GitHub Pages 改由 Actions 发布，短链恢复可创建；同源工作量证明替代第三方人机页并写明校验依据；有效期 10 秒至 3 年共 21 档；我的分享同时管理长短链接；修复未到期误判、过期分享与返回首页、AI 录入查重，整理关系图谱，并把期末复习接入真实复习队列。281 项测试通过，并完成一轮安全加固。",
+    "notifySummary": "GitHub Pages 已恢复，短链可直接创建；同源工作量证明与 10 秒至 3 年共 21 档有效期；上传前校验写明依据与构建号；我的分享同时管理长短链接；修复未到期误判、过期分享、返回首页与 AI 录入查重，整理关系图谱，并把期末复习接入真实复习队列。281 项测试通过。",
     "notifyItems": [
       {
         "group": "短链修复",
@@ -27494,6 +27504,10 @@ var UPDATE_LOG = [
       {
         "group": "复习模块",
         "text": "期末复习新增「今日复习」入口：按每道错题第一个未打卡节点列出今天到期与逾期题目，逾期优先；卡片显示题号、章节、到期节点与题干，展开可看答案、考试标准解答与详细解析，打卡即推进到下一复习节点。顶部同时显示待复习、逾期、今日完成与全科进度，空态区分「还没有错题」与「今天没有到期错题」；路由 #/final/review 可刷新恢复。"
+      },
+      {
+        "group": "安全加固",
+        "text": "图形填充色、笔记文字色与 DOCX 图片地址都改为白名单校验，分享或导入数据无法再借样式注入脚本；构建注入转义 HTML 注释与行分隔符，Service Worker 缓存写入纳入事件生命周期；GitHub Actions 全部固定到提交 SHA，发布源码包不再混入版本库。"
       }
     ],
     "items": [
@@ -27532,6 +27546,10 @@ var UPDATE_LOG = [
       {
         "group": "复习模块",
         "text": "期末复习新增「今日复习」入口：按每道错题第一个未打卡节点列出今天到期与逾期题目，逾期优先；卡片显示题号、章节、到期节点与题干，展开可看答案、考试标准解答与详细解析，打卡即推进到下一复习节点。顶部同时显示待复习、逾期、今日完成与全科进度，空态区分「还没有错题」与「今天没有到期错题」；路由 #/final/review 可刷新恢复。"
+      },
+      {
+        "group": "安全加固",
+        "text": "图形填充色、笔记文字色与 DOCX 图片地址都改为白名单校验，分享或导入数据无法再借样式注入脚本；构建注入转义 HTML 注释与行分隔符，Service Worker 缓存写入纳入事件生命周期；GitHub Actions 全部固定到提交 SHA，发布源码包不再混入版本库。"
       }
     ]
   },
@@ -32339,7 +32357,8 @@ function noteItemsHtml(page) {
     }
     var size = Number(it.fontSize) || 30;
     var align = it.align === 'center' ? 'center' : (it.align === 'right' ? 'right' : 'left');
-    style += 'max-width:' + (it.w * 100).toFixed(3) + '%;color:' + attr(it.color || '#211d18') + ';font-size:calc(var(--note-scale, 1) * ' + size + 'px);text-align:' + align + ';';
+    var textColor = NOTE_COLORS.some(function (c) { return c.color === it.color; }) ? it.color : '#211d18';
+    style += 'max-width:' + (it.w * 100).toFixed(3) + '%;color:' + textColor + ';font-size:calc(var(--note-scale, 1) * ' + size + 'px);text-align:' + align + ';';
     return '<div class="note-item note-item-text' + on + '" data-item-id="' + attr(it.id) + '" style="' + style + '" title="双击修改或删除">' + esc(it.text) + resizeGrip + '</div>';
   }).join('');
 }
@@ -40156,7 +40175,7 @@ function finalDocxRuns(text) {
   }).join('');
 }
 function finalDocxSup(ch){var m={"0":"⁰","1":"¹","2":"²","3":"³","4":"⁴","5":"⁵","6":"⁶","7":"⁷","8":"⁸","9":"⁹","+":"⁺","-":"⁻","=":"⁼","(":"⁽",")":"⁾","n":"ⁿ","i":"ⁱ"};return m[ch]||"";}
-function finalDocxSub(ch){var m={"0":"₀","1":"₁","2":"₂","3":"₃","4":"₄","5":"₅","6":"₆","7":"₇","8":"₈","9":"₉","+":"₊","-":"₋","=":"₌","(":"₍",")":"₎","a":"ₐ","e":"ₑ","i":"ᵢ","j":"ⱼ","n":"ₙ","o":"ₒ","p":"ₚ","r":"ᵣ","s":"ₛ","t":"ₜ","u":"ᵤ","v":"ᵥ","x":"ₓ"};return m[ch]||"";}
+function finalDocxSub(ch){var m={"0":"₀","1":"₁","2":"₂","3":"₃","4":"₄","5":"₅","6":"₆","7":"₇","8":"₈","9":"₉","+":"₊","-":"₋","=":"₌","(":"₍",")":"₎","a":"ₐ","e":"ₑ","i":"ᵢ","j":"ⱼ","k":"ₖ","l":"ₗ","m":"ₘ","h":"ₕ","n":"ₙ","o":"ₒ","p":"ₚ","r":"ᵣ","s":"ₛ","t":"ₜ","u":"ᵤ","v":"ᵥ","x":"ₓ"};return m[ch]||"";}
 function finalDocxReadGroup(s, at) {
   if (String(s || '').charAt(at) !== '{') return null;
   var depth = 0;
@@ -41965,7 +41984,7 @@ function finalExamQuestionSimilarity(a, b) {
   if (a === b) return 1;
   var short = a.length < b.length ? a : b, long = a.length < b.length ? b : a;
   if (short.length < 8) return 0;
-  if (long.indexOf(short) >= 0 && short.length / long.length >= 0.5) return short.length / long.length;
+  if (long.indexOf(short) >= 0 && short.length / long.length >= 0.75) return short.length / long.length;
   if (short.length / long.length < 0.34) return 0;
   var A = finalExamBigrams(a), B = finalExamBigrams(b);
   if (!A.size || !B.size) return 0;
@@ -41976,8 +41995,14 @@ function finalExamQuestionSimilarity(a, b) {
   return 2 * hit / (A.size + B.size);
 }
 
+function finalExamObjectiveLike(s) {
+  return /下列说法|下列结论|下列命题|正确的是|错误的是|选项|（\s*）|\(\s*\)/.test(String(s || ''));
+}
+
 function finalExamQuestionsSimilar(a, b) {
-  return finalExamQuestionSimilarity(a, b) > 0.5;
+  // 客观题与主观题之间按更严的 65% 判重，防止选项题干被改写成填空或解答后重复出卷。
+  var threshold = (finalExamObjectiveLike(a) || finalExamObjectiveLike(b)) ? 0.65 : 0.75;
+  return finalExamQuestionSimilarity(a, b) > threshold;
 }
 function finalSalvageJsonObjects(text) {
   var s = String(text || '');
@@ -43662,11 +43687,14 @@ function finalPaperToggleSection(section, chapter) {
 function finalPaperDataUrl(data) {
   var parts = String(data || '').split(',');
   if (parts.length < 2) return null;
-  var mime = (parts[0].match(/data:([^;]+)/) || [])[1] || 'image/jpeg';
-  var bin = atob(parts[1]);
+  var mime = (parts[0].match(/^data:(image\/(?:png|jpeg|jpg|webp|gif));base64$/i) || [])[1];
+  if (!mime) return null;
+  mime = mime.toLowerCase();
+  var bin;
+  try { bin = atob(parts[1]); } catch (e) { return null; }
   var bytes = new Uint8Array(bin.length);
   for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  return { bytes: bytes, mime: mime, ext: /png/i.test(mime) ? 'png' : 'jpg' };
+  return { bytes: bytes, mime: mime, ext: mime.indexOf('png') >= 0 ? 'png' : (mime.indexOf('jpeg') >= 0 || mime.indexOf('jpg') >= 0 ? 'jpg' : (mime.indexOf('webp') >= 0 ? 'webp' : 'gif')) };
 }
 
 function finalDocxImagePara(relId, id, cx, cy) {

@@ -6,7 +6,7 @@ const CORE = ['./', './index.html', './favicon.svg', './manifest.webmanifest'];
 
 self.addEventListener('install', function (event) {
   event.waitUntil(caches.open(CACHE).then(function (cache) {
-    return cache.addAll(CORE).catch(function () { /* 首次安装允许部分资源缺失 */ });
+    return cache.addAll(CORE).catch(function () { return cache.add('./index.html'); });
   }).then(function () { return self.skipWaiting(); }));
 });
 
@@ -29,7 +29,7 @@ self.addEventListener('fetch', function (event) {
       if (cacheable) {
         const copy = res.clone();
         const key = new Request(url.origin + url.pathname);
-        caches.open(CACHE).then(function (cache) { cache.put(key, copy); }).catch(function () {});
+        event.waitUntil(caches.open(CACHE).then(function (cache) { return cache.put(key, copy); }).catch(function () {}));
       }
     }
     return res;

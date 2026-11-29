@@ -22,6 +22,12 @@ function figureNum(v, fallback) {
 function figureEscape(s) {
   return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
+function figureSafeFill(v, fallback) {
+  var s = String(v == null ? '' : v).trim();
+  if (/^#[0-9a-fA-F]{3,4}$/.test(s) || /^#[0-9a-fA-F]{6}$/.test(s) || /^#[0-9a-fA-F]{8}$/.test(s)) return s;
+  if (/^rgba?\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*(?:,\s*(?:0|1|0?\.\d+)\s*)?\)$/.test(s)) return s;
+  return fallback;
+}
 function figureDefaultView() {
   return { xmin: -6, xmax: 6, ymin: -4, ymax: 4 };
 }
@@ -57,6 +63,10 @@ function figureNormalize(spec) {
     x.color = /^#[0-9a-fA-F]{6}$/.test(String(x.color || '')) ? String(x.color) : FIGURE_COLORS[0];
     x.label = String(x.label || '').slice(0, 24);
     x.width = Math.max(1, Math.min(6, figureNum(x.width, 2)));
+    if (x.fill != null) {
+      var fill = figureSafeFill(x.fill, '');
+      if (fill) x.fill = fill; else delete x.fill;
+    }
     if (x.kind === 'polygon' || x.kind === 'area') {
       x.points = (Array.isArray(x.points) ? x.points : []).slice(0, FIGURE_MAX_POINTS).map(function (p) {
         return [figureNum(p && p[0], 0), figureNum(p && p[1], 0)];
@@ -362,7 +372,7 @@ function figureSvg(spec, opts) {
     } else if (o.kind === 'polygon') {
       if (o.points.length >= 2) {
         var pts = o.points.map(function (p) { return pr.x(p[0]).toFixed(2) + ',' + pr.y(p[1]).toFixed(2); }).join(' ');
-        body.push('<polygon points="' + pts + '" fill="' + (o.fill || 'rgba(161,75,46,0.10)') + '" stroke="' + color + '" stroke-width="' + width + '"/>');
+        body.push('<polygon points="' + pts + '" fill="' + figureEscape(figureSafeFill(o.fill, 'rgba(161,75,46,0.10)')) + '" stroke="' + color + '" stroke-width="' + width + '"/>');
       }
     } else if (o.kind === 'area') {
       var xa = figureNum(o.x1, v.xmin), xb = figureNum(o.x2, v.xmax);
@@ -378,7 +388,7 @@ function figureSvg(spec, opts) {
         if (top.length > 2) {
           var poly = top.map(function (p) { return pr.x(p[0]).toFixed(2) + ',' + pr.y(p[1]).toFixed(2); })
             .concat(bot.reverse().map(function (p) { return pr.x(p[0]).toFixed(2) + ',' + pr.y(p[1]).toFixed(2); })).join(' ');
-          body.push('<polygon points="' + poly + '" fill="' + (o.fill || 'rgba(47,111,98,0.14)') + '" stroke="none"/>');
+          body.push('<polygon points="' + poly + '" fill="' + figureEscape(figureSafeFill(o.fill, 'rgba(47,111,98,0.14)')) + '" stroke="none"/>');
         }
       }
     } else if (o.kind === 'parametric') {

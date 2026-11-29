@@ -116,6 +116,8 @@ test('paper DOCX renders relation symbols and does not duplicate answer letters'
   assert.equal(ctx.finalDocxLatexToText('a\\dots b').includes('\u0307'), false, '\\dots 不应被误读成 \\dot');
   assert.equal(ctx.finalDocxLatexToText('\\Big(x\\Big)').includes('Big'), false, '\\Big 应清除');
   assert.equal(ctx.finalDocxLatexToText('\\overline{\\lambda}').includes('overline'), false, '\\overline 不应残留');
+  assert.equal(ctx.finalDocxLatexToText('D_k=2D_{k-1}'), 'Dₖ=2Dₖ₋₁', '三对角行列式的 k 下标应转成 Unicode 下标');
+  assert.equal(ctx.finalDocxLatexToText('D_k').includes('_'), false, '单字母 k 下标不应残留下划线');
   const xml = ctx.finalPaperDocxDocumentXml({ title: '测试卷', duration: 120, items: [
     { score: 3, title: '选择题', question: '下列说法正确的是（ ）', answer: 'B．正确项', correct: 'B', options: [{ key: 'A', text: '错项一' }, { key: 'B', text: '正确项' }, { key: 'C', text: '错项二' }, { key: 'D', text: '错项三' }], standardSolution: '解：\n\n因为定义如此。', detailedAnalysis: '按定义判断。' }
   ] });
@@ -133,6 +135,15 @@ test('build removes stale debug pages and service worker avoids unbounded query 
   assert.ok(sw.includes('const cacheable'));
   assert.ok(sw.includes('url.origin + url.pathname'));
   assert.ok(!sw.includes("cache.put(req, copy)"));
+  assert.ok(sw.includes("event.waitUntil(caches.open(CACHE).then(function (cache) { return cache.put(key, copy); })"), 'cache.put 必须绑定 waitUntil');
+  assert.ok(sw.includes("cache.add('./index.html')"), 'install 失败时必须至少缓存首页');
+  assert.ok(build.includes('/<\\!--/g'), 'build 必须转义 HTML 注释开头');
+  assert.ok(build.includes('/\\u2028/g') && build.includes('/\\u2029/g'), 'build 必须转义行分隔符');
+  const notes = read('src/js/49-notes.js');
+  assert.ok(notes.includes('NOTE_COLORS.some(function (c) { return c.color === it.color; })'), '笔记颜色必须走白名单');
+  const paper = read('src/js/60-paper-edit.js');
+  assert.ok(paper.includes('^data:(image\\/(?:png|jpeg|jpg|webp|gif));base64$'), 'DOCX 图片 data URL 必须限制 MIME');
+  assert.ok(paper.includes('try { bin = atob(parts[1]); } catch (e) { return null; }'), '损坏 base64 必须安全返回');
 });
 
 test('long titles, notes editor and wide formulas stay inside phone and tablet viewports', () => {

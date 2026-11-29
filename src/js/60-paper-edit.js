@@ -321,11 +321,14 @@ function finalPaperToggleSection(section, chapter) {
 function finalPaperDataUrl(data) {
   var parts = String(data || '').split(',');
   if (parts.length < 2) return null;
-  var mime = (parts[0].match(/data:([^;]+)/) || [])[1] || 'image/jpeg';
-  var bin = atob(parts[1]);
+  var mime = (parts[0].match(/^data:(image\/(?:png|jpeg|jpg|webp|gif));base64$/i) || [])[1];
+  if (!mime) return null;
+  mime = mime.toLowerCase();
+  var bin;
+  try { bin = atob(parts[1]); } catch (e) { return null; }
   var bytes = new Uint8Array(bin.length);
   for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  return { bytes: bytes, mime: mime, ext: /png/i.test(mime) ? 'png' : 'jpg' };
+  return { bytes: bytes, mime: mime, ext: mime.indexOf('png') >= 0 ? 'png' : (mime.indexOf('jpeg') >= 0 || mime.indexOf('jpg') >= 0 ? 'jpg' : (mime.indexOf('webp') >= 0 ? 'webp' : 'gif')) };
 }
 
 function finalDocxImagePara(relId, id, cx, cy) {

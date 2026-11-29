@@ -32,6 +32,21 @@ test('figure renderer escapes labels and never emits script tags', () => {
   assert.ok(svg.includes('<path'));
 });
 
+test('figure fill values are whitelisted and cannot break out of the attribute', () => {
+  const bad = F.figureNormalize({ view: { xmin: -2, xmax: 2, ymin: -2, ymax: 2 }, objects: [
+    { kind: 'polygon', points: [[0, 0], [1, 0], [0, 1]], fill: '"/><img src=x onerror="window.__pwned=1"><polygon fill="' }
+  ] });
+  assert.equal(bad.objects[0].fill, undefined, '非法 fill 应被删除');
+  const svg = F.figureSvg(bad, { width: 400, height: 300 });
+  assert.equal(svg.includes('<img'), false, 'fill 不得注入 img 标签');
+  assert.equal(svg.includes('__pwned'), false, 'fill 不得注入事件属性');
+  assert.ok(svg.includes('fill="rgba(161,75,46,0.10)"'), '非法 fill 应回退到安全默认色');
+  const ok = F.figureNormalize({ objects: [{ kind: 'polygon', points: [[0, 0], [1, 1]], fill: 'rgba(20,30,40,0.5)' }] });
+  assert.equal(ok.objects[0].fill, 'rgba(20,30,40,0.5)', '合法 rgba 应保留');
+  const badRgba = F.figureNormalize({ objects: [{ kind: 'area', top: 'x', fill: 'rgba(1,2,3,0.5);background:url(x)' }] });
+  assert.equal(badRgba.objects[0].fill, undefined, '带分号的伪 rgba 应被删除');
+});
+
 test('bank figures exist, carry captions and match the cited equations', () => {
   const figs = JSON.parse(fs.readFileSync(path.join(ROOT, 'src/data/bank-figures.json'), 'utf8'));
   const ids = {};
