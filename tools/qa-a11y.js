@@ -22,7 +22,7 @@ const seed = {
         localStorage.setItem('sanke-cuotiben-v1', JSON.stringify(payload));
       } catch (e) { /* ignore */ }
     }, seed);
-    const routes = ['/', '/gaodai/overview', '/gaodai/entries', '/gaodai/bank', '/gaodai/templates', '/gaodai/guide', '/final', '/notes'];
+    const routes = ['/', '/gaodai/overview', '/gaodai/entries', '/gaodai/bank', '/gaodai/templates', '/gaodai/guide', '/final', '/final/review', '/notes'];
     for (const route of routes) {
       await page.route('**/api/state', (r) => r.abort());
       await page.goto(server.base + '/?v=' + Date.now() + '#' + route, { waitUntil: 'domcontentloaded' });

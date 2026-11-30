@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>四科错题本</title>
-<script>window.__BUILD_ID__="2026.11.30-6b2ec33b";</script>
+<script>window.__BUILD_ID__="2026.11.30-734b1dd8";</script>
   <meta name="application-name" content="四科错题本">
 <meta name="description" content="高等代数、数学分析、解析几何、西方经济学四科错题本合一的在线复习台：掌握标记、考研同型题库、AI 智能录入、期末复习、随时编辑。">
 <meta name="theme-color" content="#f4f1e9">
@@ -10622,7 +10622,11 @@ body.share-mode .home-screen { display:none !important; }
   .final-review-rule{padding:11px 16px}
   .final-review-card{padding:14px 16px 16px}
 }
+@media (min-width:1200px){
+  .frs-stats{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
 @media (max-width:520px){
+  .final-review-panel .final-panel-head .final-kicker{white-space:nowrap}
   .frs-main b{font-size:32px}
   .frs-stats{gap:10px 12px}
   .fr-title{flex-basis:100%;order:3}
@@ -10630,6 +10634,89 @@ body.share-mode .home-screen { display:none !important; }
   .fr-due{margin-left:auto}
   .fr-actions{display:grid;grid-template-columns:1fr}
   .fr-actions .btn{width:100%}
+}
+
+/* Review queue v2: goal, scope, week chart, one-by-one session */
+.review-goal{display:grid;gap:7px;padding:13px 20px;border-bottom:1px solid var(--ui-line);background:var(--ui-surface)}
+.rg-head{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;justify-content:space-between;font-size:11.5px;color:var(--ui-ink-secondary)}
+.rg-head b{font-family:var(--font-serif);font-size:15px;font-weight:600;color:var(--ui-ink);font-variant-numeric:tabular-nums}
+.rg-head small{font-size:10.5px;color:var(--ui-ink-faint)}
+.rg-bar{height:6px;border-radius:999px;background:var(--ui-surface-muted);border:1px solid var(--ui-line);overflow:hidden}
+.rg-bar i{display:block;height:100%;background:var(--ui-primary);border-radius:999px;transition:width .25s ease}
+.review-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:12px 20px;border-bottom:1px solid var(--ui-line);background:var(--ui-surface-muted)}
+.review-scope{display:inline-flex;flex-wrap:wrap;gap:0;padding:2px;border:1px solid var(--ui-line);border-radius:8px;background:var(--ui-surface)}
+.review-scope .btn{border:0;background:transparent;box-shadow:none;border-radius:6px;min-height:30px;padding:4px 12px;font-size:11.5px;color:var(--ui-ink-secondary)}
+.review-scope .btn.is-on{background:var(--ui-primary-soft);color:var(--ui-primary-strong);font-weight:600;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ui-primary) 35%,var(--ui-line))}
+.review-goal-field{display:inline-flex;align-items:center;gap:7px;font-size:10.5px;color:var(--ui-ink-faint)}
+.review-goal-field .input{width:auto;min-width:84px;height:32px;padding:3px 8px;font-size:11.5px}
+.review-start{margin-left:auto}
+.review-week{display:grid;grid-template-columns:minmax(0,1fr) 168px;gap:18px;padding:14px 20px;border-bottom:1px solid var(--ui-line);background:var(--ui-surface)}
+.rw-main{display:grid;gap:8px;min-width:0}
+.rw-head{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline;justify-content:space-between}
+.rw-head b{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--ui-primary-strong)}
+.rw-head span{font-size:10.5px;color:var(--ui-ink-faint)}
+.rw-head strong{font-family:var(--font-serif);font-size:14px;color:var(--ui-ink);font-variant-numeric:tabular-nums}
+.rw-bars{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;align-items:end}
+.rw-day{display:grid;justify-items:center;gap:3px;min-width:0}
+.rw-day i{display:flex;align-items:flex-end;justify-content:center;width:100%;height:58px;border-bottom:1px solid var(--ui-line)}
+.rw-day i b{display:block;width:min(22px,72%);min-height:3px;border-radius:3px 3px 0 0;background:color-mix(in srgb,var(--ui-primary) 55%,var(--ui-line))}
+.rw-day.is-today i b{background:var(--ui-primary)}
+.rw-day em{font-style:normal;font-size:9.5px;color:var(--ui-ink-faint)}
+.rw-day small{font-size:9px;color:var(--ui-ink-faint);font-variant-numeric:tabular-nums;min-height:12px}
+.rw-day.is-today em,.rw-day.is-today small{color:var(--ui-primary-strong);font-weight:600}
+.rw-empty{grid-column:1/-1;font-size:11px;color:var(--ui-ink-faint)}
+.rw-side{display:grid;align-content:center;gap:2px;padding-left:18px;border-left:1px solid var(--ui-line);min-width:0}
+.rw-kicker{font-size:9.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--ui-primary-strong)}
+.rw-side b{font-family:var(--font-serif);font-size:30px;line-height:1;font-weight:600;color:var(--ui-ink);font-variant-numeric:tabular-nums}
+.rw-side-label{font-size:10.5px;color:var(--ui-ink-secondary)}
+.rw-side small{font-size:9.5px;line-height:1.6;color:var(--ui-ink-faint);overflow-wrap:anywhere}
+.final-review-list-head{display:flex;flex-wrap:wrap;gap:3px 10px;align-items:baseline;justify-content:space-between;padding:10px 20px;border-bottom:1px solid var(--ui-line);background:var(--ui-surface-muted)}
+.final-review-list-head b{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--ui-primary-strong)}
+.final-review-list-head span{font-size:10.5px;color:var(--ui-ink-faint)}
+.fr-stars{color:var(--ui-primary);letter-spacing:.08em}
+.review-session-card{
+  scroll-margin-top:96px;display:grid;gap:11px;padding:20px}
+.rs-top{display:flex;flex-wrap:wrap;gap:4px 12px;justify-content:space-between;font-size:10.5px;color:var(--ui-ink-faint)}
+.rs-progress{height:5px;border-radius:999px;background:var(--ui-surface-muted);border:1px solid var(--ui-line);overflow:hidden}
+.rs-progress i{display:block;height:100%;background:var(--ui-primary);transition:width .25s ease}
+.rs-head{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+.rs-answer{display:grid;gap:12px;padding-top:11px;border-top:1px dashed var(--ui-line)}
+.rs-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding-top:2px}
+.rs-actions span{font-size:10.5px;color:var(--ui-ink-faint)}
+.rs-rate{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding-top:2px}
+.rs-rate>span{grid-column:1/-1;font-size:10.5px;color:var(--ui-ink-faint)}
+.rs-rate .btn{justify-content:center;gap:6px;min-height:38px;font-size:12px}
+.rs-rate .btn b{display:inline-grid;place-items:center;width:17px;height:17px;border-radius:50%;border:1px solid currentColor;font-size:9.5px;font-weight:600;opacity:.8}
+.rs-foot{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;padding-top:10px;border-top:1px solid var(--ui-line)}
+.rs-keys{margin:0;font-size:9.5px;line-height:1.7;color:var(--ui-ink-faint)}
+.review-session-card.is-done{justify-items:center;text-align:center;padding:28px 20px}
+.rs-done-mark{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:var(--ui-primary-soft);color:var(--ui-primary-strong);font-size:20px;font-weight:600}
+.review-session-card.is-done h3{margin:0;font-family:var(--font-serif);font-size:22px;font-weight:600;color:var(--ui-ink)}
+.review-session-card.is-done p{margin:0;max-width:46ch;font-size:12px;line-height:1.85;color:var(--ui-ink-secondary)}
+.rs-done-actions{display:flex;flex-wrap:wrap;gap:9px;justify-content:center}
+@media (max-width:900px){
+  .review-goal,.review-toolbar,.review-week,.final-review-list-head{padding-left:16px;padding-right:16px}
+  .review-week{grid-template-columns:minmax(0,1fr) 142px;gap:14px}
+  .rw-side{padding-left:14px}
+  .review-session-card{padding:16px}
+}
+@media (max-width:600px){
+  .review-toolbar{align-items:stretch}
+  .review-scope{width:100%}
+  .review-scope .btn{flex:1 1 0;justify-content:center}
+  .review-goal-field{flex:1 1 100%;justify-content:space-between}
+  .review-goal-field .input{flex:0 0 108px}
+  .review-start{width:100%;margin-left:0}
+  .review-week{grid-template-columns:minmax(0,1fr)}
+  .rw-side{grid-template-columns:auto auto minmax(0,1fr);align-items:baseline;gap:2px 8px;padding:10px 0 0;border-left:0;border-top:1px solid var(--ui-line)}
+  .rw-kicker{grid-column:1/-1}
+  .rw-side b{font-size:24px}
+  .rw-side small{grid-column:1/-1}
+  .rs-rate{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .rs-foot .btn{flex:1 1 auto;justify-content:center}
+}
+@media (prefers-reduced-motion:reduce){
+  .rg-bar i,.rs-progress i{transition:none}
 }
 
 </style>
@@ -14788,6 +14875,27 @@ function reviewGapDays(entry, day) {
   return n - plan[idx - 1];
 }
 
+// Self-assessment changes the next interval. "Again" resets to tomorrow;
+// "hard" shortens, "easy" lengthens. The first node has no previous rating.
+function reviewRatingOf(entry, day) {
+  var ratings = entry && entry.reviewRating;
+  var rating = ratings && ratings[day];
+  return rating === 'again' || rating === 'hard' || rating === 'good' || rating === 'easy' ? rating : '';
+}
+
+function reviewAdjustedGapDays(entry, day) {
+  var base = reviewGapDays(entry, day);
+  var plan = reviewPlanFor(entry);
+  var n = reviewOffsetForDay(day);
+  var idx = plan.indexOf(n);
+  if (idx <= 0) return base;
+  var prevRating = reviewRatingOf(entry, reviewDayKey(plan[idx - 1]));
+  if (prevRating === 'again') return 1;
+  if (prevRating === 'hard') return Math.max(1, Math.round(base * 0.6));
+  if (prevRating === 'easy') return Math.max(base + 1, Math.round(base * 1.5));
+  return base;
+}
+
 function reviewUnlockTimestamp(entry, day) {
   var days = reviewOffsetForDay(day);
   if (!days) return null;
@@ -14847,7 +14955,7 @@ function reviewDayAvailableAt(entry, day) {
     var prevAt = reviewCheckTimestamp(entry, reviewDayKey(plan[i]));
     if (prevAt && prevAt > lastCheckAt) lastCheckAt = prevAt;
   }
-  if (lastCheckAt) at = Math.max(at, lastCheckAt + reviewGapDays(entry, day) * 86400000);
+  if (lastCheckAt) at = Math.max(at, lastCheckAt + reviewAdjustedGapDays(entry, day) * 86400000);
   return at;
 }
 
@@ -15302,7 +15410,7 @@ function seedState() {
     userTemplates: { gaodai: [], shufen: [], jieji: [], xijing: [] },
     userBank: { gaodai: [], shufen: [], jieji: [], xijing: [] },
     finalExam: { date: '', duration: 120, subject: '', chapterSel: {}, items: [], papers: [], done: {} },
-    prefs: { theme: 'auto', autoAi: true, userName: '', lang: 'zh-CN', apiNoticeDismissed: false, finalSection: 'plan', lastRoute: '' },
+    prefs: { theme: 'auto', autoAi: true, userName: '', lang: 'zh-CN', apiNoticeDismissed: false, finalSection: 'plan', reviewScope: 'subject', reviewGoal: 20, lastRoute: '' },
     chapterOrderVersion: BOOK_ORDER_VERSION,
     chapterValueVersion: CHAPTER_VALUE_VERSION,
     clearEpoch: EMPTY_EPOCH
@@ -15528,6 +15636,9 @@ function migrateState(st) {
   if (!st.prefs.theme) st.prefs.theme = 'auto';
   if (typeof st.prefs.figureTutorialSeen !== 'boolean') st.prefs.figureTutorialSeen = false;
   if (st.prefs.finalSection !== 'paper' && st.prefs.finalSection !== 'exam' && st.prefs.finalSection !== 'review') st.prefs.finalSection = 'plan';
+  if (st.prefs.reviewScope !== 'all') st.prefs.reviewScope = 'subject';
+  var reviewGoal = Number(st.prefs.reviewGoal);
+  st.prefs.reviewGoal = [0, 10, 20, 30, 50].indexOf(reviewGoal) >= 0 ? reviewGoal : 20;
   if (typeof st.prefs.lastRoute !== 'string') st.prefs.lastRoute = '';
   if (typeof st.prefs.userName !== 'string') st.prefs.userName = '';
   if (typeof st.prefs.apiNoticeDismissed !== 'boolean') st.prefs.apiNoticeDismissed = false;
@@ -21256,6 +21367,80 @@ function reviewQueueStats(nowMs) {
   return out;
 }
 
+// 复习连续天数与近 7 天实际打卡。只读 reviewAt，不修改条目。
+function reviewStreakStats(nowMs) {
+  var now = nowMs == null ? Date.now() : Number(nowMs);
+  var counts = {};
+  SUBJECTS.forEach(function (s) {
+    entriesOf(s.id).forEach(function (e) {
+      var done = e && e.reviewAt;
+      if (!done || typeof done !== 'object') return;
+      Object.keys(done).forEach(function (k) {
+        var d = new Date(done[k]);
+        if (isNaN(d.getTime())) return;
+        var key = reviewLocalDateKey(d.getTime());
+        counts[key] = (counts[key] || 0) + 1;
+      });
+    });
+  });
+  var today = new Date(now);
+  today.setHours(0, 0, 0, 0);
+  var days = [];
+  var weekTotal = 0;
+  for (var i = 6; i >= 0; i--) {
+    var d = new Date(today.getTime() - i * 86400000);
+    var key = reviewLocalDateKey(d.getTime());
+    var count = counts[key] || 0;
+    weekTotal += count;
+    days.push({ key: key, date: (d.getMonth() + 1) + '-' + d.getDate(), label: '日一二三四五六'.charAt(d.getDay()), count: count, isToday: i === 0 });
+  }
+  var cursor = new Date(today.getTime());
+  if (!counts[reviewLocalDateKey(cursor.getTime())]) cursor = new Date(today.getTime() - 86400000);
+  var streak = 0;
+  while (counts[reviewLocalDateKey(cursor.getTime())]) {
+    streak++;
+    cursor = new Date(cursor.getTime() - 86400000);
+  }
+  return { streak: streak, weekTotal: weekTotal, days: days };
+}
+
+function reviewLocalDateKey(ts) {
+  var d = new Date(ts);
+  return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
+}
+
+// 未来 7 天（不含逾期）第一未打卡节点的到期数量，用于安排节奏。
+function reviewForecastStats(nowMs, daysCount) {
+  var now = nowMs == null ? Date.now() : Number(nowMs);
+  var count = Math.max(1, Math.min(14, Number(daysCount) || 7));
+  var today = new Date(now);
+  today.setHours(0, 0, 0, 0);
+  var start = today.getTime();
+  var end = start + count * 86400000;
+  var buckets = [];
+  var total = 0;
+  for (var i = 0; i < count; i++) {
+    var d = new Date(start + i * 86400000);
+    buckets.push({ date: (d.getMonth() + 1) + '-' + d.getDate(), label: '日一二三四五六'.charAt(d.getDay()), count: 0 });
+  }
+  SUBJECTS.forEach(function (s) {
+    entriesOf(s.id).forEach(function (e) {
+      if (!e || typeof e !== 'object') return;
+      var keys = reviewPlanKeys(e);
+      var next = '';
+      for (var i = 0; i < keys.length; i++) if (!(e.review && e.review[keys[i]])) { next = keys[i]; break; }
+      if (!next) return;
+      var at = reviewDayAvailableAt(e, next);
+      if (at == null || at < start || at >= end) return;
+      var idx = Math.floor((at - start) / 86400000);
+      if (idx < 0 || idx >= buckets.length) return;
+      buckets[idx].count++;
+      total++;
+    });
+  });
+  return { total: total, days: buckets };
+}
+
 // 只报告、不修改数据；设置页与导入前用来判断结构是否完整。
 function dataIntegrityReport() {
   var issues = [];
@@ -21684,7 +21869,11 @@ function removeReviewLogDay(block, day) {
   block.md = String(block.md || '').replace(re, '').replace(/\n{3,}/g, '\n\n').trim();
 }
 
-function toggleReview(entryId, day, force) {
+function reviewRatingLabel(rating) {
+  return rating === 'again' ? '不熟' : rating === 'hard' ? '模糊' : rating === 'good' ? '掌握' : rating === 'easy' ? '熟练' : '';
+}
+
+function toggleReview(entryId, day, force, rating) {
   var e = findEntry(state.activeSubject, entryId);
   if (!e) return;
   var wasOn = !!e.review[day];
@@ -21726,8 +21915,15 @@ function toggleReview(entryId, day, force) {
   }
   e.review[day] = !wasOn;
   e.reviewAt = e.reviewAt || {};
-  if (!wasOn) e.reviewAt[day] = nowIso();
-  else delete e.reviewAt[day];
+  e.reviewRating = e.reviewRating || {};
+  if (!wasOn) {
+    e.reviewAt[day] = nowIso();
+    if (rating === 'again' || rating === 'hard' || rating === 'good' || rating === 'easy') e.reviewRating[day] = rating;
+    else delete e.reviewRating[day];
+  } else {
+    delete e.reviewAt[day];
+    delete e.reviewRating[day];
+  }
   var block = reviewLogBlockFor(e);
   var label = reviewDayLabel(day);
   removeReviewLogDay(block, day);
@@ -21738,15 +21934,17 @@ function toggleReview(entryId, day, force) {
       if (!e.review[later]) return;
       e.review[later] = false;
       if (e.reviewAt) delete e.reviewAt[later];
+      if (e.reviewRating) delete e.reviewRating[later];
       removeReviewLogDay(block, later);
     });
   }
   if (!wasOn) {
     block.md = stripPendingReviewLabel(block.md);
-    var line = '- ' + formatDate(nowIso()) + ' · ' + label + ' 复习打卡';
+    var ratingLabel = reviewRatingLabel(rating);
+    var line = '- ' + formatDate(nowIso()) + ' · ' + label + ' 复习打卡' + (ratingLabel ? ' · ' + ratingLabel : '');
     block.md = String(block.md || '').trim();
     block.md = block.md ? block.md + '\n' + line : line;
-    toast('已记录 ' + label + ' 复习', { title: '复习打卡 · ' + label, detail: '题目：' + e.code + ' · ' + (e.summary || ''), kind: 'review' });
+    toast('已记录 ' + label + ' 复习' + (ratingLabel ? ' · ' + ratingLabel : ''), { title: '复习打卡 · ' + label + (ratingLabel ? ' · ' + ratingLabel : ''), detail: '题目：' + e.code + ' · ' + (e.summary || ''), kind: 'review' });
   } else {
     toast('已取消 ' + label + ' 打卡，复习记录已同步删除', { title: '已取消复习 · ' + label, detail: '题目：' + e.code + ' · ' + (e.summary || ''), kind: 'review' });
   }
@@ -27465,10 +27663,10 @@ var __BUILD_DAY = __BUILD_DAY_MATCH ? __BUILD_DAY_MATCH[1] + '-' + __BUILD_DAY_M
 var UPDATE_LOG = [
 {
     "date": "2026-11-30",
-    "title": "站点恢复与短链修复",
-    "historyTitle": "站点恢复与短链修复",
-    "summary": "GitHub Pages 与短链恢复，21 档有效期、上传前校验与我的分享可用；修复通知、分享、AI 查重、关系图谱与慢网首屏，加入今日复习并完成安全加固。285 项测试通过。",
-    "notifySummary": "GitHub Pages 与短链已恢复；21 档有效期、上传前校验、我的分享与今日复习上线；修复通知、分享、AI 查重、关系图谱与慢网首屏，并完成安全加固。285 项测试通过。",
+    "title": "站点恢复与复习增强",
+    "historyTitle": "站点恢复与复习增强",
+    "summary": "GitHub Pages 与短链恢复，21 档有效期、上传前校验与我的分享可用；修复通知、分享、AI 查重、关系图谱与慢网首屏，加入今日复习并完成安全加固。286 项测试通过。",
+    "notifySummary": "GitHub Pages 与短链已恢复；21 档有效期、上传前校验、我的分享与今日复习上线；修复通知、分享、AI 查重、关系图谱与慢网首屏，并完成安全加固。286 项测试通过。",
     "notifyItems": [
       {
         "group": "短链修复",
@@ -27504,7 +27702,7 @@ var UPDATE_LOG = [
       },
       {
         "group": "复习模块",
-        "text": "期末复习新增「今日复习」入口：按每道错题第一个未打卡节点列出今天到期与逾期题目，逾期优先；卡片显示题号、章节、到期节点与题干，展开可看答案、考试标准解答与详细解析，打卡即推进到下一复习节点。顶部同时显示待复习、逾期、今日完成与全科进度，空态区分「还没有错题」与「今天没有到期错题」；路由 #/final/review 可刷新恢复。"
+        "text": "期末复习新增「今日复习」入口：按每道错题第一个未打卡节点列出今天到期与逾期题目，逾期优先；可按当前科目或四科合并复习，并设 0/10/20/30/50 道每日目标。卡片显示题号、章节、到期节点与题干，展开可看答案、考试标准解答与详细解析；逐题模式先看题再看解析，按不熟/模糊/掌握/熟练四档自评，自评会调整下一次间隔，支持跳过与键盘 1–4、空格、S、Esc。顶部同时显示全科逾期、今日到期、今日完成、连续天数与近 7 天记录，并预告未来 7 天到期量；空态区分「还没有错题」与「今天没有到期错题」；路由 #/final/review 可刷新恢复。逐题模式只保留当前一张卡，隐藏概览与筛选；桌面端概览改为四列。"
       },
       {
         "group": "安全加固",
@@ -27550,7 +27748,7 @@ var UPDATE_LOG = [
       },
       {
         "group": "复习模块",
-        "text": "期末复习新增「今日复习」入口：按每道错题第一个未打卡节点列出今天到期与逾期题目，逾期优先；卡片显示题号、章节、到期节点与题干，展开可看答案、考试标准解答与详细解析，打卡即推进到下一复习节点。顶部同时显示待复习、逾期、今日完成与全科进度，空态区分「还没有错题」与「今天没有到期错题」；路由 #/final/review 可刷新恢复。"
+        "text": "期末复习新增「今日复习」入口：按每道错题第一个未打卡节点列出今天到期与逾期题目，逾期优先；可按当前科目或四科合并复习，并设 0/10/20/30/50 道每日目标。卡片显示题号、章节、到期节点与题干，展开可看答案、考试标准解答与详细解析；逐题模式先看题再看解析，按不熟/模糊/掌握/熟练四档自评，自评会调整下一次间隔，支持跳过与键盘 1–4、空格、S、Esc。顶部同时显示全科逾期、今日到期、今日完成、连续天数与近 7 天记录，并预告未来 7 天到期量；空态区分「还没有错题」与「今天没有到期错题」；路由 #/final/review 可刷新恢复。逐题模式只保留当前一张卡，隐藏概览与筛选；桌面端概览改为四列。"
       },
       {
         "group": "安全加固",
@@ -40077,10 +40275,44 @@ function finalReviewDueText(entry, day, nowMs) {
   return '今日到期';
 }
 
-function finalReviewCardHtml(e, day, nowMs) {
-  var due = finalReviewDueText(e, day, nowMs);
-  var late = due.indexOf('逾期') === 0;
-  var q = entryQuestionText(e) || entryTitle(e) || '（没有题干）';
+function finalReviewScopeValue() {
+  return state && state.prefs && state.prefs.reviewScope === 'all' ? 'all' : 'subject';
+}
+
+function finalReviewGoalValue() {
+  var n = state && state.prefs ? Number(state.prefs.reviewGoal) : 20;
+  return [0, 10, 20, 30, 50].indexOf(n) >= 0 ? n : 20;
+}
+
+function finalReviewGoalText(goal) {
+  return goal ? goal + ' 道' : '不限量';
+}
+
+function finalReviewRows(scope, nowMs) {
+  var now = nowMs == null ? Date.now() : Number(nowMs);
+  var today = new Date(now);
+  today.setHours(0, 0, 0, 0);
+  var start = today.getTime();
+  var end = start + 86400000;
+  var subjects = scope === 'all' ? SUBJECTS.map(function (s) { return s.id; }) : [finalSubject()];
+  var rows = [];
+  subjects.forEach(function (sid) {
+    entriesOf(sid).forEach(function (e) {
+      var day = finalReviewNext(e);
+      if (!day) return;
+      var at = reviewDayAvailableAt(e, day);
+      if (at == null || at >= end) return;
+      rows.push({ e: e, day: day, at: at, subject: sid, late: at < start });
+    });
+  });
+  rows.sort(function (a, b) {
+    if (a.at !== b.at) return a.at - b.at;
+    return String(a.e.code || a.e.id).localeCompare(String(b.e.code || b.e.id));
+  });
+  return rows;
+}
+
+function finalReviewDetailHtml(e) {
   var answer = e.answer || entryBlockMd(e, ['answer'], /答案|结论/);
   var standard = e.standardSolution || entryBlockMd(e, ['standard', 'solution'], /标准解答|解答过程|标准答案/);
   var analysis = e.detailedAnalysis || entryBlockMd(e, ['analysis', 'detail'], /详细解析|解析/);
@@ -40088,50 +40320,145 @@ function finalReviewCardHtml(e, day, nowMs) {
   if (answer) detail += '<div class="fr-detail-block"><b>答案 / 结论</b><div class="md">' + renderMarkdown(answer) + '</div></div>';
   if (standard) detail += '<div class="fr-detail-block"><b>考试标准解答</b><div class="md">' + renderMarkdown(standard) + '</div></div>';
   if (analysis) detail += '<div class="fr-detail-block"><b>详细解析</b><div class="md">' + renderMarkdown(analysis) + '</div></div>';
-  if (!detail) detail = '<p class="fr-detail-empty">这条错题还没有答案与解析，先到错题本里补全。</p>';
+  return detail || '<p class="fr-detail-empty">这条错题还没有答案与解析，先到错题本里补全。</p>';
+}
+
+function finalReviewWeekHtml(nowMs) {
+  var now = nowMs == null ? Date.now() : Number(nowMs);
+  var streak = typeof reviewStreakStats === 'function' ? reviewStreakStats(now) : { streak: 0, weekTotal: 0, days: [] };
+  var forecast = typeof reviewForecastStats === 'function' ? reviewForecastStats(now, 7) : { total: 0, days: [] };
+  var days = streak.days || [];
+  var max = 1;
+  days.forEach(function (d) { if (d.count > max) max = d.count; });
+  var bars = days.map(function (d) {
+    var h = d.count ? Math.max(12, Math.round(d.count / max * 100)) : 4;
+    return '<span class="rw-day' + (d.isToday ? ' is-today' : '') + '" title="' + attr(d.key) + ' · ' + d.count + ' 道"><i><b style="height:' + h + '%"></b></i><em>' + esc(d.label) + '</em><small>' + (d.count || '') + '</small></span>';
+  }).join('');
+  var forecastText = (forecast.days || []).filter(function (d) { return d.count; }).map(function (d) { return d.date + ' ' + d.count; }).join(' · ');
+  return '<div class="review-week">' +
+    '<div class="rw-main"><div class="rw-head"><b>最近 7 天</b><span>连续 <strong>' + (streak.streak || 0) + '</strong> 天 · 共 ' + (streak.weekTotal || 0) + ' 道</span></div>' +
+    '<div class="rw-bars">' + (bars || '<span class="rw-empty">还没有打卡记录</span>') + '</div></div>' +
+    '<div class="rw-side"><span class="rw-kicker">未来 7 天</span><b>' + (forecast.total || 0) + '</b><span class="rw-side-label">道会到期</span><small>' + (forecastText || '暂无新的到期节点') + '</small></div>' +
+  '</div>';
+}
+
+function finalReviewCardHtml(e, day, nowMs, subjectId) {
+  var sid = subjectId || finalSubject();
+  var due = finalReviewDueText(e, day, nowMs);
+  var late = due.indexOf('逾期') === 0;
+  var q = entryQuestionText(e) || entryTitle(e) || '（没有题干）';
+  var keys = reviewPlanKeys(e);
+  var idx = keys.indexOf(day);
+  var stars = normalizeStars(e.stars);
   return '<article class="final-review-card' + (late ? ' is-late' : '') + '" id="final-review-' + attr(e.id) + '">' +
     '<div class="fr-head"><span class="fr-code">' + esc(e.code || e.id || '') + '</span><b class="fr-title">' + renderInline(entryTitle(e) || q) + '</b><span class="fr-due' + (late ? ' is-late' : '') + '">' + esc(due) + '</span></div>' +
-    '<div class="fr-meta">' + esc(subjectOf(finalSubject()).name) + (e.chapter ? ' · ' + esc(e.chapter) : '') + ' · 到期节点 ' + esc(reviewDayLabel(day)) + '</div>' +
+    '<div class="fr-meta">' + esc(subjectOf(sid).name) + (e.chapter ? ' · ' + esc(e.chapter) : '') + ' · 第 ' + (idx + 1) + '/' + keys.length + ' 次 · ' + esc(reviewDayLabel(day)) + ' · <span class="fr-stars">' + '★'.repeat(stars) + '</span></div>' +
     '<div class="md fr-question">' + renderMarkdown(stripTypePrefix(q)) + '</div>' +
-    '<details class="fr-more"><summary>看答案与解析</summary><div class="fr-more-body">' + detail + '</div></details>' +
-    '<div class="fr-actions"><button class="btn btn-primary btn-sm" data-act="final-review-check" data-id="' + attr(e.id) + '" data-subject="' + attr(finalSubject()) + '" data-day="' + attr(day) + '" type="button">完成 ' + esc(reviewDayLabel(day)) + ' 打卡</button><a class="btn btn-sm" href="#/' + attr(finalSubject()) + '/entries">在错题本里打开</a></div>' +
+    '<details class="fr-more"><summary>看答案与解析</summary><div class="fr-more-body">' + finalReviewDetailHtml(e) + '</div></details>' +
+    '<div class="fr-actions"><button class="btn btn-primary btn-sm" data-act="final-review-check" data-id="' + attr(e.id) + '" data-subject="' + attr(sid) + '" data-day="' + attr(day) + '" type="button">完成 ' + esc(reviewDayLabel(day)) + ' 打卡</button><a class="btn btn-sm" href="#/' + attr(sid) + '/entries">在错题本里打开</a></div>' +
   '</article>';
+}
+
+function finalReviewSessionCardHtml(row, total, done, skipped, nowMs) {
+  var e = row.e;
+  var q = entryQuestionText(e) || entryTitle(e) || '（没有题干）';
+  var due = finalReviewDueText(e, row.day, nowMs);
+  var late = row.late;
+  var keys = reviewPlanKeys(e);
+  var idx = keys.indexOf(row.day);
+  var stars = normalizeStars(e.stars);
+  var revealed = !!ui.reviewRevealed;
+  var pct = total ? Math.round(done / total * 100) : 0;
+  var actions = revealed
+    ? '<div class="rs-rate"><span>这次掌握得怎么样？</span>' +
+        '<button class="btn btn-sm" data-act="review-rate" data-rating="again" data-id="' + attr(e.id) + '" data-subject="' + attr(row.subject) + '" data-day="' + attr(row.day) + '" type="button"><b>1</b> 不熟</button>' +
+        '<button class="btn btn-sm" data-act="review-rate" data-rating="hard" data-id="' + attr(e.id) + '" data-subject="' + attr(row.subject) + '" data-day="' + attr(row.day) + '" type="button"><b>2</b> 模糊</button>' +
+        '<button class="btn btn-sm btn-primary" data-act="review-rate" data-rating="good" data-id="' + attr(e.id) + '" data-subject="' + attr(row.subject) + '" data-day="' + attr(row.day) + '" type="button"><b>3</b> 掌握</button>' +
+        '<button class="btn btn-sm" data-act="review-rate" data-rating="easy" data-id="' + attr(e.id) + '" data-subject="' + attr(row.subject) + '" data-day="' + attr(row.day) + '" type="button"><b>4</b> 熟练</button>' +
+      '</div>'
+    : '<div class="rs-actions"><button class="btn btn-primary" data-act="review-reveal" type="button">看答案与解析</button><span>先在心里做一遍，再显示答案。</span></div>';
+  return '<section class="review-session-card" id="final-review-session">' +
+    '<div class="rs-top"><span>第 ' + (done + 1) + ' / ' + total + ' 题</span><span>' + (skipped ? '已跳过 ' + skipped + ' 道' : '按顺序复习') + '</span></div>' +
+    '<div class="rs-progress"><i style="width:' + pct + '%"></i></div>' +
+    '<div class="rs-head"><span class="fr-code">' + esc(e.code || e.id || '') + '</span><span class="fr-due' + (late ? ' is-late' : '') + '">' + esc(due) + '</span></div>' +
+    '<div class="fr-meta">' + esc(subjectOf(row.subject).name) + (e.chapter ? ' · ' + esc(e.chapter) : '') + ' · 第 ' + (idx + 1) + '/' + keys.length + ' 次 · ' + esc(reviewDayLabel(row.day)) + ' · <span class="fr-stars">' + '★'.repeat(stars) + '</span></div>' +
+    '<div class="md fr-question">' + renderMarkdown(stripTypePrefix(q)) + '</div>' +
+    (revealed ? '<div class="rs-answer">' + finalReviewDetailHtml(e) + '</div>' : '') +
+    actions +
+    '<div class="rs-foot"><button class="btn btn-sm" data-act="review-skip" data-id="' + attr(e.id) + '" data-subject="' + attr(row.subject) + '" data-day="' + attr(row.day) + '" type="button">这题先跳过</button><button class="btn btn-sm" data-act="review-session-exit" type="button">退出逐题</button></div>' +
+    '<p class="rs-keys">空格显示答案 · 1 不熟 · 2 模糊 · 3 掌握 · 4 熟练 · S 跳过 · Esc 退出</p>' +
+  '</section>';
+}
+
+function finalReviewSessionDoneHtml(total, done, skipped) {
+  return '<section class="review-session-card is-done" id="final-review-session">' +
+    '<div class="rs-done-mark">✓</div><h3>' + (total ? '这一轮复习完成' : '今天没有到期错题') + '</h3>' +
+    '<p>' + (total ? '完成 ' + done + ' 道' + (skipped ? '，跳过 ' + skipped + ' 道' : '') + '。自评会影响下一次间隔：不熟明天再来，熟练会适当拉长。' : '复习队列已经清空；明天到期的题会自动出现在这里。') + '</p>' +
+    '<div class="rs-done-actions"><button class="btn" data-act="review-session-exit" type="button">返回复习队列</button>' + (skipped ? '<button class="btn btn-primary" data-act="review-session-clear-skip" type="button">重看跳过的 ' + skipped + ' 道</button>' : '') + '</div>' +
+  '</section>';
 }
 
 function finalReviewTodayHtml() {
   var now = Date.now();
   var today = new Date(now);
   today.setHours(0, 0, 0, 0);
-  var start = today.getTime();
-  var end = start + 86400000;
+  var scope = finalReviewScopeValue();
   var subject = finalSubject();
-  var q = reviewQueueStats(now);
   var subjectInfo = subjectOf(subject);
-  var rows = entriesOf(subject).map(function (e) {
-    var day = finalReviewNext(e);
-    if (!day) return null;
-    var at = reviewDayAvailableAt(e, day);
-    if (at == null || at >= end) return null;
-    return { e: e, day: day, at: at };
-  }).filter(Boolean).sort(function (a, b) { return a.at - b.at; });
-  var cards = rows.map(function (x) { return finalReviewCardHtml(x.e, x.day, now); }).join('');
-  var late = rows.filter(function (x) { return x.at < start; }).length;
+  var rows = finalReviewRows(scope, now);
+  var q = reviewQueueStats(now);
+  var late = rows.filter(function (x) { return x.late; }).length;
   var dueCount = rows.length;
-  var totalEntries = entriesOf(subject).length;
-  var empty = '<div class="final-empty"><b>' + (totalEntries ? '今天没有到期错题' : '当前科目还没有错题') + '</b><p>' + (totalEntries ? '复习队列已经清空；明天到期的题会自动出现在这里。也可以先去错题本把还没到期的题按顺序看一遍。' : '先在错题本里记下第一道错题，系统会按 D1、D2、D4… 自动生成复习队列，到期后在这里打卡。') + '</p><div class="fr-empty-actions"><a class="btn" href="#/' + attr(subject) + '/entries">去错题本</a><a class="btn" href="#/' + attr(subject) + '/bank">去题库挑题</a></div></div>';
+  var totalEntries = scope === 'all' ? SUBJECTS.reduce(function (n, s) { return n + entriesOf(s.id).length; }, 0) : entriesOf(subject).length;
+  var bySubject = q.bySubject || {};
+  var completed = scope === 'all' ? (q.completedToday || 0) : ((bySubject[subject] || {}).completedToday || 0);
+  var goal = finalReviewGoalValue();
+  var goalPct = goal ? Math.min(100, Math.round(completed / goal * 100)) : 0;
+  var streak = typeof reviewStreakStats === 'function' ? reviewStreakStats(now) : { streak: 0 };
+  var skipIds = ui.reviewSkipIds && typeof ui.reviewSkipIds === 'object' ? ui.reviewSkipIds : {};
+  var skippedRows = rows.filter(function (x) { return skipIds[x.e.id + '|' + x.day]; });
+  var activeRows = rows.filter(function (x) { return !skipIds[x.e.id + '|' + x.day]; });
+  var doneCount = Number(ui.reviewSessionDone) || 0;
+  var total = rows.length + doneCount;
+  var listHtml;
+  if (ui.reviewSession) {
+    if (activeRows.length) listHtml = finalReviewSessionCardHtml(activeRows[0], total, doneCount, skippedRows.length, now);
+    else if (skippedRows.length) listHtml = finalReviewSessionDoneHtml(total, doneCount, skippedRows.length);
+    else listHtml = finalReviewSessionDoneHtml(total, doneCount, 0);
+  } else {
+    var cards = rows.map(function (x) { return finalReviewCardHtml(x.e, x.day, now, x.subject); }).join('');
+    var empty = '<div class="final-empty"><b>' + (totalEntries ? '今天没有到期错题' : (scope === 'all' ? '四科都还没有错题' : '当前科目还没有错题')) + '</b><p>' + (totalEntries ? '复习队列已经清空；明天到期的题会自动出现在这里。也可以先去错题本把还没到期的题按顺序看一遍。' : '先在错题本里记下第一道错题，系统会按 D1、D2、D4… 自动生成复习队列，到期后在这里打卡。') + '</p><div class="fr-empty-actions"><a class="btn" href="#/' + attr(subject) + '/entries">去错题本</a><a class="btn" href="#/' + attr(subject) + '/bank">去题库挑题</a></div></div>';
+    listHtml = '<div class="final-review-list">' + (cards || empty) + '</div>';
+  }
+  if (ui.reviewSession) {
+    return '<section class="final-panel card final-review-panel" id="final-review-today">' +
+      '<div class="final-panel-head"><div><span class="final-kicker">REVIEW SESSION</span><h2>逐题复习</h2></div><span>按自己的判断评分，下一次间隔会自动调整</span></div>' +
+      listHtml +
+    '</section>';
+  }
+  var scopeButtons = '<div class="review-scope" role="group" aria-label="复习范围">' +
+    '<button class="btn btn-sm' + (scope === 'subject' ? ' is-on' : '') + '" data-act="review-scope" data-scope="subject" type="button">' + esc(subjectInfo.name) + '</button>' +
+    '<button class="btn btn-sm' + (scope === 'all' ? ' is-on' : '') + '" data-act="review-scope" data-scope="all" type="button">四科合并</button></div>';
+  var goalOptions = [0, 10, 20, 30, 50].map(function (n) {
+    return '<option value="' + n + '"' + (n === goal ? ' selected' : '') + '>' + (n ? n + ' 道' : '不限') + '</option>';
+  }).join('');
+  var goalHtml = '<label class="review-goal-field"><span>每日目标</span><select class="input" data-review-goal>' + goalOptions + '</select></label>';
   var summary = '<div class="final-review-summary">' +
-    '<div class="frs-main"><span class="frs-kicker">TODAY\'S REVIEW</span><b>' + dueCount + '</b><span class="frs-label">' + esc(subjectInfo.name) + ' 今日待复习</span><small>' + (late ? '其中逾期 ' + late + ' 道，先清逾期再补今天。' : '全部是今天到期，按到期节点顺序完成即可。') + '</small></div>' +
+    '<div class="frs-main"><span class="frs-kicker">TODAY\'S REVIEW</span><b>' + dueCount + '</b><span class="frs-label">' + esc(scope === 'all' ? '四科今日待复习' : subjectInfo.name + ' 今日待复习') + '</span><small>' + (late ? '其中逾期 ' + late + ' 道，先清逾期再补今天。' : '全部是今天到期，按到期节点顺序完成即可。') + '</small></div>' +
     '<div class="frs-stats">' +
       '<span><b>' + (q.overdue || 0) + '</b>全科逾期</span>' +
-      '<span><b>' + (q.dueToday || 0) + '</b>全科今日待复习</span>' +
-      '<span><b>' + (q.completedToday || 0) + '</b>今日已完成</span>' +
-      '<span><b>' + (q.progress || 0) + '%</b>四科计划进度</span>' +
-    '</div></div>';
+      '<span><b>' + (q.dueToday || 0) + '</b>全科今日</span>' +
+      '<span><b>' + completed + '</b>今日已完成</span>' +
+      '<span><b>' + (streak.streak || 0) + '</b>连续天数</span>' +
+    '</div></div>' +
+    '<div class="review-goal"><div class="rg-head"><span>今日目标 <b>' + completed + ' / ' + esc(finalReviewGoalText(goal)) + '</b></span><small>' + (goal ? (completed >= goal ? '目标完成，继续保持。' : '还差 ' + (goal - completed) + ' 道') : '不限量，按节奏来。') + '</small></div><div class="rg-bar"><i style="width:' + goalPct + '%"></i></div></div>';
+  var toolbar = '<div class="review-toolbar">' + scopeButtons + goalHtml + '<button class="btn btn-primary btn-sm review-start" data-act="review-session-start" type="button"' + (dueCount && !ui.reviewSession ? '' : ' disabled') + '>开始逐题复习</button></div>';
   return '<section class="final-panel card final-review-panel" id="final-review-today">' +
-    '<div class="final-panel-head"><div><span class="final-kicker">REVIEW QUEUE</span><h2>今日复习</h2></div><span>按 D1 / D2 / D4 / D7 顺序打卡</span></div>' +
-    summary +
-    '<div class="final-review-rule"><b>怎么用</b><span>先遮住答案独立做一遍，再展开对照；确认会做后点「完成打卡」，系统会按计划排下一个节点。</span></div>' +
-    '<div class="final-review-list">' + (cards || empty) + '</div>' +
+    '<div class="final-panel-head"><div><span class="final-kicker">REVIEW QUEUE</span><h2>今日复习</h2></div><span>按 D1 / D2 / D4 / D7 顺序 · 可逐题自评</span></div>' +
+    summary + toolbar + finalReviewWeekHtml(now) +
+    '<div class="final-review-rule"><b>怎么用</b><span>先遮住答案独立做一遍，再展开对照。逐题模式里按「不熟 / 模糊 / 掌握 / 熟练」自评，下一次间隔会跟着调整：不熟明天再来，熟练适当拉长。</span></div>' +
+    '<div class="final-review-list-head"><b>待复习</b><span>' + dueCount + ' 道 · 按到期先后</span></div>' +
+    listHtml +
   '</section>';
 }
 
@@ -43295,6 +43622,14 @@ function finalAddWrongEntry(qid) {
 
 /* ---------- inputs / buttons ---------- */
 document.addEventListener('change', function (e) {
+  if (e.target && e.target.hasAttribute && e.target.hasAttribute('data-review-goal')) {
+    var goal = Number(e.target.value);
+    if (!state.prefs) state.prefs = {};
+    state.prefs.reviewGoal = [0, 10, 20, 30, 50].indexOf(goal) >= 0 ? goal : 20;
+    markDirty();
+    render();
+    return;
+  }
   if (e.target && e.target.id === 'finalExamHistorySelectAll') { finalExamHistoryToggleAll(!!e.target.checked); return; }
   if (e.target && e.target.getAttribute && e.target.getAttribute('data-exam-history-check')) { finalExamHistoryToggle(e.target.getAttribute('data-exam-history-check'), !!e.target.checked); return; }
   if (e.target && e.target.hasAttribute && e.target.hasAttribute('data-final-ai-chapter')) {
@@ -43351,6 +43686,54 @@ document.addEventListener('click', function (e) {
   if (act === 'final-subject') { e.preventDefault(); finalData().subject = el.getAttribute('data-subject') || finalSubject(); ui.finalPaperId = ''; ui.finalPickerChecked = {}; ui.finalPickerChapter = ''; markDirty(); render(); }
   else if (act === 'final-section') { e.preventDefault(); var fsec = el.getAttribute('data-section'); ui.finalSection = fsec === 'exam' || fsec === 'paper' || fsec === 'review' ? fsec : 'plan'; if (state.prefs) { state.prefs.finalSection = ui.finalSection; if (typeof markDirty === 'function') markDirty(); } if (typeof updateHash === 'function') updateHash(); render(); }
   else if (act === 'final-review-check') { e.preventDefault(); var rsub = el.getAttribute('data-subject'); if (rsub && SUBJ_BY_ID[rsub]) state.activeSubject = rsub; if (typeof finalData === 'function' && finalData().subject !== state.activeSubject) finalData().subject = state.activeSubject; var rid = el.getAttribute('data-id'); var rday = el.getAttribute('data-day'); if (rid && rday && typeof toggleReview === 'function') toggleReview(rid, rday); }
+  else if (act === 'review-scope') {
+    e.preventDefault();
+    var scope = el.getAttribute('data-scope') === 'all' ? 'all' : 'subject';
+    if (!state.prefs) state.prefs = {};
+    state.prefs.reviewScope = scope;
+    ui.reviewSession = false; ui.reviewSessionDone = 0; ui.reviewRevealed = false; ui.reviewSkipIds = {};
+    markDirty(); render();
+  }
+  else if (act === 'review-session-start') {
+    e.preventDefault();
+    ui.reviewSession = true; ui.reviewSessionDone = 0; ui.reviewRevealed = false; ui.reviewSkipIds = {};
+    render();
+    var session = qs('#final-review-session'); if (session) session.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  }
+  else if (act === 'review-reveal') { e.preventDefault(); ui.reviewRevealed = true; render(); }
+  else if (act === 'review-session-exit') { e.preventDefault(); ui.reviewSession = false; ui.reviewSessionDone = 0; ui.reviewRevealed = false; ui.reviewSkipIds = {}; render(); }
+  else if (act === 'review-skip') {
+    e.preventDefault();
+    var skipSub = el.getAttribute('data-subject');
+    var skipId = el.getAttribute('data-id');
+    var skipDay = el.getAttribute('data-day');
+    if (!ui.reviewSkipIds || typeof ui.reviewSkipIds !== 'object') ui.reviewSkipIds = {};
+    if (skipId && skipDay) ui.reviewSkipIds[skipId + '|' + skipDay] = true;
+    ui.reviewRevealed = false;
+    render();
+    var skipNext = qs('#final-review-session'); if (skipNext) skipNext.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  }
+  else if (act === 'review-session-clear-skip') { e.preventDefault(); ui.reviewSkipIds = {}; ui.reviewRevealed = false; render(); }
+  else if (act === 'review-rate') {
+    e.preventDefault();
+    var rateSub = el.getAttribute('data-subject');
+    var rateId = el.getAttribute('data-id');
+    var rateDay = el.getAttribute('data-day');
+    var rating = el.getAttribute('data-rating');
+    if (!rateId || !rateDay || ['again', 'hard', 'good', 'easy'].indexOf(rating) < 0) return;
+    if (rateSub && SUBJ_BY_ID[rateSub]) state.activeSubject = rateSub;
+    if (typeof finalData === 'function' && finalData().subject !== state.activeSubject) finalData().subject = state.activeSubject;
+    var rateEntry = typeof findEntry === 'function' ? findEntry(state.activeSubject, rateId) : null;
+    if (rateEntry && typeof reviewDayUnlocked === 'function' && !reviewDayUnlocked(rateEntry, rateDay)) {
+      toast('这个节点还没到时间，稍后再来。', { title: '复习未到时间', kind: 'review' });
+      return;
+    }
+    ui.reviewSessionDone = (Number(ui.reviewSessionDone) || 0) + 1;
+    ui.reviewRevealed = false;
+    if (ui.reviewSkipIds) delete ui.reviewSkipIds[rateId + '|' + rateDay];
+    if (typeof toggleReview === 'function') toggleReview(rateId, rateDay, false, rating);
+    var rateNext = qs('#final-review-session'); if (rateNext) rateNext.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  }
   else if (act === 'final-start-exam') { e.preventDefault(); finalStartExam(); }
   else if (act === 'final-ai-exam') { e.preventDefault(); finalStartAiExam(); }
   else if (act === 'final-exam-history-view') { e.preventDefault(); finalExamHistoryView(el.getAttribute('data-id')); }
@@ -43408,6 +43791,36 @@ document.addEventListener('click', function (e) {
     });
   }
 });
+document.addEventListener('keydown', function (e) {
+  if (!ui || !ui.reviewSession) return;
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (document.querySelector && document.querySelector('dialog[open], [role="dialog"][open]')) return;
+  var tag = (e.target && e.target.tagName || '').toLowerCase();
+  if (tag === 'input' || tag === 'textarea' || tag === 'select' || (e.target && e.target.isContentEditable)) return;
+  var key = String(e.key || '');
+  if (key === 'Escape') {
+    e.preventDefault();
+    ui.reviewSession = false; ui.reviewSessionDone = 0; ui.reviewRevealed = false; ui.reviewSkipIds = {};
+    render();
+    return;
+  }
+  if (key === ' ' || key === 'Spacebar') {
+    var reveal = qs('[data-act="review-reveal"]');
+    if (reveal) { e.preventDefault(); reveal.click(); }
+    return;
+  }
+  if (ui.reviewRevealed && /^[1-4]$/.test(key)) {
+    var rating = ['again', 'hard', 'good', 'easy'][Number(key) - 1];
+    var btn = qs('[data-act="review-rate"][data-rating="' + rating + '"]');
+    if (btn) { e.preventDefault(); btn.click(); }
+    return;
+  }
+  if (key === 's' || key === 'S') {
+    var skip = qs('[data-act="review-skip"]');
+    if (skip) { e.preventDefault(); skip.click(); }
+  }
+});
+
 
 
 /* ---- 60-paper-edit.js ---- */

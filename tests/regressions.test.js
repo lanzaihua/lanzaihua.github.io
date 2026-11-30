@@ -956,8 +956,8 @@ test('README puts source details after technical notes and before feedback, with
   assert.ok(md.includes('1876 道教材课后'),'教材课后 current count');
   assert.ok(md.includes('4784 道习题集'),'习题集 current count');
   assert.ok(md.includes('15010'),'bank total');
-  assert.ok(md.includes('285 项回归测试'),'current test count');
-  assert.ok(!md.includes('126 项回归测试')&&!md.includes('92 项回归测试')&&!md.includes('86 项回归测试')&&!/(^|[^0-9])81 项回归测试/.test(md)&&!md.includes('67 项回归测试'),'stale test count');
+  assert.ok(md.includes('286 项回归测试'),'current test count');
+  assert.ok(!md.includes('126 项回归测试')&&!md.includes('92 项回归测试')&&!/(^|[^0-9])86 项回归测试/.test(md)&&!/(^|[^0-9])81 项回归测试/.test(md)&&!md.includes('67 项回归测试'),'stale test count');
   assert.ok(md.includes('v2026.11.29 Release'),'current release link');
   assert.equal(/\bv?\d{4}\.\d{2}\.\d{2}\.\d+\b/.test(md),false,'README must not keep dotted release versions');
   const badgeColors = [...md.matchAll(/img\.shields\.io\/badge\/[^"]+?-([0-9A-F]{6})\?/g)].map((m) => m[1]);
@@ -2065,8 +2065,8 @@ test('README puts source details after technical notes and before feedback, with
   assert.ok(md.includes('1876 道教材课后'),'教材课后 current count');
   assert.ok(md.includes('4784 道习题集'),'习题集 current count');
   assert.ok(md.includes('15010'),'bank total');
-  assert.ok(md.includes('285 项回归测试'),'current test count');
-  assert.ok(!md.includes('126 项回归测试')&&!md.includes('92 项回归测试')&&!md.includes('86 项回归测试')&&!/(^|[^0-9])81 项回归测试/.test(md)&&!md.includes('67 项回归测试'),'stale test count');
+  assert.ok(md.includes('286 项回归测试'),'current test count');
+  assert.ok(!md.includes('126 项回归测试')&&!md.includes('92 项回归测试')&&!/(^|[^0-9])86 项回归测试/.test(md)&&!/(^|[^0-9])81 项回归测试/.test(md)&&!md.includes('67 项回归测试'),'stale test count');
   assert.ok(md.includes('v2026.11.29 Release'),'current release link');
   assert.equal(/\bv?\d{4}\.\d{2}\.\d{2}\.\d+\b/.test(md),false,'README must not keep dotted release versions');
   const badgeColors = [...md.matchAll(/img\.shields\.io\/badge\/[^"]+?-([0-9A-F]{6})\?/g)].map((m) => m[1]);

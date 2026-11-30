@@ -316,6 +316,80 @@ function reviewQueueStats(nowMs) {
   return out;
 }
 
+// 复习连续天数与近 7 天实际打卡。只读 reviewAt，不修改条目。
+function reviewStreakStats(nowMs) {
+  var now = nowMs == null ? Date.now() : Number(nowMs);
+  var counts = {};
+  SUBJECTS.forEach(function (s) {
+    entriesOf(s.id).forEach(function (e) {
+      var done = e && e.reviewAt;
+      if (!done || typeof done !== 'object') return;
+      Object.keys(done).forEach(function (k) {
+        var d = new Date(done[k]);
+        if (isNaN(d.getTime())) return;
+        var key = reviewLocalDateKey(d.getTime());
+        counts[key] = (counts[key] || 0) + 1;
+      });
+    });
+  });
+  var today = new Date(now);
+  today.setHours(0, 0, 0, 0);
+  var days = [];
+  var weekTotal = 0;
+  for (var i = 6; i >= 0; i--) {
+    var d = new Date(today.getTime() - i * 86400000);
+    var key = reviewLocalDateKey(d.getTime());
+    var count = counts[key] || 0;
+    weekTotal += count;
+    days.push({ key: key, date: (d.getMonth() + 1) + '-' + d.getDate(), label: '日一二三四五六'.charAt(d.getDay()), count: count, isToday: i === 0 });
+  }
+  var cursor = new Date(today.getTime());
+  if (!counts[reviewLocalDateKey(cursor.getTime())]) cursor = new Date(today.getTime() - 86400000);
+  var streak = 0;
+  while (counts[reviewLocalDateKey(cursor.getTime())]) {
+    streak++;
+    cursor = new Date(cursor.getTime() - 86400000);
+  }
+  return { streak: streak, weekTotal: weekTotal, days: days };
+}
+
+function reviewLocalDateKey(ts) {
+  var d = new Date(ts);
+  return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
+}
+
+// 未来 7 天（不含逾期）第一未打卡节点的到期数量，用于安排节奏。
+function reviewForecastStats(nowMs, daysCount) {
+  var now = nowMs == null ? Date.now() : Number(nowMs);
+  var count = Math.max(1, Math.min(14, Number(daysCount) || 7));
+  var today = new Date(now);
+  today.setHours(0, 0, 0, 0);
+  var start = today.getTime();
+  var end = start + count * 86400000;
+  var buckets = [];
+  var total = 0;
+  for (var i = 0; i < count; i++) {
+    var d = new Date(start + i * 86400000);
+    buckets.push({ date: (d.getMonth() + 1) + '-' + d.getDate(), label: '日一二三四五六'.charAt(d.getDay()), count: 0 });
+  }
+  SUBJECTS.forEach(function (s) {
+    entriesOf(s.id).forEach(function (e) {
+      if (!e || typeof e !== 'object') return;
+      var keys = reviewPlanKeys(e);
+      var next = '';
+      for (var i = 0; i < keys.length; i++) if (!(e.review && e.review[keys[i]])) { next = keys[i]; break; }
+      if (!next) return;
+      var at = reviewDayAvailableAt(e, next);
+      if (at == null || at < start || at >= end) return;
+      var idx = Math.floor((at - start) / 86400000);
+      if (idx < 0 || idx >= buckets.length) return;
+      buckets[idx].count++;
+      total++;
+    });
+  });
+  return { total: total, days: buckets };
+}
+
 // 只报告、不修改数据；设置页与导入前用来判断结构是否完整。
 function dataIntegrityReport() {
   var issues = [];

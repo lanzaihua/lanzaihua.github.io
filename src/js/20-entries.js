@@ -394,7 +394,11 @@ function removeReviewLogDay(block, day) {
   block.md = String(block.md || '').replace(re, '').replace(/\n{3,}/g, '\n\n').trim();
 }
 
-function toggleReview(entryId, day, force) {
+function reviewRatingLabel(rating) {
+  return rating === 'again' ? '不熟' : rating === 'hard' ? '模糊' : rating === 'good' ? '掌握' : rating === 'easy' ? '熟练' : '';
+}
+
+function toggleReview(entryId, day, force, rating) {
   var e = findEntry(state.activeSubject, entryId);
   if (!e) return;
   var wasOn = !!e.review[day];
@@ -436,8 +440,15 @@ function toggleReview(entryId, day, force) {
   }
   e.review[day] = !wasOn;
   e.reviewAt = e.reviewAt || {};
-  if (!wasOn) e.reviewAt[day] = nowIso();
-  else delete e.reviewAt[day];
+  e.reviewRating = e.reviewRating || {};
+  if (!wasOn) {
+    e.reviewAt[day] = nowIso();
+    if (rating === 'again' || rating === 'hard' || rating === 'good' || rating === 'easy') e.reviewRating[day] = rating;
+    else delete e.reviewRating[day];
+  } else {
+    delete e.reviewAt[day];
+    delete e.reviewRating[day];
+  }
   var block = reviewLogBlockFor(e);
   var label = reviewDayLabel(day);
   removeReviewLogDay(block, day);
@@ -448,15 +459,17 @@ function toggleReview(entryId, day, force) {
       if (!e.review[later]) return;
       e.review[later] = false;
       if (e.reviewAt) delete e.reviewAt[later];
+      if (e.reviewRating) delete e.reviewRating[later];
       removeReviewLogDay(block, later);
     });
   }
   if (!wasOn) {
     block.md = stripPendingReviewLabel(block.md);
-    var line = '- ' + formatDate(nowIso()) + ' · ' + label + ' 复习打卡';
+    var ratingLabel = reviewRatingLabel(rating);
+    var line = '- ' + formatDate(nowIso()) + ' · ' + label + ' 复习打卡' + (ratingLabel ? ' · ' + ratingLabel : '');
     block.md = String(block.md || '').trim();
     block.md = block.md ? block.md + '\n' + line : line;
-    toast('已记录 ' + label + ' 复习', { title: '复习打卡 · ' + label, detail: '题目：' + e.code + ' · ' + (e.summary || ''), kind: 'review' });
+    toast('已记录 ' + label + ' 复习' + (ratingLabel ? ' · ' + ratingLabel : ''), { title: '复习打卡 · ' + label + (ratingLabel ? ' · ' + ratingLabel : ''), detail: '题目：' + e.code + ' · ' + (e.summary || ''), kind: 'review' });
   } else {
     toast('已取消 ' + label + ' 打卡，复习记录已同步删除', { title: '已取消复习 · ' + label, detail: '题目：' + e.code + ' · ' + (e.summary || ''), kind: 'review' });
   }

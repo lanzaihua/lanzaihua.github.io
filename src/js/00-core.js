@@ -512,6 +512,27 @@ function reviewGapDays(entry, day) {
   return n - plan[idx - 1];
 }
 
+// Self-assessment changes the next interval. "Again" resets to tomorrow;
+// "hard" shortens, "easy" lengthens. The first node has no previous rating.
+function reviewRatingOf(entry, day) {
+  var ratings = entry && entry.reviewRating;
+  var rating = ratings && ratings[day];
+  return rating === 'again' || rating === 'hard' || rating === 'good' || rating === 'easy' ? rating : '';
+}
+
+function reviewAdjustedGapDays(entry, day) {
+  var base = reviewGapDays(entry, day);
+  var plan = reviewPlanFor(entry);
+  var n = reviewOffsetForDay(day);
+  var idx = plan.indexOf(n);
+  if (idx <= 0) return base;
+  var prevRating = reviewRatingOf(entry, reviewDayKey(plan[idx - 1]));
+  if (prevRating === 'again') return 1;
+  if (prevRating === 'hard') return Math.max(1, Math.round(base * 0.6));
+  if (prevRating === 'easy') return Math.max(base + 1, Math.round(base * 1.5));
+  return base;
+}
+
 function reviewUnlockTimestamp(entry, day) {
   var days = reviewOffsetForDay(day);
   if (!days) return null;
@@ -571,7 +592,7 @@ function reviewDayAvailableAt(entry, day) {
     var prevAt = reviewCheckTimestamp(entry, reviewDayKey(plan[i]));
     if (prevAt && prevAt > lastCheckAt) lastCheckAt = prevAt;
   }
-  if (lastCheckAt) at = Math.max(at, lastCheckAt + reviewGapDays(entry, day) * 86400000);
+  if (lastCheckAt) at = Math.max(at, lastCheckAt + reviewAdjustedGapDays(entry, day) * 86400000);
   return at;
 }
 
@@ -1026,7 +1047,7 @@ function seedState() {
     userTemplates: { gaodai: [], shufen: [], jieji: [], xijing: [] },
     userBank: { gaodai: [], shufen: [], jieji: [], xijing: [] },
     finalExam: { date: '', duration: 120, subject: '', chapterSel: {}, items: [], papers: [], done: {} },
-    prefs: { theme: 'auto', autoAi: true, userName: '', lang: 'zh-CN', apiNoticeDismissed: false, finalSection: 'plan', lastRoute: '' },
+    prefs: { theme: 'auto', autoAi: true, userName: '', lang: 'zh-CN', apiNoticeDismissed: false, finalSection: 'plan', reviewScope: 'subject', reviewGoal: 20, lastRoute: '' },
     chapterOrderVersion: BOOK_ORDER_VERSION,
     chapterValueVersion: CHAPTER_VALUE_VERSION,
     clearEpoch: EMPTY_EPOCH
@@ -1252,6 +1273,9 @@ function migrateState(st) {
   if (!st.prefs.theme) st.prefs.theme = 'auto';
   if (typeof st.prefs.figureTutorialSeen !== 'boolean') st.prefs.figureTutorialSeen = false;
   if (st.prefs.finalSection !== 'paper' && st.prefs.finalSection !== 'exam' && st.prefs.finalSection !== 'review') st.prefs.finalSection = 'plan';
+  if (st.prefs.reviewScope !== 'all') st.prefs.reviewScope = 'subject';
+  var reviewGoal = Number(st.prefs.reviewGoal);
+  st.prefs.reviewGoal = [0, 10, 20, 30, 50].indexOf(reviewGoal) >= 0 ? reviewGoal : 20;
   if (typeof st.prefs.lastRoute !== 'string') st.prefs.lastRoute = '';
   if (typeof st.prefs.userName !== 'string') st.prefs.userName = '';
   if (typeof st.prefs.apiNoticeDismissed !== 'boolean') st.prefs.apiNoticeDismissed = false;

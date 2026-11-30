@@ -2656,6 +2656,14 @@ function finalAddWrongEntry(qid) {
 
 /* ---------- inputs / buttons ---------- */
 document.addEventListener('change', function (e) {
+  if (e.target && e.target.hasAttribute && e.target.hasAttribute('data-review-goal')) {
+    var goal = Number(e.target.value);
+    if (!state.prefs) state.prefs = {};
+    state.prefs.reviewGoal = [0, 10, 20, 30, 50].indexOf(goal) >= 0 ? goal : 20;
+    markDirty();
+    render();
+    return;
+  }
   if (e.target && e.target.id === 'finalExamHistorySelectAll') { finalExamHistoryToggleAll(!!e.target.checked); return; }
   if (e.target && e.target.getAttribute && e.target.getAttribute('data-exam-history-check')) { finalExamHistoryToggle(e.target.getAttribute('data-exam-history-check'), !!e.target.checked); return; }
   if (e.target && e.target.hasAttribute && e.target.hasAttribute('data-final-ai-chapter')) {
@@ -2712,6 +2720,54 @@ document.addEventListener('click', function (e) {
   if (act === 'final-subject') { e.preventDefault(); finalData().subject = el.getAttribute('data-subject') || finalSubject(); ui.finalPaperId = ''; ui.finalPickerChecked = {}; ui.finalPickerChapter = ''; markDirty(); render(); }
   else if (act === 'final-section') { e.preventDefault(); var fsec = el.getAttribute('data-section'); ui.finalSection = fsec === 'exam' || fsec === 'paper' || fsec === 'review' ? fsec : 'plan'; if (state.prefs) { state.prefs.finalSection = ui.finalSection; if (typeof markDirty === 'function') markDirty(); } if (typeof updateHash === 'function') updateHash(); render(); }
   else if (act === 'final-review-check') { e.preventDefault(); var rsub = el.getAttribute('data-subject'); if (rsub && SUBJ_BY_ID[rsub]) state.activeSubject = rsub; if (typeof finalData === 'function' && finalData().subject !== state.activeSubject) finalData().subject = state.activeSubject; var rid = el.getAttribute('data-id'); var rday = el.getAttribute('data-day'); if (rid && rday && typeof toggleReview === 'function') toggleReview(rid, rday); }
+  else if (act === 'review-scope') {
+    e.preventDefault();
+    var scope = el.getAttribute('data-scope') === 'all' ? 'all' : 'subject';
+    if (!state.prefs) state.prefs = {};
+    state.prefs.reviewScope = scope;
+    ui.reviewSession = false; ui.reviewSessionDone = 0; ui.reviewRevealed = false; ui.reviewSkipIds = {};
+    markDirty(); render();
+  }
+  else if (act === 'review-session-start') {
+    e.preventDefault();
+    ui.reviewSession = true; ui.reviewSessionDone = 0; ui.reviewRevealed = false; ui.reviewSkipIds = {};
+    render();
+    var session = qs('#final-review-session'); if (session) session.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  }
+  else if (act === 'review-reveal') { e.preventDefault(); ui.reviewRevealed = true; render(); }
+  else if (act === 'review-session-exit') { e.preventDefault(); ui.reviewSession = false; ui.reviewSessionDone = 0; ui.reviewRevealed = false; ui.reviewSkipIds = {}; render(); }
+  else if (act === 'review-skip') {
+    e.preventDefault();
+    var skipSub = el.getAttribute('data-subject');
+    var skipId = el.getAttribute('data-id');
+    var skipDay = el.getAttribute('data-day');
+    if (!ui.reviewSkipIds || typeof ui.reviewSkipIds !== 'object') ui.reviewSkipIds = {};
+    if (skipId && skipDay) ui.reviewSkipIds[skipId + '|' + skipDay] = true;
+    ui.reviewRevealed = false;
+    render();
+    var skipNext = qs('#final-review-session'); if (skipNext) skipNext.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  }
+  else if (act === 'review-session-clear-skip') { e.preventDefault(); ui.reviewSkipIds = {}; ui.reviewRevealed = false; render(); }
+  else if (act === 'review-rate') {
+    e.preventDefault();
+    var rateSub = el.getAttribute('data-subject');
+    var rateId = el.getAttribute('data-id');
+    var rateDay = el.getAttribute('data-day');
+    var rating = el.getAttribute('data-rating');
+    if (!rateId || !rateDay || ['again', 'hard', 'good', 'easy'].indexOf(rating) < 0) return;
+    if (rateSub && SUBJ_BY_ID[rateSub]) state.activeSubject = rateSub;
+    if (typeof finalData === 'function' && finalData().subject !== state.activeSubject) finalData().subject = state.activeSubject;
+    var rateEntry = typeof findEntry === 'function' ? findEntry(state.activeSubject, rateId) : null;
+    if (rateEntry && typeof reviewDayUnlocked === 'function' && !reviewDayUnlocked(rateEntry, rateDay)) {
+      toast('这个节点还没到时间，稍后再来。', { title: '复习未到时间', kind: 'review' });
+      return;
+    }
+    ui.reviewSessionDone = (Number(ui.reviewSessionDone) || 0) + 1;
+    ui.reviewRevealed = false;
+    if (ui.reviewSkipIds) delete ui.reviewSkipIds[rateId + '|' + rateDay];
+    if (typeof toggleReview === 'function') toggleReview(rateId, rateDay, false, rating);
+    var rateNext = qs('#final-review-session'); if (rateNext) rateNext.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  }
   else if (act === 'final-start-exam') { e.preventDefault(); finalStartExam(); }
   else if (act === 'final-ai-exam') { e.preventDefault(); finalStartAiExam(); }
   else if (act === 'final-exam-history-view') { e.preventDefault(); finalExamHistoryView(el.getAttribute('data-id')); }
@@ -2769,3 +2825,33 @@ document.addEventListener('click', function (e) {
     });
   }
 });
+document.addEventListener('keydown', function (e) {
+  if (!ui || !ui.reviewSession) return;
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (document.querySelector && document.querySelector('dialog[open], [role="dialog"][open]')) return;
+  var tag = (e.target && e.target.tagName || '').toLowerCase();
+  if (tag === 'input' || tag === 'textarea' || tag === 'select' || (e.target && e.target.isContentEditable)) return;
+  var key = String(e.key || '');
+  if (key === 'Escape') {
+    e.preventDefault();
+    ui.reviewSession = false; ui.reviewSessionDone = 0; ui.reviewRevealed = false; ui.reviewSkipIds = {};
+    render();
+    return;
+  }
+  if (key === ' ' || key === 'Spacebar') {
+    var reveal = qs('[data-act="review-reveal"]');
+    if (reveal) { e.preventDefault(); reveal.click(); }
+    return;
+  }
+  if (ui.reviewRevealed && /^[1-4]$/.test(key)) {
+    var rating = ['again', 'hard', 'good', 'easy'][Number(key) - 1];
+    var btn = qs('[data-act="review-rate"][data-rating="' + rating + '"]');
+    if (btn) { e.preventDefault(); btn.click(); }
+    return;
+  }
+  if (key === 's' || key === 'S') {
+    var skip = qs('[data-act="review-skip"]');
+    if (skip) { e.preventDefault(); skip.click(); }
+  }
+});
+

@@ -420,3 +420,82 @@ test('今日复习按真实队列列出到期错题，路由与偏好接受第�
   assert.match(css, /\.final-review-card\.is-late/);
   assert.match(css, /\.fr-empty-actions/);
 });
+
+
+
+test('复习范围、每日目标与逐题自评在同一天队列里生效', () => {
+  const ctx = finalContext();
+  const now = Date.now();
+  const makeEntry = (id, code, subject) => ({
+    id, code, subject, stars: 3, chapter: '第一章', review: {},
+    blocks: [
+      { key: 'original', title: '题目', md: '题干 ' + code },
+      { key: 'standard', title: '考试标准解答', md: '解答 ' + code },
+      { key: 'analysis', title: '详细解析', md: '解析 ' + code }
+    ]
+  });
+  const entries = { gaodai: [makeEntry('g1', 'G-001', 'gaodai')], shufen: [makeEntry('s1', 'S-001', 'shufen')] };
+  ctx.SUBJECTS = [{ id: 'gaodai', name: '高等代数' }, { id: 'shufen', name: '数学分析' }];
+  ctx.SUBJ_BY_ID = { gaodai: ctx.SUBJECTS[0], shufen: ctx.SUBJECTS[1] };
+  ctx.subjectOf = (id) => ctx.SUBJ_BY_ID[id] || { id, name: id };
+  ctx.entriesOf = (id) => entries[id] || [];
+  ctx.state.prefs = { reviewScope: 'all', reviewGoal: 30 };
+  ctx.state.finalExam = { date: '2026-12-20', duration: 120, subject: 'gaodai', items: [], papers: [], done: {} };
+  ctx.ui = { reviewSession: false, reviewSessionDone: 0, reviewRevealed: false, reviewSkipIds: {} };
+  ctx.reviewPlanKeys = () => ['d1', 'd2'];
+  ctx.reviewDayAvailableAt = () => now - 3 * 86400000;
+  ctx.reviewQueueStats = () => ({ overdue: 1, dueToday: 2, completedToday: 1, bySubject: { gaodai: { completedToday: 1 }, shufen: { completedToday: 0 } } });
+  ctx.reviewDayLabel = (d) => String(d).toUpperCase();
+  ctx.entryTitle = (e) => e.code + ' 错题';
+  ctx.entryQuestionText = (e) => e.blocks[0].md;
+  ctx.entryBlockMd = (e, keys) => (e.blocks.find((b) => keys.indexOf(b.key) >= 0) || {}).md || '';
+
+  let html = ctx.finalReviewTodayHtml();
+  assert.match(html, /四科合并<\/button>/);
+  assert.match(html, /data-scope="all"[^>]*is-on|is-on[^>]*data-scope="all"/);
+  assert.match(html, /<option value="30" selected>30 道/);
+  assert.equal((html.match(/class="final-review-card/g) || []).length, 2, '四科合并时两科各一道都应出现');
+  assert.match(html, /data-id="g1"[^>]*data-subject="gaodai"/);
+  assert.match(html, /data-id="s1"[^>]*data-subject="shufen"/);
+  assert.match(html, /连续天数/);
+  assert.match(html, /开始逐题复习/);
+
+  ctx.ui.reviewSession = true;
+  html = ctx.finalReviewTodayHtml();
+  assert.match(html, /id="final-review-session"/);
+  assert.match(html, /REVIEW SESSION/);
+  assert.doesNotMatch(html, /连续天数/, '逐题模式不再重复显示概览');
+  assert.doesNotMatch(html, /开始逐题复习/, '逐题模式不再显示已禁用的开始按钮');
+  assert.doesNotMatch(html, /四科合并<\/button>/, '逐题模式不再显示范围切换');
+  assert.match(html, /第 1 \/ 2 题/);
+  assert.match(html, /data-act="review-reveal"/);
+  assert.match(html, /data-act="review-skip"[^>]*data-id="g1"[^>]*data-subject="gaodai"/);
+  assert.match(html, /空格显示答案/);
+
+  ctx.ui.reviewRevealed = true;
+  html = ctx.finalReviewTodayHtml();
+  assert.match(html, /解答 G-001/);
+  assert.match(html, /data-act="review-rate" data-rating="again"/);
+  assert.match(html, /data-act="review-rate" data-rating="hard"/);
+  assert.match(html, /data-act="review-rate" data-rating="good"/);
+  assert.match(html, /data-act="review-rate" data-rating="easy"/);
+  assert.match(html, /<b>1<\/b> 不熟/);
+
+  const exam = read('src/js/59-exam.js');
+  assert.match(exam, /act === 'review-scope'/);
+  assert.match(exam, /act === 'review-session-start'/);
+  assert.match(exam, /act === 'review-rate'/);
+  assert.match(exam, /toggleReview\(rateId, rateDay, false, rating\)/);
+  assert.match(exam, /ui\.reviewSession[\s\S]{0,500}review-reveal/);
+  const core = read('src/js/00-core.js');
+  assert.match(core, /function reviewAdjustedGapDays/);
+  assert.match(core, /prevRating === 'again'\) return 1/);
+  assert.match(core, /prevRating === 'easy'\) return Math\.max\(base \+ 1/);
+  const stats = read('src/js/16-stats.js');
+  assert.match(stats, /function reviewStreakStats/);
+  assert.match(stats, /function reviewForecastStats/);
+  const css = read('src/styles.css');
+  ['review-goal', 'review-toolbar', 'review-scope', 'review-week', 'review-session-card', 'rs-rate', 'rw-bars'].forEach((name) => {
+    assert.match(css, new RegExp('\\.' + name + '\\s*\\{'), '缺少复习样式 .' + name);
+  });
+});
