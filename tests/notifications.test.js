@@ -200,3 +200,21 @@ test('four notification filters count and isolate each category', () => {
   ctx.ui.notifFilter = 'learning';
   assert.equal((ctx.notifFiltersHtml(items).match(/data-act="notif-filter"/g) || []).length, 4, 'all four chips render');
 });
+
+test('repairing the body of an older same-day notice still marks a new release unread', () => {
+  const ctx = notifications();
+  ctx.SUBJECTS = [];
+  ctx.state.notifWelcomed = true;
+  ctx.state.notifications = [{
+    id: 'legacy', kind: 'update', read: true,
+    title: '网页已更新 · 2026-11-30 · 旧标题',
+    body: '版本：2026-11-30 · 旧标题\n旧摘要'
+  }];
+  const item = { group: '复习', text: '新增日期选择' };
+  ctx.UPDATE_LOG = [{ date: '2026-11-30', title: '新标题', summary: '新摘要', items: [item], notifyItems: [item] }];
+  ctx.initNotifications();
+  assert.equal(ctx.state.notifications.length, 1);
+  assert.equal(ctx.state.notifications[0].read, false);
+  assert.match(ctx.state.notifications[0].body, /新摘要/);
+  assert.doesNotMatch(ctx.state.notifications[0].body, /旧摘要/);
+});

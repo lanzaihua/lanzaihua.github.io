@@ -379,7 +379,7 @@ function notifRebuildUpdateBody(n) {
     return { group: it && it.group ? String(it.group) : '更新', text: String(it && it.text || '') };
   }) : existingItems;
   var existingSummary = notifParseUpdateSummary(n.body);
-  var summary = String(n.updateSummary || (edition && (edition.notifySummary || edition.summary)) || existingSummary || '').trim();
+  var summary = String(n.updateSummary || existingSummary || (edition && (edition.notifySummary || edition.summary)) || '').trim();
   // 旧版本建的通知只写了“版本：…”一行，正文没有摘要和条目；这里按已存元数据原地补齐，
   // 不新增第二条通知，也不把旧文案重复一遍。
   var missingSummary = !!summary && !existingSummary;

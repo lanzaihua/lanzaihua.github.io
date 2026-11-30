@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>四科错题本</title>
-<script>window.__BUILD_ID__="2026.11.30-a93ed6ac";</script>
+<script>window.__BUILD_ID__="2026.11.30-fc5e3aef";</script>
   <meta name="application-name" content="四科错题本">
 <meta name="description" content="高等代数、数学分析、解析几何、西方经济学四科错题本合一的在线复习台：掌握标记、考研同型题库、AI 智能录入、期末复习、随时编辑。">
 <meta name="theme-color" content="#f4f1e9">
@@ -38162,7 +38162,7 @@ function notifRebuildUpdateBody(n) {
     return { group: it && it.group ? String(it.group) : '更新', text: String(it && it.text || '') };
   }) : existingItems;
   var existingSummary = notifParseUpdateSummary(n.body);
-  var summary = String(n.updateSummary || (edition && (edition.notifySummary || edition.summary)) || existingSummary || '').trim();
+  var summary = String(n.updateSummary || existingSummary || (edition && (edition.notifySummary || edition.summary)) || '').trim();
   // 旧版本建的通知只写了“版本：…”一行，正文没有摘要和条目；这里按已存元数据原地补齐，
   // 不新增第二条通知，也不把旧文案重复一遍。
   var missingSummary = !!summary && !existingSummary;
