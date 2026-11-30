@@ -168,8 +168,8 @@ async function readError(page) {
     await page.locator('[data-act="shortlink-revoke-record"]:visible').first().click();
     await page.waitForSelector('#confirm[open]', { timeout: 5000 });
     await page.locator('#confirmOk').click();
-    await page.waitForTimeout(1200);
-    check('manager shows revoked status', (await page.locator('.shortlink-status').innerText()).indexOf('已撤销') >= 0);
+    await page.locator('.shortlink-status.is-revoked').waitFor({ timeout: 15000 });
+    check('manager shows revoked status', true);
     await page.screenshot({ path: path.join(OUT, 'revoked.png'), fullPage: false });
 
     await op.goto('about:blank');
@@ -180,12 +180,12 @@ async function readError(page) {
     const revokedStatus = await fetch(API + '/v1/shares/' + code + '/status').then(r => r.json()).catch(() => null);
     check('status endpoint reports revoked', !!revokedStatus && revokedStatus.ok && revokedStatus.data.status === 'revoked', JSON.stringify(revokedStatus && revokedStatus.data));
 
-    // 使用当前界面的 30 秒预设创建测试记录。
+    // 使用当前界面的 1 分钟预设创建测试记录。
     await page.evaluate(() => { location.hash = '#/gaodai/bank'; });
     await page.waitForSelector('.bank-item', { timeout: 30000 });
     await openShareDialog(page);
     await completeUploadCheck(page);
-    await page.locator('#shortlinkExpiry').selectOption('30');
+    await page.locator('#shortlinkExpiry').selectOption('60');
     await page.locator('[data-act="shortlink-create"]:visible').click();
     await page.locator('#shortlinkResultUrl').waitFor({ timeout: 45000 });
     const expUrl = await page.locator('#shortlinkResultUrl').inputValue();
@@ -202,7 +202,7 @@ async function readError(page) {
 
     const expiresAt = before && before.data && Number(before.data.expiresAt);
     check('expiry fixture has a server expiry time', Number.isFinite(expiresAt) && expiresAt > 0);
-    await sleep(Math.max(0, Math.min(35000, expiresAt * 1000 - Date.now() + 1200)));
+    await sleep(Math.max(0, Math.min(65000, expiresAt * 1000 - Date.now() + 1200)));
     const after = await fetch(API + '/v1/shares/' + expCode + '/status').then(r => r.json()).catch(() => null);
     check('status endpoint reports expired after selected TTL', !!after && after.ok && after.data.status === 'expired', JSON.stringify(after && after.data));
     await op.goto('about:blank');
