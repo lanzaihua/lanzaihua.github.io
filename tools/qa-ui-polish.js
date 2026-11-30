@@ -12,7 +12,8 @@ const path = require('path');
 const { launchChromium } = require('./browser');
 
 const BASE = process.argv[2] || process.env.PAGE_URL || process.env.BASE_URL || 'http://127.0.0.1:4173';
-const WIDTHS = process.env.ONLY_WIDTHS ? process.env.ONLY_WIDTHS.split(',').map(Number) : [360, 390, 768, 1440];
+const WIDTHS = [360, 390, 768, 1440];
+if (process.env.ONLY_WIDTHS) WIDTHS.splice(0, WIDTHS.length, ...process.env.ONLY_WIDTHS.split(',').map(Number));
 const seed = {
   version: 1,
   rev: 1,
