@@ -13,6 +13,12 @@ const { launchChromium } = require('./browser');
 const BASE = process.argv[2] || process.env.PAGE_URL || process.env.BASE_URL || 'http://127.0.0.1:4173';
 const WIDTHS = [390, 768, 1440];
 const SUBJECTS = [['gaodai', 10], ['shufen', 23], ['jieji', 6], ['xijing', 16]];
+function dateKey(d) {
+  return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-');
+}
+const today = new Date();
+const tomorrow = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1, 12);
+const examDate = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 21);
 const seed = {
   version: 1,
   rev: 1,
@@ -35,7 +41,7 @@ const seed = {
   userTemplates: { gaodai: [], shufen: [], jieji: [], xijing: [] },
   userBank: { gaodai: [], shufen: [], jieji: [], xijing: [] },
   finalExam: {
-    date: '2026-12-20',
+    date: dateKey(examDate),
     duration: 120,
     subject: 'gaodai',
     chapterSel: { gaodai: [] },
@@ -47,6 +53,21 @@ const seed = {
   prefs: { theme: 'auto', autoAi: false, userName: '', lang: 'zh-CN', apiNoticeDismissed: true },
   clearEpoch: '2026-10-24-empty-v1'
 };
+
+seed.entries.gaodai.push({
+  ...seed.entries.gaodai[0], id: 'gaodai-preview', code: 'R-FUTURE',
+  date: dateKey(tomorrow) + ' 12:00', createdAt: tomorrow.toISOString()
+});
+
+async function openPlanReference(page) {
+  const settings = page.locator('#final-plan-block');
+  if (!(await settings.evaluate(d => d.open))) await settings.locator('> summary').click();
+  const modules = settings.locator('.final-plan-modules');
+  if (!(await modules.evaluate(d => d.open))) await modules.locator('> summary').click();
+  const chapter = modules.locator('.final-plan-module').first();
+  if (!(await chapter.evaluate(d => d.open))) await chapter.locator('> summary').click();
+  await chapter.locator('.fpm-point').first().waitFor();
+}
 
 function push(failures, width, message) { failures.push(width + 'px / ' + message); }
 
@@ -135,6 +156,19 @@ async function dailySnapshot(page) {
       await page.evaluate(() => { document.querySelectorAll('dialog[open]').forEach((d) => d.close()); window.scrollTo(0, 0); });
       await page.waitForTimeout(600);
 
+      if (await page.locator('.final-day').count() !== 1) push(failures, width, 'initial calendar renders multiple days');
+      if (await page.locator('.final-review-card').count()) push(failures, width, 'queue is not lazy');
+      if (await page.locator('#final-plan-block').evaluate(d => d.open)) push(failures, width, 'plan settings open by default');
+      await page.getByRole('button', { name: '后一天' }).click();
+      if (await page.locator('.final-calendar-day').getAttribute('data-review-date') !== dateKey(tomorrow)) push(failures, width, 'wrong tomorrow date');
+      if (await page.locator('.final-day').count() !== 1) push(failures, width, 'tomorrow has extra days');
+      await page.locator('.final-queue-list > summary').click();
+      await page.locator('.final-review-card').waitFor();
+      if (await page.locator('.final-review-card').count() !== 1 || await page.locator('.final-review-card').getAttribute('id') !== 'final-review-gaodai-preview') push(failures, width, 'tomorrow includes unrelated questions');
+      if (await page.locator('[data-act="final-review-check"]').count()) push(failures, width, 'future check-in exposed');
+      await page.getByRole('button', { name: '回到今天' }).click();
+      await openPlanReference(page);
+
       const initial = await planSnapshot(page);
       if (initial.tabs !== 3) push(failures, width, 'expected 3 section tabs, got ' + initial.tabs);
       if (!initial.aiButton) push(failures, width, 'AI plan button missing');
@@ -154,15 +188,8 @@ async function dailySnapshot(page) {
       if (initial.overflow > 1) push(failures, width, 'page overflow ' + initial.overflow);
       details.push({ width, stage: 'initial', ...initial, sources: initial.sources.slice(0, 3) });
 
-      // 今日复习与复习计划同页：首屏就是合并页，不再有单独的今日复习入口
-      await page.waitForSelector('.final-review-panel', { timeout: 10000 });
-      if (!(await page.locator('.final-plan-panel').count())) push(failures, width, 'merged page missing plan panel');
-      await page.locator('[data-act="final-jump-plan"]').first().click();
-      await page.waitForTimeout(1400);
-      const jumpPlan = await page.evaluate(() => Math.round(document.querySelector('#final-plan-block').getBoundingClientRect().top));
-      if (jumpPlan < -2 || jumpPlan > 150) push(failures, width, 'jump to plan landed at ' + jumpPlan);
-      await page.locator('[data-act="final-jump-review"]').first().click();
-      await page.waitForTimeout(1400);
+      await page.locator('.final-queue-list > summary').click();
+      await page.locator('.final-review-card').waitFor();
       const reviewBefore = await page.evaluate(() => {
         const panel = document.querySelector('.final-review-panel');
         const app = document.querySelector('.app') || document.body;
@@ -180,7 +207,7 @@ async function dailySnapshot(page) {
       if (reviewBefore.setup !== 1) push(failures, width, 'merged review page should show one exam setup, got ' + reviewBefore.setup);
       if (reviewBefore.cards !== 1) push(failures, width, 'review cards ' + reviewBefore.cards + ' != 1');
       if (reviewBefore.text.indexOf('逾期') < 0) push(failures, width, 'review card missing overdue label');
-      if (reviewBefore.text.indexOf('今日待复习') < 0) push(failures, width, 'review summary missing due count');
+      if (reviewBefore.text.indexOf('道可复习') < 0) push(failures, width, 'review summary missing due count');
       if (reviewBefore.overflow > 1) push(failures, width, 'review page overflow ' + reviewBefore.overflow);
       await page.locator('.fr-more summary').first().click();
       await page.waitForTimeout(200);
@@ -193,7 +220,7 @@ async function dailySnapshot(page) {
       await page.locator('[data-act="final-review-check"]').first().click();
       await page.waitForTimeout(900);
       const reviewAfter = await page.evaluate(() => ({
-        text: (document.querySelector('.final-review-list') || {}).innerText || '',
+        text: (document.querySelector('.final-calendar-day') || {}).innerText || '',
         cards: document.querySelectorAll('.final-review-card').length,
         toast: (document.querySelector('.toast, .toast-stack') || {}).innerText || ''
       }));
@@ -210,6 +237,7 @@ async function dailySnapshot(page) {
           await tab.click({ timeout: 10000 });
           await page.waitForTimeout(700);
         }
+        await openPlanReference(page);
         const snapshot = await planSnapshot(page);
         if (snapshot.modules !== expectedModules) push(failures, width, subjectId + ' plan modules ' + snapshot.modules + ' != ' + expectedModules);
         if ((snapshot.pointTotal || snapshot.points) < expectedModules * 2) push(failures, width, subjectId + ' too few knowledge points ' + (snapshot.pointTotal || snapshot.points));
@@ -285,7 +313,10 @@ async function dailySnapshot(page) {
           const second = filtered.modules.filter((m) => m.chapter === '第二章 行列式')[0];
           if (!first || !first.sources.length || first.sources.some((x) => x.indexOf('§1.1') < 0)) push(failures, width, 'selected section did not restrict 第一章 points');
           if (!second || !second.sources.length || second.sources.some((x) => x.indexOf('第二章') < 0)) push(failures, width, 'unrestricted chapter lost its points');
-          if (!filtered.focus.includes('第一章') || !filtered.focus.includes('第二章')) push(failures, width, 'daily plan does not cover both chapters');
+          if (!filtered.focus.includes('第一章')) push(failures, width, 'today misses first chapter');
+          await page.getByRole('button', { name: '后一天' }).click();
+          if (!(await page.locator('.fd-chapter').innerText()).includes('第二章')) push(failures, width, 'tomorrow misses second chapter');
+          await page.getByRole('button', { name: '回到今天' }).click();
           details.push({ width, stage: 'multi-section', ...filtered, modules: filtered.modules.map((m) => ({ chapter: m.chapter, n: m.sources.length })) });
         }
       }

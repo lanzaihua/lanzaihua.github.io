@@ -288,7 +288,7 @@ async function shortlinkRequest(path, options, timeoutMs) {
   if (!base) throw shortlinkError('SERVICE_UNAVAILABLE', '短链接服务尚未配置');
   var controller = new AbortController();
   var timer = setTimeout(function () { controller.abort(); }, timeoutMs || 15000);
-  var init = Object.assign({ method: 'GET', signal: controller.signal }, options || {});
+  var init = Object.assign({ method: 'GET', cache: 'no-store', signal: controller.signal }, options || {});
   init.headers = Object.assign({ 'Accept': 'application/json' }, init.headers || {});
   var res;
   try {
@@ -499,18 +499,19 @@ async function shortlinkSolvePow(challenge) {
 }
 
 async function shortlinkPreparePow() {
+  var current = shortlinkShare;
   var host = qs('#shortlinkPow');
-  shortlinkShare.pow = null;
-  shortlinkShare.powError = '';
+  current.pow = null;
+  current.powError = '';
   if (host) host.innerHTML = shortlinkPowStatusHtml(shortlinkShare);
   try {
     var challenge = await shortlinkRequest('/v1/challenge', { method: 'GET' }, 12000);
     var pow = await shortlinkSolvePow(challenge);
-    shortlinkShare.pow = pow;
+    current.pow = pow;
   } catch (e) {
-    shortlinkShare.pow = null;
-    shortlinkShare.powError = (e && e.message) ? e.message : '本地校验没有完成，请重试。';
+    current.powError = (e && e.message) ? e.message : '本地校验没有完成，请重试。';
   }
+  if (current !== shortlinkShare) return;
   host = qs('#shortlinkPow');
   if (host) host.innerHTML = shortlinkPowStatusHtml(shortlinkShare);
 }
@@ -564,6 +565,7 @@ async function shortlinkMountTurnstile() {
 
 async function shortlinkOpenShare(kind, id, index) {
   shortlinkShare = { step: 'loading', kind: kind, id: id, index: index, payload: null, token: '', tokenBytes: 0, longUrl: '', record: null, error: '', busy: false, turnstileToken: '', turnstileError: '', pow: null, powStatus: '', powError: '', expiry: '', customAmount: '30', customUnit: 'minutes', cloudConsent: false };
+  var current = shortlinkShare;
   shortlinkOpenDialog();
   shortlinkRenderDialog();
   try {
@@ -571,15 +573,17 @@ async function shortlinkOpenShare(kind, id, index) {
     var token = await shareEncodePayload(payload);
     var longUrl = shareUrl(kind, token);
     if (!longUrl) throw new Error('当前是本机文件，链接只能在当前电脑打开；请从线上站点分享');
-    shortlinkShare.payload = payload;
-    shortlinkShare.token = token;
-    shortlinkShare.tokenBytes = new TextEncoder().encode(token).length;
-    shortlinkShare.longUrl = longUrl;
-    shortlinkShare.step = 'choose';
+    if (current !== shortlinkShare) return;
+    current.payload = payload;
+    current.token = token;
+    current.tokenBytes = new TextEncoder().encode(token).length;
+    current.longUrl = longUrl;
+    current.step = 'choose';
     shortlinkRenderDialog();
   } catch (e) {
-    shortlinkShare.step = 'error';
-    shortlinkShare.error = e && e.message ? e.message : '分享内容生成失败';
+    if (current !== shortlinkShare) return;
+    current.step = 'error';
+    current.error = e && e.message ? e.message : '分享内容生成失败';
     shortlinkRenderDialog();
   }
 }
@@ -601,25 +605,26 @@ async function shortlinkCreateCurrent() {
   if (s.busy) return;
   var choice = shortlinkReadExpiry();
   if (choice.error) { shortlinkShare.error = choice.error; shortlinkRenderDialog(); return; }
-  if (!s.pow) {
-    await shortlinkPreparePow();
-    if (!shortlinkShare.pow) { shortlinkShare.error = shortlinkShare.powError || '本地校验没有完成，请重试。'; shortlinkRenderDialog(); return; }
-  }
   var expiry = choice.seconds || null;
-  shortlinkShare.busy = true;
-  shortlinkShare.error = '';
-  shortlinkShare.cloudConsent = true;
+  s.busy = true;
+  s.error = '';
+  s.cloudConsent = true;
   var btn = qs('[data-act="shortlink-create"]');
   if (btn) { btn.disabled = true; btn.textContent = '正在生成…'; }
   try {
+    if (!s.pow) {
+      await shortlinkPreparePow();
+      if (s !== shortlinkShare) return;
+      if (!s.pow) throw shortlinkError('TURNSTILE_FAILED', s.powError || '本地校验没有完成，请重试。');
+    }
     var data;
     try {
       data = await shortlinkCreate(s.token, expiry, s.pow);
     } catch (firstError) {
       if (!firstError || firstError.code !== 'TURNSTILE_FAILED') throw firstError;
       await shortlinkPreparePow();
-      if (!shortlinkShare.pow) throw firstError;
-      s.pow = shortlinkShare.pow;
+      if (s !== shortlinkShare) return;
+      if (!s.pow) throw firstError;
       data = await shortlinkCreate(s.token, expiry, s.pow);
     }
     var record = {
@@ -630,21 +635,24 @@ async function shortlinkCreateCurrent() {
     };
     try { await shortlinkDbPut(record); }
     catch (e) {
-      shortlinkShare.busy = false;
-      shortlinkShare.step = 'done';
-      shortlinkShare.record = record;
+      if (s !== shortlinkShare) return;
+      s.busy = false;
+      s.step = 'done';
+      s.record = record;
       shortlinkRenderDialog();
       toast('短链接已生成，但本机记录没有保存；请现在复制撤销密钥');
       return;
     }
-    shortlinkShare.busy = false;
-    shortlinkShare.step = 'done';
-    shortlinkShare.record = record;
+    if (s !== shortlinkShare) return;
+    s.busy = false;
+    s.step = 'done';
+    s.record = record;
     shortlinkRenderDialog();
     toast('短链接已生成，换设备也能打开');
   } catch (e) {
-    shortlinkShare.busy = false;
-    shortlinkShare.error = shortlinkMessage(e);
+    if (s !== shortlinkShare) return;
+    s.busy = false;
+    s.error = shortlinkMessage(e);
     shortlinkRenderDialog();
   }
 }
@@ -853,6 +861,7 @@ function shortlinkRevokeRecord(code) {
 async function shortlinkLoad(code) {
   var seq = (shortlinkLoad.seq || 0) + 1;
   shortlinkLoad.seq = seq;
+  var requestedHash = location.hash;
   document.body.classList.add('share-mode');
   document.title = '正在打开短链接 · 四科错题本';
   if (state.activeView !== 'share') state.activeView = 'share';
@@ -862,15 +871,15 @@ async function shortlinkLoad(code) {
     if (!SHORTLINK_CODE_RE.test(code)) throw new Error('短码格式不正确');
     if (!shortlinkConfigured()) throw new Error('短链接服务尚未配置，无法打开这条分享');
     var data = await shortlinkGet(code);
-    if (seq !== shortlinkLoad.seq) return;
+    if (seq !== shortlinkLoad.seq || location.hash !== requestedHash) return;
     var payload = await shortlinkDecodeToken(data.payload);
-    if (seq !== shortlinkLoad.seq) return;
+    if (seq !== shortlinkLoad.seq || location.hash !== requestedHash) return;
     payload.shortCode = code;
     shareView = { status: 'ready', kind: payload.kind, payload: payload, error: '', seq: seq, retryCode: code };
     document.title = payload.title + ' · 四科错题本';
     if (typeof render === 'function') render();
   } catch (e) {
-    if (seq !== shortlinkLoad.seq) return;
+    if (seq !== shortlinkLoad.seq || location.hash !== requestedHash) return;
     shareView = { status: 'error', kind: '', payload: null, error: shortlinkMessage(e) || (e && e.message) || '短链接无法打开', seq: seq, retryCode: code };
     document.title = '短链接无法打开 · 四科错题本';
     if (typeof render === 'function') render();

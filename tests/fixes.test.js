@@ -53,7 +53,7 @@ test('cancelling a review checkpoint asks before deleting later checkpoints', ()
   const src = read('src/js/20-entries.js');
   assert.match(src, /取消打卡会清除后续记录/);
   assert.match(src, /后面已完成的[\s\S]{0,40}个复习节点/);
-  assert.match(src, /toggleReview\(entryId, day, true\)/);
+  assert.match(src, /toggleReview\(entryId, day, true, rating, subject\)/);
 });
 
 test('storage overflow shows a persistent banner and blocks silent writes', () => {

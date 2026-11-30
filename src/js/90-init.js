@@ -714,6 +714,8 @@ function handleAction(act, el) {
     case 'notif-filter': {
       ui.notifFilter = el.getAttribute('data-filter') || 'all';
       if (typeof renderNotifications === 'function') renderNotifications();
+      var activeFilter = qs('#notifFilters [aria-pressed="true"]');
+      if (activeFilter) activeFilter.focus({ preventScroll: true });
       break;
     }
     case 'notif-expand': {

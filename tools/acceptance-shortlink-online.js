@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 'use strict';
 /*
- * 线上短链接验收：真实 GitHub Pages + 真实 Cloudflare Worker + 真实 Turnstile + 真实 D1。
+ * 线上短链接验收：真实 GitHub Pages + 真实 Cloudflare Worker + 上传前挑战 + 真实 D1。
  * 覆盖 P0 四条链路：创建、跨设备读取、撤销、过期。
- * 本脚本不打印、不落盘 ownerToken 或 Turnstile token；只输出短码、状态与检查项。
+ * 本脚本不打印撤销密钥；截图只记录公开预览、撤销与过期状态。
  */
 const fs = require('fs');
 const path = require('path');
@@ -12,9 +12,7 @@ const { launchChromium } = require('./browser');
 const PAGE = (process.env.PAGE_URL || 'https://lanzaihua.github.io').replace(/\/+$/, '');
 const API = (process.env.SHORTLINK_API_BASE || 'https://four-subject-shortlink.lanzaihua.workers.dev').replace(/\/+$/, '');
 const OUT = process.env.ACCEPTANCE_OUT || 'debug/shortlink-online';
-const TURNSTILE_TIMEOUT = Number(process.env.TURNSTILE_TIMEOUT_MS || 90000);
 const ALLOW_TEST_TURNSTILE = process.env.ALLOW_TEST_TURNSTILE === '1';
-const MANUAL_TURNSTILE = process.env.MANUAL_TURNSTILE === '1';
 const LOCAL = /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(PAGE);
 
 const seed = { version: 1, rev: 1, updatedAt: '2026-11-28T01:00:00.000Z', activeSubject: 'gaodai', activeView: 'bank', entries: { gaodai: [], shufen: [], jieji: [], xijing: [] }, notes: { gaodai: [], shufen: [], jieji: [], xijing: [] }, noteBooks: [], knowledgeNotes: [], prefs: { theme: 'auto', autoAi: false, userName: '', lang: 'zh-CN', apiNoticeDismissed: true, lastRoute: '#/gaodai/bank', figureTutorialSeen: true }, notifications: [], finalExam: { date: '2026-12-20', duration: 120, subject: 'gaodai', papers: [], examHistory: [] } };
@@ -46,41 +44,10 @@ async function openShareDialog(page) {
   await page.waitForSelector('#shortlinkDialog[open] .shortlink-option', { timeout: 15000 });
 }
 
-async function turnstileToken(page) {
-  return page.evaluate(() => {
-    try {
-      const fromApi = (window.turnstile && typeof window.turnstile.getResponse === 'function') ? (window.turnstile.getResponse() || '') : '';
-      if (fromApi) return fromApi;
-      const input = document.querySelector('[name="cf-turnstile-response"]');
-      return input && input.value ? input.value : '';
-    } catch (e) { return ''; }
-  });
-}
-
-async function pokeTurnstile(page) {
-  try { await page.locator('#shortlinkTurnstile').click({ position: { x: 18, y: 18 }, timeout: 1200 }); } catch (e) {}
-  for (const frame of page.frames()) {
-    if (!frame.url().includes('challenges.cloudflare.com')) continue;
-    for (const selector of ['input[type="checkbox"]', '[role="checkbox"]', 'label', 'body']) {
-      try {
-        const loc = frame.locator(selector).first();
-        if (await loc.count()) { await loc.click({ timeout: 1000, force: true }); break; }
-      } catch (e) {}
-    }
-  }
-}
-
-async function waitTurnstile(page) {
-  if (MANUAL_TURNSTILE) console.log('MANUAL: 请在浏览器窗口完成 Turnstile 验证，脚本会等待 ' + Math.round(TURNSTILE_TIMEOUT / 1000) + ' 秒。');
-  const deadline = Date.now() + TURNSTILE_TIMEOUT;
-  let lastPoke = 0;
-  while (Date.now() < deadline) {
-    const token = await turnstileToken(page);
-    if (token) return token;
-    if (!MANUAL_TURNSTILE && Date.now() - lastPoke > 2500) { lastPoke = Date.now(); await pokeTurnstile(page); }
-    await page.waitForTimeout(800);
-  }
-  throw new Error('Turnstile 未在 ' + TURNSTILE_TIMEOUT + 'ms 内返回 token');
+async function completeUploadCheck(page) {
+  await page.locator('[data-act="shortlink-consent"]:visible').click();
+  await page.locator('.shortlink-verify.is-ok').waitFor({ timeout: 45000 });
+  await page.locator('#shortlinkCloudConsent').check();
 }
 
 async function readError(page) {
@@ -112,12 +79,12 @@ async function readError(page) {
     await openBank(page);
     check('online Pages loads bank data', await page.locator('.bank-item').count() > 0);
     const injectedBase = await page.evaluate(() => window.__SHORTLINK_API_BASE__ || '');
-    if (!LOCAL) check('Pages build has production API base', injectedBase === API, injectedBase);
+    if (!LOCAL) check('Pages build has the expected API base', injectedBase === API);
     const injectedSitekey = await page.evaluate(() => window.__SHORTLINK_TURNSTILE_SITE_KEY__ || '');
     const productionSitekey = /^0x[0-9A-Za-z_-]{10,}$/.test(injectedSitekey);
     const testSitekey = ALLOW_TEST_TURNSTILE && /^1x[0-9A-Za-z_-]{10,}$/.test(injectedSitekey);
     const turnstileEnabled = productionSitekey || testSitekey;
-    if (!LOCAL) check('Pages build has Turnstile sitekey', turnstileEnabled, testSitekey ? 'official test sitekey' : injectedSitekey);
+    if (!LOCAL) check('Pages build has a configured site key', turnstileEnabled);
 
     await openShareDialog(page);
     check('share dialog offers long and short options', await page.locator('.shortlink-option').count() === 2);
@@ -134,7 +101,7 @@ async function readError(page) {
       check('production proxy answers CORS preflight', opt.status === 204 && opt.headers.get('access-control-allow-origin') === PAGE, 'status=' + opt.status);
       const noToken = await fetch(API + '/v1/shares', { method: 'POST', headers: { Origin: PAGE, 'Content-Type': 'application/json' }, body: JSON.stringify({ payload: 'probe', payloadVersion: 1 }) });
       const noTokenBody = await noToken.json().catch(() => null);
-      check('production create requires Turnstile', noToken.status === 403 && !!noTokenBody && noTokenBody.ok === false, 'status=' + noToken.status + ' code=' + (noTokenBody && noTokenBody.code));
+      check('production create rejects missing verification', noToken.status === 403 && !!noTokenBody && noTokenBody.ok === false, 'status=' + noToken.status + ' code=' + (noTokenBody && noTokenBody.code));
       const badToken = await fetch(API + '/v1/shares', { method: 'POST', headers: { Origin: PAGE, 'Content-Type': 'application/json' }, body: JSON.stringify({ payload: 'probe', payloadVersion: 1, turnstileToken: 'invalid-token' }) });
       const badTokenBody = await badToken.json().catch(() => null);
       check('production create rejects invalid Turnstile', badToken.status === 403 && !!badTokenBody && badTokenBody.ok === false, 'status=' + badToken.status + ' code=' + (badTokenBody && badTokenBody.code));
@@ -151,10 +118,8 @@ async function readError(page) {
     }
 
 
-    await page.locator('[data-act="shortlink-consent"]:visible').click();
-    await page.locator('#shortlinkCloudConsent').check();
-    const firstToken = turnstileEnabled ? await waitTurnstile(page) : '';
-    if (turnstileEnabled) check('Turnstile token issued (create)', firstToken.length > 20);
+    await completeUploadCheck(page);
+    check('upload verification card reached passed state', true);
 
     let firstBody = null;
     page.on('request', req => {
@@ -178,7 +143,6 @@ async function readError(page) {
     const local = await page.evaluate(() => { try { return Object.keys(localStorage).map(k => localStorage.getItem(k)).join('\n'); } catch (e) { return ''; } });
     check('owner token not in localStorage', local.indexOf(ownerToken) < 0);
     check('create request payload captured', !!firstBody && typeof firstBody.payload === 'string');
-    await page.screenshot({ path: path.join(OUT, 'created.png'), fullPage: false });
 
     // P0 跨设备读取：新 context，无 IndexedDB、无本地状态。
     const other = await browser.newContext({ viewport: { width: 390, height: 1000 }, extraHTTPHeaders: LOCAL ? { 'X-Forwarded-For': '203.0.113.77' } : {} });
@@ -204,8 +168,8 @@ async function readError(page) {
     await page.locator('[data-act="shortlink-revoke-record"]:visible').first().click();
     await page.waitForSelector('#confirm[open]', { timeout: 5000 });
     await page.locator('#confirmOk').click();
-    await page.waitForTimeout(1200);
-    check('manager shows revoked status', (await page.locator('.shortlink-status').innerText()).indexOf('已撤销') >= 0);
+    await page.locator('.shortlink-status.is-revoked').waitFor({ timeout: 15000 });
+    check('manager shows revoked status', true);
     await page.screenshot({ path: path.join(OUT, 'revoked.png'), fullPage: false });
 
     await op.goto('about:blank');
@@ -216,29 +180,18 @@ async function readError(page) {
     const revokedStatus = await fetch(API + '/v1/shares/' + code + '/status').then(r => r.json()).catch(() => null);
     check('status endpoint reports revoked', !!revokedStatus && revokedStatus.ok && revokedStatus.data.status === 'revoked', JSON.stringify(revokedStatus && revokedStatus.data));
 
-    // P0 过期：UI 没有 60 秒选项；用同一份 payload 与新的 Turnstile token 直接走生产 API。
+    // 使用当前界面的 1 分钟预设创建测试记录。
     await page.evaluate(() => { location.hash = '#/gaodai/bank'; });
     await page.waitForSelector('.bank-item', { timeout: 30000 });
     await openShareDialog(page);
-    await page.locator('[data-act="shortlink-consent"]:visible').click();
-    const expiryToken = turnstileEnabled ? await waitTurnstile(page) : '';
-    if (turnstileEnabled) check('Turnstile token issued (expiry)', expiryToken.length > 20);
-    const exp = await page.evaluate(async ({ api, payload, token }) => {
-      const res = await fetch(api + '/v1/shares', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ payload, payloadVersion: 1, expiresInSeconds: 60, turnstileToken: token })
-      });
-      let body = null;
-      try { body = await res.json(); } catch (e) {}
-      return { status: res.status, body };
-    }, { api: API, payload: firstBody.payload, token: expiryToken });
-    check('expiry fixture created (60s)', exp.status === 201 && exp.body && exp.body.ok === true, 'status=' + exp.status);
-    const expCode = exp.body && exp.body.data && exp.body.data.code;
-    const expUrl = exp.body && exp.body.data && exp.body.data.shortUrl;
+    await completeUploadCheck(page);
+    await page.locator('#shortlinkExpiry').selectOption('60');
+    await page.locator('[data-act="shortlink-create"]:visible').click();
+    await page.locator('#shortlinkResultUrl').waitFor({ timeout: 45000 });
+    const expUrl = await page.locator('#shortlinkResultUrl').inputValue();
+    const expCode = (expUrl.match(/#\/s\/([0-9A-Za-z]{9})$/) || [])[1];
     codes.expiring = expCode || '';
     check('expiry fixture has 9-char code', /^[0-9A-Za-z]{9}$/.test(expCode || ''), String(expCode || ''));
-    check('expiry fixture has expiresAt', !!(exp.body && exp.body.data && exp.body.data.expiresAt));
     await page.evaluate(() => { const d = document.querySelector('#shortlinkDialog'); if (d && d.open) d.close(); });
 
     await op.goto(expUrl, { waitUntil: 'domcontentloaded' });
@@ -247,10 +200,11 @@ async function readError(page) {
     const before = await fetch(API + '/v1/shares/' + expCode + '/status').then(r => r.json()).catch(() => null);
     check('status endpoint reports active before expiry', !!before && before.ok && before.data.status === 'active', JSON.stringify(before && before.data));
 
-    console.log('Waiting 65s for the 60s share to expire...');
-    await sleep(65000);
+    const expiresAt = before && before.data && Number(before.data.expiresAt);
+    check('expiry fixture has a server expiry time', Number.isFinite(expiresAt) && expiresAt > 0);
+    await sleep(Math.max(0, Math.min(65000, expiresAt * 1000 - Date.now() + 1200)));
     const after = await fetch(API + '/v1/shares/' + expCode + '/status').then(r => r.json()).catch(() => null);
-    check('status endpoint reports expired after 60s', !!after && after.ok && after.data.status === 'expired', JSON.stringify(after && after.data));
+    check('status endpoint reports expired after selected TTL', !!after && after.ok && after.data.status === 'expired', JSON.stringify(after && after.data));
     await op.goto('about:blank');
     await op.goto(expUrl, { waitUntil: 'domcontentloaded' });
     await op.waitForSelector('.share-error', { timeout: 30000 });

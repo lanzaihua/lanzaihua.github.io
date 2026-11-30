@@ -55,12 +55,10 @@ npm run verify:shortlink-build
 
 ## 短链验收边界
 
-- 生产 Turnstile 是真人挑战，自动化浏览器不能冒充通过。没有真人完成验证时，只能
-  声明“只读链路通过”，不能声明“生产创建已验收”。
-- 创建、跨设备读取、撤销、过期四条完整链路可在 staging 用 Turnstile 官方测试
-  sitekey 跑通；这证明代码和 D1 链路，不代表生产人机验证已通过。
-- 验收脚本：`tools/acceptance-shortlink-online.js`；只读模式
-  `PRODUCTION_READONLY=1`，staging 用 `ALLOW_TEST_TURNSTILE=1`。
+- 正式网页使用服务器签发的限时工作量证明。创建前的校验卡显示构建号、校验状态、服务端检查及撤销方式。
+- 服务端另支持由环境配置的 Turnstile 校验方式。使用官方测试 sitekey 的结果适用于 staging。
+- 分项记录创建、另一浏览器读取、撤销、过期。只执行读取时，验收结果应标明「只读」。
+- 验收脚本为 `tools/acceptance-shortlink-online.js`，只读模式使用 `PRODUCTION_READONLY=1`。
 
 ## 发布后检查
 

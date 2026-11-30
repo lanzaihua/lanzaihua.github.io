@@ -29,7 +29,7 @@ function finalParseDay(s) {
   var m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
   if (!m) return null;
   var d = new Date(+m[1], +m[2] - 1, +m[3]);
-  return isNaN(d.getTime()) ? null : d;
+  return finalDateKey(d) === s ? d : null;
 }
 function finalDateKey(d) {
   return d.getFullYear() + '-' + pad(d.getMonth() + 1, 2) + '-' + pad(d.getDate(), 2);
@@ -690,24 +690,29 @@ function finalPlanLabel(m, max) {
   return t;
 }
 
-function finalPlanData() {
+function finalPlanData(now) {
   var fe = finalData();
   if (!fe.date) return { empty: true, duration: fe.duration };
-  var today = finalStartOfDay(new Date());
+  var today = finalStartOfDay(now || new Date());
   var exam = finalParseDay(fe.date);
   if (!exam) return { empty: true, duration: fe.duration };
   if (exam.getTime() < today.getTime()) return { past: true, exam: exam, duration: fe.duration, today: today };
   var total = Math.max(0, finalDaysBetween(today, exam));
+  var planStart = finalParseDay(fe.planStart);
+  var elapsed = planStart && planStart < today ? finalDaysBetween(planStart, today) : 0;
+  var scheduleLength = total + elapsed;
   var materials = finalSortedMaterials();
   var labels = materials.map(function (m) { return finalPlanLabel(m, 14); });
   var modules = finalPlanModules(finalSubject());
   var moduleCount = modules.length;
-  var p1 = Math.ceil(total * 0.45);
-  var p2 = Math.ceil(total * 0.35);
+  var p1 = Math.ceil(scheduleLength * 0.45);
+  var p2 = Math.min(scheduleLength - p1, Math.ceil(scheduleLength * 0.35));
   var days = [];
-  for (var i = 0; i < total; i++) {
-    var d = finalAddDays(today, i);
+  var phases = [0, 0, 0];
+  for (var i = elapsed; i < scheduleLength; i++) {
+    var d = finalAddDays(today, i - elapsed);
     var phase = i < p1 ? 0 : (i < p1 + p2 ? 1 : 2);
+    phases[phase]++;
     var focus = '';
     var module = moduleCount ? modules[i % moduleCount] : null;
     var round = Math.floor(i / Math.max(1, moduleCount));
@@ -730,7 +735,7 @@ function finalPlanData() {
         : (labels.length ? '限时重做 ' + labels[i % labels.length] + '，再做变式' : '按章节做变式题，记录卡点');
     }
     if (phase === 2) {
-      focus = (i === total - 1)
+      focus = (i === scheduleLength - 1)
         ? '考前最后一轮：只看模板、公式与易错点'
         : (chapter ? '冲刺回看' + (code ? '例题 ' + code : '本章例题') + '；只看卡点与易错点' : '回看错题清单与模板');
     }
@@ -752,7 +757,7 @@ function finalPlanData() {
     var aiModules = {};
     modules.forEach(function (m) { aiModules[m.chapter] = m; });
     days.forEach(function (d, i) {
-      var rawUnit = aiPlan.units[i % aiPlan.units.length];
+      var rawUnit = aiPlan.units[(i + elapsed) % aiPlan.units.length];
       var unit = finalAiUnitResolve(finalSubject(), planChapters, aiModules, rawUnit, planSections);
       if (!unit || !unit.point) return;
       d.chapter = unit.chapter;
@@ -771,7 +776,7 @@ function finalPlanData() {
     });
   }
   var dailyMinutes = Math.max(45, Math.min(120, Math.round((Number(fe.duration) || 120) * 0.5 / 5) * 5));
-  return { empty: false, past: false, today: today, exam: exam, total: total, days: days, phases: [p1, p2, Math.max(0, total - p1 - p2)], materials: materials, modules: modules, chapters: planChapters, sections: planSections, sectionMap: sectionMap, dailyMinutes: dailyMinutes, duration: fe.duration, ai: aiPlan || null };
+  return { empty: false, past: false, today: today, exam: exam, total: total, days: days, phases: phases, materials: materials, modules: modules, chapters: planChapters, sections: planSections, sectionMap: sectionMap, dailyMinutes: dailyMinutes, duration: fe.duration, ai: aiPlan || null };
 }
 
 function finalPlanExampleHtml(example, template) {
@@ -851,13 +856,9 @@ function finalPlanModuleBodyHtml(m) {
 function finalPlanModuleHtml(m, index) {
   if (!m) return '';
   var key = 'm:' + finalSubject() + ':' + m.chapter;
-  var body = '';
-  if (index === 0) body = finalPlanModuleBodyHtml(m);
-  else {
-    FINAL_PLAN_LAZY[key] = { type: 'module', m: m };
-    body = '<div class="final-plan-note is-lazy-note" data-final-lazy="' + attr(key) + '">展开本章后加载模板与例题。</div>';
-  }
-  return '<details class="final-plan-module"' + (index === 0 ? ' open' : '') + ' data-final-module="' + attr(m.chapter) + '">' +
+  FINAL_PLAN_LAZY[key] = { type: 'module', m: m };
+  var body = '<div class="final-plan-note is-lazy-note" data-final-lazy="' + attr(key) + '">展开本章后加载模板与例题。</div>';
+  return '<details class="final-plan-module" data-final-module="' + attr(m.chapter) + '">' +
     '<summary><span class="fpm-index">' + pad(index + 1, 2) + '</span><span class="fpm-title">' + esc(m.chapter) + '</span><span class="fpm-meta">' + m.points.length + ' 个知识点 · ' + m.templates.length + ' 个模板 · ' + m.examples.length + ' 道例题</span></summary>' +
     '<div class="fpm-body">' + body + '</div>' +
   '</details>';
@@ -883,39 +884,45 @@ function finalPlanFillLazy(el) {
   if (!entry) return;
   el.setAttribute('data-loaded', '1');
   el.classList.remove('is-lazy-note');
-  el.innerHTML = entry.type === 'module' ? finalPlanModuleBodyHtml(entry.m) : finalPlanDayBodyHtml(entry.d);
+  if (entry.type === 'module') el.innerHTML = finalPlanModuleBodyHtml(entry.m);
+  else if (entry.type === 'day') el.innerHTML = finalPlanDayBodyHtml(entry.d);
+  else el.innerHTML = entry.rows.map(function (row) {
+    return finalReviewCardHtml(row.e, row.day, entry.now, row.subject, entry.preview);
+  }).join('');
 }
-function finalPlanHtml() {
-  var data = finalPlanData();
-  FINAL_PLAN_LAZY = {};
-  if (data.empty) {
-    return '<div class="final-empty"><b>先设定考试日期</b><p>日期确定后，系统会按所选章节拆分三个阶段，并把知识点、模板和例题排进每天的任务。</p></div>';
+function finalPlanDayHtml(data, date) {
+  var key = finalDateKey(date);
+  var day = !data.empty && !data.past ? data.days[finalDaysBetween(data.today, date)] : null;
+  var head = '<div class="final-review-list-head"><h3>当日计划</h3><span>' + esc(subjectOf(finalSubject()).name) + '</span></div>';
+  if (!day) {
+    var message = data.empty ? '在「计划设置」中选择考试日期，即可生成每日安排。' :
+      (data.past ? '考试日期已过，可在「计划设置」中重新选择。' :
+        (key === finalDateKey(data.exam) ? '考试日 · 回顾模板与错因，按模拟卷节奏答题。' : '这一天没有期末复习安排。'));
+    return head + '<p class="final-calendar-note">' + message + '</p>';
   }
-  if (data.past) {
-    return '<div class="final-empty is-warn"><b>考试日期已经过去</b><p>把日期改到今天或之后，复习计划会重新生成。</p></div>';
-  }
-  var phaseCards = FINAL_PHASES.map(function (p, i) {
-    return '<div class="final-phase"><span class="fp-k">0' + (i + 1) + '</span><b>' + p.label + '</b><small>' + p.hint + '</small><em>' + (data.phases[i] || 0) + ' 天</em></div>';
-  }).join('');
-  var modules = (data.modules || []).map(finalPlanModuleHtml).join('');
-  var pointTotal = (data.modules || []).reduce(function (n, m) { return n + (m.points ? m.points.length : 0); }, 0);
-  var modulesHtml = modules ? '<div class="final-plan-modules"><div class="final-plan-modules-head"><h3>章节重点与例题</h3><span>' + data.chapters.length + ' 章 · ' + pointTotal + ' 个知识点 · 每章含模板与例题</span></div>' + modules + '</div>' : '';
-  var rows = data.days.map(function (d) {
-    var lazyKey = 'd:' + d.key;
-    FINAL_PLAN_LAZY[lazyKey] = { type: 'day', d: d };
-    var detail = '<div class="final-plan-note is-lazy-note" data-final-lazy="' + attr(lazyKey) + '">展开当天后加载知识点与例题。</div>';
-    return '<div class="final-day' + (d.done ? ' is-done' : '') + '">' +
-      '<span class="fd-date">' + pad(d.date.getMonth() + 1, 2) + '.' + pad(d.date.getDate(), 2) + '<small>周' + '日一二三四五六'.charAt(d.date.getDay()) + '</small></span>' +
-      '<span class="fd-phase">' + FINAL_PHASES[d.phase].label + '</span>' +
-      '<span class="fd-focus"><b class="fd-chapter">' + renderInline(d.chapter || '综合复习') + '</b>' +
-        '<span class="fd-point">' + renderInline(d.pointName || '本章重点') + (d.pointSection ? ' · ' + renderInline(d.pointSection) : '') + '</span>' +
-        '<span class="fd-task">' + renderInline(d.focus) + '</span>' +
-        '<details class="fd-more"><summary>展开当天知识点与例题</summary><div class="fd-more-body">' + detail + '</div></details>' +
-      '</span>' +
-      '<label class="fd-check"><input type="checkbox" data-final-task="' + d.key + '"' + (d.done ? ' checked' : '') + '><span>完成</span></label>' +
+  var lazyKey = 'd:' + key;
+  FINAL_PLAN_LAZY[lazyKey] = { type: 'day', d: day };
+  return head + '<div class="final-day' + (day.done ? ' is-done' : '') + '">' +
+    '<span class="fd-phase">' + FINAL_PHASES[day.phase].label + '</span>' +
+    '<div class="fd-focus"><b class="fd-chapter">' + renderInline(day.chapter || '综合复习') + '</b>' +
+      (day.pointName ? '<span class="fd-point">' + renderInline(day.pointName) + (day.pointSection ? ' · ' + renderInline(day.pointSection) : '') + '</span>' : '') +
+      '<span class="fd-task">' + renderInline(day.focus) + '</span>' +
+      '<details class="fd-more"><summary>知识点、模板与例题</summary><div class="fd-more-body" data-final-lazy="' + attr(lazyKey) + '"></div></details></div>' +
+    '<label class="fd-check"><input type="checkbox" data-final-task="' + attr(key) + '"' + (day.done ? ' checked' : '') + '><span>计划完成</span></label>' +
     '</div>';
+}
+
+function finalPlanHtml(data) {
+  data = data || finalPlanData();
+  if (data.empty || data.past) return '';
+  var phaseCards = FINAL_PHASES.map(function (p, i) {
+    return '<div class="final-phase"><b>' + p.label + '</b><small>' + p.hint + '</small><em>' + (data.phases[i] || 0) + ' 天</em></div>';
   }).join('');
-  var emptyDays = data.days.length ? '' : '<div class="final-plan-note">今天就是考试日：只看章节模板、错题标题和易错点。</div>';
+  var modules = data.modules.map(finalPlanModuleHtml).join('');
+  var pointTotal = data.modules.reduce(function (n, m) { return n + m.points.length; }, 0);
+  var modulesHtml = modules ? '<details class="final-plan-modules final-calendar-disclosure"' +
+    (ui.finalChapterLibraryOpen ? ' open' : '') + ' data-final-disclosure="finalChapterLibraryOpen">' +
+    '<summary class="final-plan-modules-head"><span>章节参考 · ' + data.chapters.length + ' 章 · ' + pointTotal + ' 个知识点</span></summary>' + modules + '</details>' : '';
   var ai = data.ai;
   var aiReady = typeof aiConfigReady === 'function' && aiConfigReady();
   var aiBusy = !!ui.finalAiPlanBusy;
@@ -930,24 +937,20 @@ function finalPlanHtml() {
   var aiNote = ai
     ? '<div class="final-ai-note"><b>AI 个性化计划</b><span>' + esc(ai.model || '已配置模型') + ' · ' + (ai.sections && ai.sections.length ? ai.sections.length + ' 节 · ' : '') + ai.units.length + ' 个学习单元' + (aiPersonal ? ' · 已读 ' + esc(aiPersonal) : '') + (ai.filled ? ' · 本地补齐 ' + ai.filled + ' 章' : '') + ' · 题号与出处已对照本地题库校验</span>' + aiTips + '</div>'
     : (ui.finalAiPlanError ? '<div class="final-ai-note is-warn"><b>AI 排程未完成</b><span>' + esc(ui.finalAiPlanError) + '；当前仍使用本地计划。</span></div>' : '');
-  var introBadge = ai ? 'AI 个性化' : '智能排程';
-  var introTitle = ai ? 'AI 已按你的章节与考试时间重排每天的学习单元' : '按所选章节与考试时间生成，具体到每一天';
   var introCopy = ai
     ? '由 ' + esc(ai.model || '已配置模型') + ' 读取你的章节、错题、模拟卷与模拟考记录后生成；章节、知识点、模板与例题都在本地校验，无法校验的条目会被丢弃，失败时自动保留本地计划。'
     : '默认本地排程，不调用外部 API；配置 AI 后可让模型读取你的错题、模拟卷与模拟考记录，按章节、小节与考试时间个性化定制。知识点来自对应科目 skill，逐条标注教材章节与小节出处。';
   var warmMinutes = Math.max(5, Math.round(data.dailyMinutes * 0.15 / 5) * 5);
   var reviewMinutes = warmMinutes;
   var practiceMinutes = Math.max(10, data.dailyMinutes - warmMinutes - reviewMinutes);
-  return '<div class="final-plan-intro"><div><span class="final-plan-badge">' + esc(introBadge) + '</span><b>' + esc(introTitle) + '</b><p>' + esc(introCopy) + '</p></div><div class="final-plan-side"><span class="final-plan-meta">' + data.chapters.length + ' 章' + (data.sections.length ? ' · ' + data.sections.length + ' 节' : '') + ' · ' + pointTotal + ' 个知识点 · 每天约 ' + data.dailyMinutes + ' 分钟</span>' + aiActions + '</div></div>' + aiNote +
-    '<div class="final-count-banner"><b>' + data.total + '</b><span>天复习窗口</span><small>' + finalDateKey(data.today) + ' → ' + finalDateKey(data.exam) + '</small></div>' +
+  return '<div class="final-plan-intro"><div><b>' + (ai ? 'AI 个性化排程' : '本地排程') + '</b><p>' + esc(introCopy) + '</p></div><div class="final-plan-side"><span class="final-plan-meta">' + data.chapters.length + ' 章' + (data.sections.length ? ' · ' + data.sections.length + ' 节' : '') + ' · ' + pointTotal + ' 个知识点 · 每天约 ' + data.dailyMinutes + ' 分钟</span>' + aiActions + '</div></div>' + aiNote +
     '<div class="final-phase-grid">' + phaseCards + '</div>' +
     '<div class="final-plan-usage"><b>每天怎么用 · 约 ' + data.dailyMinutes + ' 分钟</b><ol><li>先用 ' + warmMinutes + ' 分钟口述当天章节的答题模板。</li><li>用 ' + practiceMinutes + ' 分钟独立做例题，不翻答案。</li><li>用 ' + reviewMinutes + ' 分钟对照考试标准解答和详细解析，补上跳过的步骤。</li><li>把卡点写成一句错因；考前一天只看模板与错因。</li></ol></div>' +
-    modulesHtml +
-    '<div class="final-plan-schedule"><h3>每日安排</h3><div class="final-day-list">' + emptyDays + rows + '<div class="final-day is-exam"><span class="fd-date">' + pad(data.exam.getMonth() + 1, 2) + '.' + pad(data.exam.getDate(), 2) + '<small>考试</small></span><span class="fd-phase">考试日</span><span class="fd-focus">带齐证件与文具，按模拟卷节奏答题</span><span class="fd-check">—</span></div></div></div>';
+    modulesHtml;
 }
 function finalSubject() { return finalData().subject || state.activeSubject || 'gaodai'; }
-function finalSubjectTabsHtml(showNote, noteText) {
-  return '<div class="final-subject-tabs" role="tablist" aria-label="模拟卷科目">' + SUBJECTS.map(function (s) {
+function finalSubjectTabsHtml(showNote, noteText, label) {
+  return '<div class="final-subject-tabs" role="tablist" aria-label="' + attr(label || '模拟卷科目') + '">' + SUBJECTS.map(function (s) {
     return '<button class="final-subject-tab' + (s.id === finalSubject() ? ' is-on' : '') + '" data-act="final-subject" data-subject="' + attr(s.id) + '" role="tab" aria-selected="' + (s.id === finalSubject()) + '" type="button">' + esc(s.name) + '</button>';
   }).join('') + (showNote === false ? '' : '<span class="final-subject-note" role="presentation">' + esc(noteText || '一张模拟卷只使用一个科目的题目，不混合科目。') + '</span>') + '</div>';
 }
@@ -1502,7 +1505,7 @@ function finalReviewDueText(entry, day, nowMs) {
   today.setHours(0, 0, 0, 0);
   var start = today.getTime();
   if (at < start) {
-    return '逾期 ' + Math.max(1, Math.ceil((start - at) / 86400000)) + ' 天';
+    return '逾期 ' + Math.max(1, finalDaysBetween(new Date(at), today)) + ' 天';
   }
   return '今日到期';
 }
@@ -1516,16 +1519,13 @@ function finalReviewGoalValue() {
   return [0, 10, 20, 30, 50].indexOf(n) >= 0 ? n : 20;
 }
 
-function finalReviewGoalText(goal) {
-  return goal ? goal + ' 道' : '不限量';
-}
-
-function finalReviewRows(scope, nowMs) {
+function finalReviewRows(scope, nowMs, date) {
   var now = nowMs == null ? Date.now() : Number(nowMs);
-  var today = new Date(now);
-  today.setHours(0, 0, 0, 0);
-  var start = today.getTime();
-  var end = start + 86400000;
+  var today = finalStartOfDay(new Date(now));
+  var selected = date || today;
+  var start = selected.getTime();
+  var end = finalAddDays(selected, 1).getTime();
+  var isToday = start === today.getTime();
   var subjects = scope === 'all' ? SUBJECTS.map(function (s) { return s.id; }) : [finalSubject()];
   var rows = [];
   subjects.forEach(function (sid) {
@@ -1533,7 +1533,7 @@ function finalReviewRows(scope, nowMs) {
       var day = finalReviewNext(e);
       if (!day) return;
       var at = reviewDayAvailableAt(e, day);
-      if (at == null || at >= end) return;
+      if (at == null || at >= end || (!isToday && at < start)) return;
       rows.push({ e: e, day: day, at: at, subject: sid, late: at < start });
     });
   });
@@ -1570,13 +1570,15 @@ function finalReviewWeekHtml(nowMs) {
   return '<div class="review-week">' +
     '<div class="rw-main"><div class="rw-head"><b>最近 7 天</b><span>连续 <strong>' + (streak.streak || 0) + '</strong> 天 · 共 ' + (streak.weekTotal || 0) + ' 道</span></div>' +
     '<div class="rw-bars">' + (bars || '<span class="rw-empty">还没有打卡记录</span>') + '</div></div>' +
-    '<div class="rw-side"><span class="rw-kicker">未来 7 天</span><b>' + (forecast.total || 0) + '</b><span class="rw-side-label">道会到期</span><small>' + (forecastText || '暂无新的到期节点') + '</small></div>' +
+    '<div class="rw-side"><span class="rw-kicker">明天起 7 天</span><b>' + (forecast.total || 0) + '</b><span class="rw-side-label">道会到期</span><small>' + (forecastText || '暂无新的到期节点') + '</small></div>' +
   '</div>';
 }
 
-function finalReviewCardHtml(e, day, nowMs, subjectId) {
+function finalReviewCardHtml(e, day, nowMs, subjectId, preview) {
   var sid = subjectId || finalSubject();
-  var due = finalReviewDueText(e, day, nowMs);
+  var at = reviewDayAvailableAt(e, day);
+  var locked = at != null && at > nowMs;
+  var due = locked ? '预计 ' + new Date(at).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }) + ' 开放' : finalReviewDueText(e, day, nowMs);
   var late = due.indexOf('逾期') === 0;
   var q = entryQuestionText(e) || entryTitle(e) || '（没有题干）';
   var keys = reviewPlanKeys(e);
@@ -1587,7 +1589,7 @@ function finalReviewCardHtml(e, day, nowMs, subjectId) {
     '<div class="fr-meta">' + esc(subjectOf(sid).name) + (e.chapter ? ' · ' + esc(e.chapter) : '') + ' · 第 ' + (idx + 1) + '/' + keys.length + ' 次 · ' + esc(reviewDayLabel(day)) + ' · <span class="fr-stars">' + '★'.repeat(stars) + '</span></div>' +
     '<div class="md fr-question">' + renderMarkdown(stripTypePrefix(q)) + '</div>' +
     '<details class="fr-more"><summary>看答案与解析</summary><div class="fr-more-body">' + finalReviewDetailHtml(e) + '</div></details>' +
-    '<div class="fr-actions"><button class="btn btn-primary btn-sm" data-act="final-review-check" data-id="' + attr(e.id) + '" data-subject="' + attr(sid) + '" data-day="' + attr(day) + '" type="button">完成 ' + esc(reviewDayLabel(day)) + ' 打卡</button><a class="btn btn-sm" href="#/' + attr(sid) + '/entries">在错题本里打开</a></div>' +
+    '<div class="fr-actions">' + (preview || locked ? '' : '<button class="btn btn-primary btn-sm" data-act="final-review-check" data-id="' + attr(e.id) + '" data-subject="' + attr(sid) + '" data-day="' + attr(day) + '" type="button">完成 ' + esc(reviewDayLabel(day)) + ' 打卡</button>') + '<a class="btn btn-sm" href="#/' + attr(sid) + '/entries">查看错题本</a></div>' +
   '</article>';
 }
 
@@ -1630,74 +1632,93 @@ function finalReviewSessionDoneHtml(total, done, skipped) {
   '</section>';
 }
 
-function finalReviewTodayHtml() {
-  var now = Date.now();
-  var today = new Date(now);
-  today.setHours(0, 0, 0, 0);
+function finalReviewTodayHtml(now) {
   var scope = finalReviewScopeValue();
-  var subject = finalSubject();
-  var subjectInfo = subjectOf(subject);
-  var rows = finalReviewRows(scope, now);
-  var q = reviewQueueStats(now);
-  var late = rows.filter(function (x) { return x.late; }).length;
-  var dueCount = rows.length;
-  var totalEntries = scope === 'all' ? SUBJECTS.reduce(function (n, s) { return n + entriesOf(s.id).length; }, 0) : entriesOf(subject).length;
-  var bySubject = q.bySubject || {};
-  var completed = scope === 'all' ? (q.completedToday || 0) : ((bySubject[subject] || {}).completedToday || 0);
+  var rows = finalReviewRows(scope, now).filter(function (row) { return row.at <= now; });
+  var skipIds = ui.reviewSkipIds || {};
+  var active = rows.filter(function (row) { return !skipIds[row.subject + '|' + row.e.id + '|' + row.day]; });
+  var done = Number(ui.reviewSessionDone) || 0;
+  var skipped = rows.length - active.length;
+  var total = rows.length + done;
+  return '<section class="final-panel card final-review-panel" id="final-review-today">' +
+    '<div class="final-panel-head"><h2>逐题复习</h2><span>自评结果会调整下一次间隔</span></div>' +
+    (active.length ? finalReviewSessionCardHtml(active[0], total, done, skipped, now) : finalReviewSessionDoneHtml(total, done, skipped)) + '</section>';
+}
+
+function finalReviewCalendarHtml(plan, setup, now) {
+  var today = finalStartOfDay(new Date(now));
+  var date = finalParseDay(ui.finalReviewDate);
+  if (!date || date < today) date = today;
+  var key = finalDateKey(date);
+  var isToday = key === finalDateKey(today);
+  var scope = finalReviewScopeValue();
+  var rows = finalReviewRows(scope, now, date);
+  var due = rows.filter(function (row) { return row.at <= now; }).length;
+  var late = rows.filter(function (row) { return row.late; }).length;
   var goal = finalReviewGoalValue();
-  var goalPct = goal ? Math.min(100, Math.round(completed / goal * 100)) : 0;
-  var streak = typeof reviewStreakStats === 'function' ? reviewStreakStats(now) : { streak: 0 };
-  var skipIds = ui.reviewSkipIds && typeof ui.reviewSkipIds === 'object' ? ui.reviewSkipIds : {};
-  var skippedRows = rows.filter(function (x) { return skipIds[x.e.id + '|' + x.day]; });
-  var activeRows = rows.filter(function (x) { return !skipIds[x.e.id + '|' + x.day]; });
-  var doneCount = Number(ui.reviewSessionDone) || 0;
-  var total = rows.length + doneCount;
-  var listHtml;
-  if (ui.reviewSession) {
-    if (activeRows.length) listHtml = finalReviewSessionCardHtml(activeRows[0], total, doneCount, skippedRows.length, now);
-    else if (skippedRows.length) listHtml = finalReviewSessionDoneHtml(total, doneCount, skippedRows.length);
-    else listHtml = finalReviewSessionDoneHtml(total, doneCount, 0);
-  } else {
-    var cards = rows.map(function (x) { return finalReviewCardHtml(x.e, x.day, now, x.subject); }).join('');
-    var empty = '<div class="final-empty"><b>' + (totalEntries ? '今天没有到期错题' : (scope === 'all' ? '四科都还没有错题' : '当前科目还没有错题')) + '</b><p>' + (totalEntries ? '复习队列已经清空；明天到期的题会自动出现在这里。也可以先去错题本把还没到期的题按顺序看一遍。' : '先在错题本里记下第一道错题，系统会按 D1、D2、D4… 自动生成复习队列，到期后在这里打卡。') + '</p><div class="fr-empty-actions"><a class="btn" href="#/' + attr(subject) + '/entries">去错题本</a><a class="btn" href="#/' + attr(subject) + '/bank">去题库挑题</a></div></div>';
-    listHtml = '<div class="final-review-list">' + (cards || empty) + '</div>';
-  }
-  if (ui.reviewSession) {
-    return '<section class="final-panel card final-review-panel" id="final-review-today">' +
-      '<div class="final-panel-head"><div><span class="final-kicker">REVIEW SESSION</span><h2>逐题复习</h2></div><span>按自己的判断评分，下一次间隔会自动调整</span></div>' +
-      listHtml +
-    '</section>';
-  }
-  var scopeButtons = '<div class="review-scope" role="group" aria-label="复习范围">' +
-    '<button class="btn btn-sm' + (scope === 'subject' ? ' is-on' : '') + '" data-act="review-scope" data-scope="subject" type="button">' + esc(subjectInfo.name) + '</button>' +
-    '<button class="btn btn-sm' + (scope === 'all' ? ' is-on' : '') + '" data-act="review-scope" data-scope="all" type="button">四科合并</button></div>';
+  var q = reviewQueueStats(now);
+  var completed = scope === 'all' ? (q.completedToday || 0) : ((q.bySubject || {})[finalSubject()] || {}).completedToday || 0;
+  var pageSize = 8;
+  var pageCount = Math.ceil(rows.length / pageSize);
+  var page = Math.max(0, Math.min(pageCount - 1, Number(ui.finalReviewPage) || 0));
+  FINAL_PLAN_LAZY = {};
+  FINAL_PLAN_LAZY.queue = { type: 'queue', rows: rows.slice(page * pageSize, (page + 1) * pageSize), now: now, preview: !isToday };
+  var nav = '<div class="final-calendar-nav" role="group" aria-label="选择复习日期">' +
+    '<button class="btn" data-act="final-review-date" data-date="' + finalDateKey(finalAddDays(date, -1)) + '" type="button"' + (isToday ? ' disabled' : '') + '>前一天</button>' +
+    '<label><span class="sr-only">复习日期</span><input class="input" type="date" data-final-review-date min="' + finalDateKey(today) + '" value="' + key + '"></label>' +
+    '<button class="btn" data-act="final-review-date" data-date="' + finalDateKey(finalAddDays(date, 1)) + '" type="button">后一天</button>' +
+    '<button class="btn" data-act="final-review-date" data-date="' + finalDateKey(today) + '" type="button"' + (isToday ? ' disabled' : '') + '>回到今天</button></div>';
+  var scopeButtons = '<div class="review-scope" role="group" aria-label="错题复习范围">' +
+    '<button class="btn btn-sm' + (scope === 'subject' ? ' is-on' : '') + '" aria-pressed="' + (scope === 'subject') + '" data-act="review-scope" data-scope="subject" type="button">' + esc(subjectOf(finalSubject()).name) + '</button>' +
+    '<button class="btn btn-sm' + (scope === 'all' ? ' is-on' : '') + '" aria-pressed="' + (scope === 'all') + '" data-act="review-scope" data-scope="all" type="button">四科合并</button></div>';
+  var pagination = pageCount > 1 ? '<div class="final-calendar-nav" role="group" aria-label="错题分页">' +
+    '<button class="btn" type="button" data-act="final-review-page" data-page="' + (page - 1) + '"' + (page === 0 ? ' disabled' : '') + '>上一页</button>' +
+    '<span>' + (page + 1) + ' / ' + pageCount + ' 页</span>' +
+    '<button class="btn" type="button" data-act="final-review-page" data-page="' + (page + 1) + '"' + (page + 1 === pageCount ? ' disabled' : '') + '>下一页</button></div>' : '';
+  var queue = rows.length ? '<details class="final-calendar-disclosure final-queue-list"' + (ui.finalQueueOpen ? ' open' : '') +
+    ' data-final-disclosure="finalQueueOpen"><summary>展开错题 · ' + rows.length + ' 道</summary>' + pagination +
+    '<div class="final-review-list" data-final-lazy="queue"></div></details>' : '<p class="final-calendar-note">' +
+    (isToday ? '今天没有到期错题。' : '按当前复习进度，预计当天没有到期错题。') + '</p>';
   var goalOptions = [0, 10, 20, 30, 50].map(function (n) {
     return '<option value="' + n + '"' + (n === goal ? ' selected' : '') + '>' + (n ? n + ' 道' : '不限') + '</option>';
   }).join('');
-  var goalHtml = '<label class="review-goal-field"><span>每日目标</span><select class="input" data-review-goal>' + goalOptions + '</select></label>';
-  var summary = '<div class="final-review-summary">' +
-    '<div class="frs-main"><span class="frs-kicker">TODAY\'S REVIEW</span><b>' + dueCount + '</b><span class="frs-label">' + esc(scope === 'all' ? '四科今日待复习' : subjectInfo.name + ' 今日待复习') + '</span><small>' + (late ? '其中逾期 ' + late + ' 道，先清逾期再补今天。' : '全部是今天到期，按到期节点顺序完成即可。') + '</small></div>' +
-    '<div class="frs-stats">' +
-      '<span><b>' + (q.overdue || 0) + '</b>全科逾期</span>' +
-      '<span><b>' + (q.dueToday || 0) + '</b>全科今日</span>' +
-      '<span><b>' + completed + '</b>今日已完成</span>' +
-      '<span><b>' + (streak.streak || 0) + '</b>连续天数</span>' +
-    '</div></div>' +
-    '<div class="review-goal"><div class="rg-head"><span>今日目标 <b>' + completed + ' / ' + esc(finalReviewGoalText(goal)) + '</b></span><small>' + (goal ? (completed >= goal ? '目标完成，继续保持。' : '还差 ' + (goal - completed) + ' 道') : '不限量，按节奏来。') + '</small></div><div class="rg-bar"><i style="width:' + goalPct + '%"></i></div></div>';
-  var toolbar = '<div class="review-toolbar">' + scopeButtons + goalHtml + '<button class="btn btn-primary btn-sm review-start" data-act="review-session-start" type="button"' + (dueCount && !ui.reviewSession ? '' : ' disabled') + '>开始逐题复习</button></div>';
-  return '<section class="final-panel card final-review-panel" id="final-review-today">' +
-    '<div class="final-panel-head"><div><span class="final-kicker">REVIEW QUEUE</span><h2>今日复习</h2></div><span>按 D1 / D2 / D4 / D7 顺序 · 可逐题自评</span></div>' +
-    summary + toolbar + finalReviewWeekHtml(now) +
-    '<div class="final-review-rule"><b>怎么用</b><span>先遮住答案独立做一遍，再展开对照。逐题模式里按「不熟 / 模糊 / 掌握 / 熟练」自评，下一次间隔会跟着调整：不熟明天再来，熟练适当拉长。</span></div>' +
-    '<div class="final-review-list-head"><b>待复习</b><span>' + dueCount + ' 道 · 按到期先后</span></div>' +
-    listHtml +
-  '</section>';
+  var todayActions = '<label class="review-goal-field"><span>每日目标</span><select class="input" data-review-goal>' + goalOptions + '</select></label>' +
+    '<button class="btn btn-primary btn-sm review-start" data-act="review-session-start" type="button"' + (due ? '' : ' disabled') + '>开始逐题复习</button>';
+  return '<section class="final-panel card final-review-panel final-calendar" id="final-review-today">' +
+    '<div class="final-panel-head"><h2>每日安排</h2><span role="status">' + key + (isToday ? ' · 今天' : ' · 周' + '日一二三四五六'.charAt(date.getDay())) + '</span></div>' + nav +
+    '<div class="final-calendar-day" data-review-date="' + key + '">' +
+    '<section class="final-calendar-section">' + finalPlanDayHtml(plan, date) + '</section>' +
+    '<section class="final-calendar-section"><div class="final-review-list-head"><h3>错题复习</h3><span>' +
+    (isToday ? due + ' 道可复习' + (late ? ' · 逾期 ' + late + ' 道' : '') + (rows.length > due ? ' · 今日稍后 ' + (rows.length - due) + ' 道' : '') + ' · 已完成 ' + completed + (goal ? '/' + goal : '') :
+      '预计 ' + rows.length + ' 道到期') + '</span></div>' +
+    '<div class="review-toolbar">' + scopeButtons + (isToday ? todayActions : '') + '</div>' + queue + '</section></div>' +
+    '<details class="final-calendar-disclosure" id="final-plan-block"' + (ui.finalSettingsOpen ? ' open' : '') + ' data-final-disclosure="finalSettingsOpen">' +
+    '<summary>计划设置</summary><div class="final-plan-panel">' + setup + '<div class="final-plan-toolbar">' +
+    finalSubjectTabsHtml(true, '复习计划只使用当前科目的章节与知识点。', '复习计划科目') + finalChapterFilterHtml(finalSubject()) + '</div>' + finalPlanHtml(plan) + '</div></details>' +
+    '<details class="final-calendar-disclosure"><summary>复习记录与未来 7 天预览 · 四科</summary>' + finalReviewWeekHtml(now) + '</details></section>';
+}
+
+function finalReviewSelectDate(key) {
+  var date = finalParseDay(key);
+  var today = finalStartOfDay(new Date());
+  if (!date || date < today) {
+    var input = qs('[data-final-review-date]');
+    if (input) input.value = ui.finalReviewDate || finalDateKey(today);
+    return;
+  }
+  ui.finalReviewDate = key;
+  ui.finalReviewPage = 0;
+  ui.finalQueueOpen = false;
+  render();
+  var input = qs('[data-final-review-date]');
+  if (input) input.focus({ preventScroll: true });
 }
 
 function viewFinal() {
   if (typeof finalExamView === 'function') { var ev = finalExamView(); if (ev) return ev; }
   var fe = finalData();
-  var plan = finalPlanData();
+  var now = Date.now();
+  var plan = finalPlanData(new Date(now));
   var count = plan.empty || plan.past ? '—' : String(plan.total);
   var countLabel = plan.empty ? '设定考试日期后开始' : (plan.past ? '日期已过，请修改' : '距离期末考试还有');
   var section = finalSectionValue();
@@ -1720,17 +1741,12 @@ function viewFinal() {
       '</div>' +
       '<section class="final-panel final-papers card">' + finalPapersHtml() + '</section>';
   } else if (sessionFocus) {
-    body = finalReviewTodayHtml();
+    body = finalReviewTodayHtml(now);
   } else {
-    var mergedBar = '<div class="final-merged-bar"><span class="final-merged-copy"><b>今天先复习，再按计划推进</b><em>到期错题与每日安排在同一页；逐题复习时只保留当前卡片。</em></span><span class="final-merged-links"><button class="btn" data-act="final-jump-review" type="button">今日复习</button><button class="btn" data-act="final-jump-plan" type="button">复习计划</button></span></div>';
-    var planPanel = '<div class="final-plan-block" id="final-plan-block">' + setup +
-      '<section class="final-panel card final-plan-panel"><div class="final-panel-head"><div><span class="final-kicker">SMART STUDY PLAN</span><h2>复习计划</h2></div><span>' + (plan.empty ? '等待日期' : (plan.past ? '日期无效' : plan.total + ' 天 · 3 阶段')) + '</span></div>' +
-      '<div class="final-plan-toolbar">' + finalSubjectTabsHtml(true, '复习计划只使用当前科目的章节与知识点，不混合科目。') + finalChapterFilterHtml(finalSubject()) + '</div>' +
-      finalPlanHtml() + '</section></div>';
-    body = mergedBar + finalReviewTodayHtml() + planPanel;
+    body = finalReviewCalendarHtml(plan, setup, now);
   }
   return '<div class="final-page">' +
-    '<div class="page-head final-page-head"><div class="final-head-main"><p class="eyebrow">FINAL REVIEW / 复习与模拟卷</p><h1 class="page-title">期末复习</h1><p class="page-sub">复习、出模拟卷、模拟考三个入口分开；<br class="page-break-wide">今日到期题与复习计划在同一页，先清队列，再按章节看知识点、出处、例题与<span class="page-nb">记忆法</span>。</p></div><div class="final-head-side"><div class="page-actions"><a class="btn" href="#/' + attr(state.activeSubject) + '/entries">挑错题</a><a class="btn" href="#/' + attr(state.activeSubject) + '/bank">挑题库题</a></div></div></div>' +
+    '<div class="page-head final-page-head"><div class="final-head-main"><p class="eyebrow">FINAL REVIEW / 复习与模拟卷</p><h1 class="page-title">期末复习</h1><p class="page-sub">复习、出模拟卷、模拟考三个入口分开；<br class="page-break-wide">按日期查看期末计划与到期错题。</p></div><div class="final-head-side"><div class="page-actions"><a class="btn" href="#/' + attr(state.activeSubject) + '/entries">挑错题</a><a class="btn" href="#/' + attr(state.activeSubject) + '/bank">挑题库题</a></div></div></div>' +
     subjectJumpHtml('final') + finalSectionTabsHtml() + (section === 'paper' ? setup : '') + body +
     (ui.finalAiChaptersOpen && typeof finalExamChapterHtml === 'function' ? finalExamChapterHtml() : '') +
     (ui.examRulesOpen && typeof finalExamRulesHtml === 'function' ? finalExamRulesHtml() : '') +
@@ -2162,14 +2178,16 @@ function finalUpdatePaperItem(el) {
   finalSaveSoon();
 }
 
-document.addEventListener('click', function (e) {
-  var s = e.target && e.target.closest ? e.target.closest('summary') : null;
-  if (!s) return;
-  var d = s.parentElement;
-  if (!d || !d.matches || !d.matches('details.final-plan-module, details.fd-more')) return;
-  var body = d.querySelector('[data-final-lazy]');
-  if (body) finalPlanFillLazy(body);
+document.addEventListener('toggle', function (e) {
+  var detail = e.target;
+  if (!detail.matches || !detail.matches('details')) return;
+  var key = detail.getAttribute('data-final-disclosure');
+  if (key) ui[key] = detail.open;
+  if (detail.open && detail.matches('.final-plan-module, .fd-more, .final-queue-list')) {
+    finalPlanFillLazy(detail.querySelector('[data-final-lazy]'));
+  }
 }, true);
+
 document.addEventListener('input', function (e) {
   var t = e.target;
   if (!t || !t.getAttribute) return;
@@ -2179,6 +2197,7 @@ document.addEventListener('input', function (e) {
 document.addEventListener('change', function (e) {
   var t = e.target;
   if (!t || !t.getAttribute) return;
+  if (t.hasAttribute('data-final-review-date')) { finalReviewSelectDate(t.value); return; }
   if (t.id === 'finalPaperSelectAll') { finalPaperToggleAll(!!t.checked); return; }
   if (t.getAttribute('data-paper-select')) { finalPaperToggleSelect(t.getAttribute('data-paper-select'), !!t.checked); return; }
   if (t.getAttribute('data-final-task')) {
@@ -2187,6 +2206,7 @@ document.addEventListener('change', function (e) {
     if (day) day.classList.toggle('is-done', !!t.checked);
   } else if (t.getAttribute('data-final-field') === 'date') {
     var fe = finalData();
+    if (fe.date !== t.value) fe.planStart = t.value ? finalDateKey(new Date()) : '';
     fe.date = t.value;
     markDirty();
     render();

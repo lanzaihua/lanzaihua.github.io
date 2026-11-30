@@ -2719,13 +2719,29 @@ document.addEventListener('click', function (e) {
   var act = el.getAttribute('data-act');
   if (act === 'final-subject') { e.preventDefault(); finalData().subject = el.getAttribute('data-subject') || finalSubject(); ui.finalPaperId = ''; ui.finalPickerChecked = {}; ui.finalPickerChapter = ''; markDirty(); render(); }
   else if (act === 'final-section') { e.preventDefault(); var fsec = el.getAttribute('data-section'); ui.finalSection = fsec === 'exam' || fsec === 'paper' ? fsec : 'plan'; if (state.prefs) { state.prefs.finalSection = ui.finalSection; if (typeof markDirty === 'function') markDirty(); } if (typeof updateHash === 'function') updateHash(); render(); }
-  else if (act === 'final-review-check') { e.preventDefault(); var rsub = el.getAttribute('data-subject'); if (rsub && SUBJ_BY_ID[rsub]) state.activeSubject = rsub; if (typeof finalData === 'function' && finalData().subject !== state.activeSubject) finalData().subject = state.activeSubject; var rid = el.getAttribute('data-id'); var rday = el.getAttribute('data-day'); if (rid && rday && typeof toggleReview === 'function') toggleReview(rid, rday); }
-  else if (act === 'final-jump-review' || act === 'final-jump-plan') {
+  else if (act === 'final-review-check') {
     e.preventDefault();
-    var jumpTo = qs(act === 'final-jump-review' ? '#final-review-today' : '#final-plan-block');
-    if (jumpTo) jumpTo.scrollIntoView({ block: 'start', behavior: 'smooth' });
-  } else if (act === 'review-scope') {
+    var rsub = el.getAttribute('data-subject');
+    var rid = el.getAttribute('data-id');
+    var rday = el.getAttribute('data-day');
+    var entry = findEntry(rsub, rid);
+    if (entry && reviewCanOpenDay(entry, rday)) toggleReview(rid, rday, false, null, rsub);
+  }
+  else if (act === 'final-review-date') {
     e.preventDefault();
+    finalReviewSelectDate(el.getAttribute('data-date'));
+  }
+  else if (act === 'final-review-page') {
+    e.preventDefault();
+    ui.finalReviewPage = Number(el.getAttribute('data-page'));
+    ui.finalQueueOpen = true;
+    render();
+    var summary = qs('.final-queue-list > summary');
+    if (summary) summary.focus({ preventScroll: true });
+  }
+  else if (act === 'review-scope') {
+    e.preventDefault();
+    ui.finalReviewPage = 0;
     var scope = el.getAttribute('data-scope') === 'all' ? 'all' : 'subject';
     if (!state.prefs) state.prefs = {};
     state.prefs.reviewScope = scope;
@@ -2734,6 +2750,7 @@ document.addEventListener('click', function (e) {
   }
   else if (act === 'review-session-start') {
     e.preventDefault();
+    ui.finalReviewDate = '';
     ui.reviewSession = true; ui.reviewSessionDone = 0; ui.reviewRevealed = false; ui.reviewSkipIds = {};
     render();
     var session = qs('#final-review-session'); if (session) session.scrollIntoView({ block: 'start', behavior: 'smooth' });
@@ -2746,7 +2763,7 @@ document.addEventListener('click', function (e) {
     var skipId = el.getAttribute('data-id');
     var skipDay = el.getAttribute('data-day');
     if (!ui.reviewSkipIds || typeof ui.reviewSkipIds !== 'object') ui.reviewSkipIds = {};
-    if (skipId && skipDay) ui.reviewSkipIds[skipId + '|' + skipDay] = true;
+    if (skipSub && skipId && skipDay) ui.reviewSkipIds[skipSub + '|' + skipId + '|' + skipDay] = true;
     ui.reviewRevealed = false;
     render();
     var skipNext = qs('#final-review-session'); if (skipNext) skipNext.scrollIntoView({ block: 'start', behavior: 'smooth' });
@@ -2759,17 +2776,15 @@ document.addEventListener('click', function (e) {
     var rateDay = el.getAttribute('data-day');
     var rating = el.getAttribute('data-rating');
     if (!rateId || !rateDay || ['again', 'hard', 'good', 'easy'].indexOf(rating) < 0) return;
-    if (rateSub && SUBJ_BY_ID[rateSub]) state.activeSubject = rateSub;
-    if (typeof finalData === 'function' && finalData().subject !== state.activeSubject) finalData().subject = state.activeSubject;
-    var rateEntry = typeof findEntry === 'function' ? findEntry(state.activeSubject, rateId) : null;
-    if (rateEntry && typeof reviewDayUnlocked === 'function' && !reviewDayUnlocked(rateEntry, rateDay)) {
-      toast('这个节点还没到时间，稍后再来。', { title: '复习未到时间', kind: 'review' });
+    var rateEntry = findEntry(rateSub, rateId);
+    if (!rateEntry || !reviewCanOpenDay(rateEntry, rateDay)) {
+      toast('这个节点暂时不能打卡，请刷新后重试。', { title: '复习未到时间', kind: 'review' });
       return;
     }
     ui.reviewSessionDone = (Number(ui.reviewSessionDone) || 0) + 1;
     ui.reviewRevealed = false;
-    if (ui.reviewSkipIds) delete ui.reviewSkipIds[rateId + '|' + rateDay];
-    if (typeof toggleReview === 'function') toggleReview(rateId, rateDay, false, rating);
+    if (ui.reviewSkipIds) delete ui.reviewSkipIds[rateSub + '|' + rateId + '|' + rateDay];
+    toggleReview(rateId, rateDay, false, rating, rateSub);
     var rateNext = qs('#final-review-session'); if (rateNext) rateNext.scrollIntoView({ block: 'start', behavior: 'smooth' });
   }
   else if (act === 'final-start-exam') { e.preventDefault(); finalStartExam(); }

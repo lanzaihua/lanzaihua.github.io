@@ -398,8 +398,9 @@ function reviewRatingLabel(rating) {
   return rating === 'again' ? '不熟' : rating === 'hard' ? '模糊' : rating === 'good' ? '掌握' : rating === 'easy' ? '熟练' : '';
 }
 
-function toggleReview(entryId, day, force, rating) {
-  var e = findEntry(state.activeSubject, entryId);
+function toggleReview(entryId, day, force, rating, subject) {
+  subject = subject || state.activeSubject;
+  var e = findEntry(subject, entryId);
   if (!e) return;
   var wasOn = !!e.review[day];
   if (!wasOn && !reviewAbsoluteUnlocked(e, day)) {
@@ -431,7 +432,7 @@ function toggleReview(entryId, day, force, rating) {
         '取消打卡会清除后续记录',
         '取消「' + reviewDayLabel(day) + '」后，后面已完成的 ' + confirmedLater.length + ' 个复习节点（' +
           confirmedLater.map(reviewDayLabel).join('、') + '）也会一起清除，无法撤销。是否继续？',
-        function () { toggleReview(entryId, day, true); },
+        function () { toggleReview(entryId, day, true, rating, subject); },
         true,
         '确认取消打卡'
       );

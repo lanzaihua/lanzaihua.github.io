@@ -758,7 +758,7 @@ test('notification signature covers notify items and final page avoids duplicate
   const js=read('src/js/55-notifications.js');
   assert.match(js,/state\.notifNotifyItems = \(latest\.notifyItems \|\| \[\]\)/,'通知快照必须在发送成功后保存');
   assert.match(js,/isSameDateRefresh/,'同一天更新必须走原地替换分支');
-  assert.match(js,/lastUpdate\.title = updateTitle/,'同一天更新只能替换原通知标题');
+  assert.match(js,/sameDayUpdate\.title = updateTitle/,'同一天更新只能替换原通知标题');
   assert.equal(js.includes("updateTitle += ' · 补充 '"),false,'同一天更新不能再追加第二条补充通知');
 
   const finalJs=read('src/js/58-final.js');
@@ -967,7 +967,7 @@ test('README puts source details after technical notes and before feedback, with
   const detailsAt=md.indexOf('<details>',updateAt);
   assert.ok(updateAt>=0&&detailsAt>updateAt,'README history must be folded');
   assert.equal((md.slice(updateAt,detailsAt).match(/^### \d{4}-\d{2}-\d{2}/gm)||[]).length,1,'README only expands the latest update');
-  assert.ok(md.slice(detailsAt,detailsAt+120).includes('2026-11-28 及更早'),'README history fold starts at 11-17');
+  assert.ok(md.slice(detailsAt,detailsAt+120).includes('2026-11-29 及更早'),'README history fold starts at the previous release date');
   const build=(read('index.html').match(/__BUILD_ID__="([^"]+)"/)||[])[1];
   assert.ok(build,'root build id');
   assert.ok(md.includes('VERSION-'+build.replace('-','--')),'build badge matches root index');
@@ -1867,7 +1867,7 @@ test('notification signature covers notify items and final page avoids duplicate
   const js=read('src/js/55-notifications.js');
   assert.match(js,/state\.notifNotifyItems = \(latest\.notifyItems \|\| \[\]\)/,'通知快照必须在发送成功后保存');
   assert.match(js,/isSameDateRefresh/,'同一天更新必须走原地替换分支');
-  assert.match(js,/lastUpdate\.title = updateTitle/,'同一天更新只能替换原通知标题');
+  assert.match(js,/sameDayUpdate\.title = updateTitle/,'同一天更新只能替换原通知标题');
   assert.equal(js.includes("updateTitle += ' · 补充 '"),false,'同一天更新不能再追加第二条补充通知');
 
   const finalJs=read('src/js/58-final.js');
@@ -2076,7 +2076,7 @@ test('README puts source details after technical notes and before feedback, with
   const detailsAt=md.indexOf('<details>',updateAt);
   assert.ok(updateAt>=0&&detailsAt>updateAt,'README history must be folded');
   assert.equal((md.slice(updateAt,detailsAt).match(/^### \d{4}-\d{2}-\d{2}/gm)||[]).length,1,'README only expands the latest update');
-  assert.ok(md.slice(detailsAt,detailsAt+120).includes('2026-11-28 及更早'),'README history fold starts at 11-17');
+  assert.ok(md.slice(detailsAt,detailsAt+120).includes('2026-11-29 及更早'),'README history fold starts at the previous release date');
   const build=(read('index.html').match(/__BUILD_ID__="([^"]+)"/)||[])[1];
   assert.ok(build,'root build id');
   assert.ok(md.includes('VERSION-'+build.replace('-','--')),'build badge matches root index');

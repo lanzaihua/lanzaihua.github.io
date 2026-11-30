@@ -6,13 +6,14 @@ const { launchChromium } = require('./browser');
 const WIDTHS = [390, 1440];
 
 // 更新通知的正文必须跟当前更新块一致；从源文件读取，避免每次发版手改测试。
-function latestUpdateSummary() {
+function latestUpdate() {
   const box = { console, document: { addEventListener() {}, querySelector() { return null; }, querySelectorAll() { return []; }, getElementById() { return null; } }, window: {} };
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'src', 'js', '48-changelog.js'), 'utf8') + ';globalThis.L=UPDATE_LOG;', box);
   const latest = (box.L && box.L[0]) || {};
-  return String(latest.notifySummary || latest.summary || '').replace(/\s+/g, '');
+  return latest;
 }
-const LATEST_SUMMARY = latestUpdateSummary();
+const latest = latestUpdate();
+const LATEST_SUMMARY = String(latest.notifySummary || latest.summary || '').replace(/\s+/g, '');
 const failures = [];
 function check(ok, msg) { if (!ok) failures.push(msg); }
 
@@ -40,7 +41,7 @@ async function run(width) {
       mk(2, 'tip', '已保存', '已保存 1 条错题'),
       mk(3, 'warn', '操作未完成', '存储空间不足，请先导出备份'),
       mk(4, 'review', '复习提醒 · D3', '数学分析有 1 道题到期'),
-      Object.assign(mk(5, 'update', '网页已更新 · 2026-11-22 · 通知与难度', '版本：2026-11-22 · 通知与难度\n旧摘要与数字 13423 题。'), { read: true })
+      Object.assign(mk(5, 'update', '网页已更新 · ' + latest.date + ' · 旧标题', '版本：' + latest.date + ' · 旧标题\n旧摘要与数字 13423 题。'), { read: true })
     ],
     userTemplates: { gaodai: [], shufen: [], jieji: [], xijing: [] }, userBank: { gaodai: [], shufen: [], jieji: [], xijing: [] },
     prefs: { theme: 'auto', autoAi: false, userName: '', lang: 'zh-CN', apiNoticeDismissed: true, finalSection: 'plan', lastRoute: '' } };
@@ -119,7 +120,7 @@ async function run(width) {
   await page.waitForTimeout(900);
   await openNotifications(page);
   const restored = await page.evaluate(() => [...document.querySelectorAll('.notif-item-title')].some(n => n.textContent.includes('网页已更新')));
-  check(restored, width + ' 删除更新通知后再次访问没有重新提醒');
+  check(!restored, width + ' 删除后刷新不应重发同一条更新');
   check(errors.length === 0, width + ' 页面错误：' + errors.join('; '));
   await page.screenshot({ path: 'debug/audit-notif-' + width + '.png' });
   await ctx.close(); await browser.close();
