@@ -8,8 +8,8 @@
 <p>
 <a href="https://github.com/lanzaihua/lanzaihua.github.io"><img src="https://img.shields.io/badge/SOURCE-MIT-C2410C?style=for-the-badge&labelColor=7C2D12" alt="Source MIT"></a>
 <a href="https://lanzaihua.github.io/"><img src="https://img.shields.io/badge/LIVE-online-0F766E?style=for-the-badge&labelColor=134E4A" alt="Site online"></a>
-<a href="docs/RELEASE.md"><img src="https://img.shields.io/badge/RELEASE-v2026.11.29-15803D?style=for-the-badge&labelColor=14532D" alt="Release v2026.11.29"></a>
-<a href="#更新记录"><img src="https://img.shields.io/badge/VERSION-2026.11.30--1f561ce7-1D4ED8?style=for-the-badge&labelColor=1E3A8A" alt="Version"></a>
+<a href="https://github.com/lanzaihua/lanzaihua.github.io/releases/tag/v2026.11.30"><img src="https://img.shields.io/badge/RELEASE-v2026.11.30-15803D?style=for-the-badge&labelColor=14532D" alt="Release v2026.11.30"></a>
+<a href="#更新记录"><img src="https://img.shields.io/badge/VERSION-2026.11.30--a93ed6ac-1D4ED8?style=for-the-badge&labelColor=1E3A8A" alt="Version"></a>
 <a href="#隐私与限制"><img src="https://img.shields.io/badge/DATA-local%20first-B45309?style=for-the-badge&labelColor=78350F" alt="Local first"></a>
 <a href="#技术说明"><img src="https://img.shields.io/badge/MODE-single%20%2B%20split-6D28D9?style=for-the-badge&labelColor=4C1D95" alt="Single file"></a>
 <a href="https://lanzaihua.github.io/"><img src="https://img.shields.io/badge/HOST-GitHub%20Pages-A21CAF?style=for-the-badge&labelColor=701A75" alt="GitHub Pages"></a>
@@ -33,7 +33,7 @@
 2. 选择一科，手动新增错题，或者把题目交给 AI 智能录入。
 3. 先自己做一遍，再对照标准解答、详细解析和模板；用题库做同类型变式。
 
-发布记录：<a href="https://github.com/lanzaihua/lanzaihua.github.io/releases/tag/v2026.11.29">v2026.11.29 Release</a> · <a href="https://github.com/lanzaihua/lanzaihua.github.io/releases/download/v2026.11.29/source.zip">source.zip</a>。
+发布记录：<a href="https://github.com/lanzaihua/lanzaihua.github.io/releases/tag/v2026.11.30">v2026.11.30 Release</a> · <a href="https://github.com/lanzaihua/lanzaihua.github.io/releases/download/v2026.11.30/source.zip">source.zip</a>。
 
 | 适合 | 现在包含 | 数据方式 |
 |---|---|---|
@@ -154,33 +154,44 @@
 
 ## 更新记录
 
-<p><sub>日期均为北京时间（UTC+8），最近一次更新 2026-11-30 07:54；网页内的时间跟随设备本地时区。</sub></p>
+<p><sub>仓库更新时间（北京时间，UTC+8）2026-11-30 17:49。网页中的复习及通知时间使用设备本地时区。</sub></p>
 
-### 2026-11-30 · 站点恢复与复习增强
+### 2026-11-30 · 按日期复习与分享修复
 
-**12 项 · 12 组**
+**6 项 · 6 组**
 
-GitHub Pages 与短链恢复，21 档有效期、上传前校验与我的分享可用；修复通知、分享、AI 查重、关系图谱与慢网首屏，把复习计划与今日复习合并为同一页，并完成安全加固。287 项测试通过。
+按日期查看计划与到期错题；修复跨科打卡、更新通知重发、短链读取和分享切换，首页优先显示四科入口。
 
 | 分组 | 本次更新 |
 |---|---|
-| **短链修复** | GitHub Pages 改由 Actions 从主分支发布，旧构建不含短链代码的问题已修复；读取改走可达的 Pages /api 转发，跨域已授权，不再依赖本机无法连接的 workers.dev。创建新增同源工作量证明，不再被不可达的第三方人机页卡住，仍受来源白名单与每分钟创建上限约束。既有短链记录保持有效；发布前检查产物，缺短链路由或后端配置会直接失败。 |
-| **有效期** | 短链接有效期扩为 10 秒、30 秒、1 分钟、5 分钟、10 分钟、30 分钟、1 小时、6 小时、12 小时、1 天、3 天、5 天、7 天、14 天、1 个月、3 个月、半年、1 年、3 年、永久与自定义，共 21 档；自定义范围 10 秒到 3 年，创建前、完成页与撤销信息都显示到秒。 |
-| **通知修复** | 旧版本留下的“网页已更新”通知缺少摘要与条目；打开通知面板时会从对应日期的更新记录原地补全，不新增第二条、不重复推送，同一天多次更新仍只保留一条。通知四类筛选固定显示计数，选中后列表即时收窄，窄屏排成 2×2。 |
-| **考试遮挡** | 模拟考跳题或滚动时题首会被 124px 吸顶考试栏遮住；现按真实顶栏高度写入 --exam-anchor-offset，同时设置 scroll-padding 与 scroll-margin，390/768/1440 跳题后题干完整可见。 |
-| **分享修复** | 分享页标题不再把 LaTeX 源码原样显示，编号里的连字符也不再误排成公式。过期或已撤销的分享只保留阅读与返回首页，不再显示“加入错题本/题库”按钮，避免把空内容误报成“不是正常分享内容”；“打开我的错题本”会真正回到总览。上传前校验不再只有一句话：弹窗显示校验状态、当前构建号、服务器限时挑战、签名与时效、来源白名单、创建限流和撤销方式。长链接改成“生成时不上传、链接可跨设备打开”，不再自称完全离线；设置里的入口也统一为长短链接。 |
-| **我的分享** | 我的分享同时列出复制过的长链接与生成的短链接：长链接只记在本机、完全不上传，短链接可撤销；顶部按全部、短链接、长链接筛选并显示计数。从任一条分享页点返回会回到我的分享，不再跳回总览。 |
-| **失效修复** | 短链偶尔未到期就显示失效：服务端把秒与历史毫秒时间戳统一归一，早期毫秒记录不再被提前判过期；前端不再把一次网络错误或旧缓存当成终止状态，已缓存的过期记录会重新回源核对，状态接口同时返回服务端时间与真实到期时间。AI 录入会同时查题库与错题本（含手工录入的题目块），命中就提示无需重复添加。Worker 回归 19 项。 |
-| **关系图谱** | 知识笔记关系图谱的长关系说明不再被挤成每行一个字；科目图例分色分距，不再黏成一串。密集图按权重剪枝：超过 6 条笔记时每个节点最多保留 3–4 条普通边，显式双链始终保留，同时收紧同标签、同章节与共同知识点的连线上限，减少交叉斜线。 |
-| **复习合并** | 「复习计划」和「今日复习」合并为同一个「复习」入口：今日到期队列、范围与目标、开始逐题、周图在上，考试日期、阶段、每日安排与章节重点在下，页内按钮可直接跳到队列或计划；旧链接 #/final/review 会自动落到合并页，逐题模式仍只显示当前一张卡。 |
-| **复习模块** | 复习队列按每道错题第一个未打卡节点列出今天到期与逾期题目，逾期优先；可按当前科目或四科合并复习，并设 0/10/20/30/50 道每日目标。卡片显示题号、章节、到期节点与题干，展开可看答案、考试标准解答与详细解析；逐题模式先看题再看解析，按不熟/模糊/掌握/熟练四档自评，自评会调整下一次间隔，支持跳过与键盘 1–4、空格、S、Esc。顶部同时显示全科逾期、今日到期、今日完成、连续天数与近 7 天记录，并预告未来 7 天到期量；空态区分「还没有错题」与「今天没有到期错题」；合并后统一在 #/final/plan 刷新恢复。 |
-| **安全加固** | 图形填充色、笔记文字色与 DOCX 图片地址都改为白名单校验，分享或导入数据无法再借样式注入脚本；构建注入转义 HTML 注释与行分隔符，Service Worker 缓存写入纳入事件生命周期；GitHub Actions 全部固定到提交 SHA，发布源码包不再混入版本库。 |
-| **首屏** | 慢网或平板打开首页时，四科入口曾因等待 4MB 题库而空白；现在先渲染外壳与四科卡片，题库计数显示「题库加载中」，题库到达后再刷新真实数量，刷新或首次进入都不再只剩标题。 |
+| **复习合并** | 按设备日期把当天计划与到期错题合在一起。默认只显示今天，切换日期可查看其他日期的安排和到期预览，错题每页最多 8 道，章节参考与计划设置折叠显示。 |
+| **通知修复** | 同日新增变更更新原通知，四类筛选支持键盘定位。已删除的更新通知在刷新后保持删除，确有新变更时才再次提醒。 |
+| **分享修复** | 短链接读取绕过旧浏览器缓存；快速切换分享内容时，旧请求不会覆盖当前打开的分享或校验结果。分享页明确区分只读预览与主动入库。 |
+| **首屏** | 先显示首页和四科入口，题库加载完成后再显示实际数量。 |
+| **出卷去重** | 标准模拟卷统一比较各题型题干，过滤跨题型重复，避免同一道题在客观题与主观题中再次出现。 |
+| **本地服务** | 无法枚举网卡时仍允许从本机访问，未知来源主机名依旧被拒绝。 |
 
-<img src="assets/v2/20261130-changelog.png" alt="网页内站点恢复与复习增强更新记录" width="820">
+<img src="assets/v2/20261130-changelog.png" alt="网页内更新记录与历史折叠" width="820">
 
 <details>
-<summary>历史更新 · 2026-11-28 及更早 · 32 个版本</summary>
+<summary>历史更新 · 2026-11-29 及更早 · 33 个版本</summary>
+
+### 2026-11-29 · 短链恢复与复习队列
+
+**8 项 · 8 组**
+
+恢复 GitHub Pages 与短链接，完善长短链管理、复习队列、模拟考跳题及知识笔记图谱。
+
+| 分组 | 本次更新 |
+|---|---|
+| **短链修复** | GitHub Pages 改用 Actions 发布，正式入口恢复；短链读取通过 HTTPS API，创建支持限时工作量证明，服务端校验签名和来源并限制频率。 |
+| **有效期** | 短链接支持 10 秒至 3 年的预设、自定义有效期和永久链接；创建后显示到期时间，可从「我的分享」撤销。 |
+| **分享校验** | 上传前显示挑战校验状态、构建号和撤销说明。历史毫秒时间戳归一后再判断状态，网络失败可重试；过期或撤销时不显示入库按钮。 |
+| **我的分享** | 「我的分享」增加长短链接筛选，支持查看后返回原列表。长链接生成时不上传，整条链接可在其他设备打开。 |
+| **关系图谱** | 长关系说明可换行，科目图例采用独立配色；降低密集图中的推断边数量，保留笔记之间明确写下的双链。 |
+| **考试遮挡** | 模拟考按实际吸顶栏高度定位跳题位置，避免目标题干被顶栏遮住。 |
+| **复习模块** | 增加今日到期与逾期错题队列、逐题自评及每日目标；四档自评会调整下一次复习间隔。 |
+| **安全加固** | 校验图形与笔记配色和文档图片地址，收紧构建转义、缓存写入与 CI 依赖。 |
 
 ### 2026-11-28 · 分享短链接与图形
 
@@ -1084,7 +1095,7 @@ AI 排程完成后按钮改为「AI 已排程」，不再和「恢复本地排�
 ### 仓库与许可证
 
 - **许可证**：MIT，允许学习、修改、分发与二次开发；保留版权与许可声明，详见 [LICENSE](LICENSE)。
-- **源码包**：Release 发布后可下载 `source.zip`，解压包含 `src/`（含 `src/data/` 题库）、`build.js`、`server.js`、`skills.js`、`tools/` 与 `Makefile`；同一 Release 的 `SHA256SUMS` 给出校验值，可用 `sha256sum -c SHA256SUMS` 核对；下载 [source.zip](https://github.com/lanzaihua/lanzaihua.github.io/releases/download/v2026.11.29/source.zip) 即可得到同一提交的可构建源码。
+- **源码包**：Release 发布后可下载 `source.zip`，解压包含 `src/`（含 `src/data/` 题库）、`build.js`、`server.js`、`skills.js`、`tools/` 与 `Makefile`；同一 Release 的 `SHA256SUMS` 给出校验值，可用 `sha256sum -c SHA256SUMS` 核对；下载 [source.zip](https://github.com/lanzaihua/lanzaihua.github.io/releases/download/v2026.11.30/source.zip) 即可得到该 Release 标签对应的源码快照。
 - **数据与部署**：题库与模板数据在 `src/data/`；导出的静态页可直接部署到任意静态托管，不需要 Node 运行时。
 - **问题与建议**：可在仓库 Issues 提交；不接收含个人错题数据、密钥或未授权教材扫描件的 PR。
 - **技能**：四个学科 skill 的入口在 [`skills/`](skills/)，完整内容打包为 [`skills/skills-full.zip`](skills/skills-full.zip)。学科材料仅供个人学习，第三方教材版权归原出版方。

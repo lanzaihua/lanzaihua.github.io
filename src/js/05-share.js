@@ -380,7 +380,7 @@ function shareToolbarHtml(payload) {
   var altTarget = shareAltImportTarget(payload.kind);
   var alt = canImport && altTarget ? shareImportLabel(payload.kind, altTarget) : '';
   return '<div class="share-toolbar">' +
-    '<span class="share-readonly"><span class="share-lock" aria-hidden="true">只读</span>分享内容固定在这条链接里，不读取或修改你的本机数据。</span>' +
+    '<span class="share-readonly"><span class="share-lock" aria-hidden="true">只读</span>预览为只读。选择加入后，才会将内容保存到相应的库。</span>' +
     '<span class="share-actions"><button class="btn btn-xs" data-act="share-copy-current" type="button">复制本页链接</button>' +
     (imp ? '<button class="btn btn-xs btn-primary" data-act="share-import" data-share-target="' + attr(payload.kind) + '" type="button">' + imp + '</button>' : '') +
     (alt ? '<button class="btn btn-xs" data-act="share-import" data-share-target="' + attr(altTarget) + '" type="button">' + alt + '</button>' : '') +

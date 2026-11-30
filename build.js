@@ -391,7 +391,9 @@ const splitBanks = PAGES;
 const banksJson = splitBanks ? '{}' : escScript(banksRaw);
 
 const packSignature = JSON.stringify(skillPacks.subjects);
-const buildDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai' }).format(new Date()).replace(/-/g, '.');
+const latestUpdateDate = changelogSource.match(/["']?date["']?\s*:\s*["'](\d{4}-\d{2}-\d{2})["']/);
+if (!latestUpdateDate) throw new Error('更新记录缺少发布日期');
+const buildDay = latestUpdateDate[1].replace(/-/g, '.');
 const buildId = buildDay + '-' + crypto.createHash('sha1').update(template + app + styles + seedJson + banksRaw + packSignature + finalPlanKnowledgeJson + bankFiguresJson + shortlinkApiBase + shortlinkTurnstileSiteKey).digest('hex').slice(0, 8);
 
 let html = template

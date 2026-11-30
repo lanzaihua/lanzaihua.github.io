@@ -1262,6 +1262,10 @@ function migrateState(st) {
   if (!st.updatedAt) st.updatedAt = nowIso();
   if (!st.finalExam || typeof st.finalExam !== 'object') st.finalExam = { date: '', duration: 120, items: [], papers: [], done: {} };
   if (typeof st.finalExam.date !== 'string') st.finalExam.date = '';
+  if (st.finalExam.date && !/^\d{4}-\d{2}-\d{2}$/.test(st.finalExam.planStart || '')) {
+    var localToday = new Date();
+    st.finalExam.planStart = localToday.getFullYear() + '-' + pad(localToday.getMonth() + 1, 2) + '-' + pad(localToday.getDate(), 2);
+  }
   if (!(Number(st.finalExam.duration) > 0)) st.finalExam.duration = 120;
   if (!SUBJ_BY_ID[st.finalExam.subject]) st.finalExam.subject = st.activeSubject || 'gaodai';
   if (!Array.isArray(st.finalExam.items)) st.finalExam.items = [];

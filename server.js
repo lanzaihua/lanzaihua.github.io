@@ -110,10 +110,18 @@ function authOk(req) {
   return req.headers['x-notebook-token'] === TOKEN;
 }
 
+function availableNetworkInterfaces() {
+  try { return os.networkInterfaces(); }
+  catch (error) {
+    if (error.code !== 'ERR_SYSTEM_ERROR') throw error;
+    return {};
+  }
+}
+
 function allowedHostNames() {
   const names = new Set(['localhost', '127.0.0.1', '::1', '[::1]', os.hostname().toLowerCase()]);
   if (HOST && HOST !== '0.0.0.0' && HOST !== '::') names.add(String(HOST).toLowerCase());
-  const nets = os.networkInterfaces();
+  const nets = availableNetworkInterfaces();
   Object.keys(nets).forEach(function (name) {
     (nets[name] || []).forEach(function (info) {
       if (info && info.address) names.add(String(info.address).toLowerCase());
@@ -780,7 +788,7 @@ server.listen(PORT, HOST, function () {
   lines.push('四科错题本服务已启动');
   lines.push('  本机:   http://127.0.0.1:' + PORT);
   if (LAN) {
-    const nets = os.networkInterfaces();
+    const nets = availableNetworkInterfaces();
     Object.keys(nets).forEach(function (name) {
       (nets[name] || []).forEach(function (info) {
         if (info.family === 'IPv4' && !info.internal) {

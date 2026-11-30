@@ -10560,14 +10560,93 @@ body.share-mode .home-screen { display:none !important; }
 @media (max-width:620px){
   .final-section-tabs{grid-template-columns:1fr!important}
 }
-.final-merged-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;margin:0 0 14px;padding:12px 14px;border:1px solid var(--line);border-radius:11px;background:color-mix(in srgb, var(--surface-2) 58%, transparent)}
-.final-merged-copy{display:grid;gap:2px;min-width:0;flex:1 1 300px}
-.final-merged-copy b{font-family:var(--font-serif);font-size:14px;color:var(--ink)}
-.final-merged-copy em{font-style:normal;font-size:11px;line-height:1.7;color:var(--muted)}
-.final-merged-links{display:flex;flex-wrap:wrap;gap:8px}
-.final-merged-links .btn{min-height:34px;padding:6px 12px;font-size:12px}
-.final-plan-block{display:grid;gap:14px;margin-top:18px;scroll-margin-top:12px}
-.final-plan-block .final-setup{margin:0}
+/* Date-first review: keep the plan and due questions in one selected day. */
+.final-calendar {
+  display: grid;
+  gap: 0;
+  min-width: 0;
+}
+.final-calendar > .final-panel-head { flex-wrap: wrap; gap: 6px 12px; }
+.final-calendar-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 12px clamp(12px, 2vw, 20px);
+}
+.final-calendar-nav .input,
+.final-calendar-nav .btn { min-height: 40px; }
+.final-calendar-nav label { min-width: 0; }
+.final-calendar-nav input { width: 100%; min-width: 0; }
+.final-calendar-day {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 0 clamp(12px, 2vw, 20px) 16px;
+}
+.final-calendar-section {
+  min-width: 0;
+  border-top: 1px solid var(--ui-line);
+}
+.final-calendar-section .final-review-list-head {
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  padding: 12px 0 6px;
+  border: 0;
+}
+.final-review-list-head h3 {
+  margin: 0;
+  font: 600 16px/1.4 var(--font-serif);
+}
+.final-calendar-day .final-day {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 7px 14px;
+  padding: 4px 0 14px !important;
+  border: 0 !important;
+}
+.final-calendar-day .final-day .fd-phase { grid-area: 1 / 1; }
+.final-calendar-day .final-day .fd-focus { grid-area: 2 / 1 / 3 / -1; }
+.final-calendar-day .final-day .fd-check { grid-area: 1 / 2; }
+.final-calendar-day .fd-task,
+.final-calendar-day .fd-point,
+.final-calendar-day .fd-more > summary { font-size: 13px; }
+.final-calendar-day .fd-focus { min-width: 0; overflow-wrap: anywhere; }
+.final-calendar-day .review-toolbar { padding: 6px 0 12px; border-bottom: 0; }
+.final-calendar-note {
+  margin: 0;
+  padding: 4px 0 14px;
+  font-size: 13px;
+  color: var(--ui-ink-secondary);
+}
+.final-calendar-disclosure {
+  min-width: 0;
+  border-top: 1px solid var(--ui-line);
+}
+.final-calendar-disclosure > summary {
+  padding: 12px clamp(12px, 2vw, 20px);
+  cursor: pointer;
+  color: var(--ui-ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+.final-calendar-disclosure > summary:focus-visible,
+.final-calendar-day summary:focus-visible { outline: 2px solid var(--ui-primary); outline-offset: -2px; }
+.final-calendar-disclosure > .final-plan-panel { padding: 0 0 12px; }
+.final-calendar-disclosure .final-setup { margin: 0 12px 12px; }
+.final-calendar .final-queue-list {
+  border: 1px solid var(--ui-line);
+  border-radius: 8px;
+}
+.final-calendar .final-plan-modules-head { display: list-item; }
+.final-calendar .final-plan-modules-head span { font-size: inherit; color: inherit; }
+
+@media (min-width: 800px) {
+  .final-calendar-day { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; }
+}
+@media (max-width: 420px) {
+  .final-calendar > .final-calendar-nav { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr) minmax(0, 1fr); }
+  .final-calendar > .final-calendar-nav > :last-child { grid-column: 1 / -1; justify-self: start; }
+}
 .final-review-panel{scroll-margin-top:12px}
 .final-review-panel{overflow:visible!important}
 .final-review-summary{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,2fr);gap:0;border-bottom:1px solid var(--ui-line);background:var(--ui-surface-muted)}

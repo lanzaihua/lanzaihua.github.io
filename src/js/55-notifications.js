@@ -15,7 +15,7 @@ function notifCategory(n) {
 }
 
 function notifFilteredItems(items) {
-  var filter = (ui && ui.notifFilter) || 'all';
+  var filter = NOTIF_CATEGORY_ORDER.indexOf(ui.notifFilter) >= 0 ? ui.notifFilter : 'all';
   if (!filter || filter === 'all') return items;
   return (items || []).filter(function (n) { return notifCategory(n) === filter; });
 }
@@ -28,7 +28,7 @@ function notifCategoryCounts(items) {
 
 function notifFiltersHtml(items) {
   var counts = notifCategoryCounts(items);
-  var active = (ui && ui.notifFilter) || 'all';
+  var active = NOTIF_CATEGORY_ORDER.indexOf(ui.notifFilter) >= 0 ? ui.notifFilter : 'all';
   return NOTIF_CATEGORY_ORDER.map(function (key) {
     return '<button class="notif-filter' + (active === key ? ' is-on' : '') + '" data-act="notif-filter" data-filter="' + key + '" type="button" aria-pressed="' + (active === key) + '">' +
       NOTIF_CATEGORY_LABEL[key] + '<span>' + (counts[key] || 0) + '</span></button>';
@@ -165,6 +165,11 @@ function notifParseUpdateMeta(body) {
   var m = first.match(/^版本[：:]\s*(\d{4}-\d{2}-\d{2})\s*[·・]\s*(.+)$/);
   if (!m) return { date: '', label: first.replace(/^版本[：:]\s*/, '') };
   return { date: m[1], label: m[2] };
+}
+
+function notifUpdateDate(n) {
+  var stamp = String(n.title || '').match(/网页已更新\s*·\s*(\d{4}-\d{2}-\d{2})/);
+  return stamp ? stamp[1] : notifParseUpdateMeta(n.body).date;
 }
 
 function notifUpdateDigestHtml(meta, summary, items) {
@@ -366,7 +371,7 @@ function notifRebuildUpdateBody(n) {
   var metadataItems = Array.isArray(n.updateItems) ? n.updateItems : [];
   var edition = null;
   if (!metadataItems.length && typeof UPDATE_LOG !== 'undefined' && Array.isArray(UPDATE_LOG)) {
-    var stamp = (String(n.title || '').match(/网页已更新\s*·\s*(\d{4}-\d{2}-\d{2})/) || [])[1];
+    var stamp = notifUpdateDate(n);
     edition = UPDATE_LOG.filter(function (u) { return u && String(u.date || '') === stamp; })[0] || null;
   }
   if (!metadataItems.length && edition) metadataItems = edition.notifyItems || edition.items || [];
@@ -407,7 +412,7 @@ function initNotifications() {
   var seenUpdateDates = {};
   state.notifications = state.notifications.filter(function (n) {
     if (!n || n.kind !== 'update') return true;
-    var stamp = (String(n.title || '').match(/网页已更新\s*·\s*(\d{4}-\d{2}-\d{2})/) || [])[1];
+    var stamp = notifUpdateDate(n);
     var key = stamp || String(n.title || n.id || '');
     if (seenUpdateDates[key]) return false;
     seenUpdateDates[key] = true;
@@ -422,10 +427,10 @@ function initNotifications() {
     return n && n.kind === 'update' && n.updateSignature === versionKey;
   });
   var hasUpdateEdition = !!(state.notifications || []).some(function (n) {
-    return n && n.kind === 'update' && String(n.title || '').indexOf(String(latest && latest.date || '')) >= 0;
+    return n && n.kind === 'update' && latest && notifUpdateDate(n) === latest.date;
   });
   var contentChanged = !!latest && state.notifVersion !== versionKey;
-  var missingUpdateNotice = !!latest && !alreadyNotified && !hasUpdateEdition;
+  var missingUpdateNotice = contentChanged && !alreadyNotified && !hasUpdateEdition;
   var lastUpdate = (state.notifications || []).filter(function (n) { return n && n.kind === 'update'; })[0] || null;
   var previousItems = Array.isArray(state.notifUpdateItems) && state.notifUpdateItems.length
     ? state.notifUpdateItems
@@ -434,7 +439,9 @@ function initNotifications() {
     ? state.notifUpdateSummary
     : (lastUpdate && typeof lastUpdate.updateSummary === 'string' ? lastUpdate.updateSummary : (lastUpdate ? notifParseUpdateSummary(lastUpdate.body) : ''));
   var previousNotifyItems = Array.isArray(state.notifNotifyItems) ? state.notifNotifyItems : [];
-  var sameEdition = !!(lastUpdate && latest && String(lastUpdate.title || '').indexOf(String(latest.date || '')) >= 0);
+  var sameDayUpdate = latest && state.notifications.find(function (n) {
+    return n && n.kind === 'update' && notifUpdateDate(n) === latest.date;
+  });
   var notifyDelta = latest && Array.isArray(latest.notifyItems) && latest.notifyItems.length
     ? latest.notifyItems.filter(function (it) {
         var group = it.group || '更新';
@@ -455,7 +462,7 @@ function initNotifications() {
     delta.summary = deltaSummaryText.slice(previousSummaryText.length).replace(/^[\s；;，,。、:：\-—]+/, '');
   }
   var hasNewContent = delta.items.length > 0 || (delta.summaryChanged && !!delta.summary && !alreadyNotified);
-  var isSameDateRefresh = !!(sameEdition && lastUpdate);
+  var isSameDateRefresh = !!sameDayUpdate;
   if (latest && (missingUpdateNotice || (contentChanged && !alreadyNotified && (hasNewContent || isSameDateRefresh)))) {
     var bodyItems = isSameDateRefresh ? (latest.notifyItems || []) : delta.items;
     var bodySummary = isSameDateRefresh
@@ -479,15 +486,16 @@ function initNotifications() {
     };
     if (isSameDateRefresh) {
       // 同一天只保留一条更新通知：同一分组的文案原地更新，新分组才追加，避免重复条目。
-      lastUpdate.title = updateTitle;
-      var existingNotified = Array.isArray(lastUpdate.notifiedItems)
-        ? lastUpdate.notifiedItems.map(function (p) { return { group: p.group || '更新', text: String(p.text || '') }; })
-        : notifParseUpdateItems(lastUpdate.body).map(function (p) { return { group: p.group || '更新', text: String(p.text || '') }; });
-      var currentItems = (latest.notifyItems || []).map(function (it) { return { group: it.group || '更新', text: String(it.text || '') }; });
+      sameDayUpdate.title = updateTitle;
+      var existingNotified = Array.isArray(sameDayUpdate.notifiedItems)
+        ? sameDayUpdate.notifiedItems.map(function (p) { return { group: p.group || '更新', text: String(p.text || '') }; })
+        : notifParseUpdateItems(sameDayUpdate.body).map(function (p) { return { group: p.group || '更新', text: String(p.text || '') }; });
+      var currentItems = (latest.notifyItems || latest.items || []).map(function (it) { return { group: it.group || '更新', text: String(it.text || '') }; });
       var changedItems = currentItems.filter(function (it) {
         return !existingNotified.some(function (p) { return p.group === it.group && p.text === it.text; });
       });
-      var mergedItems = existingNotified.slice();
+      var beforeGroups = (latest.items || []).map(function (it) { return it.group || '更新'; });
+      var mergedItems = existingNotified.filter(function (it) { return beforeGroups.indexOf(it.group) >= 0; });
       currentItems.forEach(function (it) {
         var hit = -1;
         for (var i = 0; i < mergedItems.length; i += 1) {
@@ -508,14 +516,14 @@ function initNotifications() {
       }
       if (changedItems.length || delta.summaryChanged) {
         // 同一天内容有变化时只保留这一条；已通知分组原地更新，不再追加同名条目的旧文案。
-        lastUpdate.body = sameLines.join('\n');
-        lastUpdate.read = false;
-        lastUpdate.time = nowIso();
+        sameDayUpdate.body = sameLines.join('\n');
+        sameDayUpdate.read = false;
+        sameDayUpdate.time = nowIso();
       }
-      lastUpdate.kind = 'update';
-      Object.assign(lastUpdate, updateExtra);
-      lastUpdate.notifiedItems = mergedItems;
-      lastUpdate.time = lastUpdate.time || nowIso();
+      sameDayUpdate.kind = 'update';
+      Object.assign(sameDayUpdate, updateExtra);
+      sameDayUpdate.notifiedItems = mergedItems;
+      sameDayUpdate.time = sameDayUpdate.time || nowIso();
     } else {
       updateExtra.notifiedItems = bodyItems.map(function (it) { return { group: it.group || '更新', text: String(it.text || '') }; });
       notifAdd(updateTitle, upLines.join('\n'), 'update', updateExtra);

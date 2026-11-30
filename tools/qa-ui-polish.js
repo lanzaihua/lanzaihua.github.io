@@ -312,7 +312,10 @@ async function reading(page, width, failures) {
 
 
 async function finalLayout(page, width, failures) {
-  await page.waitForSelector('.final-plan-panel', { timeout: 8000 }).catch(() => {});
+  await page.locator('#final-plan-block > summary').click();
+  await page.locator('.final-plan-modules > summary').click();
+  await page.locator('.final-plan-module > summary').first().click();
+  await page.locator('.fpm-point').first().waitFor();
   const plan = await page.evaluate(() => {
     const rect = (el) => { const r = el.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom, w: r.width, h: r.height }; };
     const panel = document.querySelector('.final-plan-panel');
@@ -322,13 +325,10 @@ async function finalLayout(page, width, failures) {
     const p = rect(panel), h = rect(head), gutter = h.l - p.l;
     const blocks = [
       ['排程说明', document.querySelector('.final-plan-intro')],
-      ['复习窗口', document.querySelector('.final-count-banner')],
       ['阶段卡', document.querySelector('.final-phase-grid')],
       ['使用说明', document.querySelector('.final-plan-usage')],
-      ['章节模块', document.querySelector('.final-plan-modules h3')],
-      ['模块卡', document.querySelector('.final-plan-module')],
-      ['每日安排', document.querySelector('.final-plan-schedule h3')],
-      ['每日行', document.querySelector('.final-day')]
+      ['章节模块', document.querySelector('.final-plan-modules > summary')],
+      ['模块卡', document.querySelector('.final-plan-module')]
     ];
     const out = { missing: false, gutter, panel: { l: p.l, r: p.r, w: p.w }, blocks: [], chips: null, tabs: null };
     for (const pair of blocks) {

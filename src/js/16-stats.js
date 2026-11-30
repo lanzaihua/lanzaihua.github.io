@@ -270,7 +270,7 @@ function reviewQueueStats(nowMs) {
   var today = new Date(now);
   today.setHours(0, 0, 0, 0);
   var start = today.getTime();
-  var end = start + 86400000;
+  var end = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1).getTime();
   var out = {
     dueToday: 0, overdue: 0, completedToday: 0, remaining: 0, progress: 0,
     bySubject: {}, firstDue: null
@@ -364,12 +364,13 @@ function reviewForecastStats(nowMs, daysCount) {
   var count = Math.max(1, Math.min(14, Number(daysCount) || 7));
   var today = new Date(now);
   today.setHours(0, 0, 0, 0);
-  var start = today.getTime();
-  var end = start + count * 86400000;
+  var end = new Date(today.getFullYear(), today.getMonth(), today.getDate() + count + 1).getTime();
+  var bucketIndexes = {};
   var buckets = [];
   var total = 0;
   for (var i = 0; i < count; i++) {
-    var d = new Date(start + i * 86400000);
+    var d = new Date(today.getFullYear(), today.getMonth(), today.getDate() + i + 1);
+    bucketIndexes[d.getTime()] = i;
     buckets.push({ date: (d.getMonth() + 1) + '-' + d.getDate(), label: '日一二三四五六'.charAt(d.getDay()), count: 0 });
   }
   SUBJECTS.forEach(function (s) {
@@ -380,9 +381,11 @@ function reviewForecastStats(nowMs, daysCount) {
       for (var i = 0; i < keys.length; i++) if (!(e.review && e.review[keys[i]])) { next = keys[i]; break; }
       if (!next) return;
       var at = reviewDayAvailableAt(e, next);
-      if (at == null || at < start || at >= end) return;
-      var idx = Math.floor((at - start) / 86400000);
-      if (idx < 0 || idx >= buckets.length) return;
+      if (at == null || at >= end) return;
+      var local = new Date(at);
+      local.setHours(0, 0, 0, 0);
+      var idx = bucketIndexes[local.getTime()];
+      if (idx == null) return;
       buckets[idx].count++;
       total++;
     });

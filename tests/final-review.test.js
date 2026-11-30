@@ -390,15 +390,17 @@ test('今日复习按真实队列列出到期错题，旧 review 路由归到合
     const found = e.blocks.find((b) => keys.indexOf(b.key) >= 0);
     return found ? found.md : '';
   };
-  const html = ctx.finalReviewTodayHtml();
+  const html = ctx.finalReviewCalendarHtml({ empty: true }, '', now);
+  const cards = ctx.FINAL_PLAN_LAZY.queue.rows.map(r => ctx.finalReviewCardHtml(r.e, r.day, now, r.subject)).join('');
   assert.match(html, /id="final-review-today"/);
-  assert.match(html, /final-review-card/);
-  assert.match(html, /R-001/);
+  assert.match(cards, /final-review-card/);
+  assert.match(cards, /R-001/);
   assert.match(html, /逾期/);
-  assert.match(html, /今日待复习/);
-  assert.match(html, /data-act="final-review-check"[^>]*data-day="d1"/);
-  assert.match(html, /看答案与解析/);
-  assert.match(html, /全科逾期/);
+  assert.match(html, /1 道可复习/);
+  assert.match(cards, /data-act="final-review-check"[^>]*data-day="d1"/);
+  assert.match(cards, /看答案与解析/);
+  assert.match(html, /当日计划/);
+  assert.doesNotMatch(html, /final-review-card/);
 
   const tabs = ctx.finalSectionTabsHtml();
   assert.equal((tabs.match(/data-act="final-section"/g) || []).length, 3, '复习计划与今日复习合并后只剩三个入口');
@@ -410,9 +412,8 @@ test('今日复习按真实队列列出到期错题，旧 review 路由归到合
   assert.equal(ctx.finalSectionValue(), 'plan');
 
   const js = read('src/js/58-final.js');
-  assert.match(js, /final-merged-bar/);
   assert.match(js, /id="final-plan-block"/);
-  assert.match(js, /body = mergedBar \+ finalReviewTodayHtml\(\) \+ planPanel/, '计划与今日复习必须同页渲染');
+  assert.match(js, /body = finalReviewCalendarHtml\(plan, setup, now\)/, '计划和错题共享当前日期');
   assert.match(js, /sessionFocus\) \? '' : '<section class="final-setup card">/);
 
   const exam = read('src/js/59-exam.js');
@@ -459,20 +460,21 @@ test('复习范围、每日目标与逐题自评在同一天队列里生效', ()
   ctx.entryQuestionText = (e) => e.blocks[0].md;
   ctx.entryBlockMd = (e, keys) => (e.blocks.find((b) => keys.indexOf(b.key) >= 0) || {}).md || '';
 
-  let html = ctx.finalReviewTodayHtml();
+  let html = ctx.finalReviewCalendarHtml({ empty: true }, '', now);
   assert.match(html, /四科合并<\/button>/);
   assert.match(html, /data-scope="all"[^>]*is-on|is-on[^>]*data-scope="all"/);
   assert.match(html, /<option value="30" selected>30 道/);
-  assert.equal((html.match(/class="final-review-card/g) || []).length, 2, '四科合并时两科各一道都应出现');
-  assert.match(html, /data-id="g1"[^>]*data-subject="gaodai"/);
-  assert.match(html, /data-id="s1"[^>]*data-subject="shufen"/);
-  assert.match(html, /连续天数/);
+  const rows = ctx.FINAL_PLAN_LAZY.queue.rows;
+  assert.equal(rows.length, 2, '四科合并时两科各一道');
+  assert.equal(rows[0].subject, 'gaodai');
+  assert.equal(rows[1].subject, 'shufen');
+  assert.doesNotMatch(html, /class="final-review-card/, '初始页不渲染题干');
   assert.match(html, /开始逐题复习/);
 
   ctx.ui.reviewSession = true;
-  html = ctx.finalReviewTodayHtml();
+  html = ctx.finalReviewTodayHtml(now);
   assert.match(html, /id="final-review-session"/);
-  assert.match(html, /REVIEW SESSION/);
+  assert.match(html, /逐题复习/);
   assert.doesNotMatch(html, /连续天数/, '逐题模式不再重复显示概览');
   assert.doesNotMatch(html, /开始逐题复习/, '逐题模式不再显示已禁用的开始按钮');
   assert.doesNotMatch(html, /四科合并<\/button>/, '逐题模式不再显示范围切换');
@@ -482,7 +484,7 @@ test('复习范围、每日目标与逐题自评在同一天队列里生效', ()
   assert.match(html, /空格显示答案/);
 
   ctx.ui.reviewRevealed = true;
-  html = ctx.finalReviewTodayHtml();
+  html = ctx.finalReviewTodayHtml(now);
   assert.match(html, /解答 G-001/);
   assert.match(html, /data-act="review-rate" data-rating="again"/);
   assert.match(html, /data-act="review-rate" data-rating="hard"/);
@@ -494,7 +496,7 @@ test('复习范围、每日目标与逐题自评在同一天队列里生效', ()
   assert.match(exam, /act === 'review-scope'/);
   assert.match(exam, /act === 'review-session-start'/);
   assert.match(exam, /act === 'review-rate'/);
-  assert.match(exam, /toggleReview\(rateId, rateDay, false, rating\)/);
+  assert.match(exam, /toggleReview\(rateId, rateDay, false, rating, rateSub\)/);
   assert.match(exam, /ui\.reviewSession[\s\S]{0,500}review-reveal/);
   const core = read('src/js/00-core.js');
   assert.match(core, /function reviewAdjustedGapDays/);
@@ -510,14 +512,32 @@ test('复习范围、每日目标与逐题自评在同一天队列里生效', ()
 });
 
 
-test('合并复习页的锚点与滚动定位在三个宽度下都可用', () => {
-  const exam = read('src/js/59-exam.js');
-  assert.match(exam, /act === 'final-jump-review' \|\| act === 'final-jump-plan'/, '缺少复习页与计划块的页内跳转');
-  assert.match(exam, /#final-review-today' : '#final-plan-block/, '跳转目标应分别指向今日队列与计划块');
-  assert.match(exam, /scrollIntoView\(\{ block: 'start', behavior: 'smooth' \}\)/, '页内跳转应平滑滚动到目标');
-  const css = read('src/styles.css');
-  assert.match(css, /\.final-plan-block\{[^}]*scroll-margin-top:12px/, '计划块需要避开吸顶栏');
-  assert.match(css, /\.final-review-panel\{scroll-margin-top:12px\}/, '今日队列需要避开吸顶栏');
-  assert.match(css, /\.final-merged-bar\{/, '合并页缺少队列与计划的切换条');
-  assert.match(css, /grid-template-columns:repeat\(3,minmax\(0,1fr\)\)!important/, '三个入口在桌面应并排三列');
+test('按设备日历聚合计划与错题，逾期只在今天显示，未来节点不能打卡', () => {
+  const ctx = finalContext();
+  const today = new Date(2026, 10, 30);
+  const now = new Date(2026, 10, 30, 12).getTime();
+  const tomorrow = ctx.finalAddDays(today, 1);
+  const yesterday = ctx.finalAddDays(today, -1);
+  ctx.ui = { finalReviewDate: ctx.finalDateKey(tomorrow) };
+  ctx.entriesOf = () => [
+    { id: 'late', code: 'L-1', review: {}, due: yesterday.getTime() },
+    { id: 'today', code: 'T-1', review: {}, due: today.getTime() },
+    { id: 'later', code: 'T-2', review: {}, due: now + 3600000 },
+    { id: 'future', code: 'F-1', review: {}, due: tomorrow.getTime() }
+  ];
+  ctx.reviewPlanKeys = () => ['d1', 'd2'];
+  ctx.reviewDayAvailableAt = e => e.due;
+  ctx.reviewQueueStats = () => ({ completedToday: 0 });
+  ctx.reviewDayLabel = String;
+  ctx.entryQuestionText = e => e.id + ' question';
+  ctx.entryBlockMd = () => '';
+  assert.deepEqual(Array.from(ctx.finalReviewRows('subject', now), r => r.e.id), ['late', 'today', 'later']);
+  assert.deepEqual(Array.from(ctx.finalReviewRows('subject', now, tomorrow), r => r.e.id), ['future']);
+  const html = ctx.finalReviewCalendarHtml({ empty: true }, '', now);
+  assert.match(html, /data-review-date="2026-12-01"/);
+  assert.match(html, /预计 1 道到期/);
+  assert.doesNotMatch(html, /review-session-start/);
+  const row = ctx.FINAL_PLAN_LAZY.queue.rows[0];
+  assert.doesNotMatch(ctx.finalReviewCardHtml(row.e, row.day, now, row.subject, true), /final-review-check/);
+  assert.equal(ctx.finalParseDay('2026-02-30'), null);
 });
