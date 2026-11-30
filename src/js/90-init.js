@@ -41,6 +41,22 @@ function setHash(h) {
   setTimeout(function () { suppressHash = false; }, 0);
 }
 
+function linkedEntryId(hash, warn) {
+  var match = String(hash || '').match(/[?&]e=([^&]+)/);
+  if (!match) return '';
+  try { return decodeURIComponent(match[1]); }
+  catch (e) {
+    if (warn) toast('链接中的条目编号无效，已打开当前页面');
+    return '';
+  }
+}
+
+function scrollToLinkedEntry() {
+  var id = linkedEntryId(location.hash);
+  var entry = id && document.getElementById('entry-' + id);
+  if (entry) entry.scrollIntoView({ block: 'start', behavior: 'smooth' });
+}
+
 function parseHash() {
   var rawHash = String(location.hash || '');
   var canonicalHash = rawHash.replace(/^#\/xifang(?=\/|$|\?)/, '#/xijing');
@@ -48,11 +64,8 @@ function parseHash() {
     try { history.replaceState(null, '', location.pathname + location.search + canonicalHash); } catch (e) { /* keep parsing */ }
   }
   var h = canonicalHash.replace(/^#\/?/, '');
-  var entryMatch = h.match(/[?&]e=([^&]+)/);
-  if (entryMatch) {
-    try { ui.open[decodeURIComponent(entryMatch[1])] = true; }
-    catch (e) { toast('链接中的条目编号无效，已打开当前页面'); }
-  }
+  var entryId = linkedEntryId(canonicalHash, true);
+  if (entryId) ui.open[entryId] = true;
   var clean = h.split('?')[0].split('&')[0];
   var parts = clean.split('/').filter(Boolean);
   if (parts[0] !== 'share' && parts[0] !== 's') { if (document.body && document.body.classList) document.body.classList.remove('share-mode'); document.title = '四科错题本'; }
@@ -133,14 +146,22 @@ function updateHash() {
   setHash(h);
 }
 
-function copyPlain(text, done) {
-  var ok = done || function () { toast('已复制'); };
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(text).then(ok).catch(function () { fallbackCopy(text); ok(); });
-  } else {
-    fallbackCopy(text);
-    ok();
+async function copyPlain(text, done) {
+  var copied = false;
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(text);
+      copied = true;
+    }
+  } catch (e) { /* some browsers deny access to the clipboard API */ }
+  if (!copied) copied = fallbackCopy(text);
+  if (!copied) {
+    toast('复制失败，请检查浏览器剪贴板权限后重试');
+    return false;
   }
+  if (done) await done();
+  else toast('已复制');
+  return true;
 }
 
 function copyLink(entryId) {
@@ -149,14 +170,24 @@ function copyLink(entryId) {
   toast('分享模块未加载，请刷新页面后重试');
 }
 function fallbackCopy(text) {
+  var active = document.activeElement;
   var ta = document.createElement('textarea');
   ta.value = text;
+  ta.readOnly = true;
   ta.style.position = 'fixed';
   ta.style.opacity = '0';
-  document.body.appendChild(ta);
-  ta.select();
-  try { document.execCommand('copy'); } catch (e) { /* noop */ }
-  ta.remove();
+  var dialog = active && typeof active.closest === 'function' && active.closest('dialog[open]');
+  (dialog || document.querySelector('dialog[open]') || document.body).appendChild(ta);
+  try {
+    ta.focus({ preventScroll: true });
+    ta.select();
+    return document.execCommand('copy') === true;
+  } catch (e) {
+    return false;
+  } finally {
+    ta.remove();
+    if (active && typeof active.focus === 'function') active.focus({ preventScroll: true });
+  }
 }
 
 function handleAction(act, el) {
@@ -869,11 +900,7 @@ document.addEventListener('input', function (e) {
     rememberRoute(location.hash);
     render();
     updateHomeVisibility();
-    var m = String(location.hash).match(/[?&]e=([^&]+)/);
-    if (m) {
-      var el = document.getElementById('entry-' + decodeURIComponent(m[1]));
-      if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' });
-    }
+    scrollToLinkedEntry();
     focusRouteHeading();
   });
 
@@ -1073,11 +1100,7 @@ async function boot() {
   document.body.appendChild(fi);
   initSync().then(function () {
     if (typeof startAutoAi === 'function') startAutoAi();
-    var m = String(location.hash).match(/[?&]e=([^&]+)/);
-    if (m) {
-      var el = document.getElementById('entry-' + decodeURIComponent(m[1]));
-      if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' });
-    }
+    scrollToLinkedEntry();
   });
   setInterval(function () {
     if (sync.available && !document.hidden) pullSync(false);

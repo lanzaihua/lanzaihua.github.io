@@ -260,3 +260,79 @@ test('share dialog explains the real upload checks and never contradicts long li
   assert.match(styles, /\.shortlink-pow-wait\.shortlink-spinner|.shortlink-pow-wait \.shortlink-spinner/s);
   assert.match(src, /is-error[\s\S]*shortlink-pow-retry/);
 });
+
+test('shortlink timeout remains active while reading the response body', async () => {
+  const vm = require('node:vm');
+  const src = read('src/js/06-shortlink.js');
+  const context = {
+    AbortController, setTimeout, clearTimeout,
+    shortlinkApiBase: () => 'https://example.test',
+    shortlinkError: (code, message) => Object.assign(new Error(message), { code }),
+    fetch: async (url, { signal }) => ({
+      ok: true,
+      json: () => new Promise((resolve, reject) => {
+        signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+      })
+    })
+  };
+  vm.runInNewContext(src.slice(src.indexOf('async function shortlinkRequest'), src.indexOf('async function shortlinkCreate(')), context);
+  await assert.rejects(context.shortlinkRequest('/test', {}, 15), { code: 'NETWORK_ERROR', message: '请求超时' });
+});
+
+test('copy failure offers the link for manual copying and cannot add a history item', async () => {
+  const vm = require('node:vm');
+  const init = read('src/js/90-init.js');
+  const shorts = read('src/js/06-shortlink.js');
+  const notices = [];
+  const url = 'https://example.test/#/share/bank/token';
+  const input = { focus() {}, select() {} };
+  const field = { hidden: true, querySelector: () => input };
+  let saved = 0;
+  let fallback = false;
+  const context = {
+    navigator: { clipboard: { writeText: async () => { throw new Error('clipboard permission'); } } },
+    document: {
+      activeElement: null, body: { appendChild() {} }, querySelector: () => null,
+      createElement: () => ({ style: {}, focus() {}, select() {}, remove() {} }),
+      execCommand: () => fallback
+    },
+    shortlinkShare: { longUrl: url },
+    shortlinkRememberLong: async () => { saved++; return {}; },
+    qs: () => field,
+    toast: message => notices.push(message)
+  };
+  vm.runInNewContext(init.slice(init.indexOf('async function copyPlain'), init.indexOf('\nfunction copyLink')) +
+    init.slice(init.indexOf('function fallbackCopy'), init.indexOf('\n}', init.indexOf('function fallbackCopy')) + 2) +
+    shorts.slice(shorts.indexOf('async function shortlinkCopyLong'), shorts.indexOf('async function shortlinkCreateCurrent')), context);
+  await context.shortlinkCopyLong();
+  assert.equal(saved, 0);
+  assert.equal(field.hidden, false);
+  assert.equal(input.value, url);
+  assert.match(notices.join(' '), /复制失败/);
+  assert.doesNotMatch(notices.join(' '), /已复制/);
+  fallback = true;
+  await context.shortlinkCopyLong();
+  assert.equal(saved, 1);
+  assert.equal(field.hidden, true);
+  assert.match(notices.at(-1), /已记入我的分享/);
+});
+
+test('malformed entry parameters cannot crash navigation or startup scrolling', () => {
+  const vm = require('node:vm');
+  const src = read('src/js/90-init.js');
+  const notices = [];
+  const scrolled = [];
+  const context = {
+    location: { hash: '#/gaodai/entries?e=%E0%A4%A' },
+    document: { getElementById: id => ({ scrollIntoView: () => scrolled.push(id) }) },
+    toast: message => notices.push(message)
+  };
+  vm.runInNewContext(src.slice(src.indexOf('function linkedEntryId'), src.indexOf('function parseHash')), context);
+  assert.equal(context.linkedEntryId(context.location.hash, true), '');
+  assert.doesNotThrow(() => context.scrollToLinkedEntry());
+  assert.equal(notices.length, 1);
+  assert.deepEqual(scrolled, []);
+  context.location.hash = '#/gaodai/entries?e=entry%20id';
+  context.scrollToLinkedEntry();
+  assert.deepEqual(scrolled, ['entry-entry id']);
+});

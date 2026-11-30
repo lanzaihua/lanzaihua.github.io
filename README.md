@@ -9,7 +9,7 @@
 <a href="https://github.com/lanzaihua/lanzaihua.github.io"><img src="https://img.shields.io/badge/SOURCE-MIT-C2410C?style=for-the-badge&labelColor=7C2D12" alt="Source MIT"></a>
 <a href="https://lanzaihua.github.io/"><img src="https://img.shields.io/badge/LIVE-online-0F766E?style=for-the-badge&labelColor=134E4A" alt="Site online"></a>
 <a href="https://github.com/lanzaihua/lanzaihua.github.io/releases/tag/v2026.11.30"><img src="https://img.shields.io/badge/RELEASE-v2026.11.30-15803D?style=for-the-badge&labelColor=14532D" alt="Release v2026.11.30"></a>
-<a href="#更新记录"><img src="https://img.shields.io/badge/VERSION-2026.11.30--fc5e3aef-1D4ED8?style=for-the-badge&labelColor=1E3A8A" alt="Version"></a>
+<a href="#更新记录"><img src="https://img.shields.io/badge/VERSION-2026.11.30--ec8d4222-1D4ED8?style=for-the-badge&labelColor=1E3A8A" alt="Version"></a>
 <a href="#隐私与限制"><img src="https://img.shields.io/badge/DATA-local%20first-B45309?style=for-the-badge&labelColor=78350F" alt="Local first"></a>
 <a href="#技术说明"><img src="https://img.shields.io/badge/MODE-single%20%2B%20split-6D28D9?style=for-the-badge&labelColor=4C1D95" alt="Single file"></a>
 <a href="https://lanzaihua.github.io/"><img src="https://img.shields.io/badge/HOST-GitHub%20Pages-A21CAF?style=for-the-badge&labelColor=701A75" alt="GitHub Pages"></a>
@@ -154,22 +154,23 @@
 
 ## 更新记录
 
-<p><sub>仓库更新时间（北京时间，UTC+8）2026-11-30 17:49。网页中的复习及通知时间使用设备本地时区。</sub></p>
+<p><sub>仓库更新时间（北京时间，UTC+8）2026-11-30 22:36。网页中的复习及通知时间使用设备本地时区。</sub></p>
 
 ### 2026-11-30 · 按日期复习与分享修复
 
-**6 项 · 6 组**
+**7 项 · 7 组**
 
-按日期查看计划与到期错题；修复跨科打卡、更新通知重发、短链读取和分享切换，首页优先显示四科入口。
+按日期查看复习计划与到期错题；更新通知去重，改善长短链接分享反馈与错题定位。
 
 | 分组 | 本次更新 |
 |---|---|
 | **复习合并** | 按设备日期把当天计划与到期错题合在一起。默认只显示今天，切换日期可查看其他日期的安排和到期预览，错题每页最多 8 道，章节参考与计划设置折叠显示。 |
 | **通知修复** | 同日新增变更更新原通知，四类筛选支持键盘定位。已删除的更新通知在刷新后保持删除，确有新变更时才再次提醒。 |
-| **分享修复** | 短链接读取绕过旧浏览器缓存；快速切换分享内容时，旧请求不会覆盖当前打开的分享或校验结果。分享页明确区分只读预览与主动入库。 |
+| **分享修复** | 短链接读取绕过旧浏览器缓存；快速切换分享内容时，旧请求不会覆盖当前打开的分享或校验结果。分享页明确区分只读预览与主动入库。复制失败时提供手动复制；复制成功后按实际保存结果提示。短链接响应正文超时后可以重试。 |
 | **首屏** | 先显示首页和四科入口，题库加载完成后再显示实际数量。 |
 | **出卷去重** | 标准模拟卷统一比较各题型题干，过滤跨题型重复，避免同一道题在客观题与主观题中再次出现。 |
 | **本地服务** | 无法枚举网卡时仍允许从本机访问，未知来源主机名依旧被拒绝。 |
+| **错题定位** | 错题链接中的编号编码错误时，仍可打开错题列表并继续浏览。 |
 
 <img src="assets/v2/20261130-changelog.png" alt="网页内更新记录与历史折叠" width="820">
 
