@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>四科错题本</title>
-<script>window.__BUILD_ID__="2026.11.30-734b1dd8";</script>
+<script>window.__BUILD_ID__="2026.11.30-1f561ce7";</script>
   <meta name="application-name" content="四科错题本">
 <meta name="description" content="高等代数、数学分析、解析几何、西方经济学四科错题本合一的在线复习台：掌握标记、考研同型题库、AI 智能录入、期末复习、随时编辑。">
 <meta name="theme-color" content="#f4f1e9">
@@ -10578,8 +10578,20 @@ body.share-mode .home-screen { display:none !important; }
 
 /* ---------- Final review queue (04) ---------- */
 @media (min-width:1100px){
-  .final-section-tabs{grid-template-columns:repeat(4,minmax(0,1fr))!important}
+  .final-section-tabs{grid-template-columns:repeat(3,minmax(0,1fr))!important}
 }
+@media (max-width:620px){
+  .final-section-tabs{grid-template-columns:1fr!important}
+}
+.final-merged-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;margin:0 0 14px;padding:12px 14px;border:1px solid var(--line);border-radius:11px;background:color-mix(in srgb, var(--surface-2) 58%, transparent)}
+.final-merged-copy{display:grid;gap:2px;min-width:0;flex:1 1 300px}
+.final-merged-copy b{font-family:var(--font-serif);font-size:14px;color:var(--ink)}
+.final-merged-copy em{font-style:normal;font-size:11px;line-height:1.7;color:var(--muted)}
+.final-merged-links{display:flex;flex-wrap:wrap;gap:8px}
+.final-merged-links .btn{min-height:34px;padding:6px 12px;font-size:12px}
+.final-plan-block{display:grid;gap:14px;margin-top:18px;scroll-margin-top:12px}
+.final-plan-block .final-setup{margin:0}
+.final-review-panel{scroll-margin-top:12px}
 .final-review-panel{overflow:visible!important}
 .final-review-summary{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,2fr);gap:0;border-bottom:1px solid var(--ui-line);background:var(--ui-surface-muted)}
 .frs-main{display:grid;justify-items:start;gap:3px;padding:18px 20px;border-right:1px solid var(--ui-line)}
@@ -15635,7 +15647,7 @@ function migrateState(st) {
   if (!st.prefs || typeof st.prefs !== 'object' || Array.isArray(st.prefs)) st.prefs = {};
   if (!st.prefs.theme) st.prefs.theme = 'auto';
   if (typeof st.prefs.figureTutorialSeen !== 'boolean') st.prefs.figureTutorialSeen = false;
-  if (st.prefs.finalSection !== 'paper' && st.prefs.finalSection !== 'exam' && st.prefs.finalSection !== 'review') st.prefs.finalSection = 'plan';
+  if (st.prefs.finalSection !== 'paper' && st.prefs.finalSection !== 'exam') st.prefs.finalSection = 'plan';
   if (st.prefs.reviewScope !== 'all') st.prefs.reviewScope = 'subject';
   var reviewGoal = Number(st.prefs.reviewGoal);
   st.prefs.reviewGoal = [0, 10, 20, 30, 50].indexOf(reviewGoal) >= 0 ? reviewGoal : 20;
@@ -27665,9 +27677,13 @@ var UPDATE_LOG = [
     "date": "2026-11-30",
     "title": "站点恢复与复习增强",
     "historyTitle": "站点恢复与复习增强",
-    "summary": "GitHub Pages 与短链恢复，21 档有效期、上传前校验与我的分享可用；修复通知、分享、AI 查重、关系图谱与慢网首屏，加入今日复习并完成安全加固。286 项测试通过。",
-    "notifySummary": "GitHub Pages 与短链已恢复；21 档有效期、上传前校验、我的分享与今日复习上线；修复通知、分享、AI 查重、关系图谱与慢网首屏，并完成安全加固。286 项测试通过。",
+    "summary": "GitHub Pages 与短链恢复，21 档有效期、上传前校验与我的分享可用；修复通知、分享、AI 查重、关系图谱与慢网首屏，把复习计划与今日复习合并为同一页，并完成安全加固。287 项测试通过。",
+    "notifySummary": "GitHub Pages 与短链已恢复；21 档有效期、上传前校验、我的分享与今日复习上线；修复通知、分享、AI 查重、关系图谱与慢网首屏，并把复习计划与今日复习合并成一页。287 项测试通过。",
     "notifyItems": [
+      {
+        "group": "复习合并",
+        "text": "「复习计划」和「今日复习」合并为同一个「复习」入口：今日到期队列、范围与目标、开始逐题、周图在上，考试日期、阶段、每日安排与章节重点在下，页内按钮可直接跳到队列或计划；旧链接 #/final/review 会自动落到合并页，逐题模式仍只显示当前一张卡。"
+      },
       {
         "group": "短链修复",
         "text": "GitHub Pages 改由 Actions 发布，旧构建不含短链代码的问题已修复；读取改走可达的 Pages /api 转发，不再依赖本机无法连接的 workers.dev。创建新增同源工作量证明，不再被不可达的第三方人机页卡住，仍受来源白名单与每分钟创建上限约束。既有短链记录保持有效；发布前检查产物，缺短链路由或后端配置会直接失败。"
@@ -27702,7 +27718,7 @@ var UPDATE_LOG = [
       },
       {
         "group": "复习模块",
-        "text": "期末复习新增「今日复习」入口：按每道错题第一个未打卡节点列出今天到期与逾期题目，逾期优先；可按当前科目或四科合并复习，并设 0/10/20/30/50 道每日目标。卡片显示题号、章节、到期节点与题干，展开可看答案、考试标准解答与详细解析；逐题模式先看题再看解析，按不熟/模糊/掌握/熟练四档自评，自评会调整下一次间隔，支持跳过与键盘 1–4、空格、S、Esc。顶部同时显示全科逾期、今日到期、今日完成、连续天数与近 7 天记录，并预告未来 7 天到期量；空态区分「还没有错题」与「今天没有到期错题」；路由 #/final/review 可刷新恢复。逐题模式只保留当前一张卡，隐藏概览与筛选；桌面端概览改为四列。"
+        "text": "复习队列按每道错题第一个未打卡节点列出今天到期与逾期题目，逾期优先；可按当前科目或四科合并复习，并设 0/10/20/30/50 道每日目标。卡片显示题号、章节、到期节点与题干，展开可看答案、考试标准解答与详细解析；逐题模式先看题再看解析，按不熟/模糊/掌握/熟练四档自评，自评会调整下一次间隔，支持跳过与键盘 1–4、空格、S、Esc。顶部同时显示全科逾期、今日到期、今日完成、连续天数与近 7 天记录，并预告未来 7 天到期量；空态区分「还没有错题」与「今天没有到期错题」；合并后统一在 #/final/plan 刷新恢复。逐题模式只保留当前一张卡，隐藏概览与筛选；桌面端概览改为四列。"
       },
       {
         "group": "安全加固",
@@ -27715,6 +27731,10 @@ var UPDATE_LOG = [
     ],
     "items": [
       {
+        "group": "复习合并",
+        "text": "「复习计划」和「今日复习」合并为同一个「复习」入口：今日到期队列、范围与目标、开始逐题、周图在上，考试日期、阶段、每日安排与章节重点在下，页内按钮可直接跳到队列或计划；旧链接 #/final/review 会自动落到合并页，逐题模式仍只显示当前一张卡。"
+      },
+      {
         "group": "短链修复",
         "text": "GitHub Pages 改由 Actions 发布，旧构建不含短链代码的问题已修复；读取改走可达的 Pages /api 转发，不再依赖本机无法连接的 workers.dev。创建新增同源工作量证明，不再被不可达的第三方人机页卡住，仍受来源白名单与每分钟创建上限约束。既有短链记录保持有效；发布前检查产物，缺短链路由或后端配置会直接失败。"
       },
@@ -27748,7 +27768,7 @@ var UPDATE_LOG = [
       },
       {
         "group": "复习模块",
-        "text": "期末复习新增「今日复习」入口：按每道错题第一个未打卡节点列出今天到期与逾期题目，逾期优先；可按当前科目或四科合并复习，并设 0/10/20/30/50 道每日目标。卡片显示题号、章节、到期节点与题干，展开可看答案、考试标准解答与详细解析；逐题模式先看题再看解析，按不熟/模糊/掌握/熟练四档自评，自评会调整下一次间隔，支持跳过与键盘 1–4、空格、S、Esc。顶部同时显示全科逾期、今日到期、今日完成、连续天数与近 7 天记录，并预告未来 7 天到期量；空态区分「还没有错题」与「今天没有到期错题」；路由 #/final/review 可刷新恢复。逐题模式只保留当前一张卡，隐藏概览与筛选；桌面端概览改为四列。"
+        "text": "复习队列按每道错题第一个未打卡节点列出今天到期与逾期题目，逾期优先；可按当前科目或四科合并复习，并设 0/10/20/30/50 道每日目标。卡片显示题号、章节、到期节点与题干，展开可看答案、考试标准解答与详细解析；逐题模式先看题再看解析，按不熟/模糊/掌握/熟练四档自评，自评会调整下一次间隔，支持跳过与键盘 1–4、空格、S、Esc。顶部同时显示全科逾期、今日到期、今日完成、连续天数与近 7 天记录，并预告未来 7 天到期量；空态区分「还没有错题」与「今天没有到期错题」；合并后统一在 #/final/plan 刷新恢复。逐题模式只保留当前一张卡，隐藏概览与筛选；桌面端概览改为四列。"
       },
       {
         "group": "安全加固",
@@ -40232,16 +40252,15 @@ function finalPapersHtml() {
 
 function finalSectionValue() {
   var s = ui.finalSection;
-  return s === 'exam' || s === 'paper' || s === 'review' ? s : 'plan';
+  return s === 'exam' || s === 'paper' ? s : 'plan';
 }
 function finalSectionTabsHtml() {
   var section = finalSectionValue();
-  return '<div class="final-flow"><div class="final-flow-label"><span>FINAL WORKFLOW</span><p>先排计划，再出卷，最后开考。</p></div>' +
+  return '<div class="final-flow"><div class="final-flow-label"><span>FINAL WORKFLOW</span><p>先清到期题，再出卷，最后开考。</p></div>' +
     '<div class="final-section-tabs" role="tablist" aria-label="期末复习模块">' +
-    '<button class="final-section-tab' + (section === 'plan' ? ' is-on' : '') + '" data-act="final-section" data-section="plan" role="tab" aria-selected="' + (section === 'plan') + '" type="button"><em>01</em><span class="final-tab-copy"><b>复习计划</b><span>每日知识点、例题、记忆法</span></span></button>' +
+    '<button class="final-section-tab' + (section === 'plan' ? ' is-on' : '') + '" data-act="final-section" data-section="plan" role="tab" aria-selected="' + (section === 'plan') + '" type="button"><em>01</em><span class="final-tab-copy"><b>复习</b><span>今日队列 · 每日安排 · 记忆法</span></span></button>' +
     '<button class="final-section-tab' + (section === 'paper' ? ' is-on' : '') + '" data-act="final-section" data-section="paper" role="tab" aria-selected="' + (section === 'paper') + '" type="button"><em>02</em><span class="final-tab-copy"><b>出模拟卷</b><span>选题、编辑、导出</span></span></button>' +
     '<button class="final-section-tab' + (section === 'exam' ? ' is-on' : '') + '" data-act="final-section" data-section="exam" role="tab" aria-selected="' + (section === 'exam') + '" type="button"><em>03</em><span class="final-tab-copy"><b>进行模拟考</b><span>限时、标准/AI 批改、历史</span></span></button>' +
-    '<button class="final-section-tab' + (section === 'review' ? ' is-on' : '') + '" data-act="final-section" data-section="review" role="tab" aria-selected="' + (section === 'review') + '" type="button"><em>04</em><span class="final-tab-copy"><b>今日复习</b><span>到期错题、打卡、看解析</span></span></button>' +
   '</div></div>';
 }
 
@@ -40469,7 +40488,8 @@ function viewFinal() {
   var count = plan.empty || plan.past ? '—' : String(plan.total);
   var countLabel = plan.empty ? '设定考试日期后开始' : (plan.past ? '日期已过，请修改' : '距离期末考试还有');
   var section = finalSectionValue();
-  var setup = (section === 'exam' || section === 'review') ? '' : '<section class="final-setup card">' +
+  var sessionFocus = section === 'plan' && !!ui.reviewSession;
+  var setup = (section === 'exam' || sessionFocus) ? '' : '<section class="final-setup card">' +
       '<div class="final-setup-fields"><label class="field"><span>期末考试日期</span><input class="input" type="date" data-final-field="date" value="' + attr(fe.date) + '"></label>' +
       '<label class="field"><span>考试时长（分钟）</span><input class="input" type="number" min="30" max="300" step="5" data-final-field="duration" value="' + attr(fe.duration) + '"></label>' +
       '<span class="final-setup-hint">改日期或时长后，复习计划和组卷题数会同步更新。</span></div>' +
@@ -40480,22 +40500,25 @@ function viewFinal() {
   var body;
   if (section === 'exam') {
     body = finalExamStartPanelHtml();
-  } else if (section === 'review') {
-    body = finalReviewTodayHtml();
   } else if (section === 'paper') {
     body = '<div class="final-grid">' +
         '<section class="final-panel card"><div class="final-panel-head"><h2>复习材料</h2><span>' + finalMaterials().length + ' 题</span></div>' + finalMaterialsHtml() + '</section>' +
         '<section class="final-panel card"><div class="final-panel-head"><h2>组卷说明</h2><span>按考试时长抽题</span></div><p class="final-paper-hint">先选章节和材料，再生成模拟卷；题目可编辑、保存、导出 DOCX / PDF。计划与模拟考在各自入口，不混在这张卷里。</p></section>' +
       '</div>' +
       '<section class="final-panel final-papers card">' + finalPapersHtml() + '</section>';
+  } else if (sessionFocus) {
+    body = finalReviewTodayHtml();
   } else {
-    body = '<section class="final-panel card final-plan-panel"><div class="final-panel-head"><div><span class="final-kicker">SMART STUDY PLAN</span><h2>复习计划</h2></div><span>' + (plan.empty ? '等待日期' : (plan.past ? '日期无效' : plan.total + ' 天 · 3 阶段')) + '</span></div>' +
+    var mergedBar = '<div class="final-merged-bar"><span class="final-merged-copy"><b>今天先复习，再按计划推进</b><em>到期错题与每日安排在同一页；逐题复习时只保留当前卡片。</em></span><span class="final-merged-links"><button class="btn" data-act="final-jump-review" type="button">今日复习</button><button class="btn" data-act="final-jump-plan" type="button">复习计划</button></span></div>';
+    var planPanel = '<div class="final-plan-block" id="final-plan-block">' + setup +
+      '<section class="final-panel card final-plan-panel"><div class="final-panel-head"><div><span class="final-kicker">SMART STUDY PLAN</span><h2>复习计划</h2></div><span>' + (plan.empty ? '等待日期' : (plan.past ? '日期无效' : plan.total + ' 天 · 3 阶段')) + '</span></div>' +
       '<div class="final-plan-toolbar">' + finalSubjectTabsHtml(true, '复习计划只使用当前科目的章节与知识点，不混合科目。') + finalChapterFilterHtml(finalSubject()) + '</div>' +
-      finalPlanHtml() + '</section>';
+      finalPlanHtml() + '</section></div>';
+    body = mergedBar + finalReviewTodayHtml() + planPanel;
   }
   return '<div class="final-page">' +
-    '<div class="page-head final-page-head"><div class="final-head-main"><p class="eyebrow">FINAL REVIEW / 复习与模拟卷</p><h1 class="page-title">期末复习</h1><p class="page-sub">复习计划、出模拟卷、模拟考、今日复习四个入口分开；<br class="page-break-wide">按章节与<span class="page-nb">考试时间</span>排程，每天给知识点、出处、例题与<span class="page-nb">记忆法</span>。</p></div><div class="final-head-side"><div class="page-actions"><a class="btn" href="#/' + attr(state.activeSubject) + '/entries">挑错题</a><a class="btn" href="#/' + attr(state.activeSubject) + '/bank">挑题库题</a></div></div></div>' +
-    subjectJumpHtml('final') + finalSectionTabsHtml() + setup + body +
+    '<div class="page-head final-page-head"><div class="final-head-main"><p class="eyebrow">FINAL REVIEW / 复习与模拟卷</p><h1 class="page-title">期末复习</h1><p class="page-sub">复习、出模拟卷、模拟考三个入口分开；<br class="page-break-wide">今日到期题与复习计划在同一页，先清队列，再按章节看知识点、出处、例题与<span class="page-nb">记忆法</span>。</p></div><div class="final-head-side"><div class="page-actions"><a class="btn" href="#/' + attr(state.activeSubject) + '/entries">挑错题</a><a class="btn" href="#/' + attr(state.activeSubject) + '/bank">挑题库题</a></div></div></div>' +
+    subjectJumpHtml('final') + finalSectionTabsHtml() + (section === 'paper' ? setup : '') + body +
     (ui.finalAiChaptersOpen && typeof finalExamChapterHtml === 'function' ? finalExamChapterHtml() : '') +
     (ui.examRulesOpen && typeof finalExamRulesHtml === 'function' ? finalExamRulesHtml() : '') +
   '</div>';
@@ -43684,9 +43707,13 @@ document.addEventListener('click', function (e) {
   if (!el) return;
   var act = el.getAttribute('data-act');
   if (act === 'final-subject') { e.preventDefault(); finalData().subject = el.getAttribute('data-subject') || finalSubject(); ui.finalPaperId = ''; ui.finalPickerChecked = {}; ui.finalPickerChapter = ''; markDirty(); render(); }
-  else if (act === 'final-section') { e.preventDefault(); var fsec = el.getAttribute('data-section'); ui.finalSection = fsec === 'exam' || fsec === 'paper' || fsec === 'review' ? fsec : 'plan'; if (state.prefs) { state.prefs.finalSection = ui.finalSection; if (typeof markDirty === 'function') markDirty(); } if (typeof updateHash === 'function') updateHash(); render(); }
+  else if (act === 'final-section') { e.preventDefault(); var fsec = el.getAttribute('data-section'); ui.finalSection = fsec === 'exam' || fsec === 'paper' ? fsec : 'plan'; if (state.prefs) { state.prefs.finalSection = ui.finalSection; if (typeof markDirty === 'function') markDirty(); } if (typeof updateHash === 'function') updateHash(); render(); }
   else if (act === 'final-review-check') { e.preventDefault(); var rsub = el.getAttribute('data-subject'); if (rsub && SUBJ_BY_ID[rsub]) state.activeSubject = rsub; if (typeof finalData === 'function' && finalData().subject !== state.activeSubject) finalData().subject = state.activeSubject; var rid = el.getAttribute('data-id'); var rday = el.getAttribute('data-day'); if (rid && rday && typeof toggleReview === 'function') toggleReview(rid, rday); }
-  else if (act === 'review-scope') {
+  else if (act === 'final-jump-review' || act === 'final-jump-plan') {
+    e.preventDefault();
+    var jumpTo = qs(act === 'final-jump-review' ? '#final-review-today' : '#final-plan-block');
+    if (jumpTo) jumpTo.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  } else if (act === 'review-scope') {
     e.preventDefault();
     var scope = el.getAttribute('data-scope') === 'all' ? 'all' : 'subject';
     if (!state.prefs) state.prefs = {};
@@ -44549,7 +44576,7 @@ var suppressHash = false;
 function rememberedHash(hash) {
   var h = String(hash || '').replace(/\?.*$/, '');
   if (!h || h === '#') return '#/';
-  if (h === '#/final') h = '#/final/' + ((ui && (ui.finalSection === 'paper' || ui.finalSection === 'exam')) ? ui.finalSection : 'plan');
+  if (h === '#/final' || h === '#/final/review') h = '#/final/' + ((ui && (ui.finalSection === 'paper' || ui.finalSection === 'exam')) ? ui.finalSection : 'plan');
   if (!/^#\/(?:$|shares$|final\/(?:plan|paper|exam|review)$|notes(?:\/kb)?$|[a-z]+(?:\/(?:overview|stats|entries|bank|templates|guide))?$)/.test(h)) return '';
   return h;
 }
@@ -44631,10 +44658,13 @@ function parseHash() {
     state.activeView = 'final';
     ui.noteKb = false;
     var fsec = parts[1];
-    if (fsec === 'paper' || fsec === 'exam' || fsec === 'plan' || fsec === 'review') ui.finalSection = fsec;
+    if (fsec === 'review') {
+      ui.finalSection = 'plan';
+      try { suppressHash = true; history.replaceState(null, '', location.pathname + location.search + '#/final/plan'); suppressHash = false; } catch (e) { suppressHash = false; }
+    } else if (fsec === 'paper' || fsec === 'exam' || fsec === 'plan') ui.finalSection = fsec;
     else {
       var savedSec = state.prefs && state.prefs.finalSection;
-      ui.finalSection = savedSec === 'paper' || savedSec === 'exam' || savedSec === 'review' ? savedSec : 'plan';
+      ui.finalSection = savedSec === 'paper' || savedSec === 'exam' ? savedSec : 'plan';
     }
     if (state.prefs) state.prefs.finalSection = ui.finalSection;
     return;

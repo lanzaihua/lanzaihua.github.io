@@ -1272,7 +1272,7 @@ function migrateState(st) {
   if (!st.prefs || typeof st.prefs !== 'object' || Array.isArray(st.prefs)) st.prefs = {};
   if (!st.prefs.theme) st.prefs.theme = 'auto';
   if (typeof st.prefs.figureTutorialSeen !== 'boolean') st.prefs.figureTutorialSeen = false;
-  if (st.prefs.finalSection !== 'paper' && st.prefs.finalSection !== 'exam' && st.prefs.finalSection !== 'review') st.prefs.finalSection = 'plan';
+  if (st.prefs.finalSection !== 'paper' && st.prefs.finalSection !== 'exam') st.prefs.finalSection = 'plan';
   if (st.prefs.reviewScope !== 'all') st.prefs.reviewScope = 'subject';
   var reviewGoal = Number(st.prefs.reviewGoal);
   st.prefs.reviewGoal = [0, 10, 20, 30, 50].indexOf(reviewGoal) >= 0 ? reviewGoal : 20;

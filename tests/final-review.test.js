@@ -365,7 +365,7 @@ test('AI 排程完成后显示已排程状态，不再同时出现正在排程�
 });
 
 
-test('今日复习按真实队列列出到期错题，路由与偏好接受第四个入口', () => {
+test('今日复习按真实队列列出到期错题，旧 review 路由归到合并页', () => {
   const ctx = finalContext();
   const now = Date.now();
   const entry = {
@@ -401,20 +401,29 @@ test('今日复习按真实队列列出到期错题，路由与偏好接受第�
   assert.match(html, /全科逾期/);
 
   const tabs = ctx.finalSectionTabsHtml();
-  assert.equal((tabs.match(/data-act="final-section"/g) || []).length, 4);
-  assert.match(tabs, /data-section="review"/);
-  assert.match(ctx.finalSectionValue(), /review/);
+  assert.equal((tabs.match(/data-act="final-section"/g) || []).length, 3, '复习计划与今日复习合并后只剩三个入口');
+  assert.match(tabs, /data-section="plan"/);
+  assert.doesNotMatch(tabs, /data-section="review"/, '不应再有独立的今日复习入口');
+  assert.match(tabs, /今日队列 · 每日安排 · 记忆法/, '复习入口要同时说明队列与计划');
+  assert.equal(ctx.finalSectionValue(), 'plan', '旧的 review 路由要归到合并后的复习页');
   ctx.ui.finalSection = 'unknown';
   assert.equal(ctx.finalSectionValue(), 'plan');
 
+  const js = read('src/js/58-final.js');
+  assert.match(js, /final-merged-bar/);
+  assert.match(js, /id="final-plan-block"/);
+  assert.match(js, /body = mergedBar \+ finalReviewTodayHtml\(\) \+ planPanel/, '计划与今日复习必须同页渲染');
+  assert.match(js, /sessionFocus\) \? '' : '<section class="final-setup card">/);
+
   const exam = read('src/js/59-exam.js');
-  assert.match(exam, /fsec === 'exam' \|\| fsec === 'paper' \|\| fsec === 'review'/,
-    '期末子页处理器必须接受 review，不能退回 plan');
+  assert.match(exam, /fsec === 'exam' \|\| fsec === 'paper' \? fsec : 'plan'/,
+    '期末子页处理器只保留出卷与模拟考，其余归复习页');
   const init = read('src/js/90-init.js');
-  assert.match(init, /plan\|paper\|exam\|review/, '刷新恢复必须允许 final/review');
-  assert.match(init, /savedSec === 'review'/, '偏好恢复必须允许 review');
+  assert.match(init, /h === '#\/final' \|\| h === '#\/final\/review'/, '刷新恢复要把旧 review 链接归一');
+  assert.match(init, /fsec === 'review'[\s\S]{0,180}ui\.finalSection = 'plan'/, '旧 review 路由要落到合并页');
+  assert.match(init, /history\.replaceState[\s\S]{0,120}#\/final\/plan/, '旧 review 地址要规范到 plan');
   const core = read('src/js/00-core.js');
-  assert.match(core, /finalSection[\s\S]{0,120}review/, '偏好归一化必须保留 review');
+  assert.doesNotMatch(core, /finalSection !== 'review'/, '偏好归一化不应再保留独立 review');
   const css = read('src/styles.css');
   assert.match(css, /\.final-review-panel/);
   assert.match(css, /\.final-review-card\.is-late/);
@@ -498,4 +507,17 @@ test('复习范围、每日目标与逐题自评在同一天队列里生效', ()
   ['review-goal', 'review-toolbar', 'review-scope', 'review-week', 'review-session-card', 'rs-rate', 'rw-bars'].forEach((name) => {
     assert.match(css, new RegExp('\\.' + name + '\\s*\\{'), '缺少复习样式 .' + name);
   });
+});
+
+
+test('合并复习页的锚点与滚动定位在三个宽度下都可用', () => {
+  const exam = read('src/js/59-exam.js');
+  assert.match(exam, /act === 'final-jump-review' \|\| act === 'final-jump-plan'/, '缺少复习页与计划块的页内跳转');
+  assert.match(exam, /#final-review-today' : '#final-plan-block/, '跳转目标应分别指向今日队列与计划块');
+  assert.match(exam, /scrollIntoView\(\{ block: 'start', behavior: 'smooth' \}\)/, '页内跳转应平滑滚动到目标');
+  const css = read('src/styles.css');
+  assert.match(css, /\.final-plan-block\{[^}]*scroll-margin-top:12px/, '计划块需要避开吸顶栏');
+  assert.match(css, /\.final-review-panel\{scroll-margin-top:12px\}/, '今日队列需要避开吸顶栏');
+  assert.match(css, /\.final-merged-bar\{/, '合并页缺少队列与计划的切换条');
+  assert.match(css, /grid-template-columns:repeat\(3,minmax\(0,1fr\)\)!important/, '三个入口在桌面应并排三列');
 });

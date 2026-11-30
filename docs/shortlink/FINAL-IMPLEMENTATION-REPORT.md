@@ -2,13 +2,13 @@
 
 日期：2026-11-30（Asia/Shanghai）
 分支：main
-最终生产构建号：**2026.11.30-734b1dd8**
+最终生产构建号：**2026.11.30-1f561ce7**
 正式站点：<https://lanzaihua.github.io/>
 发布方式：GitHub Actions 从 main 构建并部署 GitHub Pages
 
 ## 1. 结论
 
-**短链接分享 v1.0 已在正式站点上线。** 线上构建 2026.11.30-734b1dd8 含 #/s/ 路由、shortlinkApiBase()、非空 API base 与生产 Turnstile sitekey。
+**短链接分享 v1.0 已在正式站点上线。** 线上构建 2026.11.30-1f561ce7 含 #/s/ 路由、shortlinkApiBase()、非空 API base 与生产 Turnstile sitekey。
 
 - 生产四链路均已用真实 Chromium 实测：创建 600 秒短链、全新上下文跨设备读取、用一次性令牌撤销、10 秒短链到期。
 - 创建不再依赖本机不可达的第三方挑战域：前端解同源 SHA-256 工作量证明后提交；Worker 保留 Turnstile 校验作为兜底。

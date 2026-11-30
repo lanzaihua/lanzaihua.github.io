@@ -136,7 +136,7 @@ async function dailySnapshot(page) {
       await page.waitForTimeout(600);
 
       const initial = await planSnapshot(page);
-      if (initial.tabs !== 4) push(failures, width, 'expected 4 section tabs, got ' + initial.tabs);
+      if (initial.tabs !== 3) push(failures, width, 'expected 3 section tabs, got ' + initial.tabs);
       if (!initial.aiButton) push(failures, width, 'AI plan button missing');
       if (initial.aiButton && !initial.aiInsideIntro) push(failures, width, 'AI plan button outside plan intro');
       if (initial.aiButton && initial.aiHeight < 30) push(failures, width, 'AI plan button too short ' + initial.aiHeight);
@@ -154,25 +154,30 @@ async function dailySnapshot(page) {
       if (initial.overflow > 1) push(failures, width, 'page overflow ' + initial.overflow);
       details.push({ width, stage: 'initial', ...initial, sources: initial.sources.slice(0, 3) });
 
-      // 今日复习：到期错题可见、解析可展开、打卡后队列前移
-      await page.locator('.final-section-tab[data-section="review"]').click();
+      // 今日复习与复习计划同页：首屏就是合并页，不再有单独的今日复习入口
       await page.waitForSelector('.final-review-panel', { timeout: 10000 });
-      await page.waitForTimeout(300);
+      if (!(await page.locator('.final-plan-panel').count())) push(failures, width, 'merged page missing plan panel');
+      await page.locator('[data-act="final-jump-plan"]').first().click();
+      await page.waitForTimeout(1400);
+      const jumpPlan = await page.evaluate(() => Math.round(document.querySelector('#final-plan-block').getBoundingClientRect().top));
+      if (jumpPlan < -2 || jumpPlan > 150) push(failures, width, 'jump to plan landed at ' + jumpPlan);
+      await page.locator('[data-act="final-jump-review"]').first().click();
+      await page.waitForTimeout(1400);
       const reviewBefore = await page.evaluate(() => {
         const panel = document.querySelector('.final-review-panel');
         const app = document.querySelector('.app') || document.body;
         return {
           cards: document.querySelectorAll('.final-review-card').length,
           text: panel ? panel.innerText : '',
-          tabOn: !!document.querySelector('.final-section-tab[data-section="review"].is-on'),
+          tabOn: !!document.querySelector('.final-section-tab[data-section="plan"].is-on'),
           panelCount: document.querySelectorAll('.final-review-panel').length,
           overflow: app.scrollWidth - app.clientWidth,
           setup: document.querySelectorAll('.final-setup').length
         };
       });
-      if (!reviewBefore.tabOn) push(failures, width, 'review tab not active');
+      if (!reviewBefore.tabOn) push(failures, width, 'merged review tab not active');
       if (reviewBefore.panelCount !== 1) push(failures, width, 'review panel count ' + reviewBefore.panelCount);
-      if (reviewBefore.setup !== 0) push(failures, width, 'review tab should not show exam setup');
+      if (reviewBefore.setup !== 1) push(failures, width, 'merged review page should show one exam setup, got ' + reviewBefore.setup);
       if (reviewBefore.cards !== 1) push(failures, width, 'review cards ' + reviewBefore.cards + ' != 1');
       if (reviewBefore.text.indexOf('逾期') < 0) push(failures, width, 'review card missing overdue label');
       if (reviewBefore.text.indexOf('今日待复习') < 0) push(failures, width, 'review summary missing due count');
@@ -195,7 +200,6 @@ async function dailySnapshot(page) {
       if (reviewAfter.cards !== 0) push(failures, width, 'review card remained after check-in');
       if (reviewAfter.text.indexOf('今天没有到期错题') < 0) push(failures, width, 'review empty state missing after check-in');
       details.push({ width, stage: 'review', before: reviewBefore, detail: reviewDetail, after: reviewAfter });
-      await page.locator('.final-section-tab[data-section="plan"]').click();
       await page.waitForTimeout(600);
 
       // 四科：章节数、知识点、出处、模板、记忆法、横向溢出

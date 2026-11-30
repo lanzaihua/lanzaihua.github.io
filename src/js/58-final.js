@@ -1465,16 +1465,15 @@ function finalPapersHtml() {
 
 function finalSectionValue() {
   var s = ui.finalSection;
-  return s === 'exam' || s === 'paper' || s === 'review' ? s : 'plan';
+  return s === 'exam' || s === 'paper' ? s : 'plan';
 }
 function finalSectionTabsHtml() {
   var section = finalSectionValue();
-  return '<div class="final-flow"><div class="final-flow-label"><span>FINAL WORKFLOW</span><p>先排计划，再出卷，最后开考。</p></div>' +
+  return '<div class="final-flow"><div class="final-flow-label"><span>FINAL WORKFLOW</span><p>先清到期题，再出卷，最后开考。</p></div>' +
     '<div class="final-section-tabs" role="tablist" aria-label="期末复习模块">' +
-    '<button class="final-section-tab' + (section === 'plan' ? ' is-on' : '') + '" data-act="final-section" data-section="plan" role="tab" aria-selected="' + (section === 'plan') + '" type="button"><em>01</em><span class="final-tab-copy"><b>复习计划</b><span>每日知识点、例题、记忆法</span></span></button>' +
+    '<button class="final-section-tab' + (section === 'plan' ? ' is-on' : '') + '" data-act="final-section" data-section="plan" role="tab" aria-selected="' + (section === 'plan') + '" type="button"><em>01</em><span class="final-tab-copy"><b>复习</b><span>今日队列 · 每日安排 · 记忆法</span></span></button>' +
     '<button class="final-section-tab' + (section === 'paper' ? ' is-on' : '') + '" data-act="final-section" data-section="paper" role="tab" aria-selected="' + (section === 'paper') + '" type="button"><em>02</em><span class="final-tab-copy"><b>出模拟卷</b><span>选题、编辑、导出</span></span></button>' +
     '<button class="final-section-tab' + (section === 'exam' ? ' is-on' : '') + '" data-act="final-section" data-section="exam" role="tab" aria-selected="' + (section === 'exam') + '" type="button"><em>03</em><span class="final-tab-copy"><b>进行模拟考</b><span>限时、标准/AI 批改、历史</span></span></button>' +
-    '<button class="final-section-tab' + (section === 'review' ? ' is-on' : '') + '" data-act="final-section" data-section="review" role="tab" aria-selected="' + (section === 'review') + '" type="button"><em>04</em><span class="final-tab-copy"><b>今日复习</b><span>到期错题、打卡、看解析</span></span></button>' +
   '</div></div>';
 }
 
@@ -1702,7 +1701,8 @@ function viewFinal() {
   var count = plan.empty || plan.past ? '—' : String(plan.total);
   var countLabel = plan.empty ? '设定考试日期后开始' : (plan.past ? '日期已过，请修改' : '距离期末考试还有');
   var section = finalSectionValue();
-  var setup = (section === 'exam' || section === 'review') ? '' : '<section class="final-setup card">' +
+  var sessionFocus = section === 'plan' && !!ui.reviewSession;
+  var setup = (section === 'exam' || sessionFocus) ? '' : '<section class="final-setup card">' +
       '<div class="final-setup-fields"><label class="field"><span>期末考试日期</span><input class="input" type="date" data-final-field="date" value="' + attr(fe.date) + '"></label>' +
       '<label class="field"><span>考试时长（分钟）</span><input class="input" type="number" min="30" max="300" step="5" data-final-field="duration" value="' + attr(fe.duration) + '"></label>' +
       '<span class="final-setup-hint">改日期或时长后，复习计划和组卷题数会同步更新。</span></div>' +
@@ -1713,22 +1713,25 @@ function viewFinal() {
   var body;
   if (section === 'exam') {
     body = finalExamStartPanelHtml();
-  } else if (section === 'review') {
-    body = finalReviewTodayHtml();
   } else if (section === 'paper') {
     body = '<div class="final-grid">' +
         '<section class="final-panel card"><div class="final-panel-head"><h2>复习材料</h2><span>' + finalMaterials().length + ' 题</span></div>' + finalMaterialsHtml() + '</section>' +
         '<section class="final-panel card"><div class="final-panel-head"><h2>组卷说明</h2><span>按考试时长抽题</span></div><p class="final-paper-hint">先选章节和材料，再生成模拟卷；题目可编辑、保存、导出 DOCX / PDF。计划与模拟考在各自入口，不混在这张卷里。</p></section>' +
       '</div>' +
       '<section class="final-panel final-papers card">' + finalPapersHtml() + '</section>';
+  } else if (sessionFocus) {
+    body = finalReviewTodayHtml();
   } else {
-    body = '<section class="final-panel card final-plan-panel"><div class="final-panel-head"><div><span class="final-kicker">SMART STUDY PLAN</span><h2>复习计划</h2></div><span>' + (plan.empty ? '等待日期' : (plan.past ? '日期无效' : plan.total + ' 天 · 3 阶段')) + '</span></div>' +
+    var mergedBar = '<div class="final-merged-bar"><span class="final-merged-copy"><b>今天先复习，再按计划推进</b><em>到期错题与每日安排在同一页；逐题复习时只保留当前卡片。</em></span><span class="final-merged-links"><button class="btn" data-act="final-jump-review" type="button">今日复习</button><button class="btn" data-act="final-jump-plan" type="button">复习计划</button></span></div>';
+    var planPanel = '<div class="final-plan-block" id="final-plan-block">' + setup +
+      '<section class="final-panel card final-plan-panel"><div class="final-panel-head"><div><span class="final-kicker">SMART STUDY PLAN</span><h2>复习计划</h2></div><span>' + (plan.empty ? '等待日期' : (plan.past ? '日期无效' : plan.total + ' 天 · 3 阶段')) + '</span></div>' +
       '<div class="final-plan-toolbar">' + finalSubjectTabsHtml(true, '复习计划只使用当前科目的章节与知识点，不混合科目。') + finalChapterFilterHtml(finalSubject()) + '</div>' +
-      finalPlanHtml() + '</section>';
+      finalPlanHtml() + '</section></div>';
+    body = mergedBar + finalReviewTodayHtml() + planPanel;
   }
   return '<div class="final-page">' +
-    '<div class="page-head final-page-head"><div class="final-head-main"><p class="eyebrow">FINAL REVIEW / 复习与模拟卷</p><h1 class="page-title">期末复习</h1><p class="page-sub">复习计划、出模拟卷、模拟考、今日复习四个入口分开；<br class="page-break-wide">按章节与<span class="page-nb">考试时间</span>排程，每天给知识点、出处、例题与<span class="page-nb">记忆法</span>。</p></div><div class="final-head-side"><div class="page-actions"><a class="btn" href="#/' + attr(state.activeSubject) + '/entries">挑错题</a><a class="btn" href="#/' + attr(state.activeSubject) + '/bank">挑题库题</a></div></div></div>' +
-    subjectJumpHtml('final') + finalSectionTabsHtml() + setup + body +
+    '<div class="page-head final-page-head"><div class="final-head-main"><p class="eyebrow">FINAL REVIEW / 复习与模拟卷</p><h1 class="page-title">期末复习</h1><p class="page-sub">复习、出模拟卷、模拟考三个入口分开；<br class="page-break-wide">今日到期题与复习计划在同一页，先清队列，再按章节看知识点、出处、例题与<span class="page-nb">记忆法</span>。</p></div><div class="final-head-side"><div class="page-actions"><a class="btn" href="#/' + attr(state.activeSubject) + '/entries">挑错题</a><a class="btn" href="#/' + attr(state.activeSubject) + '/bank">挑题库题</a></div></div></div>' +
+    subjectJumpHtml('final') + finalSectionTabsHtml() + (section === 'paper' ? setup : '') + body +
     (ui.finalAiChaptersOpen && typeof finalExamChapterHtml === 'function' ? finalExamChapterHtml() : '') +
     (ui.examRulesOpen && typeof finalExamRulesHtml === 'function' ? finalExamRulesHtml() : '') +
   '</div>';

@@ -6,7 +6,7 @@ var suppressHash = false;
 function rememberedHash(hash) {
   var h = String(hash || '').replace(/\?.*$/, '');
   if (!h || h === '#') return '#/';
-  if (h === '#/final') h = '#/final/' + ((ui && (ui.finalSection === 'paper' || ui.finalSection === 'exam')) ? ui.finalSection : 'plan');
+  if (h === '#/final' || h === '#/final/review') h = '#/final/' + ((ui && (ui.finalSection === 'paper' || ui.finalSection === 'exam')) ? ui.finalSection : 'plan');
   if (!/^#\/(?:$|shares$|final\/(?:plan|paper|exam|review)$|notes(?:\/kb)?$|[a-z]+(?:\/(?:overview|stats|entries|bank|templates|guide))?$)/.test(h)) return '';
   return h;
 }
@@ -88,10 +88,13 @@ function parseHash() {
     state.activeView = 'final';
     ui.noteKb = false;
     var fsec = parts[1];
-    if (fsec === 'paper' || fsec === 'exam' || fsec === 'plan' || fsec === 'review') ui.finalSection = fsec;
+    if (fsec === 'review') {
+      ui.finalSection = 'plan';
+      try { suppressHash = true; history.replaceState(null, '', location.pathname + location.search + '#/final/plan'); suppressHash = false; } catch (e) { suppressHash = false; }
+    } else if (fsec === 'paper' || fsec === 'exam' || fsec === 'plan') ui.finalSection = fsec;
     else {
       var savedSec = state.prefs && state.prefs.finalSection;
-      ui.finalSection = savedSec === 'paper' || savedSec === 'exam' || savedSec === 'review' ? savedSec : 'plan';
+      ui.finalSection = savedSec === 'paper' || savedSec === 'exam' ? savedSec : 'plan';
     }
     if (state.prefs) state.prefs.finalSection = ui.finalSection;
     return;

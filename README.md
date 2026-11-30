@@ -9,7 +9,7 @@
 <a href="https://github.com/lanzaihua/lanzaihua.github.io"><img src="https://img.shields.io/badge/SOURCE-MIT-C2410C?style=for-the-badge&labelColor=7C2D12" alt="Source MIT"></a>
 <a href="https://lanzaihua.github.io/"><img src="https://img.shields.io/badge/LIVE-online-0F766E?style=for-the-badge&labelColor=134E4A" alt="Site online"></a>
 <a href="docs/RELEASE.md"><img src="https://img.shields.io/badge/RELEASE-v2026.11.29-15803D?style=for-the-badge&labelColor=14532D" alt="Release v2026.11.29"></a>
-<a href="#更新记录"><img src="https://img.shields.io/badge/VERSION-2026.11.30--734b1dd8-1D4ED8?style=for-the-badge&labelColor=1E3A8A" alt="Version"></a>
+<a href="#更新记录"><img src="https://img.shields.io/badge/VERSION-2026.11.30--1f561ce7-1D4ED8?style=for-the-badge&labelColor=1E3A8A" alt="Version"></a>
 <a href="#隐私与限制"><img src="https://img.shields.io/badge/DATA-local%20first-B45309?style=for-the-badge&labelColor=78350F" alt="Local first"></a>
 <a href="#技术说明"><img src="https://img.shields.io/badge/MODE-single%20%2B%20split-6D28D9?style=for-the-badge&labelColor=4C1D95" alt="Single file"></a>
 <a href="https://lanzaihua.github.io/"><img src="https://img.shields.io/badge/HOST-GitHub%20Pages-A21CAF?style=for-the-badge&labelColor=701A75" alt="GitHub Pages"></a>
@@ -158,9 +158,9 @@
 
 ### 2026-11-30 · 站点恢复与复习增强
 
-**11 项 · 11 组**
+**12 项 · 12 组**
 
-GitHub Pages 与短链恢复，21 档有效期、上传前校验与我的分享可用；修复通知、分享、AI 查重、关系图谱与慢网首屏，加入今日复习并完成安全加固。286 项测试通过。
+GitHub Pages 与短链恢复，21 档有效期、上传前校验与我的分享可用；修复通知、分享、AI 查重、关系图谱与慢网首屏，把复习计划与今日复习合并为同一页，并完成安全加固。287 项测试通过。
 
 | 分组 | 本次更新 |
 |---|---|
@@ -172,7 +172,8 @@ GitHub Pages 与短链恢复，21 档有效期、上传前校验与我的分享�
 | **我的分享** | 我的分享同时列出复制过的长链接与生成的短链接：长链接只记在本机、完全不上传，短链接可撤销；顶部按全部、短链接、长链接筛选并显示计数。从任一条分享页点返回会回到我的分享，不再跳回总览。 |
 | **失效修复** | 短链偶尔未到期就显示失效：服务端把秒与历史毫秒时间戳统一归一，早期毫秒记录不再被提前判过期；前端不再把一次网络错误或旧缓存当成终止状态，已缓存的过期记录会重新回源核对，状态接口同时返回服务端时间与真实到期时间。AI 录入会同时查题库与错题本（含手工录入的题目块），命中就提示无需重复添加。Worker 回归 19 项。 |
 | **关系图谱** | 知识笔记关系图谱的长关系说明不再被挤成每行一个字；科目图例分色分距，不再黏成一串。密集图按权重剪枝：超过 6 条笔记时每个节点最多保留 3–4 条普通边，显式双链始终保留，同时收紧同标签、同章节与共同知识点的连线上限，减少交叉斜线。 |
-| **复习模块** | 期末复习新增「今日复习」入口：按每道错题第一个未打卡节点列出今天到期与逾期题目，逾期优先；可按当前科目或四科合并复习，并设 0/10/20/30/50 道每日目标。卡片显示题号、章节、到期节点与题干，展开可看答案、考试标准解答与详细解析；逐题模式先看题再看解析，按不熟/模糊/掌握/熟练四档自评，自评会调整下一次间隔，支持跳过与键盘 1–4、空格、S、Esc。顶部同时显示全科逾期、今日到期、今日完成、连续天数与近 7 天记录，并预告未来 7 天到期量；空态区分「还没有错题」与「今天没有到期错题」；路由 #/final/review 可刷新恢复。 |
+| **复习合并** | 「复习计划」和「今日复习」合并为同一个「复习」入口：今日到期队列、范围与目标、开始逐题、周图在上，考试日期、阶段、每日安排与章节重点在下，页内按钮可直接跳到队列或计划；旧链接 #/final/review 会自动落到合并页，逐题模式仍只显示当前一张卡。 |
+| **复习模块** | 复习队列按每道错题第一个未打卡节点列出今天到期与逾期题目，逾期优先；可按当前科目或四科合并复习，并设 0/10/20/30/50 道每日目标。卡片显示题号、章节、到期节点与题干，展开可看答案、考试标准解答与详细解析；逐题模式先看题再看解析，按不熟/模糊/掌握/熟练四档自评，自评会调整下一次间隔，支持跳过与键盘 1–4、空格、S、Esc。顶部同时显示全科逾期、今日到期、今日完成、连续天数与近 7 天记录，并预告未来 7 天到期量；空态区分「还没有错题」与「今天没有到期错题」；合并后统一在 #/final/plan 刷新恢复。 |
 | **安全加固** | 图形填充色、笔记文字色与 DOCX 图片地址都改为白名单校验，分享或导入数据无法再借样式注入脚本；构建注入转义 HTML 注释与行分隔符，Service Worker 缓存写入纳入事件生命周期；GitHub Actions 全部固定到提交 SHA，发布源码包不再混入版本库。 |
 | **首屏** | 慢网或平板打开首页时，四科入口曾因等待 4MB 题库而空白；现在先渲染外壳与四科卡片，题库计数显示「题库加载中」，题库到达后再刷新真实数量，刷新或首次进入都不再只剩标题。 |
 
@@ -1097,7 +1098,7 @@ AI 排程完成后按钮改为「AI 已排程」，不再和「恢复本地排�
 | `src/styles.css` · `src/index.template.html` | 全站样式与页面模板 |
 | `build.js` · `server.js` · `skills.js` | 构建、局域网同步服务与技能索引 |
 | `tools/` | 题库 QA、站点一致性、构建/技能包校验、8 视口交互与性能测试、发布与源码打包脚本 |
-| `tests/` | 286 项回归测试，覆盖数据保护、公式渲染、通知、进度、界面、模拟考、存储降级、题库拆包、IndexedDB 回退、深链兜底、复习队列与接口安全 |
+| `tests/` | 287 项回归测试，覆盖数据保护、公式渲染、通知、进度、界面、模拟考、存储降级、题库拆包、IndexedDB 回退、深链兜底、复习队列与接口安全 |
 
 仓库内的 `src/` 不含 `src/data/` 题库数据，单独克隆仓库不能直接构建单文件网页；完整构建请先解压 `source.zip`。
 

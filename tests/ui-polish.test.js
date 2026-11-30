@@ -42,7 +42,7 @@ test('layout copy and CSS use real chapter counts and fill cramped controls', ()
   const final = read('src/js/58-final.js');
   assert.ok(final.includes('全部章节'), '未选章节时没有显示「全部章节」');
   assert.ok(final.includes('复习计划只使用当前科目的章节与知识点'), '复习计划科目说明应只描述计划');
-  assert.ok(final.includes('先排计划，再出卷，最后开考。'), '流程说明应简短不重复');
+  assert.ok(final.includes('先清到期题，再出卷，最后开考。'), '流程说明应简短不重复');
   assert.ok(!final.includes('按顺序走：'), '流程说明仍带多余前缀');
   assert.ok(final.includes('page-break-wide'), '期末说明没有使用桌面换行控制');
   assert.ok(css.includes('.final-plan-panel > .final-plan-toolbar'), '期末计划正文没有统一左内距');

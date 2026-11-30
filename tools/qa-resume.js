@@ -2,7 +2,7 @@
 'use strict';
 
 /**
- * 刷新记忆门禁：刷新后恢复上次打开的页面与期末子页（复习计划 / 出模拟卷 / 模拟考 / 今日复习）。
+ * 刷新记忆门禁：刷新后恢复上次打开的页面与期末子页（复习 / 出模拟卷 / 模拟考）。
  * 用法：node tools/qa-resume.js [baseUrl]
  */
 
@@ -52,7 +52,7 @@ async function runWidth(browser, width) {
   // 线上首访会先渲染本机提示与题库缓存，期末三入口晚于骨架出现；等入口挂载后再计数。
   await page.waitForSelector('[data-act="final-section"]', { timeout: 12000 }).catch(() => {});
   const tabs = await page.locator('[data-act="final-section"]').count();
-  if (tabs !== 4) push(failures, width, '期末页不是四个入口');
+  if (tabs !== 3) push(failures, width, '期末页不是三个入口');
 
   await page.locator('[data-act="final-section"][data-section="paper"]').click();
   await page.waitForFunction(() => location.hash === '#/final/paper', null, { timeout: 5000 }).catch(() => {});
@@ -66,17 +66,23 @@ async function runWidth(browser, width) {
   if (paper.section !== 'paper' || !paper.paper) push(failures, width, '刷新后没有恢复出模拟卷：' + paper.section);
   if (paper.hash !== '#/final/paper') push(failures, width, '刷新后地址丢失出模拟卷：' + paper.hash);
 
-  await page.locator('[data-act="final-section"][data-section="review"]').click();
-  await page.waitForFunction(() => location.hash === '#/final/review', null, { timeout: 5000 }).catch(() => {});
+  await page.locator('[data-act="final-section"][data-section="plan"]').click();
+  await page.waitForFunction(() => location.hash === '#/final/plan', null, { timeout: 5000 }).catch(() => {});
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.waitForTimeout(1200);
   const review = await page.evaluate(() => ({
     hash: location.hash,
     section: (document.querySelector('.final-section-tab.is-on') || {}).dataset ? document.querySelector('.final-section-tab.is-on').dataset.section : '',
-    panel: !!document.querySelector('.final-review-panel')
+    panel: !!document.querySelector('.final-review-panel'),
+    plan: !!document.querySelector('.final-plan-panel')
   }));
-  if (review.hash !== '#/final/review') push(failures, width, '刷新后地址丢失今日复习：' + review.hash);
-  if (review.section !== 'review' || !review.panel) push(failures, width, '刷新后没有恢复到今日复习：' + review.section);
+  if (review.hash !== '#/final/plan') push(failures, width, '刷新后地址丢失复习页：' + review.hash);
+  if (review.section !== 'plan' || !review.panel || !review.plan) push(failures, width, '刷新后没有恢复合并复习页：' + review.section);
+
+  await open(page, '#/final/review');
+  await page.waitForTimeout(600);
+  const legacy = await page.evaluate(() => ({ hash: location.hash, review: !!document.querySelector('.final-review-panel'), plan: !!document.querySelector('.final-plan-panel') }));
+  if (legacy.hash !== '#/final/plan' || !legacy.review || !legacy.plan) push(failures, width, '旧 #/final/review 没有归一到合并页：' + legacy.hash);
 
   await page.locator('[data-act="final-section"][data-section="exam"]').click();
   await page.waitForFunction(() => location.hash === '#/final/exam', null, { timeout: 5000 }).catch(() => {});
