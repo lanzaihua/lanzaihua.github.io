@@ -46,6 +46,7 @@
     "qa:docx": "node tools/audit-docx-export.js",
     "qa:docx:pdf": "node tools/qa-docx-pdf.js",
     "qa:docx:pdf:require-word": "node tools/qa-docx-pdf.js --require-word",
+    "qa:docx:pdf:require-office": "node tools/qa-docx-pdf.js --require-word --require-wps",
     "qa:ai-entry": "node tools/qa-ai-entry.js",
     "qa:share": "node tools/qa-share.js",
     "qa:figure": "node tools/qa-figure.js",

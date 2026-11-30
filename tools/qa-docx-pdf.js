@@ -8,20 +8,11 @@ const DEBUG = path.join(ROOT, 'debug');
 const POWERSHELL = process.env.POWERSHELL || 'powershell';
 const PYTHON = process.env.PYTHON || 'python';
 const REQUIRE_WORD = process.argv.includes('--require-word');
+const REQUIRE_WPS = process.argv.includes('--require-wps');
 
 function run(cmd, args, timeout = 180000) {
   const out = spawnSync(cmd, args, { cwd: ROOT, encoding: 'utf8', timeout, windowsHide: true });
   return { status: out.status, stdout: (out.stdout || '').trim(), stderr: (out.stderr || '').trim(), error: out.error };
-}
-
-function killWord() {
-  try { spawnSync('taskkill', ['/F', '/IM', 'WINWORD.EXE'], { windowsHide: true, timeout: 15000 }); } catch (e) { /* ignore */ }
-}
-
-function wordRenderFailure(label, line, timedOut) {
-  killWord();
-  const reason = timedOut ? 'Word 导出超时（已强制结束 WINWORD）' : 'Word 导出失败 ' + line.slice(0, 300);
-  return { label, ok: false, skipped: timedOut ? 'word-timeout' : line.includes('WORD_UNAVAILABLE'), failures: [label + ': ' + reason] };
 }
 
 function pdfMetrics(pdf) {
@@ -31,13 +22,16 @@ function pdfMetrics(pdf) {
   try { return JSON.parse(line); } catch (err) { return { error: 'bad pdf audit json: ' + line.slice(0, 200) }; }
 }
 
-function auditOne(label, docx, pdf, checks) {
+function auditOne(label, docx, pdf, checks, engine) {
   const failures = [];
-  const render = run(POWERSHELL, ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(ROOT, 'tools', 'export-docx-pdf.ps1'), '-Docx', docx, '-Pdf', pdf], 90000);
+  if (fs.existsSync(pdf)) fs.unlinkSync(pdf);
+  const render = run(POWERSHELL, ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(ROOT, 'tools', 'export-docx-pdf.ps1'), '-Docx', docx, '-Pdf', pdf, '-Engine', engine], 90000);
   const renderLine = render.stdout || render.stderr;
   const timedOut = !!(render.error && render.error.code === 'ETIMEDOUT');
   if (timedOut || render.status !== 0 || !renderLine.includes('OK pages=')) {
-    return wordRenderFailure(label, renderLine, timedOut);
+    const unavailable = renderLine.includes('OFFICE_UNAVAILABLE');
+    const reason = timedOut ? '导出超时' : (renderLine || (render.error && render.error.message) || '导出失败');
+    return { label, ok: false, skipped: unavailable, failures: [label + ': ' + reason.slice(0, 300)] };
   }
   if (!fs.existsSync(pdf)) return { label, ok: false, failures: [label + ': PDF 未生成'] };
   const metrics = pdfMetrics(pdf);
@@ -50,9 +44,10 @@ function auditOne(label, docx, pdf, checks) {
 
 function main() {
   if (process.platform !== 'win32') {
-    const result = { ok: true, skipped: 'not-windows', checks: 0, failures: [] };
+    const required = REQUIRE_WORD || REQUIRE_WPS;
+    const result = { ok: !required, skipped: 'not-windows', checks: 0, failures: required ? ['真实 Word/WPS 导出要求 Windows COM 环境'] : [] };
     console.log(JSON.stringify(result, null, 2));
-    return 0;
+    return required ? 1 : 0;
   }
   fs.mkdirSync(DEBUG, { recursive: true });
   const gen1 = run(process.execPath, [path.join(ROOT, 'tools', 'make-export-sample.js')], 120000);
@@ -65,11 +60,8 @@ function main() {
     return 1;
   }
   const base = path.join(DEBUG, 'export-verify.docx');
-  const basePdf = path.join(DEBUG, 'export-verify-word.pdf');
   const matrix = path.join(DEBUG, 'export-matrix.docx');
-  const matrixPdf = path.join(DEBUG, 'export-matrix.pdf');
-  const reports = [
-    auditOne('基础样本', base, basePdf, [
+  const baseChecks = [
       { why: 'PDF 少于 3 页', test: m => m.pages >= 3 },
       { why: 'PDF 正文少于 800 字', test: m => m.chars >= 800 },
       { why: '缺少“期末模拟卷”', test: m => m.text.includes('期末模拟卷') },
@@ -78,8 +70,8 @@ function main() {
       { why: '残留 LaTeX 反斜杠', test: m => m.backslash === 0 },
       { why: '残留 LaTeX 美元符', test: m => m.dollar === 0 },
       { why: '出现替换乱码', test: m => m.replacement === 0 },
-    ]),
-    auditOne('矩阵与分段样本', matrix, matrixPdf, [
+  ];
+  const matrixChecks = [
       { why: 'PDF 少于 2 页', test: m => m.pages >= 2 },
       { why: 'PDF 正文少于 600 字', test: m => m.chars >= 600 },
       { why: '缺少“矩阵与分段函数”', test: m => m.text.includes('矩阵与分段函数') },
@@ -90,16 +82,23 @@ function main() {
       { why: '残留 LaTeX 反斜杠', test: m => m.backslash === 0 },
       { why: '残留 LaTeX 美元符', test: m => m.dollar === 0 },
       { why: '出现替换乱码', test: m => m.replacement === 0 },
-    ]),
   ];
-  const failures = reports.flatMap(r => r.failures);
-  const skipped = reports.every(r => r.skipped);
-  if (skipped && !REQUIRE_WORD) {
-    const reason = reports.every(r => r.skipped === 'word-timeout') ? 'word-timeout' : 'word-unavailable';
-    console.log(JSON.stringify({ ok: true, skipped: reason, checks: 0, failures: [], reports }, null, 2));
+  const engines = [];
+  if (REQUIRE_WORD || !REQUIRE_WPS) engines.push('Word');
+  if (REQUIRE_WPS) engines.push('WPS');
+  const reports = engines.flatMap(engine => {
+    const suffix = engine.toLowerCase();
+    return [
+      auditOne(engine + ' 基础样本', base, path.join(DEBUG, 'export-verify-' + suffix + '.pdf'), baseChecks, engine),
+      auditOne(engine + ' 矩阵与分段样本', matrix, path.join(DEBUG, 'export-matrix-' + suffix + '.pdf'), matrixChecks, engine)
+    ];
+  });
+  if (reports.every(r => r.skipped) && !REQUIRE_WORD && !REQUIRE_WPS) {
+    console.log(JSON.stringify({ ok: true, skipped: 'word-unavailable', checks: 0, failures: [], reports }, null, 2));
     return 0;
   }
-  const result = { ok: failures.length === 0, checks: reports.length * 2, failures, reports };
+  const failures = reports.flatMap(r => r.failures);
+  const result = { ok: failures.length === 0, checks: reports.length, failures, reports };
   console.log(JSON.stringify(result, null, 2));
   return result.ok ? 0 : 1;
 }
