@@ -71,6 +71,7 @@ function shortlinkMessage(error) {
     SERVICE_UNAVAILABLE: '短链接服务暂不可用，请稍后再试。',
     NETWORK_ERROR: '网络不可用或短链接服务无法连接。'
   };
+  if (code === 'NETWORK_ERROR' && error.message === '请求超时') return '短链接请求超时，请重试。';
   return map[code] || (error && error.message) || '短链接请求失败';
 }
 function shortlinkEpochSeconds(value) {
@@ -291,15 +292,16 @@ async function shortlinkRequest(path, options, timeoutMs) {
   var init = Object.assign({ method: 'GET', cache: 'no-store', signal: controller.signal }, options || {});
   init.headers = Object.assign({ 'Accept': 'application/json' }, init.headers || {});
   var res;
+  var body = null;
   try {
     res = await fetch(base + path, init);
+    try { body = await res.json(); }
+    catch (e) { if (controller.signal.aborted) throw e; }
   } catch (e) {
+    throw shortlinkError('NETWORK_ERROR', controller.signal.aborted ? '请求超时' : '网络不可用');
+  } finally {
     clearTimeout(timer);
-    throw shortlinkError('NETWORK_ERROR', e && e.name === 'AbortError' ? '请求超时' : '网络不可用');
   }
-  clearTimeout(timer);
-  var body = null;
-  try { body = await res.json(); } catch (e) { body = null; }
   if (!res.ok || !body || body.ok !== true) {
     var code = body && body.error && body.error.code ? body.error.code : 'NETWORK_ERROR';
     var msg = body && body.error && body.error.message ? body.error.message : '';
@@ -392,7 +394,7 @@ function shortlinkChoiceHtml(s) {
     '<p class="shortlink-copy">长链接在本地生成，不上传；短链接会先把这份内容保存到 Cloudflare，再把 9 位短码放进网址。</p></div>' +
     '<div class="shortlink-options">' +
       '<section class="shortlink-option"><div class="shortlink-option-head"><span class="shortlink-option-icon" aria-hidden="true">↗</span><div><b>长链接</b><span>本地生成 · 不上传 · 链接可跨设备打开</span></div></div>' +
-        '<p>链接较长，生成时不需要上传，适合题目和整份模拟卷。</p><button class="btn btn-primary" data-act="shortlink-copy-long" type="button">复制长链接</button></section>' +
+        '<p>链接较长，生成时不需要上传，适合题目和整份模拟卷。</p><button class="btn btn-primary" data-act="shortlink-copy-long" type="button">复制长链接</button><label class="field" id="shortlinkLongFallback" hidden><span>浏览器无法自动复制，请手动复制以下链接</span><input class="input" type="text" readonly></label></section>' +
       '<section class="shortlink-option"><div class="shortlink-option-head"><span class="shortlink-option-icon" aria-hidden="true">⌁</span><div><b>短链接</b><span>9 位短码 · 需要上传 · 可撤销</span></div></div>' +
         '<p>内容保存到 Cloudflare，任何拿到链接的人都能查看；可以设置有效期，也可以随时撤销。</p>' +
         '<button class="btn" data-act="shortlink-consent" type="button"' + (configured && !tooLarge ? '' : ' disabled') + '>生成短链接</button>' +
@@ -591,11 +593,23 @@ async function shortlinkOpenShare(kind, id, index) {
 async function shortlinkCopyLong() {
   var s = shortlinkShare;
   if (!s.longUrl) { toast('长链接还没有生成'); return; }
-  copyPlain(s.longUrl, function () {
+  var copied = await copyPlain(s.longUrl, async function () {
     var size = Math.round(s.longUrl.length / 1024);
-    shortlinkRememberLong(s.kind, s.payload, s.longUrl);
-    toast(size > 120 ? '长链接已复制（约 ' + size + ' KB），已记入我的分享，请用邮件或文件完整发送' : '长链接已复制，完全在本机生成，已记入我的分享');
+    var record = await shortlinkRememberLong(s.kind, s.payload, s.longUrl);
+    var notice = '长链接已复制' + (record ? '，已记入我的分享' : '，浏览器未能保存到我的分享');
+    if (size > 120) notice += '；链接约 ' + size + ' KB，请用邮件或文件完整发送';
+    toast(notice);
   });
+  if (s !== shortlinkShare) return;
+  var manual = qs('#shortlinkLongFallback');
+  if (!manual) return;
+  manual.hidden = copied;
+  if (!copied) {
+    var input = manual.querySelector('input');
+    input.value = s.longUrl;
+    input.focus();
+    input.select();
+  }
 }
 
 async function shortlinkCreateCurrent() {
