@@ -1,0 +1,95 @@
+.notebook-account-page {
+  display: grid;
+  place-items: center;
+  padding: clamp(1rem, 4vw, 2.5rem);
+}
+
+.notebook-account {
+  width: min(100%, 30rem);
+  min-width: 0;
+}
+
+.notebook-account .home-brand {
+  border-bottom: 1px solid var(--ui-line, var(--line));
+  padding-bottom: 1rem;
+  margin-bottom: 1.25rem;
+}
+
+.notebook-account .home-brand-name {
+  align-self: center;
+}
+
+.notebook-account-intro {
+  font-size: 1rem;
+  margin: 0 0 1rem;
+  color: var(--ui-ink-secondary, var(--ink-soft));
+}
+
+.notebook-account-form {
+  display: grid;
+  gap: 1rem;
+  margin-top: 1.25rem;
+}
+
+.notebook-account .field label {
+  font-size: .875rem;
+  letter-spacing: normal;
+  color: var(--ui-ink, var(--ink));
+}
+
+.notebook-account .field input {
+  color: inherit;
+  font-size: 1rem;
+  min-height: 2.75rem;
+  min-width: 0;
+}
+
+.notebook-account .field .hint {
+  font-size: .875rem;
+  line-height: 1.45;
+}
+
+.notebook-account .btn {
+  min-height: 2.75rem;
+  justify-content: center;
+  font-size: .875rem;
+  white-space: normal;
+}
+
+.notebook-account-actions,
+.notebook-account-links ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .625rem 1rem;
+}
+
+.notebook-account-actions {
+  margin-top: 1rem;
+}
+
+.notebook-account-links {
+  margin-top: 1rem;
+  padding-top: .75rem;
+  border-top: 1px solid var(--ui-line, var(--line));
+}
+
+.notebook-account-links p,
+.notebook-account-links ul {
+  margin: 0 0 .375rem;
+}
+
+.notebook-account-links ul {
+  padding: 0;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+
+.notebook-account .action-message {
+  margin: 1rem 0 0;
+  font-weight: 600;
+  color: var(--ok);
+}
+
+.notebook-account .action-message[role="alert"] {
+  color: var(--ui-primary-strong, var(--accent));
+}

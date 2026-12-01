@@ -857,13 +857,15 @@ function libraryInventory() {
     var baseTplIds = {};
     baseTplU.items.forEach(function (it) { baseTplIds[String(it.id)] = true; });
     var userTplEff = userTplAll.items.filter(function (it) { return !baseTplIds[String(it.id)]; });
+    var initial = typeof window !== 'undefined' && window.__NOTEBOOK_COUNTS__ && window.__NOTEBOOK_COUNTS__[s.id];
+    var builtInBank = typeof window !== 'undefined' && window.__NOTEBOOK_BANK_COUNTS__ ? window.__NOTEBOOK_BANK_COUNTS__[s.id] : baseBank.items.length;
     var row = {
-      builtInBank: baseBank.items.length,
+      builtInBank: builtInBank,
       builtInTemplates: baseTplU.items.length,
-      userBank: userBankEff.length,
-      userTemplates: userTplEff.length,
-      totalBank: baseBank.items.length + userBankEff.length,
-      totalTemplates: baseTplU.items.length + userTplEff.length,
+      userBank: initial ? initial.bank : userBankEff.length,
+      userTemplates: initial ? initial.templates : userTplEff.length,
+      totalBank: builtInBank + (initial ? initial.bank : userBankEff.length),
+      totalTemplates: baseTplU.items.length + (initial ? initial.templates : userTplEff.length),
       duplicateBank: baseBank.duplicates + userBankAll.duplicates,
       duplicateTemplates: baseTplU.duplicates + userTplAll.duplicates
     };
@@ -906,6 +908,8 @@ function statsFor(subjectId) {
   var es = entriesOf(subjectId);
   var mastered = es.filter(function (e) { return e.status === 'mastered'; }).length;
   var total = es.length;
+  var initial = typeof window !== 'undefined' && window.__NOTEBOOK_COUNTS__ && window.__NOTEBOOK_COUNTS__[subjectId];
+  if (initial) { mastered = initial.mastered; total = initial.entries; }
   var errors = {};
   ERROR_TYPES.forEach(function (t) { errors[t] = 0; });
   es.forEach(function (e) { (e.errorTypes || []).forEach(function (t) { if (errors[t] != null) errors[t]++; }); });
@@ -918,8 +922,9 @@ function statsFor(subjectId) {
     mastered: mastered,
     unmastered: total - mastered,
     pct: total ? Math.round((mastered / total) * 100) : 0,
-    templates: templatesOf(subjectId).length,
-    bank: bankOf(subjectId).length,
+    templates: templatesOf(subjectId).length + (initial ? initial.templates : 0),
+    bank: typeof window !== 'undefined' && window.__NOTEBOOK_BANK_COUNTS__ ?
+      window.__NOTEBOOK_BANK_COUNTS__[subjectId] + (initial ? initial.bank : ((state.userBank && state.userBank[subjectId]) || []).length) : bankOf(subjectId).length,
     notes: typeof noteTotalPages === 'function' ? noteTotalPages(subjectId) : (typeof notePages === 'function' ? notePages(subjectId).length : 0),
     errors: errors,
     chapters: chapters,

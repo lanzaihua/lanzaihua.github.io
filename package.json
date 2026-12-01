@@ -5,6 +5,7 @@
   "description": "四科错题本 · 高等代数 / 数学分析 / 解析几何 / 西方经济学的在线复习台",
   "scripts": {
     "build": "node build.js",
+    "build:dynamic": "node tools/build-sites.mjs",
     "build:pages": "node build.js --pages",
     "build:skills": "node tools/build-skill-packs.js",
     "start": "node server.js",
@@ -50,6 +51,7 @@
     "qa:share": "node tools/qa-share.js",
     "qa:figure": "node tools/qa-figure.js",
     "qa:kb-graph": "node tools/qa-kb-graph.js",
+    "test:sites": "node --test infrastructure/sites/notebook.test.mjs",
     "test:shortlink-worker": "node --test infrastructure/shortlink-worker/test/*.test.mjs",
     "qa:shortlink": "node tools/qa-shortlink.js",
     "qa:shortlink:online": "node tools/acceptance-shortlink-online.js"

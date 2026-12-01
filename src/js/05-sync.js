@@ -29,6 +29,7 @@ function localHasContent() {
 }
 
 async function initSync() {
+  if (NOTEBOOK_SITE) return initSiteSync();
   if (PAGES) {
     setSyncState('local', 'GitHub Pages 静态版 · 本机保存');
     return;
@@ -126,7 +127,7 @@ async function initSync() {
 function adoptRemote(remote, skipRender, skipMigrationPush) {
   if (!remote || !remote.state) return;
   var st = migrateState(remote.state);
-  st.rev = remote.rev || st.rev || 0;
+  st.rev = NOTEBOOK_SITE ? Math.max(state.rev || 0, remote.rev || 0) + 1 : (remote.rev || st.rev || 0);
   st.syncDirty = false;
   st.syncBaseRev = Number(remote.rev || 0);
   sync.baseRev = st.syncBaseRev;
@@ -157,6 +158,7 @@ function schedulePush(delay) {
 }
 
 async function pushSync(manual) {
+  if (NOTEBOOK_SITE) return pushSiteSync(manual);
   if (!sync.available) {
     if (manual) syncToast('当前没有连接同步服务，数据只在本机');
     return;
@@ -227,6 +229,7 @@ async function pushSync(manual) {
 }
 
 async function pullSync(manual) {
+  if (NOTEBOOK_SITE) return pullSiteSync(manual);
   if (!sync.available) {
     if (manual) syncToast('未连接同步服务');
     return;
@@ -268,6 +271,25 @@ function renderSyncStatus() {
     ? (sync.online ? '云端同步 · ' + (sync.lastSync ? timeAgo(sync.lastSync) : '已连接') : (sync.mode === 'locked' ? '需要口令' : '未连接'))
     : '本机保存';
   if (sync.busy) text = '同步中…';
+  if (NOTEBOOK_SITE) {
+    if (!sync.online && !sync.busy) text = sync.detail || '本机保存';
+    if (sync.online && state.syncDirty && !sync.busy) text = '本机改动待同步';
+    var working = sync.busy || sync.pulling;
+    qsa('[data-site-sync-push]').forEach(function (el) {
+      el.textContent = sync.mode === 'conflict' ? '用本机版本更新云端' : (sync.enabled ? '立即同步' : '开启云同步');
+      el.disabled = working || !sync.available || sync.mode === 'locked';
+    });
+    qsa('[data-site-sync-pull]').forEach(function (el) {
+      el.disabled = working || !sync.available || sync.mode === 'locked';
+    });
+    qsa('[data-site-sync-export]').forEach(function (el) {
+      el.disabled = sync.exporting || !sync.available || sync.mode === 'locked';
+      el.textContent = sync.exporting ? '正在导出…' : '导出云端备份';
+    });
+    qsa('[data-site-sync-conflict]').forEach(function (el) {
+      el.hidden = sync.mode !== 'conflict';
+    });
+  }
   qsa('[data-sync-text]').forEach(function (el) { el.textContent = text; });
   qsa('[data-sync-dot]').forEach(function (d) {
     d.className = 'sync-dot' + (sync.busy ? '' : sync.online ? ' ok' : sync.available ? ' err' : '');

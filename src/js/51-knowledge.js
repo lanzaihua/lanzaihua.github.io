@@ -1,6 +1,9 @@
 /* =========================================================
    51-knowledge — Obsidian-style Markdown knowledge base
    ========================================================= */
+var KB_WELCOME_LOCAL = '# 欢迎使用笔记库\n\n这是你的本地 Markdown 知识笔记。内容只保存在本机浏览器，并随 JSON 备份一起导出。\n\n- 双链：[[错题复习法]]\n- 标签：#笔记库 #开始\n\n点右上角「新建知识笔记」开始；输入 &#91;&#91;标题&#93;&#93; 可以连接到另一条笔记。';
+var KB_WELCOME_SITE = '# 欢迎使用笔记库\n\n这是你的 Markdown 知识笔记。开启云同步后，笔记随当前错题本账号同步，也可以随 JSON 备份一起导出。\n\n- 双链：[[错题复习法]]\n- 标签：#笔记库 #开始\n\n点右上角「新建知识笔记」开始；输入 &#91;&#91;标题&#93;&#93; 可以连接到另一条笔记。';
+
 function kbNotes() {
   if (!Array.isArray(state.knowledgeNotes)) state.knowledgeNotes = [];
   return state.knowledgeNotes;
@@ -12,7 +15,7 @@ function kbEnsure() {
     if (!list.length) {
       var now = nowIso();
       list.push({ id: 'kb-welcome', title: '欢迎使用笔记库', createdAt: now, updatedAt: now,
-        body: '# 欢迎使用笔记库\n\n这是你的本地 Markdown 知识笔记。内容只保存在本机浏览器，并随 JSON 备份一起导出。\n\n- 双链：[[错题复习法]]\n- 标签：#笔记库 #开始\n\n点右上角「新建知识笔记」开始；输入 &#91;&#91;标题&#93;&#93; 可以连接到另一条笔记。' });
+        body: NOTEBOOK_SITE ? KB_WELCOME_SITE : KB_WELCOME_LOCAL });
       list.push({ id: 'kb-review', title: '错题复习法', createdAt: now, updatedAt: now,
         body: '## 一条错题怎么复习\n\n1. 当天只看标准解答与模板。\n2. 按 1–5 星难度生成 20–32 个复习节点，按录入和上一节点时间解锁，遮住答案重做。\n3. 做对同模板变式，再标「已掌握」。\n\n相关：[[欢迎使用笔记库]]、[[公式与推导]]\n\n#复习 #方法' });
       list.push({ id: 'kb-formula', title: '公式与推导', createdAt: now, updatedAt: now,
@@ -20,6 +23,15 @@ function kbEnsure() {
     }
     state.kbSeeded = true;
     markDirty();
+  }
+  if (NOTEBOOK_SITE && !window.__SITES_SERVER_RENDER__) {
+    var originalWelcome = list.find(function (note) {
+      return note.id === 'kb-welcome' && note.title === '欢迎使用笔记库' && note.body === KB_WELCOME_LOCAL;
+    });
+    if (originalWelcome) {
+      originalWelcome.body = KB_WELCOME_SITE;
+      markDirty();
+    }
   }
   if (!ui.kbId || !kbNotes().some(function (n) { return n.id === ui.kbId; })) ui.kbId = kbNotes()[0] ? kbNotes()[0].id : '';
 }

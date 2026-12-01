@@ -3812,6 +3812,23 @@ var UPDATE_LOG = [
 /* 日期只写真实日期；构建日不得改写历史记录。 */
 
 /* 历史版本标题：只用内容摘要，最多 10 个字符；最新一版保留日期。 */
+var NOTEBOOK_SITE_UPDATE = {
+  date: '2026-12-01',
+  title: '动态版账号与同步',
+  summary: '动态版支持错题本账号、云端同步和跨设备学习，统一站内说明与分享入口。',
+  items: [
+    { group: '账号与同步', text: '获准用户可注册、绑定或切换错题本账号。开启云同步后，用同一账号在其他设备查看已同步的记录。' },
+    { group: '分享与帮助', text: '长链接和短链接均使用动态站网址。首页与设置均可打开站内使用说明。' },
+    { group: '界面', text: '注册、登录和账号管理沿用错题本的配色、图标与浅深色主题。' }
+  ]
+};
+
+function notebookUpdateLog() {
+  return typeof NOTEBOOK_SITE !== 'undefined' && NOTEBOOK_SITE
+    ? [NOTEBOOK_SITE_UPDATE].concat(UPDATE_LOG)
+    : UPDATE_LOG;
+}
+
 function historyTitleFor(log) {
   var t = String((log && log.title) || '').trim();
   if (/^\d{1,2}\.\d{1,2}\s*更新$/.test(t)) {
@@ -3853,7 +3870,10 @@ function changelogGroupsHtml(items) {
 
 function updateLogHtml() {
   var html = '';
-  UPDATE_LOG.forEach(function (log, index) {
+  notebookUpdateLog().forEach(function (log, index) {
+    if (index === 1 && typeof NOTEBOOK_SITE !== 'undefined' && NOTEBOOK_SITE) {
+      html += '<p class="form-note">以往版本记录 · 下列条目说明各版本发布时的功能与部署方式。</p>';
+    }
     var groups = changelogGroupsHtml(log.items);
     if (index === 0) {
       var total = log.items.length;

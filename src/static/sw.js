@@ -2,11 +2,15 @@
 'use strict';
 const CACHE_VERSION = new URL(self.location.href).searchParams.get('v') || 'dev';
 const CACHE = 'sike-cuotiben-' + CACHE_VERSION;
-const CORE = ['./', './index.html', './favicon.svg', './manifest.webmanifest'];
+const CORE = self.__NOTEBOOK_SITE__
+  ? ['./notebook-offline.html', './favicon.svg', './manifest.webmanifest', './notebook-account.css']
+  : ['./', './index.html', './favicon.svg', './manifest.webmanifest'];
 
 self.addEventListener('install', function (event) {
   event.waitUntil(caches.open(CACHE).then(function (cache) {
-    return cache.addAll(CORE).catch(function () { return cache.add('./index.html'); });
+    return cache.addAll(CORE).catch(function () {
+      return self.__NOTEBOOK_SITE__ ? cache.add(CORE[0]) : cache.add('./index.html');
+    });
   }).then(function () { return self.skipWaiting(); }));
 });
 
@@ -25,7 +29,9 @@ self.addEventListener('fetch', function (event) {
   event.respondWith(fetch(req).then(function (res) {
     if (res && res.status === 200 && !req.headers.get('range') && req.mode !== 'no-cors') {
       const type = String(res.headers.get('content-type') || '');
-      const cacheable = /^(text\/html|text\/css|text\/javascript|application\/javascript|application\/json|image\/|font\/)/i.test(type);
+      const cacheable = !/\b(?:private|no-store)\b/i.test(res.headers.get('cache-control') || '') &&
+        !(self.__NOTEBOOK_SITE__ && req.mode === 'navigate') &&
+        /^(text\/html|text\/css|text\/javascript|application\/javascript|application\/json|image\/|font\/)/i.test(type);
       if (cacheable) {
         const copy = res.clone();
         const key = new Request(url.origin + url.pathname);
@@ -36,7 +42,7 @@ self.addEventListener('fetch', function (event) {
   }).catch(function () {
     return caches.match(req).then(function (hit) {
       if (hit) return hit;
-      if (req.mode === 'navigate') return caches.match('./index.html');
+      if (req.mode === 'navigate') return caches.match(self.__NOTEBOOK_SITE__ ? './notebook-offline.html' : './index.html');
       return Response.error();
     });
   }));

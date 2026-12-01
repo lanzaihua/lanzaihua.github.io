@@ -48,7 +48,7 @@ function ensureSkillPacks() {
   if (SKILL_PACKS_STATE.promise) return SKILL_PACKS_STATE.promise;
   if (!window.__SKILLS_GZ__) return Promise.reject(new Error('页面没有内置技能包'));
   if (typeof DecompressionStream === 'undefined') {
-    var e = new Error('当前浏览器不支持在线技能包解压，请升级浏览器或在电脑上使用本机版');
+    var e = new Error('当前浏览器不支持在线技能包解压，请升级浏览器后重试');
     e.code = 'NO_DECOMPRESSION';
     return Promise.reject(e);
   }
@@ -104,7 +104,7 @@ async function buildClientBundle(subject, text, hint) {
   var packs = await ensureSkillPacks();
   var pack = packs.subjects[subject];
   if (!pack) {
-    var e = new Error('页面没有内置该科目的技能包，请更新静态页');
+    var e = new Error('未能找到该科目的技能包，请刷新页面');
     e.code = 'SKILL_PACK_MISSING';
     throw e;
   }

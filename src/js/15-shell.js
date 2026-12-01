@@ -32,7 +32,7 @@ function dismissApiWelcome(goSettings) {
   if (dlg && dlg.open) dlg.close();
   if (state.prefs && !state.prefs.apiNoticeDismissed) {
     state.prefs.apiNoticeDismissed = true;
-    markDirty();
+    markDeviceChange();
   }
   if (goSettings && typeof openSettings === 'function') openSettings();
 }
@@ -269,7 +269,9 @@ function renderHome() {
   if (typeof renderHomeWorkbench === 'function') renderHomeWorkbench();
   var footNote = qs('#homeFootNote');
   if (footNote) {
-    footNote.textContent = PAGES
+    footNote.textContent = NOTEBOOK_SITE
+      ? '登录同一账号可跨设备同步 · 在设置查看'
+      : PAGES
       ? '数据只保存在本机浏览器，可在设置里导出/导入备份'
       : '数据保存在本机浏览器，可在设置里导出或连接同步';
   }
@@ -283,7 +285,7 @@ function renderHome() {
     var tplN = iv ? iv.totalTemplates : templatesOf(s.id).length;
     var ownN = iv ? (iv.userBank + iv.userTemplates) : 0;
     var count = st.total ? st.total + ' 道错题' : '0 道错题';
-    var bankMeta = (PAGES && !window.__BANK_SOURCE__) ? '题库加载中' : (n + ' 题库' + (ownN ? ' · 自建 ' + ownN : ''));
+    var bankMeta = (PAGES && !window.__BANK_SOURCE__ && !window.__NOTEBOOK_BANK_COUNTS__) ? '题库加载中' : (n + ' 题库' + (ownN ? ' · 自建 ' + ownN : ''));
     return '<a class="home-subject" href="#/' + attr(subjectRouteId(s.id)) + '/entries" style="--subj:var(--' + attr(s.id) + ');--subj-ink:var(--' + attr(s.id) + '-ink)">' +
       '<span class="hs-index">' + pad(i + 1, 2) + '</span>' +
       '<span class="hs-main"><span class="hs-name">' + esc(s.name) + '</span>' +
@@ -325,14 +327,15 @@ function render() {
   renderRail();
   renderTopbar();
   if (typeof renderNotificationBadge === 'function') renderNotificationBadge();
-  renderMain();
+  var serverHome = window.__SITES_SERVER_RENDER__ && isHomeRoute();
+  if (!serverHome) renderMain();
   renderFoot();
   if (typeof syncKnowledgeSearchAria === 'function') syncKnowledgeSearchAria();
   if (typeof decorateMathScrollers === 'function') setTimeout(decorateMathScrollers, 30);
-  renderHome();
+  if (!window.__SITES_SERVER_RENDER__ || serverHome) renderHome();
   renderSyncStatus();
-  if (typeof scheduleApiWelcome === 'function') scheduleApiWelcome();
-  if (typeof translatePage === 'function') translatePage();
+  if (!window.__SITES_SERVER_RENDER__ && typeof scheduleApiWelcome === 'function') scheduleApiWelcome();
+  if (!window.__SITES_SERVER_RENDER__ && typeof translatePage === 'function') translatePage();
   if (typeof updateHomeVisibility === 'function') updateHomeVisibility();
 }
 
@@ -362,7 +365,10 @@ function renderRail() {
 
   var note = qs('#railNote');
   if (note) {
-    note.innerHTML = PAGES
+    note.innerHTML = NOTEBOOK_SITE
+      ? '<span class="sync-pill"><span class="sync-dot" data-sync-dot></span><span data-sync-text>正在检查云同步</span></span>' +
+        '<br>用同一错题本账号同步学习记录。'
+      : PAGES
       ? '<span class="sync-pill"><span class="sync-dot" data-sync-dot></span><span data-sync-text>' + (IS_GITHUB_PAGES ? 'GitHub Pages' : '静态版') + ' · 本机保存</span></span>' +
         '<br>数据只保存在本机浏览器；换设备请用设置里的导出/导入备份。'
       : '<span class="sync-pill"><span class="sync-dot" data-sync-dot></span><span data-sync-text>本机优先</span></span>' +
@@ -491,7 +497,9 @@ function footSubject() {
 
 function renderFoot() {
   var left = qs('#footLeft');
-  if (left) left.innerHTML = PAGES
+  if (left) left.innerHTML = NOTEBOOK_SITE
+    ? '<span class="sync-pill"><span class="sync-dot" data-sync-dot></span><span data-sync-text>正在检查云同步</span></span>'
+    : PAGES
     ? '<span class="sync-pill"><span class="sync-dot" data-sync-dot></span><span data-sync-text>' + (IS_GITHUB_PAGES ? 'GitHub Pages' : '静态版') + ' · 本机保存</span></span> · 可导出/导入备份'
     : '<span class="sync-pill"><span class="sync-dot" data-sync-dot></span><span data-sync-text>本机优先</span></span> · 可导出/导入备份';
   var right = qs('#footRight');
@@ -499,7 +507,7 @@ function renderFoot() {
     var fs = footSubject();
     right.innerHTML = state.activeView === 'notes'
       ? '笔记 ｜ 多页 · 手写 · 智能扫描 · 导出'
-      : '数据默认保存在本机 · 可在设置导出备份';
+      : (NOTEBOOK_SITE ? '账号云同步与备份见设置' : '数据默认保存在本机 · 可在设置导出备份');
   }
 }
 
@@ -522,9 +530,9 @@ function renderMain() {
   if (!main) return;
   var subj = state.activeSubject;
   var bannerText = '数据默认保存在本机浏览器；需要跨设备时，可导出备份后在另一设备导入，或在本机启动 server.js 后连接同步；AI 配置不随数据同步传输。';
-  var pagesBanner = (PAGES && !pagesBannerDismissed) ? '<div class="restore-banner pages-banner"><span class="pages-banner-badge">' + 'LOCAL FIRST' + '</span><span class="pages-banner-copy">' + bannerText + '</span><button class="btn btn-xs" data-act="export-state" type="button">导出备份</button><button class="banner-close" data-act="dismiss-pages-banner" type="button" aria-label="关闭静态版提示" title="关闭提示">×</button></div>' : '';
+  var pagesBanner = (PAGES && !NOTEBOOK_SITE && !pagesBannerDismissed) ? '<div class="restore-banner pages-banner"><span class="pages-banner-badge">' + 'LOCAL FIRST' + '</span><span class="pages-banner-copy">' + bannerText + '</span><button class="btn btn-xs" data-act="export-state" type="button">导出备份</button><button class="banner-close" data-act="dismiss-pages-banner" type="button" aria-label="关闭静态版提示" title="关闭提示">×</button></div>' : '';
   var lockBanner = sync.mode === 'locked'
-    ? '<div class="restore-banner" style="border-style:solid;border-color:var(--line-strong)"><span>云端同步需要访问口令。页面本身可以离线使用，填写口令后才会读写云端数据。</span><button class="btn btn-xs" data-act="open-settings" type="button">填写口令</button></div>'
+    ? (NOTEBOOK_SITE ? '<div class="restore-banner"><span>账号会话已变更，请刷新页面后同步。</span></div>' : '<div class="restore-banner" style="border-style:solid;border-color:var(--line-strong)"><span>云端同步需要访问口令。页面本身可以离线使用，填写口令后才会读写云端数据。</span><button class="btn btn-xs" data-act="open-settings" type="button">填写口令</button></div>')
     : '';
   if (state.activeView !== 'share' && typeof examAccessLocked === 'function' && examAccessLocked()) {
     main.innerHTML = examLockScreenHtml();
@@ -540,13 +548,20 @@ function renderMain() {
   else if (view === 'stats') main.innerHTML += viewStats(subj);
   else if (view === 'entries') main.innerHTML += viewEntries(subj);
   else if (view === 'final') main.innerHTML += viewFinal();
-  else if (view === 'notes') { main.innerHTML += viewNotes(); if (ui.noteKb) initKnowledgeView(); else { initNotesView(); if (ui.noteLibrary && ui.noteQuery && typeof noteFilterLibrary === 'function') noteFilterLibrary(ui.noteQuery); } }
+  else if (view === 'notes') {
+    main.innerHTML += viewNotes();
+    if (!window.__SITES_SERVER_RENDER__) {
+      if (ui.noteKb) initKnowledgeView();
+      else { initNotesView(); if (ui.noteLibrary && ui.noteQuery && typeof noteFilterLibrary === 'function') noteFilterLibrary(ui.noteQuery); }
+    }
+  }
   else if (view === 'templates') main.innerHTML += viewTemplates(subj);
   else if (view === 'bank') main.innerHTML += viewBank(subj);
   else if (view === 'guide') main.innerHTML += viewGuide(subj);
   else if (view === 'share' && typeof viewShare === 'function') main.innerHTML += viewShare();
   else if (view === 'shares' && typeof shortlinkManagerHtml === 'function') main.innerHTML += shortlinkManagerHtml();
   else main.innerHTML += viewOverview(subj);
+  if (window.__SITES_SERVER_RENDER__) return;
   if (typeof initEntryNoteCanvases === 'function') initEntryNoteCanvases();
   if (typeof finalExamAfterRender === 'function') finalExamAfterRender();
   if (typeof finalPaperAfterRender === 'function') finalPaperAfterRender();

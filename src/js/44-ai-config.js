@@ -497,7 +497,7 @@ function aiSecretOpenDb() {
   return new Promise(function (resolve, reject) {
     if (!aiSecretSupported()) { reject(new Error('浏览器不支持加密存储')); return; }
     var req;
-    try { req = indexedDB.open(AI_SECRET_DB, 1); }
+    try { req = indexedDB.open(notebookStoragePrefix + AI_SECRET_DB, 1); }
     catch (e) { reject(e); return; }
     req.onupgradeneeded = function () {
       var db = req.result;
@@ -651,7 +651,7 @@ function aiConfigDiagnosis() {
   }[protocol];
   var warnings = [];
   if (!cfg.apiKey) {
-    return { blocking: true, code: 'NO_AI_KEY', message: '还没有填写 API Key', hint: '打开「设置与同步 → 在线 AI 服务」，填写 API Key；或在本机 server 配置 AI_* 环境变量。' };
+    return { blocking: true, code: 'NO_AI_KEY', message: '还没有填写 API Key', hint: '打开「设置与同步 → 在线 AI 服务」，填写 API Key' + (typeof NOTEBOOK_SITE !== 'undefined' && NOTEBOOK_SITE ? '。' : '；或在本机 server 配置 AI_* 环境变量。') };
   }
   if (!cfg.model) {
     return { blocking: true, code: 'NO_AI_MODEL', message: '还没有填写模型名', hint: '在「在线 AI 服务」里选择或输入一个可对话的模型名。' };

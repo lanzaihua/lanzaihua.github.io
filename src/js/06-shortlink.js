@@ -2,7 +2,7 @@
    06-shortlink — 短链接分享 v1.0
    长链接仍是默认路径；短链接只保存已生成的分享 token，不改旧载荷。
    ========================================================= */
-var SHORTLINK_DB = 'sanke-shortlink-v1';
+var SHORTLINK_DB = (typeof notebookStoragePrefix === 'undefined' ? '' : notebookStoragePrefix) + 'sanke-shortlink-v1';
 var SHORTLINK_STORE = 'shares';
 var SHORTLINK_LONG_STORE = 'longlinks';
 var SHORTLINK_DB_VERSION = 2;
@@ -43,6 +43,7 @@ var shortlinkTurnstileWidget = null;
 var shortlinkTurnstileHost = null;
 
 function shortlinkApiBase() {
+  if (typeof NOTEBOOK_SITE !== 'undefined' && NOTEBOOK_SITE) return '/api';
   var v = (typeof window !== 'undefined' && window.__SHORTLINK_API_BASE__) ? String(window.__SHORTLINK_API_BASE__) : '';
   return v.trim().replace(/\/+$/, '');
 }
@@ -391,12 +392,13 @@ function shortlinkChoiceHtml(s) {
   var tooLarge = Number(s.tokenBytes || 0) > SHORTLINK_MAX_BYTES;
   var meta = shareKindLabel(s.kind) + ' · ' + shareCleanText(s.payload && s.payload.title || '', 120);
   return '<div class="shortlink-intro"><p class="shortlink-kicker">选择分享方式</p><h3 class="shortlink-heading">' + esc(meta) + '</h3>' +
-    '<p class="shortlink-copy">长链接在本地生成，不上传；短链接会先把这份内容保存到 Cloudflare，再把 9 位短码放进网址。</p></div>' +
+    '<p class="shortlink-copy">长链接在本地生成，不上传；短链接会先把这份内容保存到 Cloudflare，再把 9 位短码放进网址。' +
+    (NOTEBOOK_SITE ? '两种链接均使用当前站点网址，接收者需获准访问本站，并登录错题本账号。' : '') + '</p></div>' +
     '<div class="shortlink-options">' +
       '<section class="shortlink-option"><div class="shortlink-option-head"><span class="shortlink-option-icon" aria-hidden="true">↗</span><div><b>长链接</b><span>本地生成 · 不上传 · 链接可跨设备打开</span></div></div>' +
         '<p>链接较长，生成时不需要上传，适合题目和整份模拟卷。</p><button class="btn btn-primary" data-act="shortlink-copy-long" type="button">复制长链接</button><label class="field" id="shortlinkLongFallback" hidden><span>浏览器无法自动复制，请手动复制以下链接</span><input class="input" type="text" readonly></label></section>' +
       '<section class="shortlink-option"><div class="shortlink-option-head"><span class="shortlink-option-icon" aria-hidden="true">⌁</span><div><b>短链接</b><span>9 位短码 · 需要上传 · 可撤销</span></div></div>' +
-        '<p>内容保存到 Cloudflare，任何拿到链接的人都能查看；可以设置有效期，也可以随时撤销。</p>' +
+        '<p>内容保存到 Cloudflare。' + (NOTEBOOK_SITE ? '获准访问本站并登录的用户可凭有效链接查看。' : '任何拿到链接的人都能查看。') + '可以设置有效期，也可以随时撤销。</p>' +
         '<button class="btn" data-act="shortlink-consent" type="button"' + (configured && !tooLarge ? '' : ' disabled') + '>生成短链接</button>' +
         (!configured ? '<p class="shortlink-warn">短链接服务尚未配置。部署 Worker 后，把地址写入 <code>SHORTLINK_API_BASE</code> 再重新构建。</p>' : '') +
         (tooLarge ? '<p class="shortlink-warn">这份内容压缩后约 ' + Math.ceil(Number(s.tokenBytes || 0) / 1024) + 'KB，超过短链接 256KB 上限。请改用长链接。</p>' : '') +
@@ -407,7 +409,7 @@ function shortlinkChoiceHtml(s) {
 
 function shortlinkConsentHtml(s) {
   return '<div class="shortlink-intro"><p class="shortlink-kicker">云端上传确认</p><h3 class="shortlink-heading">选择有效期，然后确认上传</h3>' +
-    '<p class="shortlink-copy">生成短链接需要将本次分享内容上传至 Cloudflare 云端存储。任何获得有效分享链接的人都可能查看该内容。原有长链接分享仍可在本地生成，无需上传数据。</p></div>' +
+    '<p class="shortlink-copy">生成短链接需要将本次分享内容上传至 Cloudflare 云端存储。' + (NOTEBOOK_SITE ? '获准访问本站并登录的用户可凭有效链接查看。' : '任何获得有效分享链接的人都可能查看该内容。') + '长链接在本地生成，无需上传数据。</p></div>' +
     '<div class="shortlink-consent-box"><label class="shortlink-check"><input type="checkbox" id="shortlinkCloudConsent"' + (s.cloudConsent ? ' checked' : '') + '> <span>我已了解并同意把本次分享内容上传到云端。</span></label>' +
     '<label class="field"><span>有效期</span><select id="shortlinkExpiry" class="select">' + shortlinkExpiryOptionsHtml(s.expiry) + '</select></label>' +
     '<div class="shortlink-expiry-custom" id="shortlinkExpiryCustom"' + (s.expiry === 'custom' ? '' : ' hidden') + '><label class="field"><span>自定义时长</span><input id="shortlinkExpiryAmount" class="input" type="number" inputmode="numeric" min="1" step="1" value="' + attr(s.customAmount || '30') + '"></label><label class="field"><span>单位</span><select id="shortlinkExpiryUnit" class="select">' + shortlinkExpiryCustomUnitHtml(s.customUnit) + '</select></label></div>' +
@@ -421,7 +423,7 @@ function shortlinkConsentHtml(s) {
 function shortlinkDoneHtml(s) {
   var rec = s.record || {};
   return '<div class="shortlink-intro"><p class="shortlink-kicker">短链接已生成</p><h3 class="shortlink-heading">把链接发给同学吧</h3>' +
-    '<p class="shortlink-copy">内容已经上传；换设备、换浏览器或未登录都能打开。撤销密钥只保存在这台浏览器，清除浏览数据后将无法撤销。</p></div>' +
+    '<p class="shortlink-copy">内容已经上传。' + (NOTEBOOK_SITE ? '获准访问本站并登录的用户可以换设备打开。' : '换设备、换浏览器或未登录都能打开。') + '撤销密钥只保存在这台浏览器，清除浏览数据后将无法撤销。</p></div>' +
     '<label class="field"><span>短链接</span><input id="shortlinkResultUrl" class="input" type="text" readonly value="' + attr(rec.shortUrl || '') + '"></label>' +
     '<p class="shortlink-expiry-hint">' + (rec.expiresAt ? '有效期至 ' + esc(shortlinkPreciseDate(rec.expiresAt)) + '，过期后自动失效。' : '永久有效，直到你主动撤销。') + '</p>' +
     '<div class="shortlink-actions"><button class="btn btn-primary" data-act="shortlink-copy-url" type="button">复制短链接</button>' +
@@ -641,8 +643,10 @@ async function shortlinkCreateCurrent() {
       if (!s.pow) throw firstError;
       data = await shortlinkCreate(s.token, expiry, s.pow);
     }
+    var shortUrl = (typeof NOTEBOOK_SITE !== 'undefined' && NOTEBOOK_SITE && SHORTLINK_CODE_RE.test(data.code))
+      ? shareBaseUrl() + '#/s/' + data.code : data.shortUrl;
     var record = {
-      code: data.code, shortUrl: data.shortUrl, ownerToken: data.ownerToken,
+      code: data.code, shortUrl: shortUrl, ownerToken: data.ownerToken,
       createdAt: data.createdAt, expiresAt: data.expiresAt || null,
       status: 'active', kind: s.kind, title: (s.payload && s.payload.title) || '',
       label: shareKindLabel(s.kind), lastCheckedAt: Date.now()

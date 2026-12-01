@@ -383,7 +383,7 @@ const seedJson = escScript(JSON.stringify(seed));
 const finalPlanKnowledgeJson = escScript(JSON.stringify(finalPlanKnowledge));
 const shortlinkApiBase = String(process.env.SHORTLINK_API_BASE || '').trim().replace(/\/+$/, '');
 const shortlinkTurnstileSiteKey = String(process.env.SHORTLINK_TURNSTILE_SITE_KEY || '').trim();
-if (shortlinkApiBase && !/^https?:\/\/[^\s]+$/i.test(shortlinkApiBase)) throw new Error('SHORTLINK_API_BASE 必须是 http(s) 地址');
+if (shortlinkApiBase && shortlinkApiBase !== '/api' && !/^https?:\/\/[^\s]+$/i.test(shortlinkApiBase)) throw new Error('SHORTLINK_API_BASE 必须是 http(s) 地址或 /api');
 const shortlinkApiJson = escScript(JSON.stringify(shortlinkApiBase));
 const shortlinkTurnstileJson = escScript(JSON.stringify(shortlinkTurnstileSiteKey));
 const banksRaw = JSON.stringify(banks);
@@ -391,7 +391,10 @@ const splitBanks = PAGES;
 const banksJson = splitBanks ? '{}' : escScript(banksRaw);
 
 const packSignature = JSON.stringify(skillPacks.subjects);
-const latestUpdateDate = changelogSource.match(/["']?date["']?\s*:\s*["'](\d{4}-\d{2}-\d{2})["']/);
+const siteUpdateDate = process.env.NOTEBOOK_SITES_BUILD === '1'
+  ? changelogSource.match(/var NOTEBOOK_SITE_UPDATE = \{\s*date: '(\d{4}-\d{2}-\d{2})'/)
+  : null;
+const latestUpdateDate = siteUpdateDate || changelogSource.match(/["']?date["']?\s*:\s*["'](\d{4}-\d{2}-\d{2})["']/);
 if (!latestUpdateDate) throw new Error('更新记录缺少发布日期');
 const buildDay = latestUpdateDate[1].replace(/-/g, '.');
 const buildId = buildDay + '-' + crypto.createHash('sha1').update(template + app + styles + seedJson + banksRaw + packSignature + finalPlanKnowledgeJson + bankFiguresJson + shortlinkApiBase + shortlinkTurnstileSiteKey).digest('hex').slice(0, 8);
@@ -422,6 +425,27 @@ if (!splitBanks) {
   if (fs.existsSync(staleData)) fs.rmSync(staleData, { recursive: true, force: true });
 }
 fs.writeFileSync(OUT, html, 'utf8');
+if (PAGES && process.env.NOTEBOOK_SITES_BUILD === '1') {
+  const renderer = read(path.join(ROOT, 'infrastructure/sites/render-template.js'));
+  const bankPreview = Object.fromEntries(Object.entries(banks).map(function ([id, bank]) {
+    return [id, { items: bank.items.slice(0, 48) }];
+  }));
+  const bankCounts = Object.fromEntries(Object.entries(banks).map(function ([id, bank]) {
+    return [id, bank.items.length];
+  }));
+  const shared = [
+    'const marked = (() => { const module = {exports:{}}; const exports = module.exports;',
+    marked,
+    'return module.exports; })();',
+    temml,
+    'const notebookSeed = ' + JSON.stringify(seed) + ';',
+    'const notebookBankPreview = ' + JSON.stringify(bankPreview) + ';',
+    'const notebookBankCounts = ' + JSON.stringify(bankCounts) + ';',
+    'const notebookPlanKnowledge = ' + JSON.stringify(finalPlanKnowledge) + ';',
+    renderer.replace('// __SITE_APP_SOURCE__', function () { return app; })
+  ].join('\n');
+  fs.writeFileSync(path.join(path.dirname(OUT), 'notebook-renderer.js'), shared, 'utf8');
+}
 if (splitBanks) {
   const bankOut = path.join(path.dirname(OUT), 'data', 'bank.json');
   fs.rmSync(path.dirname(bankOut), { recursive: true, force: true });

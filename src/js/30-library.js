@@ -451,6 +451,15 @@ function viewTemplates(subjectId) {
 }
 
 function viewBank(subjectId) {
+  if (NOTEBOOK_SITE && !window.__SITES_SERVER_RENDER__ && (!window.__BANK_SOURCE__ || window.__BANK_SOURCE__ === 'failed')) {
+    var failed = window.__BANK_SOURCE__ === 'failed';
+    var count = window.__NOTEBOOK_BANK_COUNTS__ && window.__NOTEBOOK_BANK_COUNTS__[subjectId];
+    return '<div class="page-head"><div><p class="eyebrow">' + esc(subjectOf(subjectId).name) + ' / QUESTION BANK</p>' +
+      '<h1 class="page-title">题库</h1>' + (count ? '<p class="page-sub">内置题库共 ' + count + ' 道题</p>' : '') + '</div></div>' +
+      '<div role="status">' + emptyState(failed ? '暂时无法加载题库' : '正在加载题库',
+        failed ? '恢复网络后可以重试。' : '加载完成后即可筛选和作答。',
+        failed ? '<button class="btn btn-primary" data-act="retry-site-bank" type="button">重试加载</button>' : '') + '</div>';
+  }
   var items = bankOf(subjectId);
   var q = searchQuery();
   var f = bankFilterFor(subjectId);
@@ -497,6 +506,8 @@ function viewBank(subjectId) {
     return '<button data-act="bank-origin" data-value="' + value + '" aria-pressed="' + (f.origin === value) + '" type="button">' + esc(label) + '</button>';
   }
   var bankFiltersOn = bankFiltersActive(f);
+  var isServerPreview = !!window.__SITES_SERVER_RENDER__;
+  var countNote = isServerPreview ? '题库共 ' + window.__NOTEBOOK_BANK_COUNTS__[subjectId] + ' 题' : filtered.length + ' / ' + items.length + ' 题';
   var toolbar = '<div class="toolbar bank-filters">' +
     '<button class="btn btn-xs bank-filter-toggle" data-act="toggle-bank-filters" type="button" aria-expanded="' + (document.body.classList.contains('bank-filters-open') ? 'true' : 'false') + '">筛选</button>' +
     '<div class="bank-filter-fields">' +
@@ -523,7 +534,7 @@ function viewBank(subjectId) {
     '</select>' +
     '<button class="btn btn-xs filter-clear" data-act="clear-bank-filters" type="button" title="' + (bankFiltersOn ? '清空题库筛选' : '当前没有可清空的筛选') + '"' + (bankFiltersOn ? '' : ' disabled') + '>清空筛选</button>' +
     '</div>' +
-    '<span class="spacer"></span><span class="count-note" role="status" aria-live="polite">' + filtered.length + ' / ' + items.length + ' 题</span>' +
+    '<span class="spacer"></span><span class="count-note" role="status" aria-live="polite">' + countNote + '</span>' +
   '</div>';
 
   var originNames = { exam: '考研同型', textbook: '教材课后', exercise: '习题集' };
@@ -541,7 +552,7 @@ function viewBank(subjectId) {
     '<div class="bank-result-chips">' +
       (scopeChips.length ? scopeChips.map(function (label) { return '<span class="bank-scope-chip">' + esc(label) + '</span>'; }).join('') : '<span class="bank-scope-empty">全部题目</span>') +
     '</div>' +
-    '<span class="bank-result-count">' + filtered.length + ' 题</span>' +
+    '<span class="bank-result-count">' + (isServerPreview ? '首屏展示 ' : '') + filtered.length + ' 题</span>' +
   '</div>';
 
   var list;
@@ -641,6 +652,13 @@ function viewGuide(subjectId) {
   var s = subjectOf(subjectId);
   var conventions = decorateGuideTables(renderMarkdown(s.conventionsMd || ''));
   var example = s.exampleMd ? decorateGuideTables(renderMarkdown(s.exampleMd)) : '';
+  var storageGuide = NOTEBOOK_SITE
+    ? '<li>错题、笔记、试卷和复习进度先保存在当前浏览器。云同步开启后，改动会上传到当前错题本账号。</li>' +
+      '<li>换设备时，登录同一错题本账号即可加载已同步的记录。可在「设置与同步」查看状态，或导出本机、云端备份。</li>' +
+      '<li>已有本机数据或发生版本冲突时，先确认要保留哪份数据，再选择推送或拉取。每次同步最多 24 MiB。</li>'
+    : '<li>网页数据默认保存在浏览器 IndexedDB；用同一台设备打开即可继续编辑。</li>' +
+      '<li>换设备时：在「设置与同步」里导出 JSON，再到另一台设备导入。</li>' +
+      '<li>只有在自己的电脑上运行 <code>node server.js</code> 时，页面才会把改动 PUT 到 <code>data/state.json</code>，同一局域网的手机和电脑可共享；GitHub Pages 静态版没有这个接口。</li>';
   var main = '<div class="guide-facts" aria-label="规范摘要">' +
       '<div><b>01</b><span>套写法</span><small>Markdown + LaTeX，网页统一渲染</small></div>' +
       '<div><b>02</b><span>套编号</span><small>错题 A/M/G/E · 题库 GA/MA/GE/WE</small></div>' +
@@ -651,11 +669,9 @@ function viewGuide(subjectId) {
     '<div class="panel-body"><div class="md">' + conventions + '</div>' +
     '<p class="form-note">本页为四科统一规范；新增或修改只写入网页数据，不改写原始 Markdown 文件。</p></div></section>' +
     (example ? '<section class="panel guide-panel guide-example" id="guide-example"><div class="panel-head"><div class="guide-panel-heading"><span class="guide-section-no">02 / EXAMPLE</span><h2 class="panel-title">格式示范</h2><p class="guide-panel-lead">不必逐字模仿，但字段顺序、公式写法和解答结构照这个来。</p></div><span class="panel-sub">照这个写</span></div><div class="panel-body"><div class="md">' + example + '</div></div></section>' : '') +
-    '<section class="panel guide-panel guide-data" id="guide-data"><div class="panel-head"><div class="guide-panel-heading"><span class="guide-section-no">03 / DATA</span><h2 class="panel-title">数据与维护</h2><p class="guide-panel-lead">数据默认留在本机；换设备或清缓存前，先导出 JSON 备份。</p></div></div><div class="panel-body"><div class="md">' +
-      '<ul>' +
-      '<li>网页数据默认保存在浏览器 IndexedDB；用同一台设备打开即可继续编辑。</li>' +
-      '<li>换设备时：在「设置与同步」里导出 JSON，再到另一台设备导入。</li>' +
-      '<li>只有在自己的电脑上运行 <code>node server.js</code> 时，页面才会把改动 PUT 到 <code>data/state.json</code>，同一局域网的手机和电脑可共享；GitHub Pages 静态版没有这个接口。</li>' +
+    '<section class="panel guide-panel guide-data" id="guide-data"><div class="panel-head"><div class="guide-panel-heading"><span class="guide-section-no">03 / DATA</span><h2 class="panel-title">数据与维护</h2><p class="guide-panel-lead">' +
+      (NOTEBOOK_SITE ? '从同一账号继续学习，也可按需导出 JSON 备份。' : '数据默认留在本机；换设备或清缓存前，先导出 JSON 备份。') +
+      '</p></div></div><div class="panel-body"><div class="md"><ul>' + storageGuide +
       '<li>条目里的 LaTeX 用 <code>$...$</code>（行内）或 <code>$$...$$</code>（独立公式）；网页统一用 Temml 渲染。</li>' +
       '</ul>' +
     '</div></div></section>';
