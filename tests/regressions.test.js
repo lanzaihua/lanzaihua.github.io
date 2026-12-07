@@ -956,9 +956,9 @@ test('README puts source details after technical notes and before feedback, with
   assert.ok(md.includes('1876 道教材课后'),'教材课后 current count');
   assert.ok(md.includes('4784 道习题集'),'习题集 current count');
   assert.ok(md.includes('15010'),'bank total');
-  assert.ok(md.includes('287 项回归测试'),'current test count');
-  assert.ok(!md.includes('126 项回归测试')&&!md.includes('92 项回归测试')&&!/(^|[^0-9])86 项回归测试/.test(md)&&!/(^|[^0-9])81 项回归测试/.test(md)&&!md.includes('67 项回归测试'),'stale test count');
-  assert.ok(md.includes('v2026.11.29 Release'),'current release link');
+  assert.ok(md.includes('292 项回归测试'),'current test count');
+  assert.ok(!md.includes('126 项回归测试')&&!/(^|[^0-9])92 项回归测试/.test(md)&&!/(^|[^0-9])86 项回归测试/.test(md)&&!/(^|[^0-9])81 项回归测试/.test(md)&&!md.includes('67 项回归测试'),'stale test count');
+  assert.ok(md.includes('v2026.12.07 Release'),'current release link');
   assert.equal(/\bv?\d{4}\.\d{2}\.\d{2}\.\d+\b/.test(md),false,'README must not keep dotted release versions');
   const badgeColors = [...md.matchAll(/img\.shields\.io\/badge\/[^"]+?-([0-9A-F]{6})\?/g)].map((m) => m[1]);
   assert.equal(badgeColors.length, 9, 'README has nine badges');
@@ -967,7 +967,7 @@ test('README puts source details after technical notes and before feedback, with
   const detailsAt=md.indexOf('<details>',updateAt);
   assert.ok(updateAt>=0&&detailsAt>updateAt,'README history must be folded');
   assert.equal((md.slice(updateAt,detailsAt).match(/^### \d{4}-\d{2}-\d{2}/gm)||[]).length,1,'README only expands the latest update');
-  assert.ok(md.slice(detailsAt,detailsAt+120).includes('2026-11-29 及更早'),'README history fold starts at the previous release date');
+  assert.ok(md.slice(detailsAt,detailsAt+120).includes('2026-11-30 及更早'),'README history fold starts at the previous release date');
   const build=(read('index.html').match(/__BUILD_ID__="([^"]+)"/)||[])[1];
   assert.ok(build,'root build id');
   assert.ok(md.includes('VERSION-'+build.replace('-','--')),'build badge matches root index');
@@ -2065,9 +2065,9 @@ test('README puts source details after technical notes and before feedback, with
   assert.ok(md.includes('1876 道教材课后'),'教材课后 current count');
   assert.ok(md.includes('4784 道习题集'),'习题集 current count');
   assert.ok(md.includes('15010'),'bank total');
-  assert.ok(md.includes('287 项回归测试'),'current test count');
-  assert.ok(!md.includes('126 项回归测试')&&!md.includes('92 项回归测试')&&!/(^|[^0-9])86 项回归测试/.test(md)&&!/(^|[^0-9])81 项回归测试/.test(md)&&!md.includes('67 项回归测试'),'stale test count');
-  assert.ok(md.includes('v2026.11.29 Release'),'current release link');
+  assert.ok(md.includes('292 项回归测试'),'current test count');
+  assert.ok(!md.includes('126 项回归测试')&&!/(^|[^0-9])92 项回归测试/.test(md)&&!/(^|[^0-9])86 项回归测试/.test(md)&&!/(^|[^0-9])81 项回归测试/.test(md)&&!md.includes('67 项回归测试'),'stale test count');
+  assert.ok(md.includes('v2026.12.07 Release'),'current release link');
   assert.equal(/\bv?\d{4}\.\d{2}\.\d{2}\.\d+\b/.test(md),false,'README must not keep dotted release versions');
   const badgeColors = [...md.matchAll(/img\.shields\.io\/badge\/[^"]+?-([0-9A-F]{6})\?/g)].map((m) => m[1]);
   assert.equal(badgeColors.length, 9, 'README has nine badges');
@@ -2076,7 +2076,7 @@ test('README puts source details after technical notes and before feedback, with
   const detailsAt=md.indexOf('<details>',updateAt);
   assert.ok(updateAt>=0&&detailsAt>updateAt,'README history must be folded');
   assert.equal((md.slice(updateAt,detailsAt).match(/^### \d{4}-\d{2}-\d{2}/gm)||[]).length,1,'README only expands the latest update');
-  assert.ok(md.slice(detailsAt,detailsAt+120).includes('2026-11-29 及更早'),'README history fold starts at the previous release date');
+  assert.ok(md.slice(detailsAt,detailsAt+120).includes('2026-11-30 及更早'),'README history fold starts at the previous release date');
   const build=(read('index.html').match(/__BUILD_ID__="([^"]+)"/)||[])[1];
   assert.ok(build,'root build id');
   assert.ok(md.includes('VERSION-'+build.replace('-','--')),'build badge matches root index');

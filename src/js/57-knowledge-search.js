@@ -386,7 +386,7 @@ async function knowledgeSearchRun(query) {
     }
   } catch (e) {
     if (ui.kbAnswerToken !== token) return;
-    ui.kbAnswer = { query: q, subject: subject, title: q, content: '暂时无法读取该科目的技能内容。请检查页面版本，或换一个更具体的知识点名称。', busy: false, source: { book: subjectOf(subject).name + ' skill', chapter: '未定位', section: '未定位', page: '以教材纸书为准' }, added: false, questions: knowledgeSearchQuestionHits(subject, q) };
+    ui.kbAnswer = { query: q, subject: subject, title: q, content: '暂时无法读取该科目的技能内容。请检查网络连接，再搜索一次。', busy: false, source: { book: subjectOf(subject).name + ' skill', chapter: '未定位', section: '未定位', page: '以教材纸书为准' }, added: false, questions: knowledgeSearchQuestionHits(subject, q) };
     render();
     knowledgeSearchNotify(subject, q, null, true, '技能内容读取失败');
   }

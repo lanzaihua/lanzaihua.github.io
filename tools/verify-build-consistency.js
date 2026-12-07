@@ -33,6 +33,15 @@ for (const f of ['data/bank.json', 'dist-pages/data/bank.json']) if (!fs.existsS
 if (fs.existsSync(path.join(ROOT, 'data/bank.json')) && fs.existsSync(path.join(ROOT, 'dist-pages/data/bank.json'))) {
   if (!fs.readFileSync(path.join(ROOT, 'data/bank.json')).equals(fs.readFileSync(path.join(ROOT, 'dist-pages/data/bank.json')))) problems.push('根 data/bank.json 与 dist-pages 不一致');
 }
+const skillPack = read('data/skills-pack.json.gz');
+const pagesSkillPack = read('dist-pages/data/skills-pack.json.gz');
+const sourceSkillPack = read('src/data/skills-pack.json.gz');
+if (skillPack && pagesSkillPack && sourceSkillPack && (!skillPack.equals(pagesSkillPack) || !skillPack.equals(sourceSkillPack))) {
+  problems.push('根目录、Pages 与源码的技能包不一致');
+}
+const inlineSkillPack = /window\.__SKILLS_GZ__\s*=\s*"([A-Za-z0-9+/=]*)"/;
+if (pagesHtml.match(inlineSkillPack)?.[1] !== '') problems.push('Pages 应按需加载技能包');
+if (sourceSkillPack && distHtml.match(inlineSkillPack)?.[1] !== sourceSkillPack.toString('base64')) problems.push('单文件版内联技能包与源码不一致');
 const exportHtml = path.join(ROOT, '导出', '四科错题本.html');
 if (fs.existsSync(exportHtml)) {
   const exportId = buildId(fs.readFileSync(exportHtml, 'utf8'), '导出/四科错题本.html');
