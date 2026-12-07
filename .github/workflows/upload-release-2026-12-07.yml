@@ -15,7 +15,6 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       RELEASE_TAG: v2026.12.07
       RELEASE_COMMIT: a3b3887b613549b836031f2c0f47a766ee650664
-      RELEASE_ASSETS_DIR: ${{ runner.temp }}/notebook-release
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -24,6 +23,7 @@ jobs:
       - name: Build and verify the release archives
         shell: bash
         run: |
+          export RELEASE_ASSETS_DIR="$RUNNER_TEMP/notebook-release"
           test "$(git rev-parse HEAD)" = "$RELEASE_COMMIT"
           python3 tools/make-release-assets.py "$RELEASE_TAG"
           cd "$RELEASE_ASSETS_DIR"
@@ -31,6 +31,7 @@ jobs:
       - name: Upload verified assets to the draft
         shell: bash
         run: |
+          export RELEASE_ASSETS_DIR="$RUNNER_TEMP/notebook-release"
           draft=$(gh release view "$RELEASE_TAG" --json isDraft,targetCommitish,assets)
           jq -e --arg commit "$RELEASE_COMMIT" '.isDraft and .targetCommitish == $commit and (.assets | length == 0)' <<< "$draft"
           gh release upload "$RELEASE_TAG" "$RELEASE_ASSETS_DIR/source.zip" \
