@@ -1,0 +1,39 @@
+name: Upload v2026.12.07 release assets
+
+on:
+  push:
+    branches: [release-assets/2026-12-07]
+
+permissions:
+  contents: write
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RELEASE_TAG: v2026.12.07
+      RELEASE_COMMIT: a3b3887b613549b836031f2c0f47a766ee650664
+      RELEASE_ASSETS_DIR: ${{ runner.temp }}/notebook-release
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: a3b3887b613549b836031f2c0f47a766ee650664
+          persist-credentials: false
+      - name: Build and verify the release archives
+        shell: bash
+        run: |
+          test "$(git rev-parse HEAD)" = "$RELEASE_COMMIT"
+          python3 tools/make-release-assets.py "$RELEASE_TAG"
+          cd "$RELEASE_ASSETS_DIR"
+          sha256sum -c SHA256SUMS
+      - name: Upload verified assets to the draft
+        shell: bash
+        run: |
+          draft=$(gh release view "$RELEASE_TAG" --json isDraft,targetCommitish,assets)
+          jq -e --arg commit "$RELEASE_COMMIT" '.isDraft and .targetCommitish == $commit and (.assets | length == 0)' <<< "$draft"
+          gh release upload "$RELEASE_TAG" "$RELEASE_ASSETS_DIR/source.zip" \
+            "$RELEASE_ASSETS_DIR/sike-cuotiben-static-$RELEASE_TAG.zip" \
+            "$RELEASE_ASSETS_DIR/SHA256SUMS"
+          gh release view "$RELEASE_TAG" --json assets --jq '[.assets[].name] | sort'
