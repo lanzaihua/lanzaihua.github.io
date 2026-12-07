@@ -3,13 +3,13 @@
 <h1>四科错题本</h1>
 
 <p><b>高等代数 · 数学分析 · 解析几何 · 西方经济学</b><br>
-错题、模板、题库、AI 智能录入、期末复习与单科模拟考、手写笔记和 Markdown 知识笔记，放在一个网页里；GitHub Pages 版首屏只加载界面，题库按需加载。</p>
+错题、模板、题库、AI 智能录入、期末复习与单科模拟考、手写笔记和 Markdown 知识笔记，放在一个网页里；GitHub Pages 版的题库与教材技能包按需加载。</p>
 
 <p>
 <a href="https://github.com/lanzaihua/lanzaihua.github.io"><img src="https://img.shields.io/badge/SOURCE-MIT-C2410C?style=for-the-badge&labelColor=7C2D12" alt="Source MIT"></a>
 <a href="https://lanzaihua.github.io/"><img src="https://img.shields.io/badge/LIVE-online-0F766E?style=for-the-badge&labelColor=134E4A" alt="Site online"></a>
-<a href="https://github.com/lanzaihua/lanzaihua.github.io/releases/tag/v2026.11.30"><img src="https://img.shields.io/badge/RELEASE-v2026.11.30-15803D?style=for-the-badge&labelColor=14532D" alt="Release v2026.11.30"></a>
-<a href="#更新记录"><img src="https://img.shields.io/badge/VERSION-2026.11.30--ec8d4222-1D4ED8?style=for-the-badge&labelColor=1E3A8A" alt="Version"></a>
+<a href="https://github.com/lanzaihua/lanzaihua.github.io/releases/tag/v2026.12.07"><img src="https://img.shields.io/badge/RELEASE-v2026.12.07-15803D?style=for-the-badge&labelColor=14532D" alt="Release v2026.12.07"></a>
+<a href="#更新记录"><img src="https://img.shields.io/badge/VERSION-2026.12.07--9b874bad-1D4ED8?style=for-the-badge&labelColor=1E3A8A" alt="Version"></a>
 <a href="#隐私与限制"><img src="https://img.shields.io/badge/DATA-local%20first-B45309?style=for-the-badge&labelColor=78350F" alt="Local first"></a>
 <a href="#技术说明"><img src="https://img.shields.io/badge/MODE-single%20%2B%20split-6D28D9?style=for-the-badge&labelColor=4C1D95" alt="Single file"></a>
 <a href="https://lanzaihua.github.io/"><img src="https://img.shields.io/badge/HOST-GitHub%20Pages-A21CAF?style=for-the-badge&labelColor=701A75" alt="GitHub Pages"></a>
@@ -33,7 +33,7 @@
 2. 选择一科，手动新增错题，或者把题目交给 AI 智能录入。
 3. 先自己做一遍，再对照标准解答、详细解析和模板；用题库做同类型变式。
 
-发布记录：<a href="https://github.com/lanzaihua/lanzaihua.github.io/releases/tag/v2026.11.30">v2026.11.30 Release</a> · <a href="https://github.com/lanzaihua/lanzaihua.github.io/releases/download/v2026.11.30/source.zip">source.zip</a>。
+发布记录：<a href="https://github.com/lanzaihua/lanzaihua.github.io/releases/tag/v2026.12.07">v2026.12.07 Release</a> · <a href="https://github.com/lanzaihua/lanzaihua.github.io/releases/download/v2026.12.07/source.zip">source.zip</a>。
 
 | 适合 | 现在包含 | 数据方式 |
 |---|---|---|
@@ -67,7 +67,7 @@
 - 8350 道考研同型题（含 100 道西经配套题）+ 1876 道教材课后习题 + 4784 道习题集题，可以展开查看标准解答、详细解析、答案、解题要点和易错点。
 - 模板、题库、错题条目都支持复制 Markdown 源码，也能生成只读分享链接。
 - 四科共用图形板：点、线段、直线、圆、多边形、向量、函数、参数曲线、圆锥曲线、区域与文字都能画；题目、标准解答、详细解析、错题、模拟卷、模拟考和分享链接都能配图，DOCX 导出会嵌入 PNG。题库中 8350 道为按每章 1–5★ 各 10 客观 + 10 填空 + 10 主观配置的基础题（含 100 道西经配套题）；1876 道教材课后与 4784 道习题集为补充，不占该配额。
-- 本轮补入解析几何 42 道、西方经济学真实教材题 160 道与考研真题 105 道、全国大学生数学竞赛 77 道；数学分析教材第 1–23 章、高等代数教材与吉米多维奇第 1 卷已按页图核对入库（第 1 卷 273/820），吉米多维奇第 2–6 卷与高等代数辅导书全量题仍在后续批次，未完成部分不计入题库。
+- 数学分析教材第 1–23 章课后习题已按页图录入。吉米多维奇习题集收录 3861 道带原题编号的习题，其中第 1 卷 273/820 道，第 2–6 卷的可还原题已完成录入。高等代数教材按题号映射，辅导书与习题精选按可还原题录入。各来源进度见[题库录入覆盖矩阵](docs/audit/BANK-INGEST-COVERAGE.md)。
 
 ### 统一笔记库
 
@@ -109,7 +109,7 @@
 - 当前语言备份会预翻译内容并输出 gzip 压缩的 <code>.json.gz</code>，文件更小。
 - 界面内置简体中文；繁體中文部分内置；English、Français、Deutsch、日本語、한국어、Português、Русский、Español 需要在设置里配置 AI 后生成并缓存，未配置时仍可正常使用简体中文。
 - 语言选择持久化；界面、题库、规范、笔记和弹窗使用同一套翻译缓存（v11）。
-- 页面首次打开需要联网；首次进入题库后按科目缓存到 IndexedDB，构建号变化自动换新，断网时回退上一版缓存，数据仍只在本机。
+- GitHub Pages 版首次打开需要联网。题库按科目缓存到 IndexedDB，构建号变化时更新，断网时可回退到上一版题库缓存。教材技能包在知识点搜索或 AI 首次使用教材资料时下载，单文件版内置技能包。
 
 ## 界面
 
@@ -154,7 +154,24 @@
 
 ## 更新记录
 
-<p><sub>仓库更新时间（北京时间，UTC+8）2026-11-30 22:36。网页中的复习及通知时间使用设备本地时区。</sub></p>
+<p><sub>仓库更新时间（北京时间，UTC+8）2026-12-07。网页中的复习及通知时间使用设备本地时区。</sub></p>
+
+### 2026-12-07 · 首屏减重与题库修订
+
+**3 项 · 3 组**
+
+在线版按需加载教材技能包，修订 6 道高等代数题，并同步题库覆盖说明。
+
+| 分组 | 本次更新 |
+|---|---|
+| **首屏减重** | GitHub Pages 版在首次使用知识点搜索或需要教材资料的 AI 功能时加载技能包；单文件版仍内置教材资料。 |
+| **题库修订** | 修订 6 道高等代数题，补全题面条件，消除单选答案歧义，并同步解答和解析。 |
+| **覆盖说明** | 吉米多维奇第 1 卷已收录 273 道带原题编号的习题；第 2–6 卷的可还原题已完成录入。 |
+
+<img src="assets/v2/20261207-changelog.png" alt="网页内更新记录与历史折叠" width="820">
+
+<details>
+<summary>历史更新 · 2026-11-30 及更早 · 34 个版本</summary>
 
 ### 2026-11-30 · 按日期复习与分享修复
 
@@ -171,11 +188,6 @@
 | **出卷去重** | 标准模拟卷统一比较各题型题干，过滤跨题型重复，避免同一道题在客观题与主观题中再次出现。 |
 | **本地服务** | 无法枚举网卡时仍允许从本机访问，未知来源主机名依旧被拒绝。 |
 | **错题定位** | 错题链接中的编号编码错误时，仍可打开错题列表并继续浏览。 |
-
-<img src="assets/v2/20261130-changelog.png" alt="网页内更新记录与历史折叠" width="820">
-
-<details>
-<summary>历史更新 · 2026-11-29 及更早 · 33 个版本</summary>
 
 ### 2026-11-29 · 短链恢复与复习队列
 
@@ -1091,12 +1103,12 @@ AI 排程完成后按钮改为「AI 已排程」，不再和「恢复本地排�
 
 ## 源码、构建与开源
 
-仓库按公开方式维护：<https://github.com/lanzaihua/lanzaihua.github.io>，默认分支 `main`。运行代码直接放在仓库里，方便查看、检索和对照；题库数据体积较大，完整可构建源码随 v2026.11.29 Release 提供。GitHub Pages 已由 Actions 从主分支自动发布，入口为 <https://lanzaihua.github.io>；恢复过程见 [docs/PAGES-RECOVERY.md](docs/PAGES-RECOVERY.md)。
+仓库按公开方式维护：<https://github.com/lanzaihua/lanzaihua.github.io>，默认分支 `main`。运行代码直接放在仓库里，方便查看、检索和对照；题库数据体积较大，完整可构建源码随 v2026.12.07 Release 提供。GitHub Pages 已由 Actions 从主分支自动发布，入口为 <https://lanzaihua.github.io>；恢复过程见 [docs/PAGES-RECOVERY.md](docs/PAGES-RECOVERY.md)。
 
 ### 仓库与许可证
 
 - **许可证**：MIT，允许学习、修改、分发与二次开发；保留版权与许可声明，详见 [LICENSE](LICENSE)。
-- **源码包**：Release 发布后可下载 `source.zip`，解压包含 `src/`（含 `src/data/` 题库）、`build.js`、`server.js`、`skills.js`、`tools/` 与 `Makefile`；同一 Release 的 `SHA256SUMS` 给出校验值，可用 `sha256sum -c SHA256SUMS` 核对；下载 [source.zip](https://github.com/lanzaihua/lanzaihua.github.io/releases/download/v2026.11.30/source.zip) 即可得到该 Release 标签对应的源码快照。
+- **源码包**：Release 发布后可下载 `source.zip`，解压包含 `src/`（含 `src/data/` 题库）、`build.js`、`server.js`、`skills.js`、`tools/` 与 `Makefile`；同一 Release 的 `SHA256SUMS` 给出校验值，可用 `sha256sum -c SHA256SUMS` 核对；下载 [source.zip](https://github.com/lanzaihua/lanzaihua.github.io/releases/download/v2026.12.07/source.zip) 即可得到该 Release 标签对应的源码快照。
 - **数据与部署**：题库与模板数据在 `src/data/`；导出的静态页可直接部署到任意静态托管，不需要 Node 运行时。
 - **问题与建议**：可在仓库 Issues 提交；不接收含个人错题数据、密钥或未授权教材扫描件的 PR。
 - **技能**：四个学科 skill 的入口在 [`skills/`](skills/)，完整内容打包为 [`skills/skills-full.zip`](skills/skills-full.zip)。学科材料仅供个人学习，第三方教材版权归原出版方。
@@ -1110,7 +1122,7 @@ AI 排程完成后按钮改为「AI 已排程」，不再和「恢复本地排�
 | `src/styles.css` · `src/index.template.html` | 全站样式与页面模板 |
 | `build.js` · `server.js` · `skills.js` | 构建、局域网同步服务与技能索引 |
 | `tools/` | 题库 QA、站点一致性、构建/技能包校验、8 视口交互与性能测试、发布与源码打包脚本 |
-| `tests/` | 287 项回归测试，覆盖数据保护、公式渲染、通知、进度、界面、模拟考、存储降级、题库拆包、IndexedDB 回退、深链兜底、复习队列与接口安全 |
+| `tests/` | 292 项回归测试，覆盖数据保护、公式渲染、通知、进度、界面、模拟考、存储降级、题库拆包、IndexedDB 回退、深链兜底、复习队列与接口安全 |
 
 仓库内的 `src/` 不含 `src/data/` 题库数据，单独克隆仓库不能直接构建单文件网页；完整构建请先解压 `source.zip`。
 

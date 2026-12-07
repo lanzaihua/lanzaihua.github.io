@@ -375,9 +375,9 @@ if (fs.existsSync(skillPackGzFile)) {
   if (zlib.gunzipSync(packed).toString('utf8') !== skillPacksRaw) {
     throw new Error('skills-pack.json.gz 与当前技能包不一致，先运行 npm run build:skills');
   }
-  skillPacksGz = packed.toString('base64');
+  skillPacksGz = packed;
 } else {
-  skillPacksGz = zlib.gzipSync(Buffer.from(skillPacksRaw, 'utf8'), { level: 9 }).toString('base64');
+  skillPacksGz = zlib.gzipSync(Buffer.from(skillPacksRaw, 'utf8'), { level: 9 });
 }
 const seedJson = escScript(JSON.stringify(seed));
 const finalPlanKnowledgeJson = escScript(JSON.stringify(finalPlanKnowledge));
@@ -399,7 +399,7 @@ const buildId = buildDay + '-' + crypto.createHash('sha1').update(template + app
 let html = template
   .replace('__STYLES__', function () { return styles; })
   .replace('__PAGES_FLAG__', function () { return PAGES ? 'true' : 'false'; })
-  .replace('__SKILLS_PACK_B64__', function () { return skillPacksGz; })
+  .replace('__SKILLS_PACK_B64__', function () { return PAGES ? '' : skillPacksGz.toString('base64'); })
   .replace('__SHORTLINK_API_BASE_JSON__', function () { return shortlinkApiJson; })
   .replace('__SHORTLINK_TURNSTILE_SITE_KEY_JSON__', function () { return shortlinkTurnstileJson; })
   .replace('__SEED_JSON__', function () { return seedJson; })
@@ -426,6 +426,7 @@ if (splitBanks) {
   const bankOut = path.join(path.dirname(OUT), 'data', 'bank.json');
   fs.rmSync(path.dirname(bankOut), { recursive: true, force: true });
   fs.mkdirSync(path.dirname(bankOut), { recursive: true });
+  fs.writeFileSync(path.join(path.dirname(bankOut), 'skills-pack.json.gz'), skillPacksGz);
   fs.writeFileSync(bankOut, banksRaw, 'utf8');
   console.log('external bank: ' + bankOut + ' (' + (Buffer.byteLength(banksRaw) / 1024 / 1024).toFixed(1) + ' MB)');
   const manifest = { build: buildId, subjects: {} };

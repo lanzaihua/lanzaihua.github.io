@@ -21,6 +21,9 @@ jobs:
         with:
           node-version: 20
       - name: Rebuild pages artifact for live build id comparison
+        env:
+          SHORTLINK_API_BASE: https://four-subject-notebook.pages.dev/api
+          SHORTLINK_TURNSTILE_SITE_KEY: 0x4AAAAAAGXCoHTpX5KkMS_z
         run: node build.js --pages
       - name: Verify release, tag, Pages build and live build id
         env:

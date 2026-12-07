@@ -1,6 +1,6 @@
 /* =========================================================
    46-direct-ai — 纯静态页在线直连 DeepSeek Harness API
-   技能包在构建时 gzip 内联；token 加密后只存本机 IndexedDB。
+   在线版按需加载技能包，单文件版内联；token 加密后只存本机 IndexedDB。
    ========================================================= */
 var DSH_TOKEN_KEY = 'sanke-dsh-token';
 var DSH_API_URL = 'https://api.deepseek.com/anthropic/v1/messages';
@@ -46,19 +46,31 @@ function b64ToBytes(b64) {
 function ensureSkillPacks() {
   if (SKILL_PACKS_STATE.data) return Promise.resolve(SKILL_PACKS_STATE.data);
   if (SKILL_PACKS_STATE.promise) return SKILL_PACKS_STATE.promise;
-  if (!window.__SKILLS_GZ__) return Promise.reject(new Error('页面没有内置技能包'));
   if (typeof DecompressionStream === 'undefined') {
     var e = new Error('当前浏览器不支持在线技能包解压，请升级浏览器或在电脑上使用本机版');
     e.code = 'NO_DECOMPRESSION';
     return Promise.reject(e);
   }
   SKILL_PACKS_STATE.promise = (async function () {
-    var ds = new DecompressionStream('gzip');
-    var blob = new Blob([b64ToBytes(window.__SKILLS_GZ__)], { type: 'application/gzip' });
-    var stream = blob.stream().pipeThrough(ds);
-    var text = await new Response(stream).text();
-    SKILL_PACKS_STATE.data = JSON.parse(text);
-    return SKILL_PACKS_STATE.data;
+    var source;
+    var timer;
+    try {
+      if (window.__SKILLS_GZ__) {
+        source = new Blob([b64ToBytes(window.__SKILLS_GZ__)]).stream();
+      } else {
+        var controller = new AbortController();
+        timer = setTimeout(function () { controller.abort(); }, 15000);
+        var response = await fetch('./data/skills-pack.json.gz?v=' + encodeURIComponent(window.__BUILD_ID__), { signal: controller.signal });
+        if (!response.ok || !response.body) throw new Error('技能包暂时无法下载，请稍后重试');
+        source = response.body;
+      }
+      var packs = await new Response(source.pipeThrough(new DecompressionStream('gzip'))).json();
+      if (!packs || !packs.subjects) throw new Error('技能包内容无效，请刷新页面后重试');
+      SKILL_PACKS_STATE.data = packs;
+      return packs;
+    } finally {
+      clearTimeout(timer);
+    }
   })().catch(function (e) {
     SKILL_PACKS_STATE.promise = null;
     throw e;
@@ -104,7 +116,7 @@ async function buildClientBundle(subject, text, hint) {
   var packs = await ensureSkillPacks();
   var pack = packs.subjects[subject];
   if (!pack) {
-    var e = new Error('页面没有内置该科目的技能包，请更新静态页');
+    var e = new Error('技能包缺少该科目的内容，请更新页面');
     e.code = 'SKILL_PACK_MISSING';
     throw e;
   }
