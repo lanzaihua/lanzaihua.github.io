@@ -94,25 +94,41 @@ function statsTotals(rows) {
   return out;
 }
 
-function statsErrorTotals() {
-  var counts = {};
-  ERROR_TYPES.forEach(function (t) { counts[t] = 0; });
-  statsAllEntries().forEach(function (row) {
-    (row.entry.errorTypes || []).forEach(function (t) { if (counts[t] != null) counts[t]++; });
+function statsErrorRows(rows) {
+  var groups = new Map();
+  rows.forEach(function (row) {
+    var labels = entryErrorTypes(row.entry);
+    (labels.length ? labels : [ENTRY_ERRORS_UNLABELED]).forEach(function (label) {
+      if (!groups.has(label)) groups.set(label, new Map());
+      var counts = groups.get(label);
+      counts.set(row.subject.id, (counts.get(row.subject.id) || 0) + 1);
+    });
   });
-  return counts;
+  return Array.from(groups, function (pair) {
+    var value = pair[0];
+    var counts = pair[1];
+    var subjects = SUBJECTS.filter(function (s) { return counts.has(s.id); }).map(function (s) {
+      return { subject: s, count: counts.get(s.id) };
+    });
+    return {
+      value: value, label: value === ENTRY_ERRORS_UNLABELED ? '未标错因' : value, subjects: subjects,
+      total: subjects.reduce(function (sum, row) { return sum + row.count; }, 0)
+    };
+  }).sort(function (a, b) { return b.total - a.total || a.label.localeCompare(b.label); });
 }
 
-function statsChapterRows() {
-  var map = {};
-  statsAllEntries().forEach(function (row) {
+function statsChapterRows(rows) {
+  var map = new Map();
+  rows.forEach(function (row) {
     var e = row.entry || {};
-    var key = (e.chapter || '未分章');
-    if (!map[key]) map[key] = { chapter: key, subject: row.subject, total: 0, mastered: 0 };
-    map[key].total++;
-    if (e.status === 'mastered') map[key].mastered++;
+    var chapter = e.chapter || '未分章';
+    var key = JSON.stringify([row.subject.id, chapter]);
+    if (!map.has(key)) map.set(key, { chapter: chapter, subject: row.subject, total: 0, mastered: 0 });
+    var group = map.get(key);
+    group.total++;
+    if (e.status === 'mastered') group.mastered++;
   });
-  return Object.keys(map).map(function (k) { return map[k]; }).sort(function (a, b) {
+  return Array.from(map.values()).sort(function (a, b) {
     return b.total - a.total || a.chapter.localeCompare(b.chapter);
   }).slice(0, 8);
 }
@@ -186,30 +202,35 @@ function statsSubjectHtml(rows) {
     (top && top.st.total ? '；错题最多的是' + esc(top.subject.name) + '（' + top.st.total + ' 条）。' : '。') + '</p>';
 }
 
-function statsErrorHtml(counts) {
-  var total = 0, topKey = '', topVal = 0;
-  Object.keys(counts || {}).forEach(function (k) {
-    var n = Number(counts[k]) || 0;
-    total += n;
-    if (n > topVal) { topVal = n; topKey = k; }
-  });
-  return errorBars({ errors: counts }) +
-    (total ? '<p class="stats-insight">已标记 ' + total + ' 条错因' + (topKey ? '；出现最多的是「' + esc(topKey) + '」（' + topVal + ' 条）。' : '。') + '</p>' : '');
+function statsFilterButton(subject, facet, value, label) {
+  return '<button class="btn btn-sm" data-act="stats-entry-filter" data-subject="' + attr(subject.id) + '" data-facet="' +
+    attr(facet) + '" data-value="' + attr(value) + '" type="button">' + esc(label) + '</button>';
+}
+
+function statsErrorHtml(rows) {
+  if (!rows.length) return emptyState('还没有错因记录', '给错题标记错因后，可以从这里查看各科对应的题目。');
+  return '<div class="stats-error-list">' + rows.map(function (row) {
+    var width = Math.round(row.total / rows[0].total * 100);
+    return '<details class="stats-error-group"><summary><b>' + esc(row.label) + '</b><span class="stats-error-count">' + row.total + ' 道</span>' +
+      '<i class="stats-error-meter" aria-hidden="true"><i style="width:' + width + '%"></i></i></summary>' +
+      '<div class="stats-error-actions">' + row.subjects.map(function (group) {
+        return statsFilterButton(group.subject, 'error', row.value, group.subject.name + ' · ' + group.count + ' 道');
+      }).join('') + '</div></details>';
+  }).join('') + '</div>';
 }
 
 function statsChapterHtml(rows) {
   if (!rows.length) return emptyState('还没有章节数据', '录入第一道错题后，这里会按章节显示分布与掌握情况。', '<button class="btn" data-act="nav-view" data-view="bank" type="button">去题库挑一道</button>');
   var max = 1;
   rows.forEach(function (r) { max = Math.max(max, r.total); });
-  var top = rows.slice().sort(function (a, b) { return b.total - a.total; })[0];
   return '<div class="stats-chapter-list">' + rows.map(function (r) {
     var pct = Math.round((r.mastered / r.total) * 100);
     return '<div class="stats-chapter-row">' +
-      '<div class="stats-chapter-head"><b>' + esc(r.chapter) + '</b><span>' + r.total + ' 题 · 已掌握 ' + pct + '%</span></div>' +
+      '<div class="stats-chapter-head"><div><b>' + esc(r.chapter) + '</b><small>' + esc(r.subject.name) + ' · 已掌握 ' + pct + '%</small></div>' +
+      statsFilterButton(r.subject, 'chapter', r.chapter, '看 ' + r.total + ' 道错题') + '</div>' +
       '<div class="stats-chapter-track"><i style="width:' + Math.max(4, Math.round((r.total / max) * 100)) + '%"></i><em style="width:' + pct + '%"></em></div>' +
     '</div>';
-  }).join('') + '</div>' +
-    (top ? '<p class="stats-insight">错题最集中的是' + esc(top.chapter) + '（' + top.total + ' 条）。先处理这一章，收益最大。</p>' : '');
+  }).join('') + '</div>';
 }
 
 function statsExamHtml(rows) {
@@ -229,8 +250,9 @@ function viewStats() {
   var rows = statsSubjectRows();
   var totals = statsTotals(rows);
   var series = statsActivitySeries(14);
-  var errors = statsErrorTotals();
-  var chapters = statsChapterRows();
+  var entries = statsAllEntries();
+  var errors = statsErrorRows(entries);
+  var chapters = statsChapterRows(entries);
   var exams = statsExamRows();
   var examCount = (typeof finalData === 'function' ? (finalData().examHistory || []).filter(function (m) { return m && m.status === 'submitted'; }).length : 0);
 

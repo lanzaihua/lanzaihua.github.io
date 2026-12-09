@@ -906,9 +906,9 @@ function statsFor(subjectId) {
   var es = entriesOf(subjectId);
   var mastered = es.filter(function (e) { return e.status === 'mastered'; }).length;
   var total = es.length;
-  var errors = {};
-  ERROR_TYPES.forEach(function (t) { errors[t] = 0; });
-  es.forEach(function (e) { (e.errorTypes || []).forEach(function (t) { if (errors[t] != null) errors[t]++; }); });
+  var errors = Object.create(null);
+  errorTypesFor(subjectId).forEach(function (t) { errors[t] = 0; });
+  es.forEach(function (e) { entryErrorTypes(e).forEach(function (t) { errors[t] = (errors[t] || 0) + 1; }); });
   var chapters = {};
   es.forEach(function (e) { var c = e.chapter || '未分章'; chapters[c] = (chapters[c] || 0) + 1; });
   var last = state.updatedAt;
@@ -934,8 +934,14 @@ function filterFor(subjectId) {
   if (!f.date) f.date = 'all';
   if (!f.stars) f.stars = 'all';
   if (!f.section) f.section = 'all';
+  if (!f.error) f.error = 'all';
   if (f.chapter === 'all') f.section = 'all';
   return f;
+}
+function resetEntryFilters(subjectId) {
+  return Object.assign(filterFor(subjectId), {
+    status: 'all', chapter: 'all', section: 'all', template: 'all', date: 'all', stars: 'all', error: 'all'
+  });
 }
 function bankFilterFor(subjectId) {
   if (!ui.bankFilters[subjectId]) ui.bankFilters[subjectId] = { chapter: 'all', section: 'all', category: 'all', type: 'all', template: 'all', diff: 'all', origin: 'all' };
@@ -1014,7 +1020,11 @@ function baseFilteredEntries(subjectId) {
   var q = searchQuery();
   return entriesOf(subjectId).filter(function (e) {
     if (f.status !== 'all' && e.status !== f.status) return false;
-    if (f.chapter !== 'all' && e.chapter !== f.chapter) return false;
+    if (f.chapter !== 'all' && (e.chapter || '未分章') !== f.chapter) return false;
+    if (f.error !== 'all') {
+      var labels = entryErrorTypes(e);
+      if (f.error === ENTRY_ERRORS_UNLABELED ? labels.length : labels.indexOf(f.error) < 0) return false;
+    }
     if (f.section !== 'all' && sectionForItem(subjectId, e) !== f.section) return false;
     if (f.template !== 'all' && e.templateId !== f.template) return false;
     return entryMatches(e, q);

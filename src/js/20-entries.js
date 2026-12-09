@@ -56,7 +56,12 @@ function viewEntries(subjectId) {
   }).join('');
   var chapterSecs = f.chapter !== 'all' ? chapterSectionsFor(subjectId, f.chapter) : [];
   var sectionOptions = chapterSecs.length ? optionList(['all'].concat(chapterSecs), f.section, '全部小节') : '';
-  var filtersActive = f.status !== 'all' || f.chapter !== 'all' || f.section !== 'all' || f.template !== 'all' || f.date !== 'all' || f.stars !== 'all' || f.sort !== 'date-desc';
+  var errorLabels = uniq(errorTypesFor(subjectId).concat(all.flatMap(entryErrorTypes)));
+  if (f.error !== 'all' && f.error !== ENTRY_ERRORS_UNLABELED && errorLabels.indexOf(f.error) < 0) errorLabels.push(f.error);
+  var errorOptions = optionList(['all'], f.error, '全部错因') +
+    '<option value="' + ENTRY_ERRORS_UNLABELED + '"' + (f.error === ENTRY_ERRORS_UNLABELED ? ' selected' : '') + '>未标错因</option>' +
+    optionList(errorLabels, f.error);
+  var filtersActive = f.status !== 'all' || f.chapter !== 'all' || f.section !== 'all' || f.template !== 'all' || f.date !== 'all' || f.stars !== 'all' || f.error !== 'all' || f.sort !== 'date-desc';
 
   var toolbar = '<div class="toolbar entry-filters">' +
     '<div class="seg" role="group" aria-label="按掌握状态筛选">' +
@@ -67,6 +72,7 @@ function viewEntries(subjectId) {
     '<select class="select" data-filter="chapter" aria-label="按章节筛选">' + optionList(['all'].concat(chapters), f.chapter, '全部章节') + '</select>' +
     (sectionOptions ? '<select class="select" data-filter="section" aria-label="按小节筛选">' + sectionOptions + '</select>' : '') +
     '<select class="select" data-filter="template" aria-label="按模板筛选">' + optionList2(tpls, f.template) + '</select>' +
+    '<select class="select" data-filter="error" aria-label="按错因筛选">' + errorOptions + '</select>' +
     '<select class="select" data-filter="date" aria-label="按日期索引题目">' + dateOptions + '</select>' +
     '<select class="select" data-filter="stars" aria-label="按星级索引题目">' + starOptions + '</select>' +
     '<select class="select" data-filter="sort" aria-label="排序">' +
@@ -83,6 +89,7 @@ function viewEntries(subjectId) {
   '</div>';
   var filterMeta = '<div class="filter-meta">' +
     '<span class="filter-count" role="status" aria-live="polite">显示 ' + list.length + ' / ' + all.length + ' 条</span>' +
+    (list.length ? '<button class="btn btn-sm" data-act="review-practice-start" type="button">重练这 ' + list.length + ' 道</button>' : '') +
   '</div>';
 
   var entryBook = bookLabelFor(subjectId);
@@ -97,7 +104,7 @@ function viewEntries(subjectId) {
     listHtml = all.length
       ? emptyState(
           '没有符合筛选的题',
-          '换个章节或状态看看，或清空筛选。',
+          '换个章节、错因或状态看看，或清空筛选。',
           '<div class="multi-actions">' + entryCreateButtons(subjectId) + '</div>'
         )
       : emptyState(
@@ -135,7 +142,7 @@ function renderEntryCard(e) {
   var open = !!ui.open[e.id];
   var pts = (e.points || []);
   var tagHtml = pts.slice(0, 2).map(function (p) { return '<span class="chip">' + renderInline(p) + '</span>'; }).join('') +
-    (e.errorTypes || []).slice(0, 2).map(function (t) { return '<span class="chip chip-warn">' + esc(t) + '</span>'; }).join('') +
+    entryErrorTypes(e).slice(0, 2).map(function (t) { return '<span class="chip chip-warn">' + esc(t) + '</span>'; }).join('') +
     (typeof autoAiBadge === 'function' ? autoAiBadge(e) : '');
   var tpl = e.templateId ? ('<button class="chip" data-act="goto-template" data-template="' + attr(e.templateId) + '" type="button">' + esc(e.templateId) + ' ' + renderInline(e.templateTitle || '') + '</button>') : '';
 
@@ -246,6 +253,36 @@ function entryAttachmentsHtml(e, blockKey) {
   }).join('') + '</div>';
 }
 
+function entryErrorTagHtml(entry) {
+  var active = entryErrorTypes(entry);
+  return '<div class="entry-error-tags" role="group" aria-label="错因标记"><strong>错因</strong>' +
+    uniq(errorTypesFor(entry.subject).concat(active)).map(function (label) {
+      var on = active.indexOf(label) >= 0;
+      return '<button class="btn btn-sm' + (on ? ' is-on' : '') + '" data-act="entry-error-tag" data-id="' + attr(entry.id) +
+        '" data-error-type="' + attr(label) + '" aria-pressed="' + on + '" type="button">' + esc(label) + '</button>';
+    }).join('') + '</div>';
+}
+
+function toggleEntryErrorType(id, label) {
+  var entry = findEntry(state.activeSubject, id);
+  if (!entry) return;
+  var labels = entryErrorTypes(entry);
+  var index = labels.indexOf(label);
+  if (index >= 0) labels.splice(index, 1);
+  else if (errorTypesFor(state.activeSubject).indexOf(label) >= 0) labels.push(label);
+  else return;
+  entry.errorTypes = labels;
+  touchEntry(entry);
+  markDirty();
+  render();
+  var card = document.getElementById('entry-' + id);
+  var target = card && Array.from(card.querySelectorAll('[data-error-type]')).find(function (button) {
+    return button.getAttribute('data-error-type') === label;
+  });
+  if (!target) target = qs('[data-filter="error"]');
+  if (target) target.focus({ preventScroll: true });
+}
+
 function renderEntryBody(e) {
   var tpl = e.templateId ? ('<button class="chip" data-act="goto-template" data-template="' + attr(e.templateId) + '" type="button">' + esc(e.templateId) + ' ' + renderInline(e.templateTitle || '') + '</button>') : '';
   var blocks = (e.blocks || []).filter(function (b) {
@@ -327,6 +364,7 @@ function renderEntryBody(e) {
         '<button class="m-btn' + (e.status === 'unmastered' ? ' is-on' : '') + '" data-act="set-mastery" data-id="' + attr(e.id) + '" data-value="unmastered" data-mastery="unmastered" aria-pressed="' + (e.status === 'unmastered') + '" type="button"><span class="tick">✕</span>未掌握</button>' +
       '</span>' +
     '</div>' +
+    entryErrorTagHtml(e) +
     (typeof autoAiPanel === 'function' ? autoAiPanel(e) : '') +
     '<div class="entry-blocks">' + blocks + '</div>' +
     tplNotes + variants + relatedHtml + review + (typeof entryNoteHtml === 'function' ? entryNoteHtml(e) : '') + foot;

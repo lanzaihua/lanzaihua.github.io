@@ -41,6 +41,30 @@ test('review queue uses the next unopened review node, not the total error count
   assert.ok(q.firstDue && q.firstDue.entryId === 'GA-9002');
 });
 
+test('statistics keep chapter groups separate by subject and count each tagged entry once', () => {
+  const gaodai = { id: 'gaodai', name: '高等代数' };
+  const shufen = { id: 'shufen', name: '数学分析' };
+  const ctx = load('src/js/16-stats.js', {
+    SUBJECTS: [gaodai, shufen], ENTRY_ERRORS_UNLABELED: '__unlabeled__',
+    entryErrorTypes: (e) => [...new Set(e.errorTypes || [])]
+  });
+  const rows = [
+    { subject: gaodai, entry: { chapter: '', errorTypes: ['概念', '概念', '计算'], status: 'mastered' } },
+    { subject: shufen, entry: { chapter: '未分章', errorTypes: ['计算', '条件'] } },
+    { subject: shufen, entry: { chapter: '第三章 数列极限', errorTypes: [] } }
+  ];
+  const chapters = ctx.statsChapterRows(rows.slice(0, 2));
+  assert.deepEqual(Array.from(chapters, row => [row.subject.id, row.chapter, row.total, row.mastered]), [
+    ['gaodai', '未分章', 1, 1], ['shufen', '未分章', 1, 0]
+  ]);
+  const errors = ctx.statsErrorRows(rows);
+  assert.equal(errors[0].label, '计算');
+  assert.deepEqual(new Map(Array.from(errors, row => [row.label, row.total])), new Map([
+    ['计算', 2], ['概念', 1], ['条件', 1], ['未标错因', 1]
+  ]));
+  assert.deepEqual(Array.from(errors[0].subjects, row => [row.subject.id, row.count]), [['gaodai', 1], ['shufen', 1]]);
+});
+
 test('library inventory separates built-in and user resources without double counting duplicate ids', () => {
   const ctx = load('src/js/10-markdown.js', {
     SUBJECTS: [{ id: 'gaodai', name: '高等代数', templates: [{ id: 'T-1' }, { id: 'T-1' }, { id: 'T-2' }] }],

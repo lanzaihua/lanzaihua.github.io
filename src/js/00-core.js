@@ -349,6 +349,20 @@ function storageHydrate() {
 
 
 var ERROR_TYPES = ['概念', '计算', '方法选择', '条件漏用', '表述'];
+var ENTRY_ERRORS_UNLABELED = '__unlabeled__';
+
+function errorTypesFor(subjectId) {
+  if (subjectId === 'jieji') return ['概念', '公式', '计算', '思路', '审题'];
+  if (subjectId === 'shufen') return ['概念', '计算', '方法', '条件', '表述'];
+  return ERROR_TYPES.slice();
+}
+
+function entryErrorTypes(entry) {
+  var labels = Array.isArray(entry && entry.errorTypes) ? entry.errorTypes : [];
+  return Array.from(new Set(labels.filter(function (label) { return typeof label === 'string'; })
+    .map(function (label) { return label.trim(); })
+    .filter(function (label) { return label && label !== ENTRY_ERRORS_UNLABELED; })));
+}
 var REVIEW_DAY_NUMBERS = [1, 2, 3, 4, 5, 7, 8, 10, 12, 14, 15, 18, 21, 23, 25, 30, 32, 35, 45, 50, 60, 70, 90, 95, 120, 125, 160, 180, 210, 270, 365];
 var REVIEW_DAYS = REVIEW_DAY_NUMBERS.map(function (n) { return 'd' + n; });
 var REVIEW_LABEL = {};
@@ -594,6 +608,19 @@ function reviewDayAvailableAt(entry, day) {
   }
   if (lastCheckAt) at = Math.max(at, lastCheckAt + reviewAdjustedGapDays(entry, day) * 86400000);
   return at;
+}
+
+function reviewNextAtAfterRating(entry, day, rating, checkedAt) {
+  var keys = reviewPlanKeys(entry);
+  var index = keys.indexOf(day);
+  if (index < 0) return null;
+  var next = keys.slice(index + 1).find(function (key) { return !(entry.review && entry.review[key]); });
+  if (!next) return null;
+  var preview = Object.assign({}, entry, {
+    reviewRating: Object.assign({}, entry.reviewRating, { [day]: rating }),
+    reviewAt: Object.assign({}, entry.reviewAt, { [day]: new Date(checkedAt).toISOString() })
+  });
+  return reviewDayAvailableAt(preview, next);
 }
 
 function reviewDayUnlocked(entry, day, nowMs) {
