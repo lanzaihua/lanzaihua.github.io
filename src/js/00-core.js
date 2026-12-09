@@ -361,8 +361,10 @@ function entryErrorTypes(entry) {
   var labels = Array.isArray(entry && entry.errorTypes) ? entry.errorTypes : [];
   return Array.from(new Set(labels.filter(function (label) { return typeof label === 'string'; })
     .map(function (label) { return label.trim(); })
-    .filter(function (label) { return label && label !== ENTRY_ERRORS_UNLABELED; })));
+    .filter(Boolean)));
 }
+
+function entryErrorFilterKey(label) { return 'tag:' + label; }
 var REVIEW_DAY_NUMBERS = [1, 2, 3, 4, 5, 7, 8, 10, 12, 14, 15, 18, 21, 23, 25, 30, 32, 35, 45, 50, 60, 70, 90, 95, 120, 125, 160, 180, 210, 270, 365];
 var REVIEW_DAYS = REVIEW_DAY_NUMBERS.map(function (n) { return 'd' + n; });
 var REVIEW_LABEL = {};

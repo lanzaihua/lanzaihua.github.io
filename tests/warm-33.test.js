@@ -46,6 +46,7 @@ test('statistics keep chapter groups separate by subject and count each tagged e
   const shufen = { id: 'shufen', name: '数学分析' };
   const ctx = load('src/js/16-stats.js', {
     SUBJECTS: [gaodai, shufen], ENTRY_ERRORS_UNLABELED: '__unlabeled__',
+    entryErrorFilterKey: (label) => 'tag:' + label,
     entryErrorTypes: (e) => [...new Set(e.errorTypes || [])]
   });
   const rows = [

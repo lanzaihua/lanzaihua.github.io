@@ -90,7 +90,9 @@ test('error labels retain subject-specific and imported tags without duplicate o
   assert.ok(ctx.errorTypesFor('jieji').includes('公式'));
   assert.ok(ctx.errorTypesFor('shufen').includes('条件'));
   const entry = { errorTypes: [' 公式 ', '公式', '历史自定义', ' ', null, ctx.ENTRY_ERRORS_UNLABELED] };
-  assert.deepEqual(Array.from(ctx.entryErrorTypes(entry)), ['公式', '历史自定义']);
+  assert.deepEqual(Array.from(ctx.entryErrorTypes(entry)), ['公式', '历史自定义', ctx.ENTRY_ERRORS_UNLABELED]);
+  assert.notEqual(ctx.entryErrorFilterKey('all'), 'all');
+  assert.notEqual(ctx.entryErrorFilterKey(ctx.ENTRY_ERRORS_UNLABELED), ctx.ENTRY_ERRORS_UNLABELED);
   assert.equal(entry.errorTypes.length, 6);
 });
 test('storage overflow shows a persistent banner and blocks silent writes', () => {

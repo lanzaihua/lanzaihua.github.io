@@ -98,20 +98,22 @@ function statsErrorRows(rows) {
   var groups = new Map();
   rows.forEach(function (row) {
     var labels = entryErrorTypes(row.entry);
-    (labels.length ? labels : [ENTRY_ERRORS_UNLABELED]).forEach(function (label) {
-      if (!groups.has(label)) groups.set(label, new Map());
-      var counts = groups.get(label);
+    (labels.length ? labels : [null]).forEach(function (label) {
+      var value = label == null ? ENTRY_ERRORS_UNLABELED : entryErrorFilterKey(label);
+      if (!groups.has(value)) groups.set(value, { label: label == null ? '未标错因' : label, counts: new Map() });
+      var counts = groups.get(value).counts;
       counts.set(row.subject.id, (counts.get(row.subject.id) || 0) + 1);
     });
   });
   return Array.from(groups, function (pair) {
     var value = pair[0];
-    var counts = pair[1];
+    var group = pair[1];
+    var counts = group.counts;
     var subjects = SUBJECTS.filter(function (s) { return counts.has(s.id); }).map(function (s) {
       return { subject: s, count: counts.get(s.id) };
     });
     return {
-      value: value, label: value === ENTRY_ERRORS_UNLABELED ? '未标错因' : value, subjects: subjects,
+      value: value, label: group.label, subjects: subjects,
       total: subjects.reduce(function (sum, row) { return sum + row.count; }, 0)
     };
   }).sort(function (a, b) { return b.total - a.total || a.label.localeCompare(b.label); });

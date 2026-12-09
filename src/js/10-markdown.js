@@ -1023,7 +1023,9 @@ function baseFilteredEntries(subjectId) {
     if (f.chapter !== 'all' && (e.chapter || '未分章') !== f.chapter) return false;
     if (f.error !== 'all') {
       var labels = entryErrorTypes(e);
-      if (f.error === ENTRY_ERRORS_UNLABELED ? labels.length : labels.indexOf(f.error) < 0) return false;
+      if (f.error === ENTRY_ERRORS_UNLABELED ? labels.length : !labels.some(function (label) {
+        return entryErrorFilterKey(label) === f.error;
+      })) return false;
     }
     if (f.section !== 'all' && sectionForItem(subjectId, e) !== f.section) return false;
     if (f.template !== 'all' && e.templateId !== f.template) return false;

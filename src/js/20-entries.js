@@ -57,10 +57,13 @@ function viewEntries(subjectId) {
   var chapterSecs = f.chapter !== 'all' ? chapterSectionsFor(subjectId, f.chapter) : [];
   var sectionOptions = chapterSecs.length ? optionList(['all'].concat(chapterSecs), f.section, '全部小节') : '';
   var errorLabels = uniq(errorTypesFor(subjectId).concat(all.flatMap(entryErrorTypes)));
-  if (f.error !== 'all' && f.error !== ENTRY_ERRORS_UNLABELED && errorLabels.indexOf(f.error) < 0) errorLabels.push(f.error);
+  if (f.error.indexOf('tag:') === 0 && errorLabels.indexOf(f.error.slice(4)) < 0) errorLabels.push(f.error.slice(4));
   var errorOptions = optionList(['all'], f.error, '全部错因') +
     '<option value="' + ENTRY_ERRORS_UNLABELED + '"' + (f.error === ENTRY_ERRORS_UNLABELED ? ' selected' : '') + '>未标错因</option>' +
-    optionList(errorLabels, f.error);
+    errorLabels.map(function (label) {
+      var key = entryErrorFilterKey(label);
+      return '<option value="' + attr(key) + '"' + (f.error === key ? ' selected' : '') + '>' + esc(label) + '</option>';
+    }).join('');
   var filtersActive = f.status !== 'all' || f.chapter !== 'all' || f.section !== 'all' || f.template !== 'all' || f.date !== 'all' || f.stars !== 'all' || f.error !== 'all' || f.sort !== 'date-desc';
 
   var toolbar = '<div class="toolbar entry-filters">' +
