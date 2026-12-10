@@ -6,6 +6,8 @@
   "scripts": {
     "build": "node build.js",
     "build:pages": "node build.js --pages",
+    "build:cloudflare": "npm run test:cloudflare && npm run build:pages && npm run verify:shortlink-build && node tools/prepare-cloudflare.mjs",
+    "test:cloudflare": "node --test infrastructure/cloudflare-site/index.test.mjs",
     "build:skills": "node tools/build-skill-packs.js",
     "start": "node server.js",
     "start:lan": "node server.js --lan",
