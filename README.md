@@ -9,7 +9,7 @@
 <a href="https://github.com/lanzaihua/lanzaihua.github.io"><img src="https://img.shields.io/badge/SOURCE-MIT-C2410C?style=for-the-badge&labelColor=7C2D12" alt="Source MIT"></a>
 <a href="https://lanzaihua.github.io/"><img src="https://img.shields.io/badge/LIVE-online-0F766E?style=for-the-badge&labelColor=134E4A" alt="Site online"></a>
 <a href="https://github.com/lanzaihua/lanzaihua.github.io/releases/tag/v2026.12.09"><img src="https://img.shields.io/badge/RELEASE-v2026.12.09-15803D?style=for-the-badge&labelColor=14532D" alt="Release v2026.12.09"></a>
-<a href="#更新记录"><img src="https://img.shields.io/badge/VERSION-2026.12.09--15febd54-1D4ED8?style=for-the-badge&labelColor=1E3A8A" alt="Version"></a>
+<a href="#更新记录"><img src="https://img.shields.io/badge/VERSION-2026.12.09--26f2affa-1D4ED8?style=for-the-badge&labelColor=1E3A8A" alt="Version"></a>
 <a href="#隐私与限制"><img src="https://img.shields.io/badge/DATA-local%20first-B45309?style=for-the-badge&labelColor=78350F" alt="Local first"></a>
 <a href="#技术说明"><img src="https://img.shields.io/badge/MODE-single%20%2B%20split-6D28D9?style=for-the-badge&labelColor=4C1D95" alt="Single file"></a>
 <a href="https://lanzaihua.github.io/"><img src="https://img.shields.io/badge/HOST-GitHub%20Pages-A21CAF?style=for-the-badge&labelColor=701A75" alt="GitHub Pages"></a>
@@ -158,17 +158,19 @@
 
 <p><sub>仓库更新时间（北京时间，UTC+8）2026-12-09。网页中的复习及通知时间使用设备本地时区。</sub></p>
 
-### 2026-12-09 · 错因定位与逐题重练
+### 2026-12-09 · 错因重练与同考点自测
 
-**3 项 · 3 组**
+**5 项 · 5 组**
 
-从学习统计找到对应错题，按筛选结果逐题重练，并在题目上直接标记错因。
+从学习统计按错因或章节逐题重练；新增核心 3 题和数学分析同考点自测。
 
 | 分组 | 本次更新 |
 |---|---|
 | **错因标注** | 展开错题即可标记错因。按科目提供常用标签，统计和筛选同时纳入各科专用标签、已有的导入标签及未标错因的题目。 |
 | **统计重练** | 从错因或章节分布打开对应科目的错题，按筛选结果逐题重练。同名章节分科统计，完成一轮后返回原筛选。 |
 | **作答对照** | 复习时可先写答案或推导，展开后对照原错解、题图和标准解答。每日复习的四档自评显示预计下次日期。 |
+| **核心 3 题** | 在每日安排中优先复习最多 3 道最早到期的错题。未纳入本轮或跳过的题仍留在队列。 |
+| **同考点自测** | 数学分析错题的解析下可选同考点新题；无匹配时不以同章其他考点替代。答案默认折叠，自评不改变原错题的掌握状态或复习排期。 |
 
 <img src="assets/v2/20261209-changelog.png" alt="网页内更新记录与历史折叠" width="820">
 

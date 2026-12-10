@@ -35,8 +35,8 @@ test('latest update block and README share the same date, counts and current fac
   const latest = sandbox.__UPDATE_LOG__[0];
   const latestText = JSON.stringify(latest);
   assert.strictEqual(latest.date, '2026-12-09');
-  assert.strictEqual(latest.title, '错因定位与逐题重练');
-  assert.deepEqual(Array.from(latest.items, row => row.group), ['错因标注', '统计重练', '作答对照']);
+  assert.strictEqual(latest.title, '错因重练与同考点自测');
+  assert.deepEqual(Array.from(latest.items, row => row.group), ['错因标注', '统计重练', '作答对照', '核心 3 题', '同考点自测']);
   const november30 = sandbox.__UPDATE_LOG__.find(row => row.date === '2026-11-30');
   assert.deepEqual(Array.from(november30.items, row => row.group), ['复习合并', '通知修复', '分享修复', '首屏', '出卷去重', '本地服务', '错题定位']);
   const prior = sandbox.__UPDATE_LOG__.find(row => row.date === '2026-11-29');
@@ -48,12 +48,12 @@ test('latest update block and README share the same date, counts and current fac
   assert.ok(latest.notifyItems.every((it) => latest.items.some((row) => row.group === it.group && row.text === it.text)), '通知条目必须与更新记录正文一致');
   assert.ok(!/99 项|题库仍为 9163|1900 余字|v2026\.11\.15|证明成立（详见标准解答）|按 4MB 预算检查/.test(latestText), '最新更新块仍含旧的同日数值');
   const readme = read('README.md');
-  assert.ok(readme.includes('### 2026-12-09 · 错因定位与逐题重练'), 'README 最新更新块日期或标题不一致');
+  assert.ok(readme.includes('### 2026-12-09 · 错因重练与同考点自测'), 'README 最新更新块日期或标题不一致');
   assert.ok(readme.includes('### 2026-12-07 · 首屏减重与题库修订'), 'README 缺少 12-07 更新块');
   assert.ok(readme.includes('### 2026-11-30 · 按日期复习与分享修复'), 'README 缺少 11-30 更新块');
   assert.ok(readme.includes('### 2026-11-22 · 通知、难度与题库收口'), 'README 缺少 11-22 更新块');
   assert.ok(readme.includes('### 2026-11-19 · 排程状态收口'), 'README 缺少 11-19 更新块');
-  assert.ok(readme.includes('**3 项 · 3 组**'), 'README 最新更新块计数不一致');
+  assert.ok(readme.slice(readme.indexOf('### 2026-12-09'), readme.indexOf('<details>', readme.indexOf('### 2026-12-09'))).includes('**5 项 · 5 组**'), 'README 最新更新块计数不一致');
   assert.ok(readme.includes('assets/v2/20261127-home.png'), 'README 首页截图未更新到当前版本');
   assert.ok(!readme.includes('assets/v2/20261118-home.png'), 'README 仍引用旧首页截图');
   assert.ok(readme.includes(latest.summary), 'README 最新更新摘要与网页不一致');
@@ -68,7 +68,7 @@ test('latest update block and README share the same date, counts and current fac
   assert.strictEqual(sandbox.__UPDATE_LOG__.filter((b) => b.date === '2026-11-15').length, 1, '11-15 更新块只能有一块');
   assert.ok(readme.includes('默认 IndexedDB'), 'README 数据方式仍写 localStorage');
   const changelogMd = read('CHANGELOG.md');
-  assert.ok(changelogMd.includes('## 错因定位与逐题重练\n\n2026-12-09\n\n**3 项 · 3 组**'), 'CHANGELOG 最新块未同步');
+  assert.ok(changelogMd.includes('## 错因重练与同考点自测\n\n2026-12-09\n\n**5 项 · 5 组**'), 'CHANGELOG 最新块未同步');
   assert.ok(changelogMd.includes('## 首屏减重与题库修订\n\n2026-12-07\n\n**3 项 · 3 组**'), 'CHANGELOG 缺少 12-07 更新块');
   assert.ok(changelogMd.includes('## 按日期复习与分享修复\n\n2026-11-30\n\n**7 项 · 7 组**'), 'CHANGELOG 缺少 11-30 块');
   assert.ok(changelogMd.includes('## 通知、难度与题库收口\n\n2026-11-22\n\n**9 项 · 9 组**'), 'CHANGELOG 缺少 11-22 块');
