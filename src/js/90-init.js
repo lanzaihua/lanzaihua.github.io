@@ -362,6 +362,8 @@ function handleAction(act, el) {
     case 'note-clear': noteClearPage(); break;
     case 'note-import': { var f = qs('#noteFile'); if (f) f.click(); break; }
     case 'toggle-entry': toggleEntry(el.getAttribute('data-id')); break;
+    case 'entry-same-point-start': entrySamePointStart(el.getAttribute('data-id')); break;
+    case 'entry-same-point-rate': entrySamePointRate(el.getAttribute('data-id'), el.getAttribute('data-bank-id'), el.getAttribute('data-value'), el); break;
     case 'set-mastery': setMastery(el.getAttribute('data-id'), el.getAttribute('data-value')); break;
     case 'entry-error-tag': toggleEntryErrorType(el.getAttribute('data-id'), el.getAttribute('data-error-type')); break;
     case 'toggle-review': toggleReview(el.getAttribute('data-id'), el.getAttribute('data-day')); break;

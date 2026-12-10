@@ -1544,6 +1544,16 @@ function finalReviewRows(scope, nowMs, date) {
   return rows;
 }
 
+function finalReviewDueRows(now) {
+  return finalReviewRows(finalReviewScopeValue(), now).filter(function (row) { return row.at <= now; });
+}
+
+function finalReviewCoreKeys(now) {
+  return new Set(finalReviewDueRows(now).slice(0, 3).map(function (row) {
+    return finalReviewRowKey(row.subject, row.e.id, row.day);
+  }));
+}
+
 function finalReviewDetailHtml(e) {
   var answer = e.answer || entryBlockMd(e, ['answer'], /答案|结论/);
   var standard = e.standardSolution || entryBlockMd(e, ['standard', 'solution'], /标准解答|解答过程|标准答案/);
@@ -1686,12 +1696,14 @@ function finalReviewSessionCardHtml(row, total, done, skipped, nowMs) {
   '</section>';
 }
 
-function finalReviewSessionDoneHtml(total, done, skipped) {
+function finalReviewSessionDoneHtml(total, done, skipped, deferred) {
   var practice = !!ui.reviewPractice;
+  var core = !practice && !!ui.reviewCoreKeys;
   return '<section class="review-session-card is-done" id="final-review-session">' +
     '<div class="rs-done-mark">✓</div><h3 id="review-current-title" tabindex="-1">' +
-      (practice ? '这一轮重练结束' : (total ? '这一轮复习完成' : '今天没有到期错题')) + '</h3>' +
-    '<p>' + (total ? '完成 ' + done + ' 道' + (skipped ? '，跳过 ' + skipped + ' 道' : '') + '。' : (practice ? '筛选结果里已没有可练的题。' : '复习队列已经清空。')) + '</p>' +
+      (practice ? '这一轮重练结束' : (core ? '核心复习结束' : (total ? '这一轮复习完成' : '今天没有到期错题'))) + '</h3>' +
+    '<p>' + (total || core ? '完成 ' + done + ' 道' + (skipped ? '，跳过 ' + skipped + ' 道' : '') + '。' : (practice ? '筛选结果里已没有可练的题。' : '复习队列已经清空。')) +
+      (deferred ? ' 另有 ' + deferred + ' 道仍在今日队列。' : '') + '</p>' +
     '<div class="rs-done-actions"><button class="btn" data-act="review-session-exit" type="button">' + (practice ? '返回筛选结果' : '返回复习队列') +
       '</button>' + (skipped ? '<button class="btn btn-primary" data-act="review-session-clear-skip" type="button">重看跳过的 ' + skipped + ' 道</button>' : '') + '</div>' +
   '</section>';
@@ -1708,16 +1720,21 @@ function finalReviewPracticeRows(practice) {
 
 function finalReviewTodayHtml(now) {
   var practice = ui.reviewPractice;
-  var rows = practice ? finalReviewPracticeRows(practice) :
-    finalReviewRows(finalReviewScopeValue(), now).filter(function (row) { return row.at <= now; });
+  var allRows = practice ? finalReviewPracticeRows(practice) : finalReviewDueRows(now);
+  var coreKeys = !practice && ui.reviewCoreKeys;
+  var rows = coreKeys ? allRows.filter(function (row) {
+    return coreKeys.has(finalReviewRowKey(row.subject, row.e.id, row.day));
+  }) : allRows;
   var skipIds = ui.reviewSkipIds || {};
   var active = rows.filter(function (row) { return !skipIds[finalReviewRowKey(row.subject, row.e.id, row.day)]; });
   var done = Number(ui.reviewSessionDone) || 0;
   var skipped = rows.length - active.length;
   var total = rows.length + done;
   return '<section class="final-panel card final-review-panel" id="final-review-today">' +
-    (practice ? '' : '<div class="final-panel-head"><h2>逐题复习</h2><span>自评结果会调整下一次间隔</span></div>') +
-    (active.length ? finalReviewSessionCardHtml(active[0], total, done, skipped, now) : finalReviewSessionDoneHtml(total, done, skipped)) + '</section>';
+    (practice ? '' : '<div class="final-panel-head"><h2>' + (coreKeys ? '核心逐题复习' : '逐题复习') +
+      '</h2><span>' + (coreKeys ? '优先最早到期 · 其余保留在今日队列' : '自评结果会调整下一次间隔') + '</span></div>') +
+    (active.length ? finalReviewSessionCardHtml(active[0], total, done, skipped, now) :
+      finalReviewSessionDoneHtml(total, done, skipped, coreKeys ? allRows.length - rows.length : 0)) + '</section>';
 }
 
 function finalReviewCalendarHtml(plan, setup, now) {
@@ -1758,7 +1775,10 @@ function finalReviewCalendarHtml(plan, setup, now) {
     return '<option value="' + n + '"' + (n === goal ? ' selected' : '') + '>' + (n ? n + ' 道' : '不限') + '</option>';
   }).join('');
   var todayActions = '<label class="review-goal-field"><span>每日目标</span><select class="input" data-review-goal>' + goalOptions + '</select></label>' +
-    '<button class="btn btn-primary btn-sm review-start" data-act="review-session-start" type="button"' + (due ? '' : ' disabled') + '>开始逐题复习</button>';
+    '<div class="review-start rs-actions" role="group" aria-label="开始复习">' +
+    '<button class="btn btn-primary btn-sm" data-act="review-session-start" type="button"' + (due ? '' : ' disabled') + '>开始逐题复习</button>' +
+    '<button class="btn btn-sm" data-act="review-session-start-core" title="最多选出 3 道最早到期的题，其余保留" type="button"' +
+      (due ? '' : ' disabled') + '>核心 3 题</button></div>';
   return '<section class="final-panel card final-review-panel final-calendar" id="final-review-today">' +
     '<div class="final-panel-head"><h2 id="review-calendar-title" tabindex="-1">每日安排</h2><span role="status">' + key + (isToday ? ' · 今天' : ' · 周' + '日一二三四五六'.charAt(date.getDay())) + '</span></div>' + nav +
     '<div class="final-calendar-day" data-review-date="' + key + '">' +

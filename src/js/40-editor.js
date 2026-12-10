@@ -874,6 +874,7 @@ function mergeFinalBackup(next, incoming) {
   next.finalExam = dst;
   if (!Array.isArray(dst.papers)) dst.papers = [];
   if (!Array.isArray(dst.examHistory)) dst.examHistory = [];
+  dst.samePointAttempts = mergeSamePointAttempts(dst.samePointAttempts, src.samePointAttempts);
   if (!dst.done || typeof dst.done !== 'object') dst.done = {};
   if (!dst.date && src.date) dst.date = src.date;
   if (!(Number(dst.duration) > 0) && Number(src.duration) > 0) dst.duration = Number(src.duration);

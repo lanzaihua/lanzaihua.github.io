@@ -2658,6 +2658,7 @@ function finalAddWrongEntry(qid) {
 function finalReviewSetSession(active) {
   ui.reviewSession = active;
   ui.reviewPractice = null;
+  ui.reviewCoreKeys = null;
   ui.reviewSessionDone = 0;
   ui.reviewSkipIds = Object.create(null);
   ui.reviewAttempts = Object.create(null);
@@ -2797,10 +2798,11 @@ document.addEventListener('click', function (e) {
     finalReviewSetSession(false);
     markDirty(); render();
   }
-  else if (act === 'review-session-start') {
+  else if (act === 'review-session-start' || act === 'review-session-start-core') {
     e.preventDefault();
     ui.finalReviewDate = '';
     finalReviewSetSession(true);
+    if (act === 'review-session-start-core') ui.reviewCoreKeys = finalReviewCoreKeys(Date.now());
     render();
     finalReviewFocus('#review-current-title');
   }

@@ -1058,6 +1058,26 @@ function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
 function qs(sel, root) { return (root || document).querySelector(sel); }
 function qsa(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
 
+// One independent record per bank item. A scored result wins over an exposure
+// marker even when two open tabs commit in a different order.
+function mergeSamePointAttempts(left, right) {
+  var rows = new Map();
+  [left, right].forEach(function (list) {
+    if (!Array.isArray(list)) return;
+    list.slice(0, 5000).forEach(function (row) {
+      if (!row || typeof row.bankId !== 'string' || !/^[a-z0-9_-]{1,120}$/i.test(row.bankId) ||
+          typeof row.entryId !== 'string' || !row.entryId || row.entryId.length > 180 ||
+          ['seen', 'correct', 'retry'].indexOf(row.result) < 0 || typeof row.at !== 'string' ||
+          !/^\d{4}-\d{2}-\d{2}T/.test(row.at) || !Number.isFinite(Date.parse(row.at))) return;
+      var previous = rows.get(row.bankId);
+      if (previous && (previous.result !== 'seen' && row.result === 'seen' ||
+          ((previous.result === 'seen') === (row.result === 'seen')) && Date.parse(previous.at) >= Date.parse(row.at))) return;
+      rows.set(row.bankId, { bankId: row.bankId, entryId: row.entryId, result: row.result, at: row.at });
+    });
+  });
+  return Array.from(rows.values()).sort(function (a, b) { return Date.parse(b.at) - Date.parse(a.at); }).slice(0, 5000);
+}
+
 function seedState() {
   var entries = {};
   SUBJECTS.forEach(function (s) { entries[s.id] = deepClone(s.entries); });
@@ -1277,6 +1297,7 @@ function sanitizeStateCollections(st) {
   st.finalExam.items = list(st.finalExam.items, 5000);
   st.finalExam.papers = list(st.finalExam.papers, 2000);
   st.finalExam.examHistory = list(st.finalExam.examHistory, 5000);
+  st.finalExam.samePointAttempts = mergeSamePointAttempts(st.finalExam.samePointAttempts);
   st.finalExam.done = bag(st.finalExam.done);
   if (st.finalExam.mock && (typeof st.finalExam.mock !== 'object' || Array.isArray(st.finalExam.mock))) st.finalExam.mock = null;
   st.prefs = bag(st.prefs);
@@ -1537,6 +1558,7 @@ function mergeConcurrentState(local, remote) {
   fe.items = unionById(fe.items, rfe.items, 5000);
   fe.papers = unionById(fe.papers, rfe.papers, 2000);
   fe.examHistory = unionById(fe.examHistory, rfe.examHistory, 5000);
+  fe.samePointAttempts = mergeSamePointAttempts(fe.samePointAttempts, rfe.samePointAttempts);
   out.rev = Math.max(Number(out.rev) || 0, Number(remote.rev) || 0) + 1;
   out.updatedAt = nowIso();
   return out;
