@@ -47,7 +47,7 @@ function ensureSkillPacks() {
   if (SKILL_PACKS_STATE.data) return Promise.resolve(SKILL_PACKS_STATE.data);
   if (SKILL_PACKS_STATE.promise) return SKILL_PACKS_STATE.promise;
   if (typeof DecompressionStream === 'undefined') {
-    var e = new Error('当前浏览器不支持在线技能包解压，请升级浏览器或在电脑上使用本机版');
+    var e = new Error('当前浏览器不支持在线技能包解压，请升级浏览器后重试');
     e.code = 'NO_DECOMPRESSION';
     return Promise.reject(e);
   }

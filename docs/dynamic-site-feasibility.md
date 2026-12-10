@@ -1,4 +1,6 @@
-# 动态网页可行性报告
+# 历史记录：动态网页可行性报告
+
+> 这是原调查记录，不是当前状态。仓库已包含私有动态构建；公开主站与 Cloudflare 后端的接线和验收见 [发布流程](RELEASE.md)。
 
 日期：2026-11-28 21:45（Asia/Shanghai）
 对象：https://lanzaihua.github.io 与 https://github.com/lanzaihua/lanzaihua.github.io

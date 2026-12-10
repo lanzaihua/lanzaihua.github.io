@@ -6,6 +6,11 @@
 var BANK_DATA_URL = 'data/bank.json';
 var BANK_INDEX_URL = 'data/bank-index.json';
 var BANK_SPLIT_PREFIX = 'data/bank-';
+if (typeof NOTEBOOK_SITE !== 'undefined' && NOTEBOOK_SITE) {
+  BANK_DATA_URL = '/' + BANK_DATA_URL;
+  BANK_INDEX_URL = '/' + BANK_INDEX_URL;
+  BANK_SPLIT_PREFIX = '/' + BANK_SPLIT_PREFIX;
+}
 var BANK_DB_NAME = 'sanke-bank-cache-v1';
 var BANK_DB_STORE = 'bankChunks';
 var BANK_SUBJECT_IDS = ['gaodai', 'shufen', 'jieji', 'xijing'];

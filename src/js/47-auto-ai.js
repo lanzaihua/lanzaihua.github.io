@@ -67,7 +67,9 @@ function autoAiBadge(e) {
 function autoAiDueText(e) {
   var now = Date.now();
   if (e.aiStatus === 'generating') return '正在调用 /' + esc(e.aiSkill || AI_SKILLS[e.subject] || '') + ' 生成…';
-  if (e.aiStatus === 'waiting-token') return '需要配置 AI 模型服务或本机 server.js；填好后会自动继续。';
+  if (e.aiStatus === 'waiting-token') return NOTEBOOK_SITE
+    ? '在设置中配置 AI 模型服务，填好后会自动继续。'
+    : '需要配置 AI 模型服务或本机 server.js；填好后会自动继续。';
   if (e.aiStatus === 'failed') return esc(e.aiError || '自动补全失败，可手动重试。');
   if (e.aiStatus === 'done') {
     var when = e.aiDoneAt || e.aiGeneratedAt;
@@ -194,7 +196,7 @@ function scanAutoAi() {
   if (!transport) {
     if (target.aiStatus !== 'waiting-token') {
       target.aiStatus = 'waiting-token';
-      target.aiError = '需要配置 AI 模型服务，或使用本机 server.js';
+      target.aiError = NOTEBOOK_SITE ? '请在设置中配置 AI 模型服务' : '需要配置 AI 模型服务，或使用本机 server.js';
       target.aiDueAt = now + 60000;
       touchEntry(target);
       markDirty();
@@ -248,7 +250,7 @@ function autoAiCall(e, text, hint, signal, opts) {
       throw err;
     });
   }
-  var e0 = new Error('需要配置 AI 模型服务或本机 server.js');
+  var e0 = new Error(NOTEBOOK_SITE ? '请在设置中配置 AI 模型服务' : '需要配置 AI 模型服务或本机 server.js');
   e0.code = 'NO_AI_KEY';
   return Promise.reject(e0);
 }

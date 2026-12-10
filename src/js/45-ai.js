@@ -733,8 +733,8 @@ function updateAiSkillUI() {
 }
 
 async function checkAiStatus() {
-  if (PAGES) {
-    fallbackDirectStatus('GitHub Pages 静态版没有后端。');
+  if (NOTEBOOK_SITE || PAGES) {
+    fallbackDirectStatus(NOTEBOOK_SITE ? '' : '此入口未配置 AI 代理，浏览器将按设置直连模型服务。');
     aiState.statusChecked = true;
     updateAiStatusNote();
     return;
@@ -775,7 +775,7 @@ function fallbackDirectStatus(reason) {
   var cfg = aiConfig();
   aiState.statusNote = aiConfigReady()
     ? '在线直连 · ' + aiProtocolLabel(cfg.protocol) + ' · ' + cfg.model + '；API Key 只存在本机浏览器。'
-    : reason + ' 可在「设置与同步」配置 AI 模型服务，之后在线直连。';
+    : (reason ? reason + ' ' : '') + '可在「设置与同步」配置 AI 模型服务，之后由浏览器直接发送请求。';
 }
 
 function aiIsImageFile(file) {
@@ -1138,14 +1138,14 @@ function renderAiError(err) {
   var diag = typeof aiConfigDiagnosis === 'function' ? aiConfigDiagnosis() : null;
   if (diag && diag.blocking) extra = diag.hint;
   else if (err && err.code === 'RATE_LIMIT') extra = '稍等一会儿再试；接口有限流。';
-  else if (err && (err.code === 'NO_CREDENTIAL' || err.code === 'NO_AI_KEY')) extra = '请到「设置与同步 → 在线 AI 服务」填写 API Key、模型与接口地址，或在本机 server 配置 AI_* 环境变量。';
+  else if (err && (err.code === 'NO_CREDENTIAL' || err.code === 'NO_AI_KEY')) extra = '请到「设置与同步 → 在线 AI 服务」填写 API Key、模型与接口地址' + (NOTEBOOK_SITE ? '。' : '，或在本机 server 配置 AI_* 环境变量。');
   else if (err && err.code === 'MODEL_UNAVAILABLE') extra = '该模型无法完成智能录入，已从列表中移除；点「重试」会使用备用模型。';
   else if (err && err.code === 'UPSTREAM_AUTH') extra = 'API Key 可能无效或没有权限，请检查服务设置。';
   else if (err && err.code === 'SKILL_MISSING') extra = '请确认 ~/.agents/skills 下存在 /' + (AI_SKILLS[aiState.subject] || '') + ' 技能目录。';
-  else if (err && err.code === 'NO_DECOMPRESSION') extra = '请升级浏览器，或在本机运行 node server.js 使用完整版。';
-  else if (err && err.code === 'SKILL_PACK_MISSING') extra = '这个静态页没有内置该科目的技能包，请更新页面。';
+  else if (err && err.code === 'NO_DECOMPRESSION') extra = NOTEBOOK_SITE ? '请升级浏览器后重试。' : '请升级浏览器，或在本机运行 node server.js 使用完整版。';
+  else if (err && err.code === 'SKILL_PACK_MISSING') extra = '未能找到该科目的技能包，请刷新页面。';
   else if (err && err.code === 'TIMEOUT') extra = '题目可能太大或模型排队；可以只保留题干，去掉多余截图再试。';
-  else if (err && err.status === 401) extra = '请在「设置与同步」里填写访问口令后再试。';
+  else if (err && err.status === 401) extra = NOTEBOOK_SITE ? '请在「设置与同步 → 在线 AI 服务」检查模型服务的 API Key。' : '请在「设置与同步」里填写访问口令后再试。';
   else if (diag && diag.hint) extra = diag.hint;
   body.innerHTML = '' +
     '<div class="ai-error"><b>没有生成成功。</b><br>' + esc(msg) + (extra ? '<br><span class="faint">' + esc(extra) + '</span>' : '') + '</div>' +

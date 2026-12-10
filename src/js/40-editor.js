@@ -176,7 +176,7 @@ function openEditor(subjectId, entryId, prefill) {
     '<div class="form-section"><h4>变式（自测）</h4><div id="variantEditors">' + variantsHtml + '</div>' +
       '<button class="btn btn-xs" data-act="add-variant" type="button" style="margin-top:8px">添加变式</button>' +
     '</div>' +
-    '<p class="form-note">保存后立即写入本机浏览器；若已启动 server.js，会自动同步到 data/state.json。原文文件不会被修改。</p>';
+    '<p class="form-note">' + (NOTEBOOK_SITE ? '改动先保存到本机，账号云同步开启时会自动上传。' : '保存后立即写入本机浏览器；若已启动 server.js，会自动同步到 data/state.json。原文文件不会被修改。') + '</p>';
 
   qs('#editorTitle').textContent = (entryId ? '编辑' : '新增') + ' · ' + s.name;
   qs('#editorBody').innerHTML = form;
@@ -410,8 +410,8 @@ function openSettings() {
   var theme = (state.prefs && state.prefs.theme) || 'auto';
   var st = statsFor(state.activeSubject);
   var compactNote = window.innerWidth < 560;
-  var staticNote = PAGES
-    ? '<div class="restore-banner" style="margin-bottom:6px"><span><b>' + (IS_GITHUB_PAGES ? 'GitHub Pages 静态版' : '静态版') + '</b>：' + (compactNote ? '数据只在本机浏览器；AI与同步在设置里配置；用「导出」保存备份。' : '数据只在本机浏览器；AI 可在下面配置 OpenAI / DeepSeek / Gemini / Claude / Grok / Qwen / Kimi 等模型，跨设备同步需本机运行 server.js。用「导出」保存备份。') + '</span></div>'
+  var localModeNote = PAGES && !NOTEBOOK_SITE
+    ? '<div class="restore-banner" style="margin-bottom:6px"><span><b>' + '本机模式' + '</b>：' + (compactNote ? '此入口未连接账号云同步；可在设置中导出本机备份。' : '数据只在本机浏览器；AI 可在下面配置 OpenAI / DeepSeek / Gemini / Claude / Grok / Qwen / Kimi 等模型，此入口未连接账号云同步，局域网服务是独立的同步方式。用「导出」保存备份。') + '</span></div>'
     : '';
   var currentLang = (state.prefs && state.prefs.lang) || 'zh-CN';
   var languageRow =
@@ -437,7 +437,7 @@ function openSettings() {
         '<label class="ai-thinking-toggle"><input type="checkbox" id="settingsThinkingToggle" aria-label="开启思考模式"' + (thinkCfg.enabled ? ' checked' : '') + '> <span id="settingsThinkingState">' + (thinkCfg.enabled ? '已开启' : '已关闭') + '</span></label>' +
         '<label class="ai-thinking-effort"><span>强度</span><select id="settingsThinkingEffort" class="select" aria-label="思考强度"' + (thinkCfg.enabled ? '' : ' disabled') + '>' + thinkOptions + '</select></label>' +
       '</div></div>';
-  var body = staticNote +
+  var body = localModeNote +
 '<div class="settings-section"><div class="settings-section-head"><span class="settings-section-title">外观与称呼</span><span class="settings-section-note">PROFILE</span></div>' +
     '<div class="setting-row"><div><div class="st">主题</div><div class="sd">浅色 / 深色 / 跟随系统</div></div>' +
       '<div class="seg">' + THEME_ORDER.map(function (t) {
@@ -448,7 +448,7 @@ function openSettings() {
     '</div>' +
 languageRow +
 '<div class="settings-section"><div class="settings-section-head"><span class="settings-section-title">AI与智能录入</span><span class="settings-section-note">AI</span></div>' +
-    '<div class="setting-row ai-config-row"><div class="ai-config-head"><div><div class="st">在线 AI 服务</div><div class="sd">支持 OpenAI、DeepSeek、Google Gemini、Anthropic、xAI Grok、通义千问、Moonshot Kimi、DeepSeek Harness 等厂商接口。API Key 加密后只保存在本机浏览器（IndexedDB），不写入错题数据；纯静态页需要接口允许浏览器跨域。</div></div><span class="chip ' + (aiReadyNow ? 'chip-ok' : '') + '">' + (aiReadyNow ? (typeof aiRuntimeLabel === 'function' ? aiRuntimeLabel() : '已配置') : '未配置') + '</span></div>' +
+    '<div class="setting-row ai-config-row"><div class="ai-config-head"><div><div class="st">在线 AI 服务</div><div class="sd">支持 OpenAI、DeepSeek、Google Gemini、Anthropic、xAI Grok、通义千问、Moonshot Kimi、DeepSeek Harness 等厂商接口。API Key 加密后只保存在本机浏览器（IndexedDB）。' + (NOTEBOOK_SITE ? 'AI 请求由浏览器直接发送到所选服务，接口需允许浏览器跨域访问。' : '纯静态页需要接口允许浏览器跨域。') + '</div></div><span class="chip ' + (aiReadyNow ? 'chip-ok' : '') + '">' + (aiReadyNow ? (typeof aiRuntimeLabel === 'function' ? aiRuntimeLabel() : '已配置') : '未配置') + '</span></div>' +
       '<div class="ai-config-grid">' +
         '<label class="field full"><span>协议</span>' +
           '<div class="model-combo protocol-combo">' +
@@ -475,7 +475,7 @@ languageRow +
       '<div class="ai-config-actions"><button class="btn btn-xs btn-primary" data-act="save-ai-config" type="button">保存 AI 设置</button>' +
         '<button class="btn btn-xs" data-act="clear-ai-config" type="button">清除</button>' +
         (aiBlacklistCount() ? '<button class="btn btn-xs" data-act="clear-ai-model-blacklist" type="button">恢复已移除的模型</button>' : '') +
-        '<span class="faint">各厂商有独立预设；也可选「OpenAI 兼容」手动填任意兼容接口。列表只保留可对话生成文本的模型；厂商返回模型不可用时会自动移除，可用「恢复已移除的模型」找回。本机 server 也可用 AI_* 环境变量，无需在页面保存 Key。</span></div></div>' +
+        '<span class="faint">各厂商有独立预设；也可选「OpenAI 兼容」手动填任意兼容接口。列表只保留可对话生成文本的模型；厂商返回模型不可用时会自动移除，可用「恢复已移除的模型」找回。' + (NOTEBOOK_SITE ? '' : '本机 server 也可用 AI_* 环境变量，无需在页面保存 Key。') + '</span></div></div>' +
     thinkingRow +
     deferRow +
     '<div class="setting-row"><div><div class="st">录入后 AI 自动补全</div><div class="sd">新错题保存后在 10 分钟内自动调用对应 skill，补全考试标准解答、详细解析、答案、模板要点与变式；页面关闭会顺延到下次打开。当前待补全 ' + (typeof autoAiPendingCount === 'function' ? autoAiPendingCount() : 0) + ' 条。</div></div>' +
@@ -487,31 +487,39 @@ languageRow +
     '</div>' +
 '<div class="settings-section"><div class="settings-section-head"><span class="settings-section-title">同步与数据</span><span class="settings-section-note">SYNC</span></div>' +
     '<div class="setting-row"><div><div class="st">同步状态</div><div class="sd"><span class="sync-pill"><span class="sync-dot" data-sync-dot></span><span data-sync-text>本机保存</span></span></div></div>' +
-      '<div class="multi-actions"><button class="btn btn-xs" data-act="pull-sync" type="button">从云端拉取</button>' +
-      '<button class="btn btn-xs" data-act="push-sync" type="button">立即推送</button></div></div>' +
+      '<div class="multi-actions"><button class="btn btn-xs" data-act="pull-sync"' + (NOTEBOOK_SITE ? ' data-site-sync-pull' : '') + ' type="button">从云端拉取</button>' +
+      '<button class="btn btn-xs" data-act="push-sync"' + (NOTEBOOK_SITE ? ' data-site-sync-push' : '') + ' type="button">立即推送</button></div></div>' +
+    (NOTEBOOK_SITE ? '<p class="form-note" data-site-sync-conflict hidden>选择覆盖前，可以先导出需要保留的版本。</p>' +
+    '<div class="setting-row"><div><div class="st">错题本账号</div><div class="sd">当前账号 ' + esc(NOTEBOOK_SITE.username || '') + '</div></div>' +
+    '<a class="btn btn-xs" href="/notebook/account">管理账号</a></div>' +
+    '<div class="setting-row"><div><div class="st">账号云同步</div><div class="sd">在其他设备登录同一错题本账号可加载已同步的记录。在没有旧记录的设备上，新账号会自动开启云同步；若此设备已有学习数据，请在这里确认上传。单次上限 24 MiB。</div></div>' +
+    '<button class="btn btn-xs" data-act="export-site-backup" data-site-sync-export type="button">导出云端备份</button></div>' :
     '<div class="setting-row"><div><div class="st">访问口令</div><div class="sd">服务器设置 NOTEBOOK_TOKEN 时填写；区分大小写</div></div>' +
       '<input id="syncToken" value="' + attr(sync.token) + '" placeholder="留空表示不使用" class="sync-token-input"></div>' +
     '<div class="setting-row"><div><div class="st">服务器</div><div class="sd">' + (sync.available ? '已连接 /api/state；数据写入 data/state.json' : '未连接 server.js：数据只在本机；启动后刷新页面即可同步') + '</div></div>' +
-      '<span class="chip">' + (sync.available ? 'ONLINE' : 'LOCAL') + '</span></div>' +
+      '<span class="chip">' + (sync.available ? 'ONLINE' : 'LOCAL') + '</span></div>') +
     '<div class="setting-row"><div><div class="st">本机容量</div><div class="sd" id="storageCapacityText">' + esc(typeof storageCapacityLabel === 'function' ? storageCapacityLabel() : 'IndexedDB 主存储') + '</div></div>' +
       '<button class="btn btn-xs" data-act="request-persist" type="button">申请持久化</button></div>' +
     '<div class="setting-row"><div><div class="st">数据备份</div><div class="sd">' + esc(backupStatusText()) + '</div></div>' +
-      '<div class="multi-actions"><button class="btn btn-xs" data-act="export-state" type="button">导出</button>' +
-      '<button class="btn btn-xs" data-act="import-state" type="button">导入</button></div></div>' +
+      '<div class="multi-actions"><button class="btn btn-xs" data-act="export-state" type="button">' + (NOTEBOOK_SITE ? '导出本机备份' : '导出') + '</button>' +
+      '<button class="btn btn-xs" data-act="import-state" type="button">' + (NOTEBOOK_SITE ? '导入备份' : '导入') + '</button></div></div>' +
     '<div class="setting-row"><div><div class="st">我的分享 · 长短链接</div><div class="sd">' + (typeof shortlinkConfigured === 'function' && shortlinkConfigured() ? '短链接服务已配置；管理这台浏览器创建的长链接、短链接与撤销密钥' : '短链接服务尚未配置；复制的长链接仍会记在这里，随时可用') + '</div></div>' +
       '<button class="btn btn-xs" data-act="shortlink-open-manager" type="button">管理</button></div>' +
     '<div class="setting-row"><div><div class="st">数据完整性</div><div class="sd">检查条目编号、必填字段、题库与模板重复 ID；异常只提示，不会自动删除你的数据</div></div>' +
       '<span class="chip ' + (typeof dataIntegrityReport === 'function' && dataIntegrityReport().ok ? 'chip-ok' : '') + '">' + (typeof dataIntegrityReport === 'function' ? (dataIntegrityReport().ok ? '正常' : dataIntegrityReport().count + ' 项待查') : '未检查') + '</span></div>' +
-    '<div class="setting-row"><div><div class="st">恢复初始数据</div><div class="sd">清空本机改动，回到空白错题本；模板与题库保留</div></div>' +
-      '<button class="btn btn-xs btn-danger" data-act="reset-state" type="button">恢复</button></div>' +
+    '<div class="setting-row"><div><div class="st">' + (NOTEBOOK_SITE ? '重置本机副本' : '恢复初始数据') + '</div><div class="sd">' +
+      (NOTEBOOK_SITE ? '清空当前账号在此浏览器中的学习记录和页面设置。已同步的云端记录可手动拉取。' : '清空本机改动，回到空白错题本；模板与题库保留') + '</div></div>' +
+      '<button class="btn btn-xs btn-danger" data-act="reset-state" type="button">' + (NOTEBOOK_SITE ? '重置' : '恢复') + '</button></div>' +
     '</div>' +
 '<div class="settings-section"><div class="settings-section-head"><span class="settings-section-title">关于与更新</span><span class="settings-section-note">ABOUT</span></div>' +
+    (NOTEBOOK_SITE ? '<div class="setting-row"><div><div class="st">使用说明</div><div class="sd">账号、同步、备份与分享</div></div><a class="btn btn-xs" href="/notebook/help">查看</a></div>' : '') +
     '<div class="setting-row"><div><div class="st">更新记录</div><div class="sd">最近更新置顶并默认展开，历史更新折叠；不会自动弹出</div></div>' +
       '<button class="btn btn-xs" data-act="open-changelog" type="button">查看更新</button></div>' +
     '<div class="setting-row"><div><div class="st">当前科目规模</div><div class="sd">' + st.total + ' 道错题 · ' + st.templates + ' 张模板 · ' + st.bank + ' 道题库题</div></div></div>' +
     '</div>' +
-    '<p class="form-note">数据默认只保存在这个浏览器。手机上访问同一台电脑的地址（node server.js --lan 启动后看终端里的 LAN 地址）即可共享同一份 data/state.json；公网访问时请设置 NOTEBOOK_TOKEN 并走 HTTPS 隧道。</p>';
+    (NOTEBOOK_SITE ? '' : '<p class="form-note">数据默认只保存在这个浏览器。手机上访问同一台电脑的地址（node server.js --lan 启动后看终端里的 LAN 地址）即可共享同一份 data/state.json；公网访问时请设置 NOTEBOOK_TOKEN 并走 HTTPS 隧道。</p>');
   qs('#settingsBody').innerHTML = body;
+  if (NOTEBOOK_SITE) renderSyncStatus();
   dlg.showModal();
   if (typeof aiUpdateModelHint === 'function') aiUpdateModelHint();
 }
@@ -645,7 +653,7 @@ async function exportState() {
   }
   state.prefs = state.prefs || {};
   state.prefs.lastBackupAt = nowIso();
-  markDirty();
+  markDeviceChange();
   var payload = {
     app: 'sanke-cuotiben',
     version: 4,
@@ -673,13 +681,17 @@ async function exportState() {
       fileName += '.gz';
     }
   } catch (e) { /* fall back to compact JSON */ }
+  downloadNotebookBackup(blob, fileName);
+  toast('已导出 ' + (fileName.slice(-3) === '.gz' ? 'gzip 压缩' : '紧凑') + '备份 · ' + Math.round(blob.size / 1024) + ' KB · 内置题库不写入备份，打开页面会自动恢复');
+}
+
+function downloadNotebookBackup(blob, fileName) {
   var a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = fileName;
   document.body.appendChild(a);
   a.click();
   setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 800);
-  toast('已导出 ' + (fileName.slice(-3) === '.gz' ? 'gzip 压缩' : '紧凑') + '备份 · ' + Math.round(blob.size / 1024) + ' KB · 内置题库不写入备份，打开页面会自动恢复');
 }
 
 var pendingImport = null;

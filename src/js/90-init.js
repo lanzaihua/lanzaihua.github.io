@@ -13,10 +13,26 @@ function rememberedHash(hash) {
 
 function rememberRoute(hash) {
   if (!state || !state.prefs) return;
+  if (NOTEBOOK_SITE) reflectSitePath(hash || location.hash);
   var h = rememberedHash(hash || location.hash);
   if (!h || state.prefs.lastRoute === h) return;
   state.prefs.lastRoute = h;
-  if (typeof markDirty === 'function') markDirty();
+  if (NOTEBOOK_SITE) persistLocal(true);
+  else if (typeof markDirty === 'function') markDirty();
+}
+
+function reflectSitePath(hash) {
+  var route = rememberedHash(hash);
+  var path = route && route !== '#/' && route !== '#/home' && route !== '#/welcome' ? '/notebook' + route.slice(1) : '/';
+  if (path !== location.pathname) {
+    try { history.replaceState(null, '', path + hash); } catch (e) { /* hash routing remains available */ }
+  }
+}
+
+function restoreSitePath() {
+  if (!NOTEBOOK_SITE || location.hash) return;
+  var hash = NOTEBOOK_SITE.hash || (location.pathname.indexOf('/notebook/') === 0 ? '#' + location.pathname.slice('/notebook'.length) + location.search : '#/');
+  if (hash !== '#/') history.replaceState(null, '', location.pathname + location.search + hash);
 }
 
 function restoreLastRoute() {
@@ -38,6 +54,7 @@ function syncModalScrollLock() {
 function setHash(h) {
   suppressHash = true;
   location.hash = h;
+  if (NOTEBOOK_SITE) reflectSitePath(h);
   setTimeout(function () { suppressHash = false; }, 0);
 }
 
@@ -80,7 +97,7 @@ function parseHash() {
   if (parts[0] === 'shares') {
     state.activeView = 'shares';
     ui.noteKb = false;
-    if (typeof shortlinkManagerLoad === 'function') shortlinkManagerLoad();
+    if (!window.__SITES_SERVER_RENDER__ && typeof shortlinkManagerLoad === 'function') shortlinkManagerLoad();
     return;
   }
   if (parts[0] === 'share') {
@@ -695,6 +712,7 @@ function handleAction(act, el) {
       break;
     }
     case 'push-sync': {
+      if (NOTEBOOK_SITE) { pushSync(true); break; }
       var tok = qs('#syncToken');
       if (tok) { sync.token = tok.value.trim(); safeStorage.set(TOKEN_KEY, sync.token); }
       if (!(state.rev || 0) && sync.available) {
@@ -725,13 +743,23 @@ function handleAction(act, el) {
       render();
       break;
     case 'export-state': exportState(); break;
+    case 'export-site-backup': if (NOTEBOOK_SITE) exportSiteBackup(); break;
+    case 'retry-site-bank':
+      if (NOTEBOOK_SITE && window.__BANK_SOURCE__ === 'failed') {
+        bankLoadPromise = null;
+        window.__BANK_SOURCE__ = '';
+        window.__BANK_LOAD_ERROR__ = '';
+        render();
+        loadBankData().then(finishNotebookBankLoad);
+      }
+      break;
     case 'import-state': {
       var fi = qs('#importFile');
       if (fi) fi.click();
       break;
     }
     case 'reset-state': {
-      confirmDialog('要恢复初始数据吗？', '这会清空错题、笔记、AI 服务配置、同步口令和所有设置，只保留模板库与题库；导出的 JSON 备份不受影响。此操作无法撤销，请确认。', function () {
+      confirmDialog(NOTEBOOK_SITE ? '要重置本机副本吗？' : '要恢复初始数据吗？', NOTEBOOK_SITE ? '这会清空当前账号在此浏览器中的学习记录和页面设置。未同步的改动会丢失，已同步的记录可在设置中手动拉取。' : '这会清空错题、笔记、AI 服务配置、同步口令和所有设置，只保留模板库与题库；导出的 JSON 备份不受影响。此操作无法撤销，请确认。', function () {
         var oldRev = state.rev || 0;
         safeStorage.clearByPrefix('sanke-');
         storageRecoveryBlocked = false;
@@ -739,8 +767,12 @@ function handleAction(act, el) {
         state.rev = oldRev + 1;
         ui = { open: {}, bankOpen: {}, filters: {}, bankFilters: {}, noteLibrary: true, noteFilter: 'all', noteQuery: '' };
         sync.token = '';
-        sync.available = false;
+        sync.available = !!(NOTEBOOK_SITE && NOTEBOOK_SITE.account);
         sync.online = false;
+        sync.enabled = false;
+        sync.paused = true;
+        sync.baseRev = null;
+        sync.detail = '';
         sync.lastSync = null;
         pagesBannerDismissed = false;
         qsa('dialog[open]').forEach(function (d) { d.close(); });
@@ -748,7 +780,7 @@ function handleAction(act, el) {
         applyTheme();
         render();
         renderSyncStatus();
-        toast('已恢复初始数据 · 模板与题库保留');
+        toast(NOTEBOOK_SITE ? '本机副本已重置' : '已恢复初始数据 · 模板与题库保留');
       });
       break;
     }
@@ -1033,6 +1065,15 @@ function restoreSpaRedirect() {
   } catch (e) { return false; }
 }
 
+function finishNotebookBankLoad() {
+  if (window.__BANK_LOAD_ERROR__) {
+    toast('题库加载失败：' + window.__BANK_LOAD_ERROR__ + '；错题与笔记仍可使用');
+  } else if (NOTEBOOK_SITE) {
+    delete window.__NOTEBOOK_BANK_COUNTS__;
+  }
+  if (!NOTEBOOK_SITE || !siteSyncEditing()) render();
+}
+
 async function boot() {
   window.addEventListener('error', function (e) {
     if (!e || !e.error) return;
@@ -1070,18 +1111,24 @@ async function boot() {
   storageEstimate().then(function () { return storageRequestPersist(); });
   applyTheme();
   restoreSpaRedirect();
+  restoreSitePath();
   restoreLastRoute();
   parseHash();
   rememberRoute(location.hash);
   if (typeof finalExamAutoCollectExpired === 'function') finalExamAutoCollectExpired();
   // 先渲染一次外壳：题库 JSON 有数 MB，慢网下若不先画首页，用户会只看到空白容器。
-  render();
-  await loadBankData();
-  if (window.__BANK_LOAD_ERROR__) {
-    setTimeout(function () { if (typeof toast === 'function') toast('题库加载失败：' + window.__BANK_LOAD_ERROR__ + '；错题与笔记仍可使用'); }, 0);
+  var syncStarted;
+  var siteBankLoad;
+  if (NOTEBOOK_SITE) {
+    syncStarted = initSync();
+    siteBankLoad = loadBankData();
+    if (NOTEBOOK_SITE.cloudRev && isFreshLocal) await syncStarted;
+    render();
+  } else {
+    render();
+    await loadBankData();
+    finishNotebookBankLoad();
   }
-  // 题库到达后再刷新计数与题目列表。
-  render();
   if (typeof initNotifications === 'function') initNotifications();
   syncResponsiveLabels();
   window.addEventListener('resize', syncResponsiveLabels);
@@ -1094,10 +1141,11 @@ async function boot() {
   });
   updateHomeVisibility();
   bindEvents();
+  if (siteBankLoad) siteBankLoad.then(finishNotebookBankLoad);
   if ('serviceWorker' in navigator && window.isSecureContext) {
     setTimeout(function () {
       var v = encodeURIComponent(window.__BUILD_ID__ || 'dev');
-      navigator.serviceWorker.register('sw.js?v=' + v).catch(function () { /* 离线缓存不可用不影响主流程 */ });
+      navigator.serviceWorker.register((NOTEBOOK_SITE ? '/' : '') + 'sw.js?v=' + v).catch(function () { /* 离线缓存不可用不影响主流程 */ });
     }, 1200);
   }
   var apiWelcomeDlg = qs('#apiWelcomeDialog');
@@ -1110,13 +1158,24 @@ async function boot() {
   fi.id = 'importFile';
   fi.style.display = 'none';
   document.body.appendChild(fi);
-  initSync().then(function () {
+  (syncStarted || initSync()).then(function () {
     if (typeof startAutoAi === 'function') startAutoAi();
     scrollToLinkedEntry();
   });
   setInterval(function () {
     if (sync.available && !document.hidden) pullSync(false);
   }, 15000);
+  if (NOTEBOOK_SITE) {
+    window.addEventListener('storage', function (event) {
+      if (event.key === 'notebook-session-change' ||
+          (event.key === 'notebook-sites-active-scope' && event.newValue !== NOTEBOOK_SITE.account)) location.reload();
+    });
+    window.addEventListener('pageshow', function (event) {
+      if (event.persisted) location.reload();
+    });
+    window.addEventListener('online', function () { pullSync(false); });
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) pullSync(false); });
+  }
   if (window.matchMedia) {
     var mq = window.matchMedia('(prefers-color-scheme: dark)');
     mq.addEventListener ? mq.addEventListener('change', function () { if ((state.prefs.theme || 'auto') === 'auto') applyTheme(); }) : null;
@@ -1135,4 +1194,4 @@ document.addEventListener('keydown', function (e) {
   }
 });
 
-boot();
+if (!window.__SITES_SERVER_RENDER__) boot();

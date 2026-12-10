@@ -1,0 +1,34 @@
+{
+  "version": "7",
+  "dialect": "sqlite",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "6",
+      "when": 1796086800000,
+      "tag": "0000_shortlink",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1796087400000,
+      "tag": "0001_notebook_accounts",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1796087400001,
+      "tag": "0002_notebook_login",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1796087400002,
+      "tag": "0003_notebook_account_members",
+      "breakpoints": true
+    }
+  ]
+}

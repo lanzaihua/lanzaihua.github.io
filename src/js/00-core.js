@@ -4,6 +4,7 @@
 var SEED = window.__SEED__;
 var BANKS = window.__BANKS__ || {};
 var PAGES = !!window.__PAGES__;
+var NOTEBOOK_SITE = window.__NOTEBOOK_SITE__ || null;
 var IS_GITHUB_PAGES = /\.github\.io$/i.test(location.hostname);
 var SUBJECTS = SEED.subjects;
 var SUBJ_BY_ID = {};
@@ -40,6 +41,18 @@ var STATUS_LABEL = { mastered: '已掌握', unmastered: '未掌握' };
 var STORAGE_WARNING_EVENT = 'storage-warning';
 var storageLastWarning = null;
 
+var notebookStoragePrefix = (function () {
+  if (!NOTEBOOK_SITE || window.__SITES_SERVER_RENDER__) return '';
+  var scope = NOTEBOOK_SITE.account || '';
+  try {
+    var primary = localStorage.getItem('notebook-sites-primary-scope');
+    if (scope) localStorage.setItem('notebook-sites-active-scope', scope);
+    if (scope && NOTEBOOK_SITE.legacyScope && !primary) { localStorage.setItem('notebook-sites-primary-scope', scope); primary = scope; }
+    if (scope && scope === primary) return '';
+  } catch (e) { /* Keep local storage isolated when the browser blocks its use. */ }
+  return 'notebook-' + (scope || 'no-session') + ':';
+})();
+
 function storageWarn(message, key) {
   storageLastWarning = { message: String(message || ''), key: String(key || ''), at: Date.now() };
   try {
@@ -55,7 +68,7 @@ var safeStorage = (function () {
   var warned = Object.create(null);
   var STALE_KEYS = ['sanke-i18n-cache-v10', 'sanke-i18n-cache-v9', 'sanke-i18n-cache-v8', 'sanke-i18n-cache-v7', 'sanke-i18n-cache-v6'];
   function cleanupStale() {
-    STALE_KEYS.forEach(function (k) { try { localStorage.removeItem(k); } catch (e) { /* 旧缓存可丢弃 */ } });
+    STALE_KEYS.forEach(function (k) { try { localStorage.removeItem(notebookStoragePrefix + k); } catch (e) { /* 旧缓存可丢弃 */ } });
   }
   function warnWriteFailure(key, options, reason) {
     memoryOnly[key] = true;
@@ -70,10 +83,10 @@ var safeStorage = (function () {
     var str = String(value);
     memory[key] = str;
     try {
-      localStorage.setItem(key, str);
+      localStorage.setItem(notebookStoragePrefix + key, str);
       // 某些浏览器（隐私模式、配额被代理、存储策略）会静默忽略写入：
       // setItem 不抛错，但读回来是旧值。必须回读比对，不能把失败当成功。
-      if (localStorage.getItem(key) !== str) {
+      if (localStorage.getItem(notebookStoragePrefix + key) !== str) {
         return warnWriteFailure(key, options, '浏览器没有真正写入存储');
       }
       delete memoryOnly[key];
@@ -85,7 +98,7 @@ var safeStorage = (function () {
   function get(key) {
     if (memoryOnly[key] && Object.prototype.hasOwnProperty.call(memory, key)) return memory[key];
     try {
-      var v = localStorage.getItem(key);
+      var v = localStorage.getItem(notebookStoragePrefix + key);
       if (v !== null) return v;
     } catch (e) { /* 回退到内存副本 */ }
     return Object.prototype.hasOwnProperty.call(memory, key) ? memory[key] : null;
@@ -93,7 +106,7 @@ var safeStorage = (function () {
   function remove(key) {
     delete memory[key];
     delete memoryOnly[key];
-    try { localStorage.removeItem(key); } catch (e) { /* 已不可读时无需再删 */ }
+    try { localStorage.removeItem(notebookStoragePrefix + key); } catch (e) { /* 已不可读时无需再删 */ }
   }
   function getJSON(key, fallback) {
     var raw = get(key);
@@ -109,7 +122,7 @@ var safeStorage = (function () {
     Object.keys(memory).forEach(function (k) { if (k.indexOf(prefix) === 0) { delete memory[k]; delete memoryOnly[k]; } });
     try {
       Object.keys(localStorage).forEach(function (k) {
-        if (k.indexOf(prefix) === 0) localStorage.removeItem(k);
+        if (k.indexOf(notebookStoragePrefix + prefix) === 0) localStorage.removeItem(k);
       });
     } catch (e) { /* 浏览器拒绝枚举时只能清内存 */ }
   }
@@ -148,7 +161,7 @@ function storageOpenDb() {
   if (storageIdbPromise) return storageIdbPromise;
   storageIdbPromise = new Promise(function (resolve, reject) {
     var req;
-    try { req = indexedDB.open(IDB_NAME, IDB_VERSION); }
+    try { req = indexedDB.open(notebookStoragePrefix + IDB_NAME, IDB_VERSION); }
     catch (e) { reject(e); return; }
     req.onupgradeneeded = function () {
       var db = req.result;
@@ -188,13 +201,13 @@ function storageMetaWrite(extra) {
   try {
     var meta = { v: 2, backend: storageBackend, rev: Number(state && state.rev) || 0, updatedAt: (state && state.updatedAt) || '', at: Date.now() };
     if (extra) Object.keys(extra).forEach(function (k) { meta[k] = extra[k]; });
-    localStorage.setItem(STORAGE_META_KEY, JSON.stringify(meta));
+    localStorage.setItem(notebookStoragePrefix + STORAGE_META_KEY, JSON.stringify(meta));
   } catch (e) { /* 元信息写不进去不影响主存储 */ }
 }
 
 function storageMetaRead() {
   try {
-    var raw = localStorage.getItem(STORAGE_META_KEY);
+    var raw = localStorage.getItem(notebookStoragePrefix + STORAGE_META_KEY);
     return raw ? JSON.parse(raw) : null;
   } catch (e) { return null; }
 }
@@ -266,7 +279,7 @@ function storageQueueIdbWrite(raw, quiet) {
     storageIdb.lastWriteAt = Date.now();
     // 完整数据已经在 IDB 里，超过 localStorage 镜像上限时腾出空间。
     if (raw.length > LS_MIRROR_LIMIT) {
-      try { localStorage.removeItem(STORAGE_KEY); } catch (e) { /* quota 已释放则忽略 */ }
+      try { localStorage.removeItem(notebookStoragePrefix + STORAGE_KEY); } catch (e) { /* quota 已释放则忽略 */ }
       try { delete safeStorage.memory[STORAGE_KEY]; } catch (e) { /* noop */ }
       lsMirrorStale = false;
     }
@@ -1582,7 +1595,7 @@ function adoptConcurrentState(remoteRaw) {
 if (typeof window !== 'undefined' && window.addEventListener) {
   window.addEventListener('storage', function (e) {
     if (!e) return;
-    if (e.key === STORAGE_META_KEY) {
+    if (e.key === notebookStoragePrefix + STORAGE_META_KEY) {
       // 另一标签页把最新状态写进了 IndexedDB：按 rev 重新水合，避免两边各写各的。
       try {
         var meta = e.newValue ? JSON.parse(e.newValue) : null;
@@ -1598,7 +1611,7 @@ if (typeof window !== 'undefined' && window.addEventListener) {
       } catch (err) { /* 元信息损坏时忽略 */ }
       return;
     }
-    if (e.key !== STORAGE_KEY || !e.newValue) return;
+    if (e.key !== notebookStoragePrefix + STORAGE_KEY || !e.newValue) return;
     if (e.newValue === lastWrittenRaw) return;
     adoptConcurrentState(e.newValue);
   });
@@ -1653,6 +1666,7 @@ if (typeof window !== 'undefined' && window.addEventListener) {
 }
 
 function persistLocal(quiet) {
+  if (typeof window !== 'undefined' && window.__SITES_SERVER_RENDER__) return true;
   if (storageRecoveryBlocked) {
     if (typeof toast === 'function') toast('原始数据需要恢复，当前改动未保存；请先恢复有效备份');
     return false;
@@ -1729,12 +1743,19 @@ function markDirty(extra, quiet) {
   return ok;
 }
 
+function markDeviceChange() {
+  return NOTEBOOK_SITE ? persistLocal(true) : markDirty();
+}
+
 function touchEntry(entry) { entry.updatedAt = nowIso(); }
 
 function applyTheme() {
   var t = (state.prefs && state.prefs.theme) || 'auto';
   if (THEME_ORDER.indexOf(t) < 0) t = 'auto';
   document.documentElement.setAttribute('data-theme', t);
+  if (NOTEBOOK_SITE && !window.__SITES_SERVER_RENDER__) {
+    try { localStorage.setItem('notebook-sites-ui-theme', t); } catch (e) { /* 主题仍会应用。 */ }
+  }
   var meta = qs('meta[name="theme-color"]');
   if (meta) {
     var dark = t === 'dark' || (t === 'auto' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);

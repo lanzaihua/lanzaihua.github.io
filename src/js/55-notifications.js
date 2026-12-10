@@ -6,6 +6,11 @@ var NOTIF_KIND_LABEL = { update: '更新', review: '复习', tip: '提示', warn
 var NOTIF_CATEGORY_LABEL = { all: '全部', learning: '学习提醒', operation: '操作记录', system: '系统通知' };
 var NOTIF_CATEGORY_ORDER = ['all', 'learning', 'operation', 'system'];
 
+function notifPersist() {
+  if (typeof markDeviceChange === 'function') markDeviceChange();
+  else markDirty();
+}
+
 function notifCategory(n) {
   var kind = n && n.kind;
   if (kind === 'update') return 'system';
@@ -116,7 +121,7 @@ function mirrorToastNotification(msg, meta) {
   lines.push(text);
   lines.push('页面：' + notifPageLabel());
   notifAdd(title, lines.join('\n'), kind);
-  markDirty();
+  notifPersist();
   renderNotificationBadge();
   var layer = qs('#notifLayer');
   if (layer && !layer.hidden) renderNotifications();
@@ -205,12 +210,14 @@ function notificationItemHtml(n) {
   var updateSummary = update ? notifParseUpdateSummary(body) : '';
   var updateMeta = update ? notifParseUpdateMeta(body) : { date: '', label: '' };
   var showDigestHead = update && !/^网页已更新\s*·\s*\d{4}-\d{2}-\d{2}/.test(String(n.title || ''));
+  var archivedUpdate = update && typeof NOTEBOOK_SITE !== 'undefined' && NOTEBOOK_SITE &&
+    typeof NOTEBOOK_SITE_UPDATE !== 'undefined' && notifUpdateDate(n) < NOTEBOOK_SITE_UPDATE.date;
   var previewText = update ? (updateSummary || (updateItems[0] && updateItems[0].text) || body) : body;
   var updateCount = update && updateItems.length ? '<span class="notif-update-count">' + updateItems.length + ' 条要点</span>' : '';
   return '<article class="notif-item' + (n.read ? '' : ' is-unread') + (expanded ? ' is-expanded' : '') + '" data-notif-id="' + attr(n.id) + '">' +
     '<label class="notif-check"><input type="checkbox" data-notif-check data-id="' + attr(n.id) + '"' + (selected ? ' checked' : '') + ' aria-label="选择这条通知"><span></span></label>' +
     '<div class="notif-main">' +
-      '<div class="notif-meta"><span class="notif-kind">' + esc(kind) + '</span><time datetime="' + attr(n.time) + '">' + esc(notifTime(n.time)) + '</time>' + updateCount + '</div>' +
+      '<div class="notif-meta"><span class="notif-kind">' + esc(archivedUpdate ? '以往版本' : kind) + '</span><time datetime="' + attr(n.time) + '">' + esc(notifTime(n.time)) + '</time>' + updateCount + '</div>' +
       '<button class="notif-item-title md" data-act="notif-expand" data-id="' + attr(n.id) + '" type="button" aria-expanded="' + expanded + '">' + esc(n.title) + '</button>' +
       '<div class="notif-preview md">' + notifRenderInline(previewText) + '</div>' +
       (expanded ? '<div class="notif-full md">' + (update && (updateItems.length || updateSummary) ? notifUpdateDigestHtml(showDigestHead ? updateMeta : { date: '', label: '' }, updateSummary, updateItems) : notifRenderMarkdown(body)) + '</div>' : '') +
@@ -275,7 +282,7 @@ function notifMarkRead(id) {
   var n = (state.notifications || []).filter(function (item) { return item && item.id === id; })[0];
   if (!n || n.read) return;
   n.read = true;
-  markDirty();
+  notifPersist();
   renderNotifications();
 }
 
@@ -293,7 +300,7 @@ function notifDelete(id) {
   state.notifications = (state.notifications || []).filter(function (n) { return n.id !== id; });
   if (ui.notifSelected) delete ui.notifSelected[id];
   if (ui.notifOpen) delete ui.notifOpen[id];
-  markDirty();
+  notifPersist();
   renderNotifications();
 }
 
@@ -302,7 +309,7 @@ function notifDeleteSelected() {
   if (!ids.length) return;
   state.notifications = (state.notifications || []).filter(function (n) { return ids.indexOf(n.id) < 0; });
   ui.notifSelected = {};
-  markDirty();
+  notifPersist();
   renderNotifications();
 }
 
@@ -314,7 +321,7 @@ function notifMarkAllRead() {
     changed = true;
   });
   if (!changed) return;
-  markDirty();
+  notifPersist();
   renderNotifications();
 }
 
@@ -370,9 +377,11 @@ function notifRebuildUpdateBody(n) {
   var existingItems = notifParseUpdateItems(n.body);
   var metadataItems = Array.isArray(n.updateItems) ? n.updateItems : [];
   var edition = null;
-  if (!metadataItems.length && typeof UPDATE_LOG !== 'undefined' && Array.isArray(UPDATE_LOG)) {
+  if (!metadataItems.length) {
+    var editions = typeof notebookUpdateLog === 'function' ? notebookUpdateLog() :
+      (typeof UPDATE_LOG !== 'undefined' && UPDATE_LOG) || [];
     var stamp = notifUpdateDate(n);
-    edition = UPDATE_LOG.filter(function (u) { return u && String(u.date || '') === stamp; })[0] || null;
+    edition = editions.find(function (u) { return u && String(u.date || '') === stamp; }) || null;
   }
   if (!metadataItems.length && edition) metadataItems = edition.notifyItems || edition.items || [];
   var items = metadataItems.length ? metadataItems.map(function (it) {
@@ -420,7 +429,9 @@ function initNotifications() {
   });
   if (!ui.notifSelected) ui.notifSelected = {};
   if (!ui.notifOpen) ui.notifOpen = {};
-  var latest = (typeof UPDATE_LOG !== 'undefined' && UPDATE_LOG && UPDATE_LOG[0]) ? UPDATE_LOG[0] : null;
+  var editions = typeof notebookUpdateLog === 'function' ? notebookUpdateLog() :
+    (typeof UPDATE_LOG !== 'undefined' && UPDATE_LOG) || [];
+  var latest = editions[0] || null;
   var versionKey = latest ? notifUpdateSignature(latest) : '';
   var buildId = String((typeof window !== 'undefined' && window.__BUILD_ID__) || '');
   var alreadyNotified = !!(state.notifications || []).some(function (n) {
@@ -557,7 +568,7 @@ function initNotifications() {
     state.notifWelcomed = true;
   }
   // 欢迎语与“今天已提醒”只属于本机 UI 状态，不能把全新本机标记为有未同步改动。
-  if (state.notifVersion || state.notifBuildId || state.notifUpdateItems) markDirty();
+  if (state.notifVersion || state.notifBuildId || state.notifUpdateItems) notifPersist();
   else persistLocal();
   renderNotifications();
   renderNotificationBadge();
