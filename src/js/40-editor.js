@@ -180,6 +180,7 @@ function openEditor(subjectId, entryId, prefill) {
 
   qs('#editorTitle').textContent = (entryId ? '编辑' : '新增') + ' · ' + s.name;
   qs('#editorBody').innerHTML = form;
+  if (typeof entryDraftBind === 'function') entryDraftBind(dlg);
   dlg.showModal();
   setTimeout(function () { var first = qs('#f-code'); if (first) first.focus(); }, 60);
 }
@@ -292,6 +293,7 @@ function saveEditor() {
   var dlg = qs('#editor');
   var subjectId = dlg.dataset.subject;
   var mode = dlg.dataset.mode;
+  if (dlg._recoveryDraft && !dlg._recoveryDraft.mayCommit()) { toast('原题已更新。草稿仍在本机，请重新打开后核对，不会覆盖现有内容。'); return; }
   var e;
   try { e = collectEditor(); } catch (err) { toast('保存失败：' + err.message); return; }
   if (!e.code) { toast('编号不能为空'); return; }
@@ -328,6 +330,7 @@ function saveEditor() {
     toast('保存失败：本机存储不可用，内容还在编辑器里，请先修复存储或导出备份', { title: '未保存' });
     return;
   }
+  if (dlg._recoveryDraft) dlg._recoveryDraft.saved(lastLocalSaveConfirmed);
   toast(mode === 'edit' ? '已保存 · ' + e.code : '已新增 · ' + e.code);
   if (typeof queueAutoAi === 'function') queueAutoAi(e);
   dlg.close();
@@ -410,7 +413,9 @@ function openSettings() {
   var theme = (state.prefs && state.prefs.theme) || 'auto';
   var st = statsFor(state.activeSubject);
   var compactNote = window.innerWidth < 560;
-  var staticNote = PAGES
+  var staticNote = typeof notebookAutoAvailable === 'function' && notebookAutoAvailable()
+    ? '<div class="restore-banner"><span>本机优先保存。只有确认开启自动云同步后，支持的学习资料才会同步至你的账号。</span></div>'
+    : PAGES
     ? '<div class="restore-banner" style="margin-bottom:6px"><span><b>' + (IS_GITHUB_PAGES ? 'GitHub Pages 静态版' : '静态版') + '</b>：' + (compactNote ? '数据只在本机浏览器；AI与同步在设置里配置；用「导出」保存备份。' : '数据只在本机浏览器；AI 可在下面配置 OpenAI / DeepSeek / Gemini / Claude / Grok / Qwen / Kimi 等模型，跨设备同步需本机运行 server.js。用「导出」保存备份。') + '</span></div>'
     : '';
   var currentLang = (state.prefs && state.prefs.lang) || 'zh-CN';
@@ -493,6 +498,12 @@ languageRow +
       '<input id="syncToken" value="' + attr(sync.token) + '" placeholder="留空表示不使用" class="sync-token-input"></div>' +
     '<div class="setting-row"><div><div class="st">服务器</div><div class="sd">' + (sync.available ? '已连接 /api/state；数据写入 data/state.json' : '未连接 server.js：数据只在本机；启动后刷新页面即可同步') + '</div></div>' +
       '<span class="chip">' + (sync.available ? 'ONLINE' : 'LOCAL') + '</span></div>' +
+    (typeof notebookCloudPilotAvailable === 'function' && notebookCloudPilotAvailable()
+      ? '<div class="setting-row"><div><div class="st">云端工作区</div><div class="sd">先认证并读取云端资料，再编辑；不会替代本机记录。</div></div>' +
+        '<div class="multi-actions"><button class="btn btn-xs" data-act="open-cloud-workspace" type="button">打开云端工作区</button>' +
+        '<button class="btn btn-xs" data-act="open-cloud-import" type="button">选择是否导入旧资料</button><button class="btn btn-xs" data-act="switch-cloud-account" type="button">切换云端账号</button></div></div>' : '') +
+    (typeof notebookAutoControls === 'function' ? notebookAutoControls() : '') +
+    (typeof notebookPasswordManagementControls === 'function' ? notebookPasswordManagementControls() : '') +
     '<div class="setting-row"><div><div class="st">本机容量</div><div class="sd" id="storageCapacityText">' + esc(typeof storageCapacityLabel === 'function' ? storageCapacityLabel() : 'IndexedDB 主存储') + '</div></div>' +
       '<button class="btn btn-xs" data-act="request-persist" type="button">申请持久化</button></div>' +
     '<div class="setting-row"><div><div class="st">数据备份</div><div class="sd">' + esc(backupStatusText()) + '</div></div>' +

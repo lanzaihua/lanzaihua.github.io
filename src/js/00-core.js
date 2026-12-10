@@ -1652,7 +1652,9 @@ if (typeof window !== 'undefined' && window.addEventListener) {
   });
 }
 
+var lastLocalSaveConfirmed=Promise.resolve(false);
 function persistLocal(quiet) {
+  lastLocalSaveConfirmed=Promise.resolve(false);
   if (storageRecoveryBlocked) {
     if (typeof toast === 'function') toast('原始数据需要恢复，当前改动未保存；请先恢复有效备份');
     return false;
@@ -1692,20 +1694,24 @@ function persistLocal(quiet) {
   }
   var queued = storageQueueIdbWrite(rawOut, quiet);
   if (queued) {
+    lastLocalSaveConfirmed=wroteLS?Promise.resolve(true):idbWriteChain.then(function(){return storageIdb.ok;});
     lastWrittenRaw = rawOut;
     storageMetaWrite({ bytes: rawOut.length });
     persistQuotaWarned = false;
     storageUnsaved = false;
     storageGuardBanner(false);
     subjectMigrationPending = false;
+    if (typeof notebookAutoAfterLocalSave === 'function') notebookAutoAfterLocalSave();
     return true;
   }
   if (wroteLS) {
+    lastLocalSaveConfirmed=Promise.resolve(true);
     lastWrittenRaw = rawOut;
     persistQuotaWarned = false;
     storageUnsaved = false;
     storageGuardBanner(false);
     subjectMigrationPending = false;
+    if (typeof notebookAutoAfterLocalSave === 'function') notebookAutoAfterLocalSave();
     return true;
   }
   storageUnsaved = true;

@@ -14,6 +14,7 @@ function showApiWelcome() {
   if (typeof examAccessLocked === 'function' && examAccessLocked()) return;
   apiWelcomeTimer = null;
   if (!apiWelcomeNeeded()) return;
+  if (window.__NOTEBOOK_ISOLATED_PREVIEW__ && (window.__NOTEBOOK_PILOT_PENDING_NOTICE__ || document.querySelector('dialog[open]'))) return;
   var dlg = qs('#apiWelcomeDialog');
   if (!dlg || dlg.open) return;
   if (typeof dlg.showModal === 'function') dlg.showModal();

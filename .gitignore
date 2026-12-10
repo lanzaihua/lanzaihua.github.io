@@ -13,3 +13,11 @@ dist-cloudflare/
 debug/
 .dev.vars
 .wrangler/
+
+/dist-notebook-local-e2e/
+/dist-notebook-private-preview/
+
+/dist-notebook-loopback-qa/
+
+node_modules
+/full-browser-native-*/

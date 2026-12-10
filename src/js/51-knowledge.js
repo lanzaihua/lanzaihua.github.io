@@ -168,10 +168,13 @@ function kbQueueSave() {
   n.updatedAt = nowIso();
   var status = qs('#kbSaved'); if (status) status.textContent = '正在保存…';
   if (kbSaveTimer) clearTimeout(kbSaveTimer);
-  kbSaveTimer = setTimeout(function () {
-    markDirty(); kbSaveTimer = null;
-    var st = qs('#kbSaved'); if (st) st.textContent = '已保存';
-  }, 500);
+  kbSaveTimer = setTimeout(kbFlushPending, 500);
+}
+function kbFlushPending() {
+  if (!kbSaveTimer) return;
+  clearTimeout(kbSaveTimer); kbSaveTimer = null;
+  var ok = markDirty();
+  var st = qs('#kbSaved'); if (st) st.textContent = ok ? '已保存' : '尚未保存，请保留页面';
 }
 
 function kbSidebarHtml() {

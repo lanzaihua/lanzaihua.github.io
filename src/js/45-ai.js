@@ -617,6 +617,7 @@ function renderAiForm() {
       '<div class="ai-submit-row">' +
         '<button class="btn" type="button" data-act="close-dialog" data-dialog="aiDialog">取消</button>' +
         '<button class="btn btn-primary" type="button" data-act="ai-submit">生成并自动入库</button>' +
+        (typeof notebookCloudVaultAiButton==='function'?notebookCloudVaultAiButton():'') +
       '</div>' +
     '</form>' +
     '<div class="ai-note" style="margin-top:12px">科目：' + esc(s.name) + '。也可以先去「设置与同步」确认访问口令；公网访问时必须带口令。</div>';

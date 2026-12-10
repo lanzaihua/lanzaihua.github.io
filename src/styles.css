@@ -10813,3 +10813,9 @@ body.share-mode .home-screen { display:none !important; }
 @media (prefers-reduced-motion:reduce){
   .rg-bar i,.rs-progress i{transition:none}
 }
+
+/* Keep action buttons hidden when their recovery flow is not available. */
+#editor [data-entry-draft-restore][hidden],
+#editor [data-entry-draft-discard][hidden],
+#editor [data-entry-draft-export][hidden],
+[data-notebook-pilot="autosync"] [hidden] { display: none !important; }

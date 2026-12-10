@@ -615,6 +615,11 @@ function handleAction(act, el) {
       if (dlg) dlg.close();
       break;
     }
+    case 'ai-cloud-vault': if (typeof notebookCloudVaultAiEntry === 'function') notebookCloudVaultAiEntry(); break;
+    case 'switch-cloud-account': if (typeof notebookCloudSwitchAccount === 'function') notebookCloudSwitchAccount(); break;
+    case 'open-cloud-workspace': if (typeof notebookCloudPilotOpen === 'function') notebookCloudPilotOpen(); break;
+    case 'open-cloud-autosync': if (typeof notebookAutoSettings === 'function') notebookAutoSettings(); break;
+    case 'open-cloud-import': if (typeof notebookCloudPilotImport === 'function') notebookCloudPilotImport(); break;
     case 'open-settings': openSettings(); break;
     case 'dismiss-api-welcome': dismissApiWelcome(false); break;
     case 'configure-api-welcome': dismissApiWelcome(true); break;
@@ -733,6 +738,8 @@ function handleAction(act, el) {
     case 'reset-state': {
       confirmDialog('要恢复初始数据吗？', '这会清空错题、笔记、AI 服务配置、同步口令和所有设置，只保留模板库与题库；导出的 JSON 备份不受影响。此操作无法撤销，请确认。', function () {
         var oldRev = state.rev || 0;
+        // This is explicitly a local reset. Never mirror it to the cloud.
+        if (typeof notebookAutoBeforeLocalReset === 'function') notebookAutoBeforeLocalReset();
         safeStorage.clearByPrefix('sanke-');
         storageRecoveryBlocked = false;
         state = seedState();
@@ -745,6 +752,7 @@ function handleAction(act, el) {
         pagesBannerDismissed = false;
         qsa('dialog[open]').forEach(function (d) { d.close(); });
         persistLocal();
+        if(typeof notebookAutoAfterLocalReset==='function')lastLocalSaveConfirmed.then(function(ok){if(ok&&!storageUnsaved)notebookAutoAfterLocalReset();});
         applyTheme();
         render();
         renderSyncStatus();
@@ -1094,7 +1102,13 @@ async function boot() {
   });
   updateHomeVisibility();
   bindEvents();
-  if ('serviceWorker' in navigator && window.isSecureContext) {
+  if (typeof bootNotebookCloudPilot === 'function') bootNotebookCloudPilot().catch(function () {}).finally(function () {
+    if (window.__NOTEBOOK_ISOLATED_PREVIEW__) {
+      window.__NOTEBOOK_PILOT_PENDING_NOTICE__ = false;
+      if (!document.querySelector('dialog[open]') && typeof scheduleApiWelcome === 'function') scheduleApiWelcome();
+    }
+  });
+  if (!window.__NOTEBOOK_ISOLATED_PREVIEW__ && 'serviceWorker' in navigator && window.isSecureContext) {
     setTimeout(function () {
       var v = encodeURIComponent(window.__BUILD_ID__ || 'dev');
       navigator.serviceWorker.register('sw.js?v=' + v).catch(function () { /* 离线缓存不可用不影响主流程 */ });
@@ -1136,3 +1150,11 @@ document.addEventListener('keydown', function (e) {
 });
 
 boot();
+
+
+function flushLearningEditsOnLeave() {
+  if (typeof kbFlushPending === 'function') kbFlushPending();
+  if (typeof noteSaveTimer !== 'undefined' && (noteSaveTimer || ui.noteDirty) && typeof noteSaveNow === 'function') noteSaveNow();
+}
+window.addEventListener('pagehide', flushLearningEditsOnLeave);
+document.addEventListener('visibilitychange', function () { if (document.hidden) flushLearningEditsOnLeave(); });

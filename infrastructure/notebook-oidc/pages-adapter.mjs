@@ -1,0 +1,122 @@
+// Build-time integration must pass an approved exact backend and authorize URL.
+// This module is not linked into the public build and contains no IdP tokens or browser secrets.
+export function createPagesCloudAdapter(config,w=window) {
+  const production='https://lanzaihua.github.io', opaque=/^[A-Za-z0-9_-]{43}$/;
+  let frontend=production,server,login,vault;
+  const loopbackQa=config?.mode==='isolated-preview'&&config.loopbackQa===true;
+  if(loopbackQa&&(config.frontendOrigin!=='https://localhost:31479'||config.backendOrigin!=='https://127.0.0.1:31479'||config.vaultBrokerOrigin!==undefined))return null;
+  try{
+    if(config?.mode==='isolated-preview'){
+      const preview=new URL(config.frontendOrigin);
+      if(preview.protocol!=='https:'||preview.origin!==config.frontendOrigin||preview.origin===production||(preview.port&&!loopbackQa)) return null;
+      frontend=preview.origin;
+    }else if(config?.mode!==undefined) return null;
+    if(config?.enabled!==true||w.location.origin!==frontend||!/^[a-z0-9-]{1,40}$/.test(config.rollout||'')) return null;
+    server=new URL(config.backendOrigin);login=new URL(config.authorizationUrl);
+    if(server.protocol!=='https:'||server.href!==server.origin+'/'||server.origin===frontend||(config.mode==='isolated-preview'&&server.origin===production)||server.username||server.password||
+       login.protocol!=='https:'||login.origin!==server.origin||login.pathname!=='/notebook-account/login'||login.username||login.password||login.hash||login.search) return null;
+    if(config.vaultBrokerOrigin!==undefined){
+      if(config.mode!=='isolated-preview')return null;
+      vault=new URL(config.vaultBrokerOrigin);
+      if(vault.protocol!=='https:'||vault.origin!==config.vaultBrokerOrigin||vault.port||
+        [server.origin,frontend,production].includes(vault.origin))return null;
+    }
+  }catch{return null;}
+  const registrationEnabled=config.mode==='isolated-preview'&&config.registrationEnabled===true;
+  const slot='sanke-cloud-pkce-txn';
+  let token,expires=0,redirectWork,returnIntent,consumed=false,accountDraftScope=null,pendingAuth=false,scopeRead=null;
+  const enc=x=>w.btoa(String.fromCharCode(...new Uint8Array(x))).replace(/=/g,'').replace(/\+/g,'-').replace(/\//g,'_');
+  async function request(path,{method='GET',payload,binary,arrayBuffer=false,withAuth=false,host=server}={}) {
+    if(withAuth){
+      await redirectWork;
+      if(!token||expires<=Date.now())throw Object.assign(Error('cloud_signin_required'),{status:401});
+    }
+    const h=new Headers();
+    if(binary)h.set('Content-Type','application/octet-stream');
+    else if(payload)h.set('Content-Type','application/json');
+    if(withAuth)h.set('Authorization','Bearer '+token);
+    const r=await w.fetch(new URL(path,host),{method,headers:h,body:binary??(payload?JSON.stringify(payload):undefined),
+      credentials:'omit',mode:'cors',redirect:'error',cache:'no-store',referrerPolicy:'no-referrer'});
+    if(!r.ok)throw Object.assign(Error('Cloud request unsuccessful'),{status:r.status});
+    return arrayBuffer?r.arrayBuffer():r.json();
+  }
+  const codec=config.mode==='isolated-preview'&&config.attachmentsEnabled===true&&typeof createNotebookAttachmentCodec==='function'?createNotebookAttachmentCodec(request):null;
+  async function writeState(path,payload){if(codec)payload={...payload,state:await codec.pack(payload.state)};return request(path,{method:'PUT',withAuth:true,payload});}
+  async function readState(){const reply=await request('/v1/notebook/state',{withAuth:true});if(codec&&reply.state)reply.state=await codec.unpack(reply.state);return reply;}
+  const fragment=new URLSearchParams(w.location.hash.slice(1));
+  if(fragment.has('cloud_ticket')){
+    w.history.replaceState(null,'',w.location.pathname+w.location.search);
+    let saved;
+    try{saved=JSON.parse(w.sessionStorage.getItem(slot));w.sessionStorage.removeItem(slot);}catch{}
+    const ticket=fragment.get('cloud_ticket');
+    if(fragment.size===1&&opaque.test(ticket||'')&&opaque.test(saved?.verifier||'')&&Number.isSafeInteger(saved.until)&&saved.until>Date.now()){
+      pendingAuth=true;
+      returnIntent=saved.intent==='workspace'?'workspace':'migration';
+      redirectWork=request('/v1/auth/exchange',{method:'POST',payload:{ticket,verifier:saved.verifier}})
+        .then(reply=>{
+          if(!opaque.test(reply.token||'')||!Number.isSafeInteger(reply.expiresIn)||reply.expiresIn<1||reply.expiresIn>600)return;
+          token=reply.token; expires=Date.now()+reply.expiresIn*1000;
+        }).catch(()=>{}).finally(()=>{pendingAuth=false;});
+    }
+  }
+  function take(intent){
+    if(!redirectWork||consumed||returnIntent!==intent)return false;
+    consumed=true;return true;
+  }
+  async function hasSession(){await redirectWork;return !!token&&expires>Date.now();}
+  function draftScope(){
+    if(!token||expires<=Date.now())return pendingAuth?null:'device';
+    return accountDraftScope;
+  }
+  async function resolveDraftScope(){
+    if(!await hasSession())return draftScope();
+    if(accountDraftScope)return accountDraftScope;
+    if(!scopeRead){
+      const owner=token;
+      scopeRead=request('/v1/notebook/meta',{withAuth:true}).then(r=>{
+        if(token===owner&&opaque.test(r?.syncScope||''))accountDraftScope=r.syncScope;
+        return draftScope();
+      }).catch(()=>null).finally(()=>{scopeRead=null;});
+    }
+    return scopeRead;
+  }
+  return Object.freeze({
+    enabled:true,frontendOrigin:frontend,rollout:config.rollout,onboardingEnabled:config.mode==='isolated-preview'&&config.onboardingEnabled===true,registrationEnabled,attachmentsEnabled:!!codec,autosyncEnabled:config.mode==='isolated-preview'&&config.autosyncEnabled===true,
+    hasSession,draftScope,resolveDraftScope,
+    ...(config.mode==='isolated-preview'&&config.rotationEnabled===true?{passwordManagementUrl:server.origin+'/notebook-account/password'}:{}),
+    async beginAuth(input={}){
+      const verifier=enc(w.crypto.getRandomValues(new Uint8Array(32)));
+      const challenge=enc(await w.crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier)));
+      const register=input.mode==='register';
+      if(register&&!registrationEnabled) throw Error('native_registration_not_configured');
+      const reply=await request('/v1/auth/start',{method:'POST',payload:{challenge,...(register?{mode:'register'}:{})}});
+      const url=new URL(reply.authorizationUrl);
+      if(url.origin+url.pathname!==(register?server.origin+'/notebook-account/register':login.href)||url.hash||url.username||url.password||
+         url.searchParams.size!==1||!opaque.test(url.searchParams.get('cloud_flow')||''))throw Error('unexpected_authorization_destination');
+      w.sessionStorage.setItem(slot,JSON.stringify({verifier,until:Date.now()+300000,intent:input.intent==='cloud-workspace'?'workspace':'migration'}));
+      w.location.assign(url.href);return {authenticated:false};
+    },
+    takeAuthenticatedReturn:()=>take('migration'),takeWorkspaceReturn:()=>take('workspace'),
+    previewTarget:()=>request('/v1/notebook/meta',{withAuth:true}),
+    commitImport:payload=>writeState('/v1/notebook/import',payload),
+    getState:readState,
+    saveState:payload=>writeState('/v1/notebook/state',payload),
+    ...(config.mode==='isolated-preview'?{
+      previewRestore:()=>request('/v1/notebook/restore',{withAuth:true}),
+      restorePrevious:payload=>request('/v1/notebook/restore',{method:'PUT',withAuth:true,payload})
+    }:{}),
+
+    ...(vault?{vault:Object.freeze({
+      metadata:()=>request('/v1/vault/meta',{host:vault,withAuth:true}),
+      enable:expectedEpoch=>request('/v1/vault/enable',{host:vault,withAuth:true,method:'POST',payload:{expectedEpoch}}),
+      disable:expectedEpoch=>request('/v1/vault/disable',{host:vault,withAuth:true,method:'POST',payload:{expectedEpoch}}),
+      set:payload=>request('/v1/vault/keys',{host:vault,withAuth:true,method:'PUT',payload}),
+      revoke:payload=>request('/v1/vault/revoke',{host:vault,withAuth:true,method:'POST',payload}),
+      infer:payload=>request('/v1/vault/inference',{host:vault,withAuth:true,method:'POST',payload})
+    })}:{}),
+    async logout(){
+      try{if(await hasSession())await request('/v1/auth/logout',{method:'POST',withAuth:true});}
+      finally{token=undefined;expires=0;accountDraftScope=null;}
+    }
+  });
+}

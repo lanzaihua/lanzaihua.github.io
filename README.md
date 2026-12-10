@@ -27,6 +27,12 @@
 
 > 一个单页学习工作台。错题、解答模板、考研同型题库、AI 智能录入和笔记共享同一套编号与复习节奏；数据默认只留在本机，Pages 版题库按需加载。
 
+## Cloudflare 动态版候选
+
+此分支把原主站前端与独立账号后端的候选源码放在一起，沿用现有配色、界面和图标。[生产主站](https://lanzaihua.github.io/) 仍是正式入口；候选分支没有开启生产账号服务。公开题库、模板与前端留在 GitHub；私有学习资料、账号和附件只进入 Cloudflare 的受限数据存储，不提交到仓库。
+
+候选现可在隔离环境验证受邀注册、密码登录、切换账号、自动同步与恢复、D1 图片和修改密码。发布前仍须验收真实托管接线、公开注册和已绑定账号清单。详见 [候选构建与验收](docs/cloudflare-notebook-preview.md)。
+
 ## 快速开始
 
 1. 线上打开 **[https://lanzaihua.github.io](https://lanzaihua.github.io)**；GitHub Pages 由 Actions 从主分支自动发布。本地可先运行 <code>npm run build</code> 后打开 <code>dist/index.html</code>。

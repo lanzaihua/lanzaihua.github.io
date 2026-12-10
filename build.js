@@ -13,7 +13,45 @@ const ROOT = path.resolve(__dirname);
 const SRC = path.join(ROOT, 'src');
 const DIST = path.join(ROOT, 'dist');
 const PAGES = process.argv.indexOf('--pages') >= 0;
-const OUT = path.join(PAGES ? path.join(ROOT, 'dist-pages') : DIST, 'index.html');
+const LOCAL_NOTEBOOK_CLOUD = process.argv.includes('--local-cloud-migration-e2e');
+const ISOLATED_NOTEBOOK_PREVIEW = process.argv.includes('--isolated-notebook-preview');
+const PRIVATE_LOOPBACK_QA = process.argv.includes('--private-notebook-loopback-qa');
+const NOTEBOOK_ACCEPTANCE = LOCAL_NOTEBOOK_CLOUD || ISOLATED_NOTEBOOK_PREVIEW;
+if (PRIVATE_LOOPBACK_QA && !ISOLATED_NOTEBOOK_PREVIEW) throw new Error('loopback QA requires the isolated preview build');
+if (NOTEBOOK_ACCEPTANCE && (!PAGES || (LOCAL_NOTEBOOK_CLOUD && ISOLATED_NOTEBOOK_PREVIEW) ||
+    /^(1|true)$/i.test(process.env.CI || '') || /^(1|true)$/i.test(process.env.GITHUB_ACTIONS || ''))) {
+  throw new Error('notebook acceptance needs an isolated Pages build outside release CI');
+}
+function previewOrigin(raw) {
+  let url;
+  try { url = new URL(raw); } catch { throw new Error('preview origins must be exact HTTPS origins'); }
+  if (url.protocol !== 'https:' || raw !== url.origin || url.port || url.hostname === 'lanzaihua.github.io' ||
+    !url.hostname.includes('.') || /^[0-9.]+$/.test(url.hostname) || url.hostname.endsWith('.')) {
+    throw new Error('preview origins must be exact non-production HTTPS origins');
+  }
+  return url.origin;
+}
+let previewConfig;
+if (ISOLATED_NOTEBOOK_PREVIEW) {
+  const qaFront='https://localhost:31479', qaBack='https://127.0.0.1:31479';
+  if (PRIVATE_LOOPBACK_QA && (process.env.NOTEBOOK_PREVIEW_FRONTEND!==qaFront || process.env.NOTEBOOK_PREVIEW_BACKEND!==qaBack || process.env.NOTEBOOK_PREVIEW_VAULT)) throw new Error('QA requires the exact isolated loopback pair and no broker');
+  const frontendOrigin = PRIVATE_LOOPBACK_QA ? qaFront : previewOrigin(process.env.NOTEBOOK_PREVIEW_FRONTEND);
+  const backendOrigin = PRIVATE_LOOPBACK_QA ? qaBack : previewOrigin(process.env.NOTEBOOK_PREVIEW_BACKEND);
+  if (frontendOrigin === backendOrigin) throw new Error('preview frontend and backend must be distinct');
+  if (process.env.SHORTLINK_API_BASE || process.env.SHORTLINK_TURNSTILE_SITE_KEY) {
+    throw new Error('shortlink bindings are not supported in notebook preview artifacts');
+  }
+  previewConfig = { enabled:true, mode:'isolated-preview', loopbackQa:PRIVATE_LOOPBACK_QA, frontendOrigin, backendOrigin,
+    authorizationUrl:backendOrigin+'/notebook-account/login', rollout:'isolated-preview', onboardingEnabled:process.env.NOTEBOOK_PREVIEW_ONBOARDING==='1', registrationEnabled:process.env.NOTEBOOK_PREVIEW_REGISTRATION==='1', rotationEnabled:process.env.NOTEBOOK_PREVIEW_ROTATION==='1', autosyncEnabled:process.env.NOTEBOOK_PREVIEW_AUTOSYNC==='1', attachmentsEnabled:process.env.NOTEBOOK_PREVIEW_ATTACHMENTS==='1' };
+  if (process.env.NOTEBOOK_PREVIEW_VAULT) {
+    const broker=previewOrigin(process.env.NOTEBOOK_PREVIEW_VAULT);
+    if (broker===frontendOrigin||broker===backendOrigin) throw new Error('vault broker origin must be distinct');
+    previewConfig.vaultBrokerOrigin=broker;
+  }
+}
+const outDir = PRIVATE_LOOPBACK_QA ? 'dist-notebook-loopback-qa' : ISOLATED_NOTEBOOK_PREVIEW ? 'dist-notebook-private-preview' :
+  LOCAL_NOTEBOOK_CLOUD ? 'dist-notebook-local-e2e' : 'dist-pages';
+const OUT = path.join(PAGES ? path.join(ROOT, outDir) : DIST, 'index.html');
 
 function read(p) { return fs.readFileSync(p, 'utf8'); }
 function escScript(s) {
@@ -28,7 +66,7 @@ const styles = read(path.join(SRC, 'styles.css'));
 if (styles.indexOf('mobile overflow hardening') < 0 || styles.indexOf('mobile content visibility pass') < 0 || styles.indexOf('mobile table hint') < 0) throw new Error('styles.css 缺少手机端溢出保护');
 
 const jsDir = path.join(SRC, 'js');
-const jsFiles = fs.readdirSync(jsDir).filter(function (f) { return /\.js$/.test(f); }).sort();
+const jsFiles = fs.readdirSync(jsDir).filter(function (f) { return /\.js$/.test(f) && (NOTEBOOK_ACCEPTANCE || f !== '05-notebook-cloud-pilot.js'); }).sort();
 // 更新记录日期完整性：历史日期不允许因新版本构建而消失。
 const REQUIRED_CHANGELOG_DATES = ['2026-11-05','2026-11-04','2026-11-03','2026-11-02','2026-11-01','2026-10-31','2026-10-30','2026-10-29','2026-10-28','2026-10-27','2026-10-26','2026-10-25','2026-10-24','2026-10-23'];
 const changelogSource = read(path.join(SRC, 'js', '48-changelog.js'));
@@ -87,9 +125,17 @@ if (examSource.indexOf('finalExamRubricHtml(q)') < 0) rubricIssues.push('59-exam
 if (paperSource.indexOf('评分标准与评分细则') < 0) rubricIssues.push('60-paper-edit.js 打印答案缺少评分标准与评分细则');
 if (paperSource.indexOf('+ rubric +') < 0) rubricIssues.push('60-paper-edit.js 打印答案未挂载评分表');
 if (rubricIssues.length) throw new Error('模拟考评分内容不完整: ' + rubricIssues.join(' | '));
-const app = jsFiles.map(function (f) {
+const previewBootstrap = !previewConfig ? '' : '/* NOTEBOOK_PREVIEW_BOOT_BEGIN */\n(function(){' +
+  (previewConfig.attachmentsEnabled?read(path.join(ROOT,'infrastructure/notebook-oidc/attachment-client.mjs')).replace(/^export function /gm,'function ')+'\n':'') +
+  read(path.join(ROOT,'infrastructure/notebook-oidc/pages-adapter.mjs')).replace(/^export function /gm,'function ') +
+  '\nwindow.__NOTEBOOK_ISOLATED_PREVIEW__ = true;window.__NOTEBOOK_PILOT_PENDING_NOTICE__ = true;' +
+  '\nwindow.__NOTEBOOK_CLOUD_MIGRATION__=createPagesCloudAdapter(' + JSON.stringify(previewConfig) + ');})();\n/* NOTEBOOK_PREVIEW_BOOT_END */\n';
+const app = previewBootstrap + jsFiles.map(function (f) {
   return '/* ---- ' + f + ' ---- */\n' + read(path.join(jsDir, f));
-}).join('\n\n');
+}).join('\n\n') + (NOTEBOOK_ACCEPTANCE ? '\n(function(){' +
+  ['domain-merge.mjs','cloud-edit-session.mjs','notebook-autosync.mjs'].map(function (f) {
+    return read(path.join(ROOT,'infrastructure/notebook-oidc',f)).replace(/^import .*;$/m,'').replace(/^export function /gm,'function ');
+  }).join('\n') + '\nwindow.createCloudEditSession=createCloudEditSession;window.mergeNotebookTypedDomains=mergeNotebookTypedDomains;window.createNotebookAutosync=createNotebookAutosync;})();' : '');
 
 const marked = read(path.join(SRC, 'vendor', 'marked.umd.js'));
 const temml = read(path.join(SRC, 'vendor', 'temml.min.js'));
@@ -443,8 +489,18 @@ if (splitBanks) {
 const staticDir = path.join(SRC, 'static');
 if (fs.existsSync(staticDir)) {
   fs.readdirSync(staticDir).forEach(function (f) {
+    if (ISOLATED_NOTEBOOK_PREVIEW && ['sitemap.xml','sw.js','robots.txt','_headers'].includes(f)) return;
     fs.copyFileSync(path.join(staticDir, f), path.join(path.dirname(OUT), f));
   });
+}
+
+if (ISOLATED_NOTEBOOK_PREVIEW) {
+  const dir = path.dirname(OUT);
+  for (const file of ['sw.js','sitemap.xml']) fs.rmSync(path.join(dir,file),{force:true});
+  fs.writeFileSync(path.join(dir,'robots.txt'),'User-agent: *\nDisallow: /\n');
+  const headers = read(path.join(staticDir,'_headers')).split('/*\n')[1].replace(
+    /connect-src[^;]+;/, "connect-src 'self' "+[previewConfig.backendOrigin,previewConfig.vaultBrokerOrigin].filter(Boolean).join(' ')+";");
+  fs.writeFileSync(path.join(dir,'_headers'),'/*\n  Cache-Control: private, no-store\n  X-Robots-Tag: noindex, nofollow\n'+headers);
 }
 
 const bytes = Buffer.byteLength(html, 'utf8');

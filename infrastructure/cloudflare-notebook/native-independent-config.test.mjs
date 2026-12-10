@@ -1,0 +1,24 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {passwordSettings} from './native-mode.mjs';
+import {destinationRoute} from './native-hosted.mjs';
+
+test('independent native login need not trust a legacy origin; enrollment still requires one',async()=>{
+ const frontend=new URL('https://main.fixture.invalid'),backend=new URL('https://auth.fixture.invalid');
+ const db={};
+ const env={NATIVE_AUTH_DB:db,NOTEBOOK_PASSWORD_ENABLED:'1',NOTEBOOK_PILOT_MODE:'1',
+   NOTEBOOK_PILOT_FRONTEND:frontend.origin,NOTEBOOK_PASSWORD_REGISTRATION_ENABLED:'1',NOTEBOOK_PASSWORD_ROTATION_ENABLED:'1'};
+ const settings=passwordSettings(env,{frontend,backend});
+ assert.equal(settings.mode,'password');
+ assert.equal(settings.rotation,true);
+ assert.equal(settings.loginConfig.issuer,null);
+ const conf={config:settings.loginConfig,destinationDb:db,rateLimit:async()=>true,registrationEnabled:settings.registration,enrollmentEnabled:settings.enrollment};
+ assert.equal((await destinationRoute(new Request(backend.origin+'/notebook-account/login'),conf)).status,200);
+ assert.equal((await destinationRoute(new Request(backend.origin+'/notebook-account/register'),conf)).status,200);
+ assert.equal((await destinationRoute(new Request(backend.origin+'/notebook-account/start'),conf)).status,404);
+ assert.equal(passwordSettings({...env,NOTEBOOK_PASSWORD_ENROLLMENT_ENABLED:'1'},{frontend,backend}),null);
+ assert.equal(passwordSettings({...env,NOTEBOOK_PASSWORD_LEGACY_ORIGIN:'http://not-https.invalid'},{frontend,backend}),null);
+ const prod=passwordSettings({...env,NOTEBOOK_PILOT_FRONTEND:'https://lanzaihua.github.io'},{frontend:new URL('https://lanzaihua.github.io'),backend});
+ assert.equal(prod.registration,false);
+ assert.equal(prod.rotation,false);
+});

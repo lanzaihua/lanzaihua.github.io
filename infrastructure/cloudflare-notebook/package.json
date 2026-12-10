@@ -1,0 +1,9 @@
+{
+  "dependencies": {
+    "jose": "6.3.1"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "miniflare": "5.20261207.1"
+  }
+}
