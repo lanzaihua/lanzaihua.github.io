@@ -2655,6 +2655,51 @@ function finalAddWrongEntry(qid) {
 }
 
 /* ---------- inputs / buttons ---------- */
+function finalReviewSetSession(active) {
+  ui.reviewSession = active;
+  ui.reviewPractice = null;
+  ui.reviewCoreKeys = null;
+  ui.reviewSessionDone = 0;
+  ui.reviewSkipIds = Object.create(null);
+  ui.reviewAttempts = Object.create(null);
+}
+
+function finalReviewCurrentKey() {
+  var card = qs('#final-review-session[data-review-key]');
+  return card ? card.getAttribute('data-review-key') : '';
+}
+
+function finalReviewFocus(selector) {
+  var target = qs(selector);
+  if (target) target.focus();
+}
+
+function finalReviewExit() {
+  var practice = ui.reviewPractice;
+  finalReviewSetSession(false);
+  if (practice) {
+    state.activeSubject = practice.subject;
+    state.activeView = 'entries';
+    updateHash();
+  }
+  render();
+  if (practice) focusRouteHeading();
+  else finalReviewFocus('#review-calendar-title');
+}
+
+function finalReviewStartPractice() {
+  if (state.activeView !== 'entries') return;
+  var subject = state.activeSubject;
+  var ids = filteredEntries(subject).map(function (entry) { return entry.id; });
+  if (!ids.length) return;
+  finalReviewSetSession(true);
+  ui.reviewPractice = { subject: subject, ids: ids, completed: new Set() };
+  ui.finalSection = 'plan';
+  state.activeView = 'final';
+  updateHash();
+  render();
+  finalReviewFocus('#review-current-title');
+}
 document.addEventListener('change', function (e) {
   if (e.target && e.target.hasAttribute && e.target.hasAttribute('data-review-goal')) {
     var goal = Number(e.target.value);
@@ -2703,6 +2748,11 @@ document.addEventListener('change', function (e) {
 document.addEventListener('input', function (e) {
   var t = e.target;
   if (!t || !t.getAttribute) return;
+  if (t.hasAttribute('data-review-attempt')) {
+    var key = finalReviewCurrentKey();
+    if (key) finalReviewAttempt(key).text = t.value;
+    return;
+  }
   var qid = t.getAttribute('data-final-exam-text');
   if (!qid) return;
   var mock = finalExamMock();
@@ -2745,47 +2795,73 @@ document.addEventListener('click', function (e) {
     var scope = el.getAttribute('data-scope') === 'all' ? 'all' : 'subject';
     if (!state.prefs) state.prefs = {};
     state.prefs.reviewScope = scope;
-    ui.reviewSession = false; ui.reviewSessionDone = 0; ui.reviewRevealed = false; ui.reviewSkipIds = {};
+    finalReviewSetSession(false);
     markDirty(); render();
   }
-  else if (act === 'review-session-start') {
+  else if (act === 'review-session-start' || act === 'review-session-start-core') {
     e.preventDefault();
     ui.finalReviewDate = '';
-    ui.reviewSession = true; ui.reviewSessionDone = 0; ui.reviewRevealed = false; ui.reviewSkipIds = {};
+    finalReviewSetSession(true);
+    if (act === 'review-session-start-core') ui.reviewCoreKeys = finalReviewCoreKeys(Date.now());
     render();
-    var session = qs('#final-review-session'); if (session) session.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    finalReviewFocus('#review-current-title');
   }
-  else if (act === 'review-reveal') { e.preventDefault(); ui.reviewRevealed = true; render(); }
-  else if (act === 'review-session-exit') { e.preventDefault(); ui.reviewSession = false; ui.reviewSessionDone = 0; ui.reviewRevealed = false; ui.reviewSkipIds = {}; render(); }
+  else if (act === 'review-practice-start') { e.preventDefault(); finalReviewStartPractice(); }
+  else if (act === 'review-practice-next') {
+    e.preventDefault();
+    var practice = ui.reviewPractice;
+    if (!practice) return;
+    var practiceId = el.getAttribute('data-id');
+    var practiceKey = finalReviewRowKey(practice.subject, practiceId, '');
+    if (practiceKey !== finalReviewCurrentKey() || !finalReviewAttempt(practiceKey).revealed) return;
+    practice.completed.add(practiceId);
+    ui.reviewSessionDone += 1;
+    delete ui.reviewAttempts[practiceKey];
+    render();
+    finalReviewFocus('#review-current-title');
+  }
+  else if (act === 'review-reveal') {
+    e.preventDefault();
+    var revealKey = finalReviewCurrentKey();
+    if (!revealKey) return;
+    finalReviewAttempt(revealKey).revealed = true;
+    render();
+    finalReviewFocus('#review-answer-title');
+  }
+  else if (act === 'review-session-exit') { e.preventDefault(); finalReviewExit(); }
   else if (act === 'review-skip') {
     e.preventDefault();
-    var skipSub = el.getAttribute('data-subject');
-    var skipId = el.getAttribute('data-id');
-    var skipDay = el.getAttribute('data-day');
-    if (!ui.reviewSkipIds || typeof ui.reviewSkipIds !== 'object') ui.reviewSkipIds = {};
-    if (skipSub && skipId && skipDay) ui.reviewSkipIds[skipSub + '|' + skipId + '|' + skipDay] = true;
-    ui.reviewRevealed = false;
+    var skipKey = finalReviewCurrentKey();
+    if (!skipKey) return;
+    ui.reviewSkipIds[skipKey] = true;
+    finalReviewAttempt(skipKey).revealed = false;
     render();
-    var skipNext = qs('#final-review-session'); if (skipNext) skipNext.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    finalReviewFocus('#review-current-title');
   }
-  else if (act === 'review-session-clear-skip') { e.preventDefault(); ui.reviewSkipIds = {}; ui.reviewRevealed = false; render(); }
+  else if (act === 'review-session-clear-skip') {
+    e.preventDefault();
+    ui.reviewSkipIds = Object.create(null);
+    render();
+    finalReviewFocus('#review-current-title');
+  }
   else if (act === 'review-rate') {
     e.preventDefault();
     var rateSub = el.getAttribute('data-subject');
     var rateId = el.getAttribute('data-id');
     var rateDay = el.getAttribute('data-day');
     var rating = el.getAttribute('data-rating');
-    if (!rateId || !rateDay || ['again', 'hard', 'good', 'easy'].indexOf(rating) < 0) return;
+    if (['again', 'hard', 'good', 'easy'].indexOf(rating) < 0) return;
+    var rateKey = finalReviewRowKey(rateSub, rateId, rateDay);
+    if (rateKey !== finalReviewCurrentKey() || !finalReviewAttempt(rateKey).revealed) return;
     var rateEntry = findEntry(rateSub, rateId);
     if (!rateEntry || !reviewCanOpenDay(rateEntry, rateDay)) {
       toast('这个节点暂时不能打卡，请刷新后重试。', { title: '复习未到时间', kind: 'review' });
       return;
     }
-    ui.reviewSessionDone = (Number(ui.reviewSessionDone) || 0) + 1;
-    ui.reviewRevealed = false;
-    if (ui.reviewSkipIds) delete ui.reviewSkipIds[rateSub + '|' + rateId + '|' + rateDay];
+    ui.reviewSessionDone += 1;
+    delete ui.reviewAttempts[rateKey];
     toggleReview(rateId, rateDay, false, rating, rateSub);
-    var rateNext = qs('#final-review-session'); if (rateNext) rateNext.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    finalReviewFocus('#review-current-title');
   }
   else if (act === 'final-start-exam') { e.preventDefault(); finalStartExam(); }
   else if (act === 'final-ai-exam') { e.preventDefault(); finalStartAiExam(); }
@@ -2845,24 +2921,24 @@ document.addEventListener('click', function (e) {
   }
 });
 document.addEventListener('keydown', function (e) {
-  if (!ui || !ui.reviewSession) return;
-  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (!ui || !ui.reviewSession || !qs('#final-review-session')) return;
+  if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || e.isComposing) return;
   if (document.querySelector && document.querySelector('dialog[open], [role="dialog"][open]')) return;
   var tag = (e.target && e.target.tagName || '').toLowerCase();
   if (tag === 'input' || tag === 'textarea' || tag === 'select' || (e.target && e.target.isContentEditable)) return;
   var key = String(e.key || '');
   if (key === 'Escape') {
     e.preventDefault();
-    ui.reviewSession = false; ui.reviewSessionDone = 0; ui.reviewRevealed = false; ui.reviewSkipIds = {};
-    render();
+    finalReviewExit();
     return;
   }
   if (key === ' ' || key === 'Spacebar') {
+    if (e.target && e.target.closest && e.target.closest('button, a, summary')) return;
     var reveal = qs('[data-act="review-reveal"]');
     if (reveal) { e.preventDefault(); reveal.click(); }
     return;
   }
-  if (ui.reviewRevealed && /^[1-4]$/.test(key)) {
+  if (/^[1-4]$/.test(key)) {
     var rating = ['again', 'hard', 'good', 'easy'][Number(key) - 1];
     var btn = qs('[data-act="review-rate"][data-rating="' + rating + '"]');
     if (btn) { e.preventDefault(); btn.click(); }

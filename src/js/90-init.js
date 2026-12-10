@@ -362,9 +362,27 @@ function handleAction(act, el) {
     case 'note-clear': noteClearPage(); break;
     case 'note-import': { var f = qs('#noteFile'); if (f) f.click(); break; }
     case 'toggle-entry': toggleEntry(el.getAttribute('data-id')); break;
+    case 'entry-same-point-start': entrySamePointStart(el.getAttribute('data-id')); break;
+    case 'entry-same-point-rate': entrySamePointRate(el.getAttribute('data-id'), el.getAttribute('data-bank-id'), el.getAttribute('data-value'), el); break;
     case 'set-mastery': setMastery(el.getAttribute('data-id'), el.getAttribute('data-value')); break;
+    case 'entry-error-tag': toggleEntryErrorType(el.getAttribute('data-id'), el.getAttribute('data-error-type')); break;
     case 'toggle-review': toggleReview(el.getAttribute('data-id'), el.getAttribute('data-day')); break;
     case 'filter-status': filterFor(state.activeSubject).status = el.getAttribute('data-value'); render(); break;
+    case 'stats-entry-filter': {
+      var drillSubject = el.getAttribute('data-subject');
+      var drillFacet = el.getAttribute('data-facet');
+      var drillValue = el.getAttribute('data-value');
+      if (!SUBJ_BY_ID[drillSubject] || !drillValue || (drillFacet !== 'chapter' && drillFacet !== 'error')) break;
+      resetEntryFilters(drillSubject)[drillFacet] = drillValue;
+      var drillSearch = qs('#searchInput');
+      if (drillSearch) drillSearch.value = '';
+      state.activeSubject = drillSubject;
+      state.activeView = 'entries';
+      updateHash();
+      render();
+      focusRouteHeading();
+      break;
+    }
     case 'filter-chapter': {
       var f = filterFor(state.activeSubject);
       f.chapter = el.getAttribute('data-chapter');
@@ -431,13 +449,7 @@ function handleAction(act, el) {
     }
       break;
     case 'clear-entry-filters': {
-      var ef = filterFor(state.activeSubject);
-      ef.status = 'all';
-      ef.chapter = 'all';
-      ef.section = 'all';
-      ef.template = 'all';
-      ef.date = 'all';
-      ef.stars = 'all';
+      var ef = resetEntryFilters(state.activeSubject);
       ef.sort = 'date-desc';
       state.prefs.entrySorts = state.prefs.entrySorts || {};
       state.prefs.entrySorts[state.activeSubject] = 'date-desc';

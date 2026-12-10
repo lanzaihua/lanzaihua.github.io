@@ -2,13 +2,6 @@
    40-editor — 编辑器、设置、导入导出
    ========================================================= */
 var IMPORT_MAX_CHARS = 512 * 1024 * 1024;
-function errorTypesFor(subjectId) {
-  if (subjectId === 'xijing') return ['概念', '计算', '方法选择', '条件漏用', '表述'];
-  if (subjectId === 'jieji') return ['概念', '公式', '计算', '思路', '审题'];
-  if (subjectId === 'shufen') return ['概念', '计算', '方法', '条件', '表述'];
-  return ['概念', '计算', '方法选择', '条件漏用', '表述'];
-}
-
 function defaultBlocks(subjectId) {
   if (subjectId === 'gaodai') {
     return [
@@ -104,7 +97,8 @@ function openEditor(subjectId, entryId, prefill) {
   dlg._newFigures = [];
   var tpls = templatesOf(subjectId);
   var chapters = uniq(entriesOf(subjectId).map(function (e) { return e.chapter; }).concat(tpls.map(function (t) { return t.chapter; }))).filter(Boolean);
-  var types = errorTypesFor(subjectId);
+  var currentTypes = entryErrorTypes(entry);
+  var types = uniq(errorTypesFor(subjectId).concat(currentTypes));
   var isGaodai = subjectId === 'gaodai';
   var s = subjectOf(subjectId);
 
@@ -150,7 +144,7 @@ function openEditor(subjectId, entryId, prefill) {
     '</div>' +
     '<div class="form-section"><h4>错因标签</h4><div class="check-row" id="f-errtypes">' +
       types.map(function (t) {
-        return '<label><input type="checkbox" value="' + attr(t) + '"' + ((entry.errorTypes || []).indexOf(t) >= 0 ? ' checked' : '') + '> ' + esc(t) + '</label>';
+        return '<label><input type="checkbox" value="' + attr(t) + '"' + (currentTypes.indexOf(t) >= 0 ? ' checked' : '') + '> ' + esc(t) + '</label>';
       }).join('') + '</div>' +
       '<div class="field" style="margin-top:12px"><label>错因说明 / 易错点</label><textarea id="f-errornote" placeholder="具体一句：当时卡在哪">' + esc(entry.errorNote || '') + '</textarea></div>' +
     '</div>' +
@@ -880,6 +874,7 @@ function mergeFinalBackup(next, incoming) {
   next.finalExam = dst;
   if (!Array.isArray(dst.papers)) dst.papers = [];
   if (!Array.isArray(dst.examHistory)) dst.examHistory = [];
+  dst.samePointAttempts = mergeSamePointAttempts(dst.samePointAttempts, src.samePointAttempts);
   if (!dst.done || typeof dst.done !== 'object') dst.done = {};
   if (!dst.date && src.date) dst.date = src.date;
   if (!(Number(dst.duration) > 0) && Number(src.duration) > 0) dst.duration = Number(src.duration);

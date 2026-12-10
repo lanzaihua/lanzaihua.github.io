@@ -349,6 +349,22 @@ function storageHydrate() {
 
 
 var ERROR_TYPES = ['概念', '计算', '方法选择', '条件漏用', '表述'];
+var ENTRY_ERRORS_UNLABELED = '__unlabeled__';
+
+function errorTypesFor(subjectId) {
+  if (subjectId === 'jieji') return ['概念', '公式', '计算', '思路', '审题'];
+  if (subjectId === 'shufen') return ['概念', '计算', '方法', '条件', '表述'];
+  return ERROR_TYPES.slice();
+}
+
+function entryErrorTypes(entry) {
+  var labels = Array.isArray(entry && entry.errorTypes) ? entry.errorTypes : [];
+  return Array.from(new Set(labels.filter(function (label) { return typeof label === 'string'; })
+    .map(function (label) { return label.trim(); })
+    .filter(Boolean)));
+}
+
+function entryErrorFilterKey(label) { return 'tag:' + label; }
 var REVIEW_DAY_NUMBERS = [1, 2, 3, 4, 5, 7, 8, 10, 12, 14, 15, 18, 21, 23, 25, 30, 32, 35, 45, 50, 60, 70, 90, 95, 120, 125, 160, 180, 210, 270, 365];
 var REVIEW_DAYS = REVIEW_DAY_NUMBERS.map(function (n) { return 'd' + n; });
 var REVIEW_LABEL = {};
@@ -594,6 +610,19 @@ function reviewDayAvailableAt(entry, day) {
   }
   if (lastCheckAt) at = Math.max(at, lastCheckAt + reviewAdjustedGapDays(entry, day) * 86400000);
   return at;
+}
+
+function reviewNextAtAfterRating(entry, day, rating, checkedAt) {
+  var keys = reviewPlanKeys(entry);
+  var index = keys.indexOf(day);
+  if (index < 0) return null;
+  var next = keys.slice(index + 1).find(function (key) { return !(entry.review && entry.review[key]); });
+  if (!next) return null;
+  var preview = Object.assign({}, entry, {
+    reviewRating: Object.assign({}, entry.reviewRating, { [day]: rating }),
+    reviewAt: Object.assign({}, entry.reviewAt, { [day]: new Date(checkedAt).toISOString() })
+  });
+  return reviewDayAvailableAt(preview, next);
 }
 
 function reviewDayUnlocked(entry, day, nowMs) {
@@ -1029,6 +1058,26 @@ function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
 function qs(sel, root) { return (root || document).querySelector(sel); }
 function qsa(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
 
+// One independent record per bank item. A scored result wins over an exposure
+// marker even when two open tabs commit in a different order.
+function mergeSamePointAttempts(left, right) {
+  var rows = new Map();
+  [left, right].forEach(function (list) {
+    if (!Array.isArray(list)) return;
+    list.slice(0, 5000).forEach(function (row) {
+      if (!row || typeof row.bankId !== 'string' || !/^[a-z0-9_-]{1,120}$/i.test(row.bankId) ||
+          typeof row.entryId !== 'string' || !row.entryId || row.entryId.length > 180 ||
+          ['seen', 'correct', 'retry'].indexOf(row.result) < 0 || typeof row.at !== 'string' ||
+          !/^\d{4}-\d{2}-\d{2}T/.test(row.at) || !Number.isFinite(Date.parse(row.at))) return;
+      var previous = rows.get(row.bankId);
+      if (previous && (previous.result !== 'seen' && row.result === 'seen' ||
+          ((previous.result === 'seen') === (row.result === 'seen')) && Date.parse(previous.at) >= Date.parse(row.at))) return;
+      rows.set(row.bankId, { bankId: row.bankId, entryId: row.entryId, result: row.result, at: row.at });
+    });
+  });
+  return Array.from(rows.values()).sort(function (a, b) { return Date.parse(b.at) - Date.parse(a.at); }).slice(0, 5000);
+}
+
 function seedState() {
   var entries = {};
   SUBJECTS.forEach(function (s) { entries[s.id] = deepClone(s.entries); });
@@ -1248,6 +1297,7 @@ function sanitizeStateCollections(st) {
   st.finalExam.items = list(st.finalExam.items, 5000);
   st.finalExam.papers = list(st.finalExam.papers, 2000);
   st.finalExam.examHistory = list(st.finalExam.examHistory, 5000);
+  st.finalExam.samePointAttempts = mergeSamePointAttempts(st.finalExam.samePointAttempts);
   st.finalExam.done = bag(st.finalExam.done);
   if (st.finalExam.mock && (typeof st.finalExam.mock !== 'object' || Array.isArray(st.finalExam.mock))) st.finalExam.mock = null;
   st.prefs = bag(st.prefs);
@@ -1508,6 +1558,7 @@ function mergeConcurrentState(local, remote) {
   fe.items = unionById(fe.items, rfe.items, 5000);
   fe.papers = unionById(fe.papers, rfe.papers, 2000);
   fe.examHistory = unionById(fe.examHistory, rfe.examHistory, 5000);
+  fe.samePointAttempts = mergeSamePointAttempts(fe.samePointAttempts, rfe.samePointAttempts);
   out.rev = Math.max(Number(out.rev) || 0, Number(remote.rev) || 0) + 1;
   out.updatedAt = nowIso();
   return out;

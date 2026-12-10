@@ -582,12 +582,12 @@ function dataTable(headers, rows, opts) {
 }
 
 function errorBars(stats) {
-  var keys = ERROR_TYPES;
+  var keys = Object.keys(stats.errors);
   var max = 1;
   keys.forEach(function (k) { max = Math.max(max, stats.errors[k] || 0); });
   return '<div class="err-bars">' + keys.map(function (k) {
     var v = stats.errors[k] || 0;
-    return '<div class="err-row"><span>' + k + '</span><span class="bar"><i style="width:' + Math.round((v / max) * 100) + '%"></i></span><span class="mono">' + v + '</span></div>';
+    return '<div class="err-row"><span>' + esc(k) + '</span><span class="bar"><i style="width:' + Math.round((v / max) * 100) + '%"></i></span><span class="mono">' + v + '</span></div>';
   }).join('') + '</div>';
 }
 

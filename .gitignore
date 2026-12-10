@@ -9,6 +9,7 @@ __pycache__/
 .pytest_cache/
 dist/
 dist-pages/
+dist-cloudflare/
 debug/
 .dev.vars
 .wrangler/

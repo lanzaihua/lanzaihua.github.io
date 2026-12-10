@@ -217,6 +217,16 @@ async function dailySnapshot(page) {
       }));
       if (reviewDetail.blocks < 2) push(failures, width, 'review details missing answer/solution');
       if (reviewDetail.text.indexOf('7') < 0) push(failures, width, 'review details missing answer value');
+      await page.locator('[data-act="review-session-start"]').click();
+      const session = page.locator('#final-review-session');
+      const attempt = session.locator('[data-review-attempt]');
+      await attempt.fill('我的计算 $2^3-1$');
+      if (await session.locator('.rs-answer').count()) push(failures, width, 'answer revealed while writing a draft');
+      await session.locator('[data-act="review-reveal"]').click();
+      if (!(await session.locator('.rs-comparison').textContent()).includes('我的计算')) push(failures, width, 'review draft missing from comparison');
+      const dates = await session.locator('[data-act="review-rate"] small').allTextContents();
+      if (dates.length !== 4 || dates.some(date => !/\d+月\d+日/.test(date))) push(failures, width, 'rating dates missing: ' + dates.join(' / '));
+      await session.locator('[data-act="review-session-exit"]').click();
       await page.locator('[data-act="final-review-check"]').first().click();
       await page.waitForTimeout(900);
       const reviewAfter = await page.evaluate(() => ({

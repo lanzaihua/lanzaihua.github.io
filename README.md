@@ -8,8 +8,8 @@
 <p>
 <a href="https://github.com/lanzaihua/lanzaihua.github.io"><img src="https://img.shields.io/badge/SOURCE-MIT-C2410C?style=for-the-badge&labelColor=7C2D12" alt="Source MIT"></a>
 <a href="https://lanzaihua.github.io/"><img src="https://img.shields.io/badge/LIVE-online-0F766E?style=for-the-badge&labelColor=134E4A" alt="Site online"></a>
-<a href="https://github.com/lanzaihua/lanzaihua.github.io/releases/tag/v2026.12.07"><img src="https://img.shields.io/badge/RELEASE-v2026.12.07-15803D?style=for-the-badge&labelColor=14532D" alt="Release v2026.12.07"></a>
-<a href="#更新记录"><img src="https://img.shields.io/badge/VERSION-2026.12.07--9b874bad-1D4ED8?style=for-the-badge&labelColor=1E3A8A" alt="Version"></a>
+<a href="https://github.com/lanzaihua/lanzaihua.github.io/releases/tag/v2026.12.09"><img src="https://img.shields.io/badge/RELEASE-v2026.12.09-15803D?style=for-the-badge&labelColor=14532D" alt="Release v2026.12.09"></a>
+<a href="#更新记录"><img src="https://img.shields.io/badge/VERSION-2026.12.09--26f2affa-1D4ED8?style=for-the-badge&labelColor=1E3A8A" alt="Version"></a>
 <a href="#隐私与限制"><img src="https://img.shields.io/badge/DATA-local%20first-B45309?style=for-the-badge&labelColor=78350F" alt="Local first"></a>
 <a href="#技术说明"><img src="https://img.shields.io/badge/MODE-single%20%2B%20split-6D28D9?style=for-the-badge&labelColor=4C1D95" alt="Single file"></a>
 <a href="https://lanzaihua.github.io/"><img src="https://img.shields.io/badge/HOST-GitHub%20Pages-A21CAF?style=for-the-badge&labelColor=701A75" alt="GitHub Pages"></a>
@@ -33,7 +33,7 @@
 2. 选择一科，手动新增错题，或者把题目交给 AI 智能录入。
 3. 先自己做一遍，再对照标准解答、详细解析和模板；用题库做同类型变式。
 
-发布记录：<a href="https://github.com/lanzaihua/lanzaihua.github.io/releases/tag/v2026.12.07">v2026.12.07 Release</a> · <a href="https://github.com/lanzaihua/lanzaihua.github.io/releases/download/v2026.12.07/source.zip">source.zip</a>。
+发布记录：<a href="https://github.com/lanzaihua/lanzaihua.github.io/releases/tag/v2026.12.09">v2026.12.09 Release</a> · <a href="https://github.com/lanzaihua/lanzaihua.github.io/releases/download/v2026.12.09/source.zip">source.zip</a>。
 
 | 适合 | 现在包含 | 数据方式 |
 |---|---|---|
@@ -58,7 +58,7 @@
 - 册内唯一编号：高代 <code>A-001</code>、数分 <code>M-001</code>、解几 <code>G-001</code>、西经 <code>E-001</code>。
 - 记录原题、考试标准解答、详细解析、答案、模板、章节、知识要点、难度和错因。
 - 已掌握 / 未掌握状态会同步到首页和科目页统计。
-- 支持关键词、章节、模板、难度、状态筛选，以及编辑、删除和展开阅读。
+- 支持关键词、章节、错因、模板、难度、状态筛选，以及编辑、删除和展开阅读。
 
 ### 模板与题库
 
@@ -89,6 +89,8 @@
 
 ### 期末复习
 
+- 在「学习统计」按错因或章节打开对应科目的题目，再点「重练这几道」进入当前筛选结果的练习。练习进度保留在本轮，每日打卡在复习计划中记录。
+- 「开始逐题复习」会显示题面和原题配图，可先在页内写答案或推导。展开解析后，可以对照本次作答、原错解和标准解答，再按各档显示的下次日期自评。作答草稿在当前轮次内保留。
 - 复习计划 / 出模拟卷 / 进行模拟考三个入口分开：计划按所选章节和考试日期逐日排程，每天给出知识点与教材小节出处、全部答题模板、例题（标准解答 / 答题模板 / 详细解析 / 易错点）和记忆与考场用法。
 - 已配置 AI 时，可点「用 AI 个性化」让模型按当前章节、日期与时长重排每日学习单元；章节、模板与题号都会回到本地题库校验，失败或超时保留本地计划，也可一键恢复。
 - 错题和题库题可加入期末材料；模拟卷按时长和章节选题，分值按题型和难度智能分配（客观题单题不超过 7 分，主观题按难度加权，总分 100），可手动修改。
@@ -154,7 +156,26 @@
 
 ## 更新记录
 
-<p><sub>仓库更新时间（北京时间，UTC+8）2026-12-07。网页中的复习及通知时间使用设备本地时区。</sub></p>
+<p><sub>仓库更新时间（北京时间，UTC+8）2026-12-09。网页中的复习及通知时间使用设备本地时区。</sub></p>
+
+### 2026-12-09 · 错因重练与同考点自测
+
+**5 项 · 5 组**
+
+从学习统计按错因或章节逐题重练；新增核心 3 题和数学分析同考点自测。
+
+| 分组 | 本次更新 |
+|---|---|
+| **错因标注** | 展开错题即可标记错因。按科目提供常用标签，统计和筛选同时纳入各科专用标签、已有的导入标签及未标错因的题目。 |
+| **统计重练** | 从错因或章节分布打开对应科目的错题，按筛选结果逐题重练。同名章节分科统计，完成一轮后返回原筛选。 |
+| **作答对照** | 复习时可先写答案或推导，展开后对照原错解、题图和标准解答。每日复习的四档自评显示预计下次日期。 |
+| **核心 3 题** | 在每日安排中优先复习最多 3 道最早到期的错题。未纳入本轮或跳过的题仍留在队列。 |
+| **同考点自测** | 数学分析错题的解析下可选同考点新题；无匹配时不以同章其他考点替代。答案默认折叠，自评不改变原错题的掌握状态或复习排期。 |
+
+<img src="assets/v2/20261209-changelog.png" alt="网页内更新记录与历史折叠" width="820">
+
+<details>
+<summary>历史更新 · 2026-12-07 及更早 · 35 个版本</summary>
 
 ### 2026-12-07 · 首屏减重与题库修订
 
@@ -167,11 +188,6 @@
 | **首屏减重** | GitHub Pages 版在首次使用知识点搜索或需要教材资料的 AI 功能时加载技能包；单文件版仍内置教材资料。 |
 | **题库修订** | 修订 6 道高等代数题，补全题面条件，消除单选答案歧义，并同步解答和解析。 |
 | **覆盖说明** | 吉米多维奇第 1 卷已收录 273 道带原题编号的习题；第 2–6 卷的可还原题已完成录入。 |
-
-<img src="assets/v2/20261207-changelog.png" alt="网页内更新记录与历史折叠" width="820">
-
-<details>
-<summary>历史更新 · 2026-11-30 及更早 · 34 个版本</summary>
 
 ### 2026-11-30 · 按日期复习与分享修复
 
@@ -1103,12 +1119,12 @@ AI 排程完成后按钮改为「AI 已排程」，不再和「恢复本地排�
 
 ## 源码、构建与开源
 
-仓库按公开方式维护：<https://github.com/lanzaihua/lanzaihua.github.io>，默认分支 `main`。运行代码直接放在仓库里，方便查看、检索和对照；题库数据体积较大，完整可构建源码随 v2026.12.07 Release 提供。GitHub Pages 已由 Actions 从主分支自动发布，入口为 <https://lanzaihua.github.io>；恢复过程见 [docs/PAGES-RECOVERY.md](docs/PAGES-RECOVERY.md)。
+仓库按公开方式维护：<https://github.com/lanzaihua/lanzaihua.github.io>，默认分支 `main`。运行代码直接放在仓库里，方便查看、检索和对照；题库数据体积较大，完整可构建源码随 v2026.12.09 Release 提供。GitHub Pages 已由 Actions 从主分支自动发布，入口为 <https://lanzaihua.github.io>；恢复过程见 [docs/PAGES-RECOVERY.md](docs/PAGES-RECOVERY.md)。
 
 ### 仓库与许可证
 
 - **许可证**：MIT，允许学习、修改、分发与二次开发；保留版权与许可声明，详见 [LICENSE](LICENSE)。
-- **源码包**：Release 发布后可下载 `source.zip`，解压包含 `src/`（含 `src/data/` 题库）、`build.js`、`server.js`、`skills.js`、`tools/` 与 `Makefile`；同一 Release 的 `SHA256SUMS` 给出校验值，可用 `sha256sum -c SHA256SUMS` 核对；下载 [source.zip](https://github.com/lanzaihua/lanzaihua.github.io/releases/download/v2026.12.07/source.zip) 即可得到该 Release 标签对应的源码快照。
+- **源码包**：Release 发布后可下载 `source.zip`，解压包含 `src/`（含 `src/data/` 题库）、`build.js`、`server.js`、`skills.js`、`tools/` 与 `Makefile`；同一 Release 的 `SHA256SUMS` 给出校验值，可用 `sha256sum -c SHA256SUMS` 核对；下载 [source.zip](https://github.com/lanzaihua/lanzaihua.github.io/releases/download/v2026.12.09/source.zip) 即可得到该 Release 标签对应的源码快照。
 - **数据与部署**：题库与模板数据在 `src/data/`；导出的静态页可直接部署到任意静态托管，不需要 Node 运行时。
 - **问题与建议**：可在仓库 Issues 提交；不接收含个人错题数据、密钥或未授权教材扫描件的 PR。
 - **技能**：四个学科 skill 的入口在 [`skills/`](skills/)，完整内容打包为 [`skills/skills-full.zip`](skills/skills-full.zip)。学科材料仅供个人学习，第三方教材版权归原出版方。
@@ -1122,7 +1138,7 @@ AI 排程完成后按钮改为「AI 已排程」，不再和「恢复本地排�
 | `src/styles.css` · `src/index.template.html` | 全站样式与页面模板 |
 | `build.js` · `server.js` · `skills.js` | 构建、局域网同步服务与技能索引 |
 | `tools/` | 题库 QA、站点一致性、构建/技能包校验、8 视口交互与性能测试、发布与源码打包脚本 |
-| `tests/` | 292 项回归测试，覆盖数据保护、公式渲染、通知、进度、界面、模拟考、存储降级、题库拆包、IndexedDB 回退、深链兜底、复习队列与接口安全 |
+| `tests/` | 295 项回归测试，覆盖数据保护、公式渲染、通知、进度、界面、模拟考、存储降级、题库拆包、IndexedDB 回退、深链兜底、复习队列与接口安全 |
 
 仓库内的 `src/` 不含 `src/data/` 题库数据，单独克隆仓库不能直接构建单文件网页；完整构建请先解压 `source.zip`。
 

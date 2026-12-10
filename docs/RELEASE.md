@@ -32,6 +32,20 @@ npm run verify:shortlink-build
 合法的 Turnstile sitekey，以及页面标题。任何一项缺失都会让发布失败，避免再次把
 不含短链的旧构建发到线上。
 
+## Cloudflare 内部镜像
+
+内部镜像的同一构建命令用于预览和生产：给定与 Pages 相同的公开短链配置后，
+运行 `npm run build:cloudflare`。它生成单独的 `dist-cloudflare`，不替换
+GitHub Pages 的产物，也不发布短链 Worker。根目录 `wrangler.jsonc` 只对应
+这个镜像，预览执行 `wrangler preview`，生产执行 `wrangler deploy`。
+不借部署打开生产或预览 URL，也不添加 DNS、自定义域或路由。
+
+Workers 静态资源有单文件限制，因此镜像打包时保留四科分片，并把完整题库
+兜底文件按原始字节分成两个静态文件。镜像按需拼接并流式返回
+`/data/bank.json`，保持原路径、内容以及原题库加载和离线缓存行为。
+本地可比对两部分拼接结果与 Pages 的完整文件，再用 Wrangler dry run
+验证打包；发布门禁仍要求实际 Cloudflare 预览构建通过。
+
 ## 发布步骤
 
 1. 在 `D:/work/live-main` 确认工作树干净，`git log -1` 是本次要发布的提交。

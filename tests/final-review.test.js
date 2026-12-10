@@ -25,7 +25,7 @@ function finalContext() {
     renderInline(s) { return String(s); },
     stripTypePrefix(s) { return String(s); },
     markDirty() {}, nowIso() { return '2026-11-16T00:00:00+08:00'; }, normalizeStars(x) { return x || 3; },
-    entryTitle() { return ''; }, findEntry() { return null; }, bankOf() { return []; }, templatesOf() { return []; }, chapterSectionsFor() { return []; },
+    entryTitle() { return ''; }, entryAttachmentsHtml() { return ''; }, findEntry() { return null; }, bankOf() { return []; }, templatesOf() { return []; }, chapterSectionsFor() { return []; },
     aiConfigReady() { return false; }, setTimeout() {}, clearTimeout() {},
     location: { hash: '' }, URL: { createObjectURL() { return ''; }, revokeObjectURL() {} }
   };
@@ -441,7 +441,8 @@ test('复习范围、每日目标与逐题自评在同一天队列里生效', ()
     blocks: [
       { key: 'original', title: '题目', md: '题干 ' + code },
       { key: 'standard', title: '考试标准解答', md: '解答 ' + code },
-      { key: 'analysis', title: '详细解析', md: '解析 ' + code }
+      { key: 'analysis', title: '详细解析', md: '解析 ' + code },
+      { key: 'attempt', title: '我的错解', md: '原错解 ' + code }
     ]
   });
   const entries = { gaodai: [makeEntry('g1', 'G-001', 'gaodai')], shufen: [makeEntry('s1', 'S-001', 'shufen')] };
@@ -451,7 +452,7 @@ test('复习范围、每日目标与逐题自评在同一天队列里生效', ()
   ctx.entriesOf = (id) => entries[id] || [];
   ctx.state.prefs = { reviewScope: 'all', reviewGoal: 30 };
   ctx.state.finalExam = { date: '2026-12-20', duration: 120, subject: 'gaodai', items: [], papers: [], done: {} };
-  ctx.ui = { reviewSession: false, reviewSessionDone: 0, reviewRevealed: false, reviewSkipIds: {} };
+  ctx.ui = { reviewSession: false, reviewSessionDone: 0, reviewSkipIds: {} };
   ctx.reviewPlanKeys = () => ['d1', 'd2'];
   ctx.reviewDayAvailableAt = () => now - 3 * 86400000;
   ctx.reviewQueueStats = () => ({ overdue: 1, dueToday: 2, completedToday: 1, bySubject: { gaodai: { completedToday: 1 }, shufen: { completedToday: 0 } } });
@@ -459,6 +460,10 @@ test('复习范围、每日目标与逐题自评在同一天队列里生效', ()
   ctx.entryTitle = (e) => e.code + ' 错题';
   ctx.entryQuestionText = (e) => e.blocks[0].md;
   ctx.entryBlockMd = (e, keys) => (e.blocks.find((b) => keys.indexOf(b.key) >= 0) || {}).md || '';
+  ctx.entryAttachmentsHtml = (e, key) => key === 'original' ? '原题图 ' + e.code : key === 'attempt' ? '错解图 ' + e.code : '';
+  ctx.languageById = () => ({ id: 'zh-CN' });
+  ctx.reviewRatingLabel = (rating) => ({ again: '不熟', hard: '模糊', good: '掌握', easy: '熟练' })[rating];
+  ctx.reviewNextAtAfterRating = () => new Date(2026, 11, 1).getTime();
 
   let html = ctx.finalReviewCalendarHtml({ empty: true }, '', now);
   assert.match(html, /四科合并<\/button>/);
@@ -482,22 +487,37 @@ test('复习范围、每日目标与逐题自评在同一天队列里生效', ()
   assert.match(html, /data-act="review-reveal"/);
   assert.match(html, /data-act="review-skip"[^>]*data-id="g1"[^>]*data-subject="gaodai"/);
   assert.match(html, /空格显示答案/);
+  assert.match(html, /data-review-attempt/);
+  assert.match(html, /原题图 G-001/);
+  assert.doesNotMatch(html, /解答 G-001|原错解 G-001|错解图 G-001/);
 
-  ctx.ui.reviewRevealed = true;
+  const reviewKey = ctx.finalReviewRowKey('gaodai', 'g1', 'd1');
+  const attempt = ctx.finalReviewAttempt(reviewKey);
+  attempt.text = '本次推导';
+  attempt.revealed = true;
   html = ctx.finalReviewTodayHtml(now);
   assert.match(html, /解答 G-001/);
+  assert.match(html, /原错解 G-001/);
+  assert.match(html, /错解图 G-001/);
+  assert.match(html, /data-no-i18n><div class="md">本次推导/);
+  assert.match(html, /12月1日/);
   assert.match(html, /data-act="review-rate" data-rating="again"/);
   assert.match(html, /data-act="review-rate" data-rating="hard"/);
   assert.match(html, /data-act="review-rate" data-rating="good"/);
   assert.match(html, /data-act="review-rate" data-rating="easy"/);
-  assert.match(html, /<b>1<\/b> 不熟/);
+  assert.match(html, /<b aria-hidden="true">1<\/b> 不熟/);
+
+  ctx.ui.reviewSkipIds[reviewKey] = true;
+  html = ctx.finalReviewTodayHtml(now);
+  assert.match(html, /第 2 \/ 2 题/);
+  assert.doesNotMatch(html, /本次推导|解答 S-001/);
 
   const exam = read('src/js/59-exam.js');
   assert.match(exam, /act === 'review-scope'/);
   assert.match(exam, /act === 'review-session-start'/);
   assert.match(exam, /act === 'review-rate'/);
   assert.match(exam, /toggleReview\(rateId, rateDay, false, rating, rateSub\)/);
-  assert.match(exam, /ui\.reviewSession[\s\S]{0,500}review-reveal/);
+  assert.match(exam, /act === 'review-reveal'/);
   const core = read('src/js/00-core.js');
   assert.match(core, /function reviewAdjustedGapDays/);
   assert.match(core, /prevRating === 'again'\) return 1/);

@@ -56,6 +56,45 @@ test('cancelling a review checkpoint asks before deleting later checkpoints', ()
   assert.match(src, /toggleReview\(entryId, day, true, rating, subject\)/);
 });
 
+test('the review date preview follows the real schedule without recording a check-in', () => {
+  const { ctx } = runtime();
+  const entry = {
+    id: 'review-preview',
+    date: '2026-10-01T09:00:00+08:00',
+    stars: 3,
+    review: {},
+    blocks: []
+  };
+  const [first, next] = ctx.reviewPlanKeys(entry);
+  const checkedAt = Date.parse('2026-12-08T09:00:00+08:00');
+  const before = JSON.stringify(entry);
+  const shown = ['again', 'hard', 'good', 'easy'].map(rating => {
+    const predicted = ctx.reviewNextAtAfterRating(entry, first, rating, checkedAt);
+    const rated = {
+      ...entry,
+      review: { [first]: true },
+      reviewAt: { [first]: new Date(checkedAt).toISOString() },
+      reviewRating: { [first]: rating }
+    };
+    assert.equal(predicted, ctx.reviewDayAvailableAt(rated, next));
+    return predicted;
+  });
+  assert.equal(shown[0], checkedAt + 86400000);
+  assert.ok(shown[2] < shown[3]);
+  assert.equal(ctx.reviewNextAtAfterRating(entry, ctx.reviewPlanKeys(entry).at(-1), 'good', checkedAt), null);
+  assert.equal(JSON.stringify(entry), before);
+});
+
+test('error labels retain subject-specific and imported tags without duplicate or blank values', () => {
+  const { ctx } = runtime();
+  assert.ok(ctx.errorTypesFor('jieji').includes('公式'));
+  assert.ok(ctx.errorTypesFor('shufen').includes('条件'));
+  const entry = { errorTypes: [' 公式 ', '公式', '历史自定义', ' ', null, ctx.ENTRY_ERRORS_UNLABELED] };
+  assert.deepEqual(Array.from(ctx.entryErrorTypes(entry)), ['公式', '历史自定义', ctx.ENTRY_ERRORS_UNLABELED]);
+  assert.notEqual(ctx.entryErrorFilterKey('all'), 'all');
+  assert.notEqual(ctx.entryErrorFilterKey(ctx.ENTRY_ERRORS_UNLABELED), ctx.ENTRY_ERRORS_UNLABELED);
+  assert.equal(entry.errorTypes.length, 6);
+});
 test('storage overflow shows a persistent banner and blocks silent writes', () => {
   const core = read('src/js/00-core.js');
   assert.match(core, /storageGuardBanner/);

@@ -56,7 +56,15 @@ function viewEntries(subjectId) {
   }).join('');
   var chapterSecs = f.chapter !== 'all' ? chapterSectionsFor(subjectId, f.chapter) : [];
   var sectionOptions = chapterSecs.length ? optionList(['all'].concat(chapterSecs), f.section, '全部小节') : '';
-  var filtersActive = f.status !== 'all' || f.chapter !== 'all' || f.section !== 'all' || f.template !== 'all' || f.date !== 'all' || f.stars !== 'all' || f.sort !== 'date-desc';
+  var errorLabels = uniq(errorTypesFor(subjectId).concat(all.flatMap(entryErrorTypes)));
+  if (f.error.indexOf('tag:') === 0 && errorLabels.indexOf(f.error.slice(4)) < 0) errorLabels.push(f.error.slice(4));
+  var errorOptions = optionList(['all'], f.error, '全部错因') +
+    '<option value="' + ENTRY_ERRORS_UNLABELED + '"' + (f.error === ENTRY_ERRORS_UNLABELED ? ' selected' : '') + '>未标错因</option>' +
+    errorLabels.map(function (label) {
+      var key = entryErrorFilterKey(label);
+      return '<option value="' + attr(key) + '"' + (f.error === key ? ' selected' : '') + '>' + esc(label) + '</option>';
+    }).join('');
+  var filtersActive = f.status !== 'all' || f.chapter !== 'all' || f.section !== 'all' || f.template !== 'all' || f.date !== 'all' || f.stars !== 'all' || f.error !== 'all' || f.sort !== 'date-desc';
 
   var toolbar = '<div class="toolbar entry-filters">' +
     '<div class="seg" role="group" aria-label="按掌握状态筛选">' +
@@ -67,6 +75,7 @@ function viewEntries(subjectId) {
     '<select class="select" data-filter="chapter" aria-label="按章节筛选">' + optionList(['all'].concat(chapters), f.chapter, '全部章节') + '</select>' +
     (sectionOptions ? '<select class="select" data-filter="section" aria-label="按小节筛选">' + sectionOptions + '</select>' : '') +
     '<select class="select" data-filter="template" aria-label="按模板筛选">' + optionList2(tpls, f.template) + '</select>' +
+    '<select class="select" data-filter="error" aria-label="按错因筛选">' + errorOptions + '</select>' +
     '<select class="select" data-filter="date" aria-label="按日期索引题目">' + dateOptions + '</select>' +
     '<select class="select" data-filter="stars" aria-label="按星级索引题目">' + starOptions + '</select>' +
     '<select class="select" data-filter="sort" aria-label="排序">' +
@@ -83,6 +92,7 @@ function viewEntries(subjectId) {
   '</div>';
   var filterMeta = '<div class="filter-meta">' +
     '<span class="filter-count" role="status" aria-live="polite">显示 ' + list.length + ' / ' + all.length + ' 条</span>' +
+    (list.length ? '<button class="btn btn-sm" data-act="review-practice-start" type="button">重练这 ' + list.length + ' 道</button>' : '') +
   '</div>';
 
   var entryBook = bookLabelFor(subjectId);
@@ -97,7 +107,7 @@ function viewEntries(subjectId) {
     listHtml = all.length
       ? emptyState(
           '没有符合筛选的题',
-          '换个章节或状态看看，或清空筛选。',
+          '换个章节、错因或状态看看，或清空筛选。',
           '<div class="multi-actions">' + entryCreateButtons(subjectId) + '</div>'
         )
       : emptyState(
@@ -135,7 +145,7 @@ function renderEntryCard(e) {
   var open = !!ui.open[e.id];
   var pts = (e.points || []);
   var tagHtml = pts.slice(0, 2).map(function (p) { return '<span class="chip">' + renderInline(p) + '</span>'; }).join('') +
-    (e.errorTypes || []).slice(0, 2).map(function (t) { return '<span class="chip chip-warn">' + esc(t) + '</span>'; }).join('') +
+    entryErrorTypes(e).slice(0, 2).map(function (t) { return '<span class="chip chip-warn">' + esc(t) + '</span>'; }).join('') +
     (typeof autoAiBadge === 'function' ? autoAiBadge(e) : '');
   var tpl = e.templateId ? ('<button class="chip" data-act="goto-template" data-template="' + attr(e.templateId) + '" type="button">' + esc(e.templateId) + ' ' + renderInline(e.templateTitle || '') + '</button>') : '';
 
@@ -246,6 +256,179 @@ function entryAttachmentsHtml(e, blockKey) {
   }).join('') + '</div>';
 }
 
+function entryErrorTagHtml(entry) {
+  var active = entryErrorTypes(entry);
+  return '<div class="entry-error-tags" role="group" aria-label="错因标记"><strong>错因</strong>' +
+    uniq(errorTypesFor(entry.subject).concat(active)).map(function (label) {
+      var on = active.indexOf(label) >= 0;
+      return '<button class="btn btn-sm' + (on ? ' is-on' : '') + '" data-act="entry-error-tag" data-id="' + attr(entry.id) +
+        '" data-error-type="' + attr(label) + '" aria-pressed="' + on + '" type="button">' + esc(label) + '</button>';
+    }).join('') + '</div>';
+}
+
+function toggleEntryErrorType(id, label) {
+  var entry = findEntry(state.activeSubject, id);
+  if (!entry) return;
+  var labels = entryErrorTypes(entry);
+  var index = labels.indexOf(label);
+  if (index >= 0) labels.splice(index, 1);
+  else if (errorTypesFor(state.activeSubject).indexOf(label) >= 0) labels.push(label);
+  else return;
+  entry.errorTypes = labels;
+  touchEntry(entry);
+  markDirty();
+  render();
+  var card = document.getElementById('entry-' + id);
+  var target = card && Array.from(card.querySelectorAll('[data-error-type]')).find(function (button) {
+    return button.getAttribute('data-error-type') === label;
+  });
+  if (!target) target = qs('[data-filter="error"]');
+  if (target) target.focus({ preventScroll: true });
+}
+
+/* ---------- 数学分析：解析后的同考点自测 ---------- */
+function entrySamePointKey(value) {
+  return typeof value === 'string' ? value.normalize('NFKC').replace(/\s+/g, ' ').trim().toLowerCase() : '';
+}
+
+function entrySamePointKeys(points) {
+  return (Array.isArray(points) ? points : []).map(function (label) {
+    return { key: entrySamePointKey(label), label: label };
+  }).filter(function (p) {
+    // These labels describe exercise style, not a mathematical knowledge point.
+    return p.key && !/^(题型|基本方法|基础|提高|综合|计算|计算题|证明|证明题|概念辨析|概念辨析题|公式记忆|公式推导|举反例|反例|通法|变式|未分类|一般方法|第[一二三四五六七八九十百\d]+章[^\n]*)$/.test(p.key);
+  });
+}
+
+function entrySamePointStem(question) {
+  return entrySamePointKey(stripTypePrefix(String(question || '')).replace(/^【[^】]{1,20}】\s*/, '')).replace(/\s+/g, '');
+}
+
+function entrySamePointAttemptRows() {
+  return state.finalExam && Array.isArray(state.finalExam.samePointAttempts) ? state.finalExam.samePointAttempts : [];
+}
+
+function entrySamePointSeen() {
+  var ids = new Set(), stems = new Set(), fe = state.finalExam || {};
+  function addStem(md) { var key = entrySamePointStem(md); if (key) stems.add(key); }
+  function addId(id) { if (id) ids.add(String(id).replace(/^bank-/, '')); }
+  entrySamePointAttemptRows().forEach(function (row) { if (row) addId(row.bankId); });
+  entriesOf('shufen').forEach(function (entry) {
+    addStem(entryBlock(entry, ['original', 'question', 'stem'], /^(题目|原题)$/));
+    (entry.variants || []).forEach(function (v) { if (v) addStem(v.q); });
+    var sourceId = String(entry.source || '').match(/^题库\s+([a-z][a-z0-9_-]+)$/i);
+    if (sourceId) addId(sourceId[1]);
+  });
+  (Array.isArray(fe.examHistory) ? fe.examHistory : []).concat(fe.mock || []).forEach(function (exam) {
+    if (!exam || exam.subject !== 'shufen') return;
+    var answers = exam.answers || {};
+    (Array.isArray(exam.questions) ? exam.questions : []).forEach(function (q) {
+      var a = q && answers[q.id];
+      if (a && (a.text || a.choice || a.option || a.image || a.draw || a.drawData || a.mode === 'draw' && a.strokeCount)) {
+        addId(q.id);
+        addStem(q.question);
+      }
+    });
+  });
+  return { ids: ids, stems: stems };
+}
+
+function entrySamePointCandidate(entry, bank, seen) {
+  var entryKeys = entrySamePointKeys(entry.points);
+  if (!entryKeys.length) return { reason: 'no-points' };
+  var keys = new Set(entryKeys.map(function (p) { return p.key; }));
+  var baseStem = entrySamePointStem(entryBlock(entry, ['original', 'question', 'stem'], /^(题目|原题)$/));
+  var best = null;
+  (bank || []).forEach(function (it) {
+    if (!it || !it.id || !it.question || !(it.answer || it.standardSolution || it.detailedAnalysis)) return;
+    if (it.subject && it.subject !== 'shufen') return;
+    if (seen.ids.has(it.id) || (it.userEntryId && it.userEntryId === entry.id) ||
+        (entry.code && Array.isArray(it.relatedEntries) && it.relatedEntries.indexOf(entry.code) >= 0)) return;
+    var stem = entrySamePointStem(it.question), full = entrySamePointStem(bankQuestionMarkdown(it));
+    if (!stem || stem === baseStem || full === baseStem || seen.stems.has(stem) || seen.stems.has(full)) return;
+    var matching = entrySamePointKeys(it.pointKeys).filter(function (p) { return keys.has(p.key); });
+    if (!matching.length) return; // Never fall back to a chapter, template, or a substring.
+    var matchCount = new Set(matching.map(function (p) { return p.key; })).size;
+    var difficultyGap = Math.abs(normalizeStars(it.difficulty || 3) - normalizeStars(entry.stars || 3));
+    if (!best || matchCount > best.matchCount ||
+        (matchCount === best.matchCount && difficultyGap < best.difficultyGap)) {
+      best = { item: it, point: matching[0].label, matchCount: matchCount, difficultyGap: difficultyGap };
+    }
+  });
+  return best || { reason: 'no-match' };
+}
+
+function entrySamePointHtml(entry) {
+  if (entry.subject !== 'shufen') return '';
+  var resultId = 'same-point-result-' + entry.id;
+  var panel = ui.samePointPanel && ui.samePointPanel.entryId === entry.id ? ui.samePointPanel : null;
+  var lastResult = entrySamePointAttemptRows().find(function (row) { return row && row.entryId === entry.id && row.result !== 'seen'; });
+  var html = '<section class="variant" aria-label="同考点自测"><div class="variant-label">同考点自测</div>' +
+    '<p class="faint">从数分题库找一道本站未记录作答的同考点题，不改变原错题的掌握或复习状态。</p>' +
+    '<button class="btn btn-xs" data-act="entry-same-point-start" data-id="' + attr(entry.id) + '" aria-controls="' +
+    attr(resultId) + '" type="button">' + (lastResult ? '再做一道同考点题' : '做一道同考点题') + '</button>';
+  html += '<div id="' + attr(resultId) + '" tabindex="-1">';
+  if (panel && panel.item) {
+    var it = panel.item;
+    var figures = typeof figureBankHtml === 'function' ? figureBankHtml(it.id, 'question') : '';
+    var solutionFigure = typeof figureBankHtml === 'function' ? figureBankHtml(it.id, 'solution') : '';
+    var answer = it.answer || '';
+    var solution = it.standardSolution || it.detailedAnalysis || '';
+    html += '<div class="multi-actions"><span class="chip">匹配考点：' + renderInline(panel.point) +
+      '</span><span class="chip">' + esc(it.id) + '</span></div>' +
+      '<div class="md">' + renderMarkdown(stripTypePrefix(bankQuestionMarkdown(it))) + '</div>' + figures +
+      '<details' + (panel.result ? ' open' : '') + '><summary>独立完成后看解答</summary>' + solutionFigure +
+      (answer ? '<div class="md">' + renderMarkdown(answer) + '</div>' : '') +
+      (solution && solution !== answer ? '<div class="md">' + renderMarkdown(solution) + '</div>' : '') +
+      (panel.result ? '' : '<div class="multi-actions">' + ['correct', 'retry'].map(function (result) {
+        return '<button class="btn btn-xs" data-act="entry-same-point-rate" data-id="' + attr(entry.id) + '" data-bank-id="' +
+          attr(it.id) + '" data-value="' + result + '" type="button">' + (result === 'correct' ? '独立做对' : '仍需巩固') + '</button>';
+      }).join('') + '</div>') + '</details>';
+  } else if (panel) {
+    html += '<p role="status">' + (panel.reason === 'no-points' ? '这道错题还没有可匹配的知识要点，请先在编辑中补充。'
+      : panel.reason === 'no-bank' ? '数分题库尚未加载。联网加载后，或已有离线题库时，可重新尝试。'
+      : '暂无未记录作答的同考点新题；不会用同章其他考点代替。') + '</p>';
+  }
+  if (lastResult) html += '<p class="faint" role="status">最近一次自测：' +
+    (lastResult.result === 'correct' ? '独立做对' : '仍需巩固') + '。原复习安排未改变。</p>';
+  return html + '</div></section>';
+}
+
+function entrySamePointPut(row) {
+  state.finalExam = state.finalExam || {};
+  state.finalExam.samePointAttempts = mergeSamePointAttempts([row], entrySamePointAttemptRows());
+  markDirty();
+}
+
+function entrySamePointShow(entryId) {
+  render();
+  var target = document.getElementById('same-point-result-' + entryId);
+  if (target) target.focus();
+}
+
+function entrySamePointStart(entryId) {
+  if (state.activeSubject !== 'shufen' || !ui.open[entryId]) return;
+  var entry = findEntry('shufen', entryId);
+  if (!entry) return;
+  var data = BANKS.shufen && BANKS.shufen.items;
+  // Reuse the already loaded / locally cached bank. Do not start another request.
+  var bank = Array.isArray(data) ? data.concat((state.userBank && state.userBank.shufen) || []) : [];
+  var panel = bank.length ? entrySamePointCandidate(entry, bankOf('shufen'), entrySamePointSeen()) : { reason: 'no-bank' };
+  ui.samePointPanel = Object.assign(panel, { entryId: entryId });
+  if (panel.item) entrySamePointPut({ bankId: panel.item.id, entryId: entryId, result: 'seen', at: nowIso() });
+  entrySamePointShow(entryId);
+}
+
+function entrySamePointRate(entryId, bankId, rating, button) {
+  var panel = ui.samePointPanel, details = button && button.closest('details');
+  if (!details || !details.open || state.activeSubject !== 'shufen' || !ui.open[entryId] ||
+      !panel || panel.entryId !== entryId || !panel.item || panel.item.id !== bankId || panel.result ||
+      (rating !== 'correct' && rating !== 'retry')) return;
+  panel.result = rating;
+  entrySamePointPut({ bankId: bankId, entryId: entryId, result: rating, at: nowIso() });
+  entrySamePointShow(entryId);
+}
+
 function renderEntryBody(e) {
   var tpl = e.templateId ? ('<button class="chip" data-act="goto-template" data-template="' + attr(e.templateId) + '" type="button">' + esc(e.templateId) + ' ' + renderInline(e.templateTitle || '') + '</button>') : '';
   var blocks = (e.blocks || []).filter(function (b) {
@@ -327,8 +510,10 @@ function renderEntryBody(e) {
         '<button class="m-btn' + (e.status === 'unmastered' ? ' is-on' : '') + '" data-act="set-mastery" data-id="' + attr(e.id) + '" data-value="unmastered" data-mastery="unmastered" aria-pressed="' + (e.status === 'unmastered') + '" type="button"><span class="tick">✕</span>未掌握</button>' +
       '</span>' +
     '</div>' +
+    entryErrorTagHtml(e) +
     (typeof autoAiPanel === 'function' ? autoAiPanel(e) : '') +
     '<div class="entry-blocks">' + blocks + '</div>' +
+    ((e.blocks || []).some(function (b) { return b && (b.key === 'analysis' || b.key === 'explanation') && String(b.md || '').trim(); }) ? entrySamePointHtml(e) : '') +
     tplNotes + variants + relatedHtml + review + (typeof entryNoteHtml === 'function' ? entryNoteHtml(e) : '') + foot;
 }
 
