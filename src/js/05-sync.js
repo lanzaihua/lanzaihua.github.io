@@ -30,7 +30,7 @@ function localHasContent() {
 
 async function initSync() {
   if (PAGES) {
-    setSyncState('local', 'GitHub Pages 静态版 · 本机保存');
+    setSyncState('local', '本机保存');
     return;
   }
   if (!/^https?:$/.test(location.protocol)) {

@@ -655,7 +655,9 @@ function viewGuide(subjectId) {
       '<ul>' +
       '<li>网页数据默认保存在浏览器 IndexedDB；用同一台设备打开即可继续编辑。</li>' +
       '<li>换设备时：在「设置与同步」里导出 JSON，再到另一台设备导入。</li>' +
-      '<li>只有在自己的电脑上运行 <code>node server.js</code> 时，页面才会把改动 PUT 到 <code>data/state.json</code>，同一局域网的手机和电脑可共享；GitHub Pages 静态版没有这个接口。</li>' +
+      (typeof notebookAutoAvailable === 'function' && notebookAutoAvailable()
+        ? '<li>登录后可选择开启云同步。已有资料须确认后才上传；另一设备登录同一账号可同步已保存的资料。</li>'
+        : '<li>当前入口未启用账号云同步；已有资料不会自动上传。</li>') +
       '<li>条目里的 LaTeX 用 <code>$...$</code>（行内）或 <code>$$...$$</code>（独立公式）；网页统一用 Temml 渲染。</li>' +
       '</ul>' +
     '</div></div></section>';

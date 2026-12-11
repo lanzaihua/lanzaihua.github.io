@@ -364,7 +364,7 @@ function renderRail() {
   var note = qs('#railNote');
   if (note) {
     note.innerHTML = PAGES
-      ? '<span class="sync-pill"><span class="sync-dot" data-sync-dot></span><span data-sync-text>' + (IS_GITHUB_PAGES ? 'GitHub Pages' : '静态版') + ' · 本机保存</span></span>' +
+      ? '<span class="sync-pill"><span class="sync-dot" data-sync-dot></span><span data-sync-text>本机保存</span></span>' +
         '<br>数据只保存在本机浏览器；换设备请用设置里的导出/导入备份。'
       : '<span class="sync-pill"><span class="sync-dot" data-sync-dot></span><span data-sync-text>本机优先</span></span>' +
         '<br>数据保存在本机浏览器；可导出备份，换设备再导入；本机运行 server.js 时可选同步。';
@@ -493,7 +493,7 @@ function footSubject() {
 function renderFoot() {
   var left = qs('#footLeft');
   if (left) left.innerHTML = PAGES
-    ? '<span class="sync-pill"><span class="sync-dot" data-sync-dot></span><span data-sync-text>' + (IS_GITHUB_PAGES ? 'GitHub Pages' : '静态版') + ' · 本机保存</span></span> · 可导出/导入备份'
+    ? '<span class="sync-pill"><span class="sync-dot" data-sync-dot></span><span data-sync-text>本机保存</span></span> · 可导出/导入备份'
     : '<span class="sync-pill"><span class="sync-dot" data-sync-dot></span><span data-sync-text>本机优先</span></span> · 可导出/导入备份';
   var right = qs('#footRight');
   if (right) {
@@ -522,8 +522,10 @@ function renderMain() {
   var main = qs('#main');
   if (!main) return;
   var subj = state.activeSubject;
-  var bannerText = '数据默认保存在本机浏览器；需要跨设备时，可导出备份后在另一设备导入，或在本机启动 server.js 后连接同步；AI 配置不随数据同步传输。';
-  var pagesBanner = (PAGES && !pagesBannerDismissed) ? '<div class="restore-banner pages-banner"><span class="pages-banner-badge">' + 'LOCAL FIRST' + '</span><span class="pages-banner-copy">' + bannerText + '</span><button class="btn btn-xs" data-act="export-state" type="button">导出备份</button><button class="banner-close" data-act="dismiss-pages-banner" type="button" aria-label="关闭静态版提示" title="关闭提示">×</button></div>' : '';
+  var bannerText = typeof notebookAutoAvailable === 'function' && notebookAutoAvailable()
+    ? '数据默认保存在本机浏览器。登录后可选择开启云同步，已有资料须确认后才上传；也可导出备份。'
+    : '数据默认保存在本机浏览器；可导出备份，并在另一设备导入。';
+  var pagesBanner = (PAGES && !pagesBannerDismissed) ? '<div class="restore-banner pages-banner"><span class="pages-banner-badge">' + 'LOCAL FIRST' + '</span><span class="pages-banner-copy">' + bannerText + '</span><button class="btn btn-xs" data-act="export-state" type="button">导出备份</button><button class="banner-close" data-act="dismiss-pages-banner" type="button" aria-label="关闭本机保存提示" title="关闭提示">×</button></div>' : '';
   var lockBanner = sync.mode === 'locked'
     ? '<div class="restore-banner" style="border-style:solid;border-color:var(--line-strong)"><span>云端同步需要访问口令。页面本身可以离线使用，填写口令后才会读写云端数据。</span><button class="btn btn-xs" data-act="open-settings" type="button">填写口令</button></div>'
     : '';

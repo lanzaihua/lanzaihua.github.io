@@ -413,10 +413,10 @@ function openSettings() {
   var theme = (state.prefs && state.prefs.theme) || 'auto';
   var st = statsFor(state.activeSubject);
   var compactNote = window.innerWidth < 560;
-  var staticNote = typeof notebookAutoAvailable === 'function' && notebookAutoAvailable()
+  var storageNote = typeof notebookAutoAvailable === 'function' && notebookAutoAvailable()
     ? '<div class="restore-banner"><span>本机优先保存。只有确认开启自动云同步后，支持的学习资料才会同步至你的账号。</span></div>'
     : PAGES
-    ? '<div class="restore-banner" style="margin-bottom:6px"><span><b>' + (IS_GITHUB_PAGES ? 'GitHub Pages 静态版' : '静态版') + '</b>：' + (compactNote ? '数据只在本机浏览器；AI与同步在设置里配置；用「导出」保存备份。' : '数据只在本机浏览器；AI 可在下面配置 OpenAI / DeepSeek / Gemini / Claude / Grok / Qwen / Kimi 等模型，跨设备同步需本机运行 server.js。用「导出」保存备份。') + '</span></div>'
+    ? '<div class="restore-banner" style="margin-bottom:6px"><span><b>本机保存</b>：' + (compactNote ? '数据保存在本机浏览器；用「导出」保存备份。' : '当前未启用账号云同步。可继续使用本机数据，或导出备份后在另一设备导入。') + '</span></div>'
     : '';
   var currentLang = (state.prefs && state.prefs.lang) || 'zh-CN';
   var languageRow =
@@ -442,7 +442,7 @@ function openSettings() {
         '<label class="ai-thinking-toggle"><input type="checkbox" id="settingsThinkingToggle" aria-label="开启思考模式"' + (thinkCfg.enabled ? ' checked' : '') + '> <span id="settingsThinkingState">' + (thinkCfg.enabled ? '已开启' : '已关闭') + '</span></label>' +
         '<label class="ai-thinking-effort"><span>强度</span><select id="settingsThinkingEffort" class="select" aria-label="思考强度"' + (thinkCfg.enabled ? '' : ' disabled') + '>' + thinkOptions + '</select></label>' +
       '</div></div>';
-  var body = staticNote +
+  var body = storageNote +
 '<div class="settings-section"><div class="settings-section-head"><span class="settings-section-title">外观与称呼</span><span class="settings-section-note">PROFILE</span></div>' +
     '<div class="setting-row"><div><div class="st">主题</div><div class="sd">浅色 / 深色 / 跟随系统</div></div>' +
       '<div class="seg">' + THEME_ORDER.map(function (t) {
@@ -453,7 +453,7 @@ function openSettings() {
     '</div>' +
 languageRow +
 '<div class="settings-section"><div class="settings-section-head"><span class="settings-section-title">AI与智能录入</span><span class="settings-section-note">AI</span></div>' +
-    '<div class="setting-row ai-config-row"><div class="ai-config-head"><div><div class="st">在线 AI 服务</div><div class="sd">支持 OpenAI、DeepSeek、Google Gemini、Anthropic、xAI Grok、通义千问、Moonshot Kimi、DeepSeek Harness 等厂商接口。API Key 加密后只保存在本机浏览器（IndexedDB），不写入错题数据；纯静态页需要接口允许浏览器跨域。</div></div><span class="chip ' + (aiReadyNow ? 'chip-ok' : '') + '">' + (aiReadyNow ? (typeof aiRuntimeLabel === 'function' ? aiRuntimeLabel() : '已配置') : '未配置') + '</span></div>' +
+    '<div class="setting-row ai-config-row"><div class="ai-config-head"><div><div class="st">在线 AI 服务</div><div class="sd">支持 OpenAI、DeepSeek、Google Gemini、Anthropic、xAI Grok、通义千问、Moonshot Kimi、DeepSeek Harness 等厂商接口。API Key 加密后只保存在本机浏览器（IndexedDB），不写入错题数据；从浏览器直连接口时，需由接口允许跨域请求。</div></div><span class="chip ' + (aiReadyNow ? 'chip-ok' : '') + '">' + (aiReadyNow ? (typeof aiRuntimeLabel === 'function' ? aiRuntimeLabel() : '已配置') : '未配置') + '</span></div>' +
       '<div class="ai-config-grid">' +
         '<label class="field full"><span>协议</span>' +
           '<div class="model-combo protocol-combo">' +

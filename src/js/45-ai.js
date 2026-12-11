@@ -735,7 +735,7 @@ function updateAiSkillUI() {
 
 async function checkAiStatus() {
   if (PAGES) {
-    fallbackDirectStatus('GitHub Pages 静态版没有后端。');
+    fallbackDirectStatus('当前入口未提供站内 AI 代理，请使用已配置的浏览器直连服务。');
     aiState.statusChecked = true;
     updateAiStatusNote();
     return;
@@ -1144,7 +1144,7 @@ function renderAiError(err) {
   else if (err && err.code === 'UPSTREAM_AUTH') extra = 'API Key 可能无效或没有权限，请检查服务设置。';
   else if (err && err.code === 'SKILL_MISSING') extra = '请确认 ~/.agents/skills 下存在 /' + (AI_SKILLS[aiState.subject] || '') + ' 技能目录。';
   else if (err && err.code === 'NO_DECOMPRESSION') extra = '请升级浏览器，或在本机运行 node server.js 使用完整版。';
-  else if (err && err.code === 'SKILL_PACK_MISSING') extra = '这个静态页没有内置该科目的技能包，请更新页面。';
+  else if (err && err.code === 'SKILL_PACK_MISSING') extra = '当前页面没有内置该科目的技能包，请更新页面。';
   else if (err && err.code === 'TIMEOUT') extra = '题目可能太大或模型排队；可以只保留题干，去掉多余截图再试。';
   else if (err && err.status === 401) extra = '请在「设置与同步」里填写访问口令后再试。';
   else if (diag && diag.hint) extra = diag.hint;

@@ -1,4 +1,6 @@
-# 动态网页可行性报告
+# 动态网页可行性报告（历史记录）
+
+> 以下是 2026-11-28 的架构记录，不代表当前状态。现行候选方案保留 GitHub Pages 原入口，浏览器连接独立 Cloudflare Worker，私有数据存入 D1，见 [最新方案与验收边界](cloudflare-notebook-preview.md)。下文关于域名必须更换和公开入口不可用的判断不适用于该方案。
 
 日期：2026-11-28 21:45（Asia/Shanghai）
 对象：https://lanzaihua.github.io 与 https://github.com/lanzaihua/lanzaihua.github.io

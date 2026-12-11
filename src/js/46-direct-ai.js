@@ -1,5 +1,5 @@
 /* =========================================================
-   46-direct-ai — 纯静态页在线直连 DeepSeek Harness API
+   46-direct-ai — 浏览器在线直连 DeepSeek Harness API
    在线版按需加载技能包，单文件版内联；token 加密后只存本机 IndexedDB。
    ========================================================= */
 var DSH_TOKEN_KEY = 'sanke-dsh-token';

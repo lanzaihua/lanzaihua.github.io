@@ -1,6 +1,6 @@
 /* =========================================================
    44-ai-config — 可切换的 AI 模型服务配置
-   OpenAI 兼容 / DeepSeek / Anthropic / DeepSeek Harness；纯静态页直接连，
+   OpenAI 兼容 / DeepSeek / Anthropic / DeepSeek Harness；浏览器可直接连接，
    本机 server 模式可由请求携带同一份配置。
    ========================================================= */
 var AI_CONFIG_KEY = 'sanke-ai-config-v1';

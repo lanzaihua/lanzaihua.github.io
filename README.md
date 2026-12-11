@@ -1105,10 +1105,10 @@ AI 排程完成后按钮改为「AI 已排程」，不再和「恢复本地排�
 
 ## 隐私与限制
 
-- 不需要注册，没有账号系统，也没有云端用户数据。
-- 错题默认只存在当前浏览器；换浏览器、换设备或清缓存不会自动迁移。
+- 不注册也可以继续本机使用。账号及跨设备云同步已在候选版实现，未在正式主站开放；请见 [Cloudflare 动态版候选](docs/cloudflare-notebook-preview.md)。
+- 错题默认保存在当前浏览器。未开启云同步时，换浏览器、换设备或清缓存前请导出备份；开启云同步也不会未经确认上传已有本机资料。
 - AI Key 只存在浏览器；使用本机 server 时，页面携带的配置会发到你自己的服务端。
-- 纯静态页的 AI 直连依赖接口 CORS；被浏览器拦截时请改用本机 server。
+- 浏览器直连 AI 接口依赖接口的 CORS 支持；也可在自行运行的 Node 服务中使用代理。
 - 题库不伪造缺失字段：当前 verification 与 relatedEntries 为空，数学分析的 templateId 也为空，页面不会显示空标签；需要完整字段时请以教材与标准解答为准。
 - GitHub Pages 版首屏约 3.0MB，题库 data/bank.json 约 12.3MB，在首次进入题库时加载并按科目写入 IndexedDB；dist 离线单文件仍约 15.6MB，适合直接拷走。
 - 模型输出可能出错，请对照题干、课本和定理依据核对。
@@ -1116,10 +1116,10 @@ AI 排程完成后按钮改为「AI 已排程」，不再和「恢复本地排�
 
 ## 技术说明
 
-- 静态单页应用，部署在 GitHub Pages；Pages 构建把题库拆为独立 data/bank.json，dist 构建仍产出可离线单文件。
+- 前端仍由 GitHub Pages 托管，正式入口不变。动态版候选的注册、登录和云同步由独立的 Cloudflare Worker 提供，私有同步数据写入 Cloudflare D1，不进入 GitHub。Pages 构建仍拆分题库；另保留离线单文件构建。
 - Markdown 由 marked 解析，数学公式由 Temml 渲染。
 - 无前端框架运行时依赖，打开 HTML 即可使用。
-- 可选 Node 后端负责静态服务、状态同步和 AI 代理。
+- 自建 Node 服务可用于局域网同步与 AI 代理，不是正式站的多用户后端。
 - 错题、笔记与设置以 IndexedDB 为主存（localStorage 只留小镜像），题库分片也缓存在 IndexedDB；可通过页面导出 / 导入迁移。
 
 
@@ -1131,7 +1131,7 @@ AI 排程完成后按钮改为「AI 已排程」，不再和「恢复本地排�
 
 - **许可证**：MIT，允许学习、修改、分发与二次开发；保留版权与许可声明，详见 [LICENSE](LICENSE)。
 - **源码包**：Release 发布后可下载 `source.zip`，解压包含 `src/`（含 `src/data/` 题库）、`build.js`、`server.js`、`skills.js`、`tools/` 与 `Makefile`；同一 Release 的 `SHA256SUMS` 给出校验值，可用 `sha256sum -c SHA256SUMS` 核对；下载 [source.zip](https://github.com/lanzaihua/lanzaihua.github.io/releases/download/v2026.12.09/source.zip) 即可得到该 Release 标签对应的源码快照。
-- **数据与部署**：题库与模板数据在 `src/data/`；导出的静态页可直接部署到任意静态托管，不需要 Node 运行时。
+- **数据与部署**：题库与模板数据在 `src/data/`；离线导出不需要 Node 运行时，也不包含多用户后端；动态版前端与云端服务是独立的构建和部署环节。
 - **问题与建议**：可在仓库 Issues 提交；不接收含个人错题数据、密钥或未授权教材扫描件的 PR。
 - **技能**：四个学科 skill 的入口在 [`skills/`](skills/)，完整内容打包为 [`skills/skills-full.zip`](skills/skills-full.zip)。学科材料仅供个人学习，第三方教材版权归原出版方。
 - **联系**：<3554833568@qq.com>
