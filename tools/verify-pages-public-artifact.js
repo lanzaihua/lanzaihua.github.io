@@ -4,7 +4,7 @@ const path = require('node:path');
 
 // This guard is for the current public Pages mode. A future approved account
 // rollout needs its own explicitly pinned configuration and acceptance gate.
-function verifyPublicArtifact(root, expectedShortlinkBase) {
+function verifyPublicArtifact(root, expectedShortlinkBase, {formalCloud=false}={}) {
   const issues = [];
   const files = new Map();
   function walk(dir) {
@@ -35,6 +35,9 @@ function verifyPublicArtifact(root, expectedShortlinkBase) {
     }
     if (!/\.(?:html?|m?js)$/i.test(name)) continue;
     const source = name==='index.html' ? html : fs.readFileSync(full,'utf8');
+    if (!formalCloud && /NOTEBOOK_FORMAL_BOOT_BEGIN|window\.__NOTEBOOK_CLOUD_RELEASE__\s*=\s*true/.test(source)) {
+      issues.push('Formal cloud package cannot use the default Pages workflow: '+name);
+    }
     if (/NOTEBOOK_PREVIEW_BOOT_BEGIN|window\.__NOTEBOOK_ISOLATED_PREVIEW__\s*=\s*true/.test(source)) {
       issues.push('Isolated notebook bootstrap found: '+name);
     }

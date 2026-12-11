@@ -17,8 +17,14 @@ const LOCAL_NOTEBOOK_CLOUD = process.argv.includes('--local-cloud-migration-e2e'
 const ISOLATED_NOTEBOOK_PREVIEW = process.argv.includes('--isolated-notebook-preview');
 const PRIVATE_LOOPBACK_QA = process.argv.includes('--private-notebook-loopback-qa');
 const NOTEBOOK_RELEASE_CANDIDATE = process.argv.includes('--notebook-cloud-release-candidate');
+const NOTEBOOK_FORMAL = process.argv.includes('--notebook-cloud-formal-package');
+const FORMAL_SHORT_BASE = 'https://four-subject-notebook.pages.dev/api';
+const FORMAL_SITE_KEY = '0x4AAAAAAGXCoHTpX5KkMS_z';
+if (NOTEBOOK_FORMAL && (!PAGES || LOCAL_NOTEBOOK_CLOUD || ISOLATED_NOTEBOOK_PREVIEW || PRIVATE_LOOPBACK_QA || NOTEBOOK_RELEASE_CANDIDATE ||
+   /^(1|true)$/i.test(process.env.CI || '') || /^(1|true)$/i.test(process.env.GITHUB_ACTIONS || '')))
+  throw new Error('formal cloud package must be assembled separately outside default Pages CI');
 const NOTEBOOK_ACCEPTANCE = LOCAL_NOTEBOOK_CLOUD || ISOLATED_NOTEBOOK_PREVIEW;
-const NOTEBOOK_BUILD = NOTEBOOK_ACCEPTANCE || NOTEBOOK_RELEASE_CANDIDATE;
+const NOTEBOOK_BUILD = NOTEBOOK_ACCEPTANCE || NOTEBOOK_RELEASE_CANDIDATE || NOTEBOOK_FORMAL;
 if (NOTEBOOK_RELEASE_CANDIDATE && (!PAGES || NOTEBOOK_ACCEPTANCE || PRIVATE_LOOPBACK_QA ||
    /^(1|true)$/i.test(process.env.CI || '') || /^(1|true)$/i.test(process.env.GITHUB_ACTIONS || '')))
   throw new Error('release cloud candidate is a separate local Pages artifact, never a publish job');
@@ -37,6 +43,11 @@ function previewOrigin(raw) {
   return url.origin;
 }
 let previewConfig=NOTEBOOK_RELEASE_CANDIDATE?require('./tools/notebook-cloud-release-config').releaseConfig(process.env):undefined;
+if (NOTEBOOK_FORMAL) {
+  previewConfig = require('./tools/notebook-cloud-release-config').formalReleaseConfig(process.env);
+  if (process.env.SHORTLINK_API_BASE !== FORMAL_SHORT_BASE || process.env.SHORTLINK_TURNSTILE_SITE_KEY !== FORMAL_SITE_KEY)
+    throw new Error('formal cloud package requires the original shortlink destination and published site key');
+}
 if (ISOLATED_NOTEBOOK_PREVIEW) {
   const qaFront='https://localhost:31479', qaBack='https://127.0.0.1:31479';
   if (PRIVATE_LOOPBACK_QA && (process.env.NOTEBOOK_PREVIEW_FRONTEND!==qaFront || process.env.NOTEBOOK_PREVIEW_BACKEND!==qaBack || process.env.NOTEBOOK_PREVIEW_VAULT)) throw new Error('QA requires the exact isolated loopback pair and no broker');
@@ -56,7 +67,7 @@ if (ISOLATED_NOTEBOOK_PREVIEW) {
   }
 }
 const outDir = PRIVATE_LOOPBACK_QA ? 'dist-notebook-loopback-qa' : ISOLATED_NOTEBOOK_PREVIEW ? 'dist-notebook-private-preview' :
-  LOCAL_NOTEBOOK_CLOUD ? 'dist-notebook-local-e2e' : NOTEBOOK_RELEASE_CANDIDATE ? 'dist-notebook-release-candidate' : 'dist-pages';
+  LOCAL_NOTEBOOK_CLOUD ? 'dist-notebook-local-e2e' : NOTEBOOK_RELEASE_CANDIDATE ? 'dist-notebook-release-candidate' : NOTEBOOK_FORMAL ? 'dist-notebook-formal' : 'dist-pages';
 const OUT = path.join(PAGES ? path.join(ROOT, outDir) : DIST, 'index.html');
 
 function read(p) { return fs.readFileSync(p, 'utf8'); }
@@ -131,19 +142,39 @@ if (examSource.indexOf('finalExamRubricHtml(q)') < 0) rubricIssues.push('59-exam
 if (paperSource.indexOf('评分标准与评分细则') < 0) rubricIssues.push('60-paper-edit.js 打印答案缺少评分标准与评分细则');
 if (paperSource.indexOf('+ rubric +') < 0) rubricIssues.push('60-paper-edit.js 打印答案未挂载评分表');
 if (rubricIssues.length) throw new Error('模拟考评分内容不完整: ' + rubricIssues.join(' | '));
-const previewBootstrap = !previewConfig ? '' : '/* NOTEBOOK_PREVIEW_BOOT_BEGIN */\n(function(){' +
+const previewBootstrap = !previewConfig ? '' : (NOTEBOOK_FORMAL ? '/* NOTEBOOK_FORMAL_BOOT_BEGIN */' : '/* NOTEBOOK_PREVIEW_BOOT_BEGIN */') + '\n(function(){' +
   (previewConfig.attachmentsEnabled?read(path.join(ROOT,'infrastructure/notebook-oidc/attachment-client.mjs')).replace(/^export function /gm,'function ')+'\n':'') +
   read(path.join(ROOT,'infrastructure/notebook-oidc/pages-adapter.mjs')).replace(/^export function /gm,'function ') +
-  '\nwindow.__NOTEBOOK_ISOLATED_PREVIEW__ = true;window.__NOTEBOOK_PILOT_PENDING_NOTICE__ = true;' +
+  (NOTEBOOK_FORMAL ? '\nwindow.__NOTEBOOK_CLOUD_RELEASE__ = true;' : '\nwindow.__NOTEBOOK_ISOLATED_PREVIEW__ = true;') + 'window.__NOTEBOOK_PILOT_PENDING_NOTICE__ = true;' +
   '\nvar authReturn=new URLSearchParams(location.hash.slice(1)).has("cloud_ticket");' +
   '\nwindow.__NOTEBOOK_CLOUD_MIGRATION__=createPagesCloudAdapter(' + JSON.stringify(previewConfig) + ');' +
   (previewConfig.offlineWorkspaces
     ? read(path.join(ROOT,'infrastructure/notebook-oidc/local-workspace.mjs')).replace(/^export async function /gm,'async function ') +
       '\nwindow.__NOTEBOOK_WORKSPACE_READY__=selectNotebookLocalWorkspace(window,window.__NOTEBOOK_CLOUD_MIGRATION__,{authReturn});'
     : '') +
-  '})();\n/* NOTEBOOK_PREVIEW_BOOT_END */\n';
+  '})();\n' + (NOTEBOOK_FORMAL ? '/* NOTEBOOK_FORMAL_BOOT_END */' : '/* NOTEBOOK_PREVIEW_BOOT_END */') + '\n';
+function formalAppHooks(file, code) {
+  // Keep the default Pages build byte-identical; only the distinct formal bundle
+  // substitutes these two existing frontend integration points.
+  function exact(from, to) {
+    if (code.split(from).length !== 2) throw new Error('Expected one formal integration point in ' + file);
+    code = code.replace(from, to);
+  }
+  if (file === '15-shell.js') {
+    exact('if (window.__NOTEBOOK_ISOLATED_PREVIEW__ && (window.__NOTEBOOK_PILOT_PENDING_NOTICE__',
+      'if ((window.__NOTEBOOK_ISOLATED_PREVIEW__ || window.__NOTEBOOK_CLOUD_RELEASE__) && (window.__NOTEBOOK_PILOT_PENDING_NOTICE__');
+  }
+  if (file === '90-init.js') {
+    exact('if (window.__NOTEBOOK_ISOLATED_PREVIEW__) {\n      window.__NOTEBOOK_PILOT_PENDING_NOTICE__',
+      'if (window.__NOTEBOOK_ISOLATED_PREVIEW__ || window.__NOTEBOOK_CLOUD_RELEASE__) {\n      window.__NOTEBOOK_PILOT_PENDING_NOTICE__');
+    exact("if(window.__NOTEBOOK_LOCAL_WORKSPACE__&&'serviceWorker'",
+      "if(window.__NOTEBOOK_ISOLATED_PREVIEW__&&window.__NOTEBOOK_LOCAL_WORKSPACE__&&'serviceWorker'");
+  }
+  return code;
+}
 const appBody = jsFiles.map(function (f) {
-  return '/* ---- ' + f + ' ---- */\n' + read(path.join(jsDir, f));
+  const code = read(path.join(jsDir, f));
+  return '/* ---- ' + f + ' ---- */\n' + (NOTEBOOK_FORMAL ? formalAppHooks(f, code) : code);
 }).join('\n\n') + (NOTEBOOK_BUILD ? '\n(function(){' +
   ['domain-merge.mjs','cloud-edit-session.mjs','notebook-autosync.mjs'].map(function (f) {
     return read(path.join(ROOT,'infrastructure/notebook-oidc',f)).replace(/^import .*;$/m,'').replace(/^export function /gm,'function ');

@@ -21,4 +21,12 @@ function releaseConfig(env){
   attachmentsEnabled:false,restoreEnabled:env.NOTEBOOK_RELEASE_RESTORE==='1',maxSnapshotBytes:D1_MAX_STATE_BYTES
  });
 }
-module.exports={releaseConfig,RELEASE_FRONTEND,D1_MAX_STATE_BYTES};
+function formalReleaseConfig(env){
+ const backend='https://four-subject-notebook-cloud-release.lanzaihua.workers.dev';
+ if(env.NOTEBOOK_RELEASE_BACKEND!==backend)throw Error('formal cloud package must target the exact Cloudflare release Worker');
+ if(['NOTEBOOK_RELEASE_REGISTRATION','NOTEBOOK_RELEASE_ACCOUNT_DELETION'].some(k=>env[k]&&env[k]!=='0'))
+  throw Error('registration and deletion stay closed in formal existing-account acceptance');
+ return Object.freeze({...releaseConfig({...env,NOTEBOOK_RELEASE_ACCOUNT_FLOWS:'1',NOTEBOOK_RELEASE_AUTOSYNC:'1',
+  NOTEBOOK_RELEASE_RESTORE:'1',NOTEBOOK_RELEASE_REGISTRATION:'0',NOTEBOOK_RELEASE_ACCOUNT_DELETION:'0'}),mode:'formal-release',rollout:'release-candidate-v1'});
+}
+module.exports={releaseConfig,formalReleaseConfig,RELEASE_FRONTEND,D1_MAX_STATE_BYTES};

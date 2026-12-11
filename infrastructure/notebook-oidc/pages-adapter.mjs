@@ -3,7 +3,9 @@
 export function createPagesCloudAdapter(config,w=window) {
   const production='https://lanzaihua.github.io', opaque=/^[A-Za-z0-9_-]{43}$/;
   let frontend=production,server,login,vault;
-  const release=config?.mode==='release-candidate',releaseAccounts=release&&config.accountFlowsEnabled===true;
+  const formal=config?.mode==='formal-release';
+  if(formal&&(config.backendOrigin!=='https://four-subject-notebook-cloud-release.lanzaihua.workers.dev'||config.registrationEnabled!==false||config.accountDeletionEnabled!==false||w.location.pathname!=='/'))return null;
+  const release=config?.mode==='release-candidate'||formal,releaseAccounts=release&&config.accountFlowsEnabled===true;
   const deletion=releaseAccounts&&config.accountDeletionEnabled===true;
   if(release&&(config.accountDeletionEnabled!==undefined&&typeof config.accountDeletionEnabled!=='boolean'||config.accountDeletionEnabled===true&&!deletion))return null;
   const releaseAuto=release&&config.autosyncEnabled===true;
