@@ -1,5 +1,6 @@
 // Dormant recovered native-only gateway; no route bindings or deployment file.
 import {createHash} from 'node:crypto';
+import {releaseRateLimitedEnvironment} from '../release-rate-limit.mjs';
 import {passwordSettings,mountPasswordMode} from '../native-mode.mjs';
 import {exactOrigin} from '../native-credentials.mjs';
 import {exchangeAppTicket,resolveAppPrincipal} from '../app-session.mjs';
@@ -27,6 +28,8 @@ function settings(env) {
 }
 export function createWorker() {
  return {async fetch(request,env,ctx){
+  env=releaseRateLimitedEnvironment(env);
+  if(!env)return fail(404);
   const c=settings(env),u=new URL(request.url);
   if(!c||u.origin!==c.backend.origin)return fail(404);
   const native=mountPasswordMode(env,c);
@@ -83,7 +86,9 @@ export function createWorker() {
    return new Response(res.body,{status:res.status,headers:{...Object.fromEntries(res.headers),...base,...cross}});
   }catch{return fail(503,cross);}
  },async scheduled(_event,env){
-  if(!settings(env))return;
+  env=releaseRateLimitedEnvironment(env);
+  if(!env||!settings(env))return;
+  if(env.NOTEBOOK_RELEASE_D1_SNAPSHOTS==='1'&&env.NOTEBOOK_PILOT_MODE!=='1')await env.AUTH_LIMIT.prune();
   const n=Math.floor(Date.now()/1000), app=env.DB.withSession('first-primary');
   await app.batch(['app_password_flows','oidc_tickets','oidc_sessions'].map(k=>app.prepare('DELETE FROM '+k+' WHERE expires<=?').bind(n)));
   if(passwordSettings(env,{frontend:new URL(env.NOTEBOOK_FRONTEND),backend:new URL(env.NOTEBOOK_BACKEND)})?.rotation)

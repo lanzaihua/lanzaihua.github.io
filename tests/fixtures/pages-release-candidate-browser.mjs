@@ -12,6 +12,7 @@ const {chromium}=await import(pathToFileURL(resolve(process.env.PLAYWRIGHT_MODUL
 const root=resolve('infrastructure/cloudflare-notebook'),appRoot=resolve('dist-notebook-release-candidate');
 const {Miniflare,convertV4MiniflareOptions}=await import(pathToFileURL(join(root,'node_modules/miniflare/dist/src/index.js')));
 const opaque=()=>randomBytes(32).toString('hex');
+const limiterKey=randomBytes(32).toString('base64url');
 const testName='release-fixture-only',password=opaque(),sal=opaque(),account=opaque();
 const owner=createHash('sha256').update(JSON.stringify(['notebook-password-v1',account])).digest('base64url');
 const type={'.html':'text/html; charset=utf-8','.js':'text/javascript','.json':'application/json','.svg':'image/svg+xml','.woff2':'font/woff2'};
@@ -20,13 +21,13 @@ test('browser at exact logical Pages origin uses separated native Workerd and D1
  const dir=await mkdtemp(join(tmpdir(),'notebook-release-browser-'));t.after(()=>rm(dir,{recursive:true,force:true}));
  const entry=join(dir,'entry.mjs'),bundle=join(dir,'bundle.mjs');
  await writeFile(entry,`import w from ${JSON.stringify(join(root,'recovered-gateway/worker.mjs'))};
- export default {fetch(r,e,c){return w.fetch(r,{...e, NOTEBOOK_FRONTEND:'${frontend}', NOTEBOOK_BACKEND:'${backend}', NOTEBOOK_PASSWORD_ENABLED:'1', NOTEBOOK_RELEASE_D1_SNAPSHOTS:'1', AUTH_LIMIT:{limit:async()=>({success:true})}},c);}};`);
+ export default {fetch(r,e,c){return w.fetch(r,{...e, NOTEBOOK_FRONTEND:'${frontend}', NOTEBOOK_BACKEND:'${backend}', NOTEBOOK_PASSWORD_ENABLED:'1', NOTEBOOK_RELEASE_D1_SNAPSHOTS:'1', NOTEBOOK_RELEASE_RATE_KEY:'${limiterKey}'},c);}};`);
  const b=spawnSync(join(root,'node_modules/@esbuild/linux-x64/bin/esbuild'),[entry,'--bundle','--platform=neutral','--format=esm','--external:node:*','--outfile='+bundle],{encoding:'utf8'});assert.equal(b.status,0,b.stderr);
  const mf=new Miniflare(convertV4MiniflareOptions({host:'127.0.0.1',port:0,workers:[{name:'pages-release-browser',
   compatibilityDate:'2025-11-01',compatibilityFlags:['nodejs_compat'],modules:[{type:'ESModule',path:'worker.mjs',contents:await readFile(bundle,'utf8')}],
   d1Databases:{DB:'isolated-release-app',NATIVE_AUTH_DB:'isolated-release-auth'}}]}));t.after(()=>mf.dispose());
  const db=await mf.getD1Database('DB'),authDb=await mf.getD1Database('NATIVE_AUTH_DB');
- for(const [dbi,names] of [[db,['recovered-gateway/schema.sql','recovered-gateway/restore-migration.sql','native-flows.sql','recovered-gateway/d1-release-snapshots.sql']],[authDb,['native-credentials.sql']]])for(const name of names){
+ for(const [dbi,names] of [[db,['recovered-gateway/schema.sql','recovered-gateway/restore-migration.sql','native-flows.sql','recovered-gateway/d1-release-snapshots.sql']],[authDb,['native-credentials.sql','release-rate-limit.sql']]])for(const name of names){
   const sql=await readFile(join(root,name),'utf8');await dbi.batch(sql.replace(/^--.*$/gm,'').split(';').map(s=>s.trim()).filter(Boolean).map(s=>dbi.prepare(s)));
  }
  const hash=scryptSync(password,sal,32,{N:32768,r:8,p:3,maxmem:48*1024*1024}).toString('hex');
