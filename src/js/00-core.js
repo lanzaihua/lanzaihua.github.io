@@ -122,7 +122,8 @@ var safeStorage = (function () {
       return true;
     } catch (e) { return false; }
   }
-  return { get: get, set: set, remove: remove, getJSON: getJSON, setJSON: setJSON, backupCorrupted: backupCorrupted, clearByPrefix: clearByPrefix, supported: supported, memory: memory };
+  function readPersisted(key) { return localStorage.getItem(key); }
+  return { get: get, readPersisted: readPersisted, set: set, remove: remove, getJSON: getJSON, setJSON: setJSON, backupCorrupted: backupCorrupted, clearByPrefix: clearByPrefix, supported: supported, memory: memory };
 })();
 
 /* ---------------------------------------------------------

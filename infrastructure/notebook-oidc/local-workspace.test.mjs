@@ -30,3 +30,16 @@ test('damaged historical ownership never mounts an unpartitioned notebook for a 
   assert.equal((await select(f,adapter(null))).legacy,false);
   assert.equal((await select(f,adapter(a))).legacy,false);
 });
+
+test('guest import reads only the actual unowned workspace and rechecks historical ownership',async()=>{
+  const f=w(),target=await select(f,adapter(a),{authReturn:true});
+  const base='sanke-cuotiben-v1';
+  assert.equal(target.guestName(base),base);
+  f.localStorage.setItem(old,b);
+  assert.equal(target.guestName(base),base+':offline-v1:'+r+':guest');
+  f.localStorage.setItem(old,'bad');
+  assert.equal(target.guestName(base),null);
+  f.localStorage.removeItem(old);
+  f.localStorage.setItem('sanke-notebook-autosync-v1:'+r,'invalid');
+  assert.equal(target.guestName(base),null);
+});

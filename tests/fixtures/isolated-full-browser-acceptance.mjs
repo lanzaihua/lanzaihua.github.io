@@ -446,6 +446,11 @@ test('real Chromium with full Pages build and D1-only app verifies local choice,
     await submit(legacyUser,newPassword);
     const a=await keys();
     assert.ok(!(await local()).includes('synthetic-local-entry'));
+    const firstMigration=modal(x,'guest-copy');
+    await firstMigration.getByText('错题 1 条',{exact:false}).waitFor();
+    assert.equal(countWrites(),0);
+    await firstMigration.getByRole('button',{name:'暂不复制'}).click();
+    assert.ok(!(await local()).includes('synthetic-local-entry'));
     await dismiss();
     // Allow the shell to cache public app assets, then take the network away.
     await x.page.waitForFunction(()=>!!navigator.serviceWorker.controller,null,{timeout:30000});
@@ -474,6 +479,28 @@ test('real Chromium with full Pages build and D1-only app verifies local choice,
     const b=await keys();
     assert.notEqual(b.scope,a.scope);assert.notEqual(b.key,a.key);
     assert.ok(!(await local()).includes('甲账号真实断网错题'));
+    await dismiss();
+    await x.page.locator('[data-act=open-settings]:visible').first().click();
+    await x.page.getByRole('button',{name:'复制访客旧资料'}).click();
+    const secondMigration=modal(x,'guest-copy');
+    await secondMigration.getByText('错题 1 条',{exact:false}).waitFor();
+    const guestBefore=await x.page.evaluate(()=>localStorage.getItem('sanke-cuotiben-v1'));
+    assert.ok(guestBefore.includes('synthetic-local-entry'));
+    assert.ok(!(await local()).includes('synthetic-local-entry'));
+    await secondMigration.getByRole('button',{name:'确认复制到本机'}).click();
+    await secondMigration.getByText('已复制到此账号的本机工作区，未上传云端。').waitFor();
+    assert.ok((await local()).includes('synthetic-local-entry'));
+    assert.equal(await x.page.evaluate(()=>localStorage.getItem('sanke-cuotiben-v1')),guestBefore);
+    if(ATTACH)assert.equal(await x.page.evaluate(k=>{
+      const copied=JSON.parse(localStorage.getItem(k)).entries.gaodai.find(e=>e.id==='synthetic-local-entry');
+      return copied.attachments[0].data===localStorage.getItem('synthetic-expected-image');
+    },b.key),true);
+    assert.equal(countWrites(),0);
+    await secondMigration.getByRole('button',{name:'关闭',exact:true}).click();
+    await x.page.getByRole('button',{name:'复制访客旧资料'}).click();
+    await x.page.getByText('目标工作区已有资料或已开启同步，没有覆盖。',{exact:true}).last().waitFor();
+    assert.equal(await secondMigration.isVisible(),false);
+    await x.page.keyboard.press('Escape');
     await x.context.setOffline(true);
     await writeEntry('乙账号独立错题');
     await x.page.reload({waitUntil:'domcontentloaded'});await booted();
@@ -508,7 +535,7 @@ test('real Chromium with full Pages build and D1-only app verifies local choice,
     assert.ok((await local()).includes('synthetic-local-entry'));
     assert.ok(!(await local()).includes('甲账号真实断网错题'));
     assert.equal(countWrites(),1);
-    console.log('BROWSER complete scoped shell: two accounts edit and reload genuinely offline, a new tab cannot open the prior account, switching back preserves originals, explicit import contains only A, locking drops back to the unchanged guest workspace');
+    console.log('BROWSER complete scoped shell: two accounts edit and reload genuinely offline, a new tab cannot open the prior account, switching back preserves originals, guest copy stays local and preserves the source, explicit import contains only A, locking drops back to the unchanged guest workspace');
     return;
   }
   await login(owner);

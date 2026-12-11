@@ -35,6 +35,18 @@ export async function selectNotebookLocalWorkspace(w, adapter, {authReturn=false
   const useLegacy=directoryReadable&&(scope?scope===legacyOwner:!legacyOwner&&owner===null);
   const suffix=useLegacy?'':':offline-v1:'+rollout+':'+(scope||'guest');
   return Object.freeze({scope, mounted:true, legacy:useLegacy, clear,
-    name(base){return base+suffix;}
+    name(base){return base+suffix;},
+    guestName(base){
+      if(!scope||!directoryReadable||(owner!==null&&!valid(owner)))return null;
+      const currentOwner=read('localStorage',ownerKey), currentCheckpoint=read('localStorage',syncKey);
+      let consent=null;
+      try{consent=JSON.parse(currentCheckpoint);}catch{return null;}
+      if(currentOwner!==null&&!valid(currentOwner))return null;
+      if(consent!==null&&!valid(consent?.scope))return null;
+      // Never read a historical workspace that was mapped to an existing account.
+      const owned=legacyOwner||currentOwner||consent?.scope;
+      const candidate=base+(owned?':offline-v1:'+rollout+':guest':'');
+      return candidate===base+suffix?null:candidate;
+    }
   });
 }

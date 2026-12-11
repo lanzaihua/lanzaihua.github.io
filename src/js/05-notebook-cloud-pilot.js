@@ -68,7 +68,11 @@ async function bootNotebookCloudPilot() {
     if(typeof a.takeWorkspaceReturn==='function')a.takeWorkspaceReturn();
     return;
   }
-  if(typeof a.takeAuthenticatedReturn==='function'&&a.takeAuthenticatedReturn()) { await notebookCloudPilotPreview(a);return; }
+  if(typeof a.takeAuthenticatedReturn==='function'&&a.takeAuthenticatedReturn()) {
+    if(ws?.scope&&!notebookPilotHasLocal())await notebookGuestCopyDialog(true);
+    else await notebookCloudPilotPreview(a);
+    return;
+  }
   if(typeof a.takeWorkspaceReturn==='function'&&a.takeWorkspaceReturn()) { if(a.autosyncEnabled)await notebookAutoSettings();else notebookCloudPilotOpen(true);return; }
   if(a.onboardingEnabled!==true||await a.hasSession()||document.querySelector('dialog[open]')||
       (typeof examAccessLocked==='function'&&examAccessLocked()))return;
@@ -101,6 +105,95 @@ async function bootNotebookCloudPilot() {
       finally{busy=false;}
     };
   });
+}
+// Read the guest workspace without mounting it, creating a database, or modifying it.
+function notebookReadOtherIdb(name){
+  if(!storageIdbSupported())return Promise.resolve(null);
+  return new Promise(function(resolve,reject){
+    var missing=false, req=indexedDB.open(name);
+    req.onupgradeneeded=function(event){missing=event.oldVersion===0;req.transaction.abort();};
+    req.onerror=function(){if(missing)resolve(null);else reject(Error('访客资料无法读取'));};
+    req.onblocked=function(){reject(Error('访客资料正在使用'));};
+    req.onsuccess=function(){
+      var db=req.result;
+      if(!db.objectStoreNames.contains(IDB_STORE)){db.close();reject(Error('资料存储结构不完整'));return;}
+      try{
+        var tx=db.transaction(IDB_STORE,'readonly'), row=tx.objectStore(IDB_STORE).get(IDB_KEY);
+        tx.oncomplete=function(){db.close();resolve(row.result||null);};
+        tx.onabort=tx.onerror=function(){db.close();reject(Error('访客资料无法读取'));};
+      }catch(e){db.close();reject(e);}
+    };
+  });
+}
+function notebookGuestRaw(raw){
+  if(raw==null)return null;
+  if(typeof raw!=='string')throw Error('本机资料格式不正确');
+  var value=JSON.parse(raw);
+  if(!stateCollectionsIntact(value))throw Error('本机资料格式不正确');
+  return {raw:raw,value:value,rev:Number(value.rev)||0};
+}
+async function notebookGuestSnapshot(ws){
+  var key=ws.guestName('sanke-cuotiben-v1'), name=ws.guestName('sanke-cuotiben-store'), metaKey=ws.guestName('sanke-cuotiben-meta-v2');
+  if(!key||!name||!metaKey)return null;
+  var rec=await notebookReadOtherIdb(name);
+  // Ownership can change in another tab while IndexedDB is opening.
+  if(key!==ws.guestName('sanke-cuotiben-v1')||name!==ws.guestName('sanke-cuotiben-store'))throw Error('访客资料归属已变化');
+  var mirror=notebookGuestRaw(safeStorage.readPersisted(key)),disk=rec?notebookGuestRaw(rec.raw):null;
+  var meta=JSON.parse(safeStorage.readPersisted(metaKey));
+  var best=mirror&&(!disk||mirror.rev>=disk.rev)?mirror:disk;
+  if(meta?.backend==='idb'&&(!best||Number(meta.rev)>best.rev))throw Error('访客资料尚未完整保存');
+  if(!best)return null;
+  var clean=JSON.parse(notebookAutoCopy(best.value));
+  return {raw:best.raw, value:clean, counts:notebookPilotCounts(clean)};
+}
+async function notebookGuestCopyDialog(silent){
+  var ws=window.__NOTEBOOK_LOCAL_WORKSPACE__,a=notebookCloudPilotAvailable();
+  if(!ws?.scope||!a){if(!silent)toast('请先登录目标账号。');return;}
+  var src, baseline, baselineDisk;
+  function eligible(){
+    return !storageUnsaved&&!storageRecoveryBlocked&&!notebookPilotHasLocal()&&!notebookAutoRead(a);
+  }
+  async function verify(){
+    if(!eligible())throw Error('目标工作区已有资料或已开启同步，没有覆盖。');
+    var meta=await a.previewTarget();
+    if(meta.syncScope!==ws.scope||meta.rev!==0||meta.hasCloudState)throw Error('目标账号已有云端资料或登录已变化，没有覆盖。');
+    if(!eligible())throw Error('目标工作区有新改动，没有覆盖。');
+    var targetLs=notebookGuestRaw(safeStorage.readPersisted(STORAGE_KEY));
+    var targetIdb=storageIdbSupported()?await storageIdbGet():null;
+    var targetDisk=targetIdb?notebookGuestRaw(targetIdb.raw):null;
+    if([targetLs,targetDisk].some(function(x){return x&&Object.values(notebookPilotCounts(x.value)).some(Boolean);}))
+      throw Error('目标工作区已有本机资料，没有覆盖。');
+    return [targetLs?.raw||null,targetDisk?.raw||null];
+  }
+  try{
+    await idbWriteChain;
+    baselineDisk=await verify();
+    baseline=notebookAutoCopy(state);
+    src=await notebookGuestSnapshot(ws);
+    if(!src||!Object.values(src.counts).some(Boolean)){if(!silent)toast('没有可复制的访客学习资料。');return;}
+  }catch(e){if(!silent)toast(e.message||'无法安全复制访客资料。');return;}
+  var d=notebookPilotDialog('guest-copy','复制本浏览器的旧学习资料',
+    '<div class="dlg-body"><p data-source-count></p><p>原访客资料保留，复制内容只写入当前账号的本机工作区。不会上传，也不包含密码、AI 密钥或未保存的草稿。</p><p data-copy-status role="status"></p></div>'+
+    '<div class="dlg-foot"><button class="btn" type="button" data-copy-close>暂不复制</button><button class="btn btn-primary" type="button" data-copy-confirm>确认复制到本机</button></div>');
+  if(!d)return;
+  var c=src.counts, report=d.querySelector('[data-copy-status]'),go=d.querySelector('[data-copy-confirm]'),close=d.querySelector('[data-copy-close]'), busy=false;
+  d.querySelector('[data-source-count]').textContent='错题 '+c.entries+' 条、笔记 '+c.notes+' 项、题库与模板 '+c.library+' 项、练习 '+c.practice+' 项、考试或复习 '+c.exams+' 项。';
+  close.onclick=function(){if(!busy)d.close();};
+  d.addEventListener('cancel',function(e){if(busy)e.preventDefault();});
+  go.onclick=async function(){
+    if(busy||go.disabled)return;
+    busy=true;go.disabled=true;close.disabled=true;
+    try{
+      var newest=await notebookGuestSnapshot(ws);
+      var actual=await verify();
+      if(!eligible()||notebookAutoCopy(state)!==baseline||JSON.stringify(actual)!==JSON.stringify(baselineDisk)||
+         !newest||newest.raw!==src.raw)throw Error('源资料或目标工作区有新改动，请关闭后重新预览。');
+      if(!notebookAutoApply(newest.value)||!await lastLocalSaveConfirmed)throw Error('无法确认本机保存；原访客资料仍保留。');
+      report.textContent='已复制到此账号的本机工作区，未上传云端。';
+      close.textContent='关闭';
+    }catch(e){report.textContent=e.message||'未确认复制，原访客资料仍保留。';}
+    finally{busy=false;close.disabled=false;}
+  };
 }
 async function notebookCloudPilotImport() {
   var a=notebookCloudPilotAvailable();
@@ -608,7 +701,7 @@ async function notebookCloudBindings(notice){
 }
 function notebookOfflineWorkspaceControls(){
   var ws=window.__NOTEBOOK_LOCAL_WORKSPACE__;
-  return ws?.scope?'<div class="setting-row"><div><div class="st">账号离线工作区</div><div class="sd">本标签页可断网继续使用；重新登录前不会上传。退出后须重新登录该账号。</div></div><button class="btn btn-xs" data-act="leave-offline-workspace" type="button">退出本机工作区</button></div>':'';
+  return ws?.scope?'<div class="setting-row"><div><div class="st">账号离线工作区</div><div class="sd">本标签页可断网继续使用；重新登录前不会上传。退出后须重新登录该账号。</div></div><div class="multi-actions"><button class="btn btn-xs" data-act="copy-guest-workspace" type="button">复制访客旧资料</button><button class="btn btn-xs" data-act="leave-offline-workspace" type="button">退出本机工作区</button></div></div>':'';
 }
 async function notebookFlushForWorkspaceChange(){
   if(typeof flushLearningEditsOnLeave==='function')flushLearningEditsOnLeave();
