@@ -94,3 +94,37 @@ test('invited registration starts only in the exact isolated frontend and remain
   f.w.location.origin=origin;
   assert.equal(create({...config,registrationEnabled:true},f.w).registrationEnabled,false);
 });
+
+test('saved account selection verifies the resulting session before permitting any notebook read or write',async()=>{
+  const frontendOrigin='https://bindings.fixture.invalid',scope=opaque(),other=opaque(),token=opaque(),ticket=opaque(),flow=opaque();
+  const cfg={...config,mode:'isolated-preview',frontendOrigin,autosyncEnabled:true};
+  const initial=fixture();initial.w.location.origin=frontendOrigin;
+  initial.method.reply=()=>Response.json({authorizationUrl:login+'?cloud_flow='+flow});
+  const initiate=create(cfg,initial.w);
+  await assert.rejects(initiate.beginAuth({expectedScope:'untrusted'}),/notebook_binding_invalid/);
+  await initiate.beginAuth({expectedScope:scope,intent:'cloud-workspace'});
+  assert.deepEqual(Object.keys(JSON.parse(initial.sent[0].init.body)),['challenge']);
+  const pending=JSON.parse(initial.slot.get('sanke-cloud-pkce-txn'));
+  assert.equal(pending.expectedScope,scope);
+  for(const observed of [other,scope]){
+    const f=fixture({hash:'#cloud_ticket='+ticket,pending});f.w.location.origin=frontendOrigin;
+    f.method.reply=(url,opts)=>{
+      if(url.pathname.endsWith('exchange'))return Response.json({token,expiresIn:600});
+      assert.equal(opts.headers.get('Authorization'),'Bearer '+token);
+      if(url.pathname.endsWith('meta'))return Response.json({rev:0,syncScope:observed});
+      return Response.json({rev:0,state:null});
+    };
+    const a=create(cfg,f.w);
+    assert.equal(await a.hasSession(),observed===scope);
+    assert.deepEqual(f.sent.map(x=>x.url.pathname),['/v1/auth/exchange','/v1/notebook/meta']);
+    if(observed===scope){assert.equal(a.draftScope(),scope);assert.equal(a.takeWorkspaceReturn(),true);assert.equal((await a.getState()).rev,0);}
+    else{
+      assert.equal(a.takeAccountReturnError(),'wrong-account');
+      assert.equal(a.takeWorkspaceReturn(),false);
+      await assert.rejects(a.getState(),{status:401});
+      await assert.rejects(a.saveState({}),{status:401});
+      assert.equal(f.sent.length,2);
+    }
+    assert.equal(f.slot.size,0);
+  }
+});

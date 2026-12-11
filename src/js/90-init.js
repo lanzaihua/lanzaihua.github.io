@@ -616,6 +616,7 @@ function handleAction(act, el) {
       break;
     }
     case 'ai-cloud-vault': if (typeof notebookCloudVaultAiEntry === 'function') notebookCloudVaultAiEntry(); break;
+    case 'manage-cloud-accounts': if (typeof notebookCloudBindings === 'function') notebookCloudBindings(); break;
     case 'switch-cloud-account': if (typeof notebookCloudSwitchAccount === 'function') notebookCloudSwitchAccount(); break;
     case 'open-cloud-workspace': if (typeof notebookCloudPilotOpen === 'function') notebookCloudPilotOpen(); break;
     case 'open-cloud-autosync': if (typeof notebookAutoSettings === 'function') notebookAutoSettings(); break;

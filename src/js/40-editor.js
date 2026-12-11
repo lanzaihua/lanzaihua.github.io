@@ -502,6 +502,8 @@ languageRow +
       ? '<div class="setting-row"><div><div class="st">云端工作区</div><div class="sd">先认证并读取云端资料，再编辑；不会替代本机记录。</div></div>' +
         '<div class="multi-actions"><button class="btn btn-xs" data-act="open-cloud-workspace" type="button">打开云端工作区</button>' +
         '<button class="btn btn-xs" data-act="open-cloud-import" type="button">选择是否导入旧资料</button><button class="btn btn-xs" data-act="switch-cloud-account" type="button">切换云端账号</button></div></div>' : '') +
+    (typeof notebookCloudPilotAvailable === 'function' && typeof notebookCloudPilotAvailable()?.takeBindingReturn === 'function'
+      ? '<div class="setting-row"><div><div class="st">云端账号</div><div class="sd">管理此浏览器记住的账号快捷入口。</div></div><button class="btn btn-xs" data-act="manage-cloud-accounts" type="button">管理云端账号</button></div>' : '') +
     (typeof notebookAutoControls === 'function' ? notebookAutoControls() : '') +
     (typeof notebookPasswordManagementControls === 'function' ? notebookPasswordManagementControls() : '') +
     '<div class="setting-row"><div><div class="st">本机容量</div><div class="sd" id="storageCapacityText">' + esc(typeof storageCapacityLabel === 'function' ? storageCapacityLabel() : 'IndexedDB 主存储') + '</div></div>' +

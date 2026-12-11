@@ -22,11 +22,12 @@ export function createPagesCloudAdapter(config,w=window) {
         [server.origin,frontend,production].includes(vault.origin))return null;
     }
   }catch{return null;}
+  const bindingsEnabled=config.mode==='isolated-preview'&&config.autosyncEnabled===true;
   const registrationEnabled=config.mode==='isolated-preview'&&config.registrationEnabled===true;
   const slot='sanke-cloud-pkce-txn';
-  let token,expires=0,redirectWork,returnIntent,consumed=false,accountDraftScope=null,pendingAuth=false,scopeRead=null;
+  let token,expires=0,redirectWork,returnIntent,consumed=false,accountDraftScope=null,pendingAuth=false,scopeRead=null,accountReturnError=null;
   const enc=x=>w.btoa(String.fromCharCode(...new Uint8Array(x))).replace(/=/g,'').replace(/\+/g,'-').replace(/\//g,'_');
-  async function request(path,{method='GET',payload,binary,arrayBuffer=false,withAuth=false,host=server}={}) {
+  async function request(path,{method='GET',payload,binary,arrayBuffer=false,withAuth=false,host=server,handoffBearer}={}) {
     if(withAuth){
       await redirectWork;
       if(!token||expires<=Date.now())throw Object.assign(Error('cloud_signin_required'),{status:401});
@@ -34,7 +35,7 @@ export function createPagesCloudAdapter(config,w=window) {
     const h=new Headers();
     if(binary)h.set('Content-Type','application/octet-stream');
     else if(payload)h.set('Content-Type','application/json');
-    if(withAuth)h.set('Authorization','Bearer '+token);
+    if(withAuth||handoffBearer)h.set('Authorization','Bearer '+(handoffBearer||token));
     const r=await w.fetch(new URL(path,host),{method,headers:h,body:binary??(payload?JSON.stringify(payload):undefined),
       credentials:'omit',mode:'cors',redirect:'error',cache:'no-store',referrerPolicy:'no-referrer'});
     if(!r.ok)throw Object.assign(Error('Cloud request unsuccessful'),{status:r.status});
@@ -51,12 +52,24 @@ export function createPagesCloudAdapter(config,w=window) {
     const ticket=fragment.get('cloud_ticket');
     if(fragment.size===1&&opaque.test(ticket||'')&&opaque.test(saved?.verifier||'')&&Number.isSafeInteger(saved.until)&&saved.until>Date.now()){
       pendingAuth=true;
-      returnIntent=saved.intent==='workspace'?'workspace':'migration';
+      returnIntent=bindingsEnabled&&saved.intent==='bind'?'bind':saved.intent==='workspace'?'workspace':'migration';
+      const expected=bindingsEnabled&&opaque.test(saved.expectedScope||'')?saved.expectedScope:null;
       redirectWork=request('/v1/auth/exchange',{method:'POST',payload:{ticket,verifier:saved.verifier}})
-        .then(reply=>{
-          if(!opaque.test(reply.token||'')||!Number.isSafeInteger(reply.expiresIn)||reply.expiresIn<1||reply.expiresIn>600)return;
-          token=reply.token; expires=Date.now()+reply.expiresIn*1000;
-        }).catch(()=>{}).finally(()=>{pendingAuth=false;});
+        .then(async reply=>{
+          if(!opaque.test(reply.token||'')||!Number.isSafeInteger(reply.expiresIn)||reply.expiresIn<1||reply.expiresIn>600){
+            if(expected)accountReturnError='unverified';
+            return;
+          }
+          const deadline=Date.now()+reply.expiresIn*1000;
+          if(expected){
+            try{
+              const meta=await request('/v1/notebook/meta',{handoffBearer:reply.token});
+              if(meta?.syncScope!==expected){accountReturnError='wrong-account';return;}
+            }catch{accountReturnError='unverified';return;}
+            accountDraftScope=expected;
+          }
+          token=reply.token;expires=deadline;
+        }).catch(()=>{if(expected)accountReturnError='unverified';}).finally(()=>{pendingAuth=false;});
     }
   }
   function take(intent){
@@ -83,17 +96,24 @@ export function createPagesCloudAdapter(config,w=window) {
   return Object.freeze({
     enabled:true,frontendOrigin:frontend,rollout:config.rollout,onboardingEnabled:config.mode==='isolated-preview'&&config.onboardingEnabled===true,registrationEnabled,attachmentsEnabled:!!codec,autosyncEnabled:config.mode==='isolated-preview'&&config.autosyncEnabled===true,
     hasSession,draftScope,resolveDraftScope,
+    ...(bindingsEnabled?{
+      takeBindingReturn:()=>take('bind'),
+      takeAccountReturnError:()=>{const error=accountReturnError;accountReturnError=null;if(error)consumed=true;return error;}
+    }:{}),
     ...(config.mode==='isolated-preview'&&config.rotationEnabled===true?{passwordManagementUrl:server.origin+'/notebook-account/password'}:{}),
     async beginAuth(input={}){
       const verifier=enc(w.crypto.getRandomValues(new Uint8Array(32)));
       const challenge=enc(await w.crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier)));
-      const register=input.mode==='register';
+      const register=input.mode==='register', binding=input.intent==='bind-account', expected=input.expectedScope;
       if(register&&!registrationEnabled) throw Error('native_registration_not_configured');
+      if((binding||expected!==undefined)&&!bindingsEnabled)throw Error('notebook_bindings_unavailable');
+      if(expected!==undefined&&(register||binding||typeof expected!=='string'||!opaque.test(expected)))throw Error('notebook_binding_invalid');
       const reply=await request('/v1/auth/start',{method:'POST',payload:{challenge,...(register?{mode:'register'}:{})}});
       const url=new URL(reply.authorizationUrl);
       if(url.origin+url.pathname!==(register?server.origin+'/notebook-account/register':login.href)||url.hash||url.username||url.password||
          url.searchParams.size!==1||!opaque.test(url.searchParams.get('cloud_flow')||''))throw Error('unexpected_authorization_destination');
-      w.sessionStorage.setItem(slot,JSON.stringify({verifier,until:Date.now()+300000,intent:input.intent==='cloud-workspace'?'workspace':'migration'}));
+      w.sessionStorage.setItem(slot,JSON.stringify({verifier,until:Date.now()+300000,
+        intent:binding?'bind':input.intent==='cloud-workspace'?'workspace':'migration',...(expected?{expectedScope:expected}:{})}));
       w.location.assign(url.href);return {authenticated:false};
     },
     takeAuthenticatedReturn:()=>take('migration'),takeWorkspaceReturn:()=>take('workspace'),

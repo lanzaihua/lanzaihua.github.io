@@ -18,9 +18,15 @@
 
     CHROMIUM_PATH=/path/to/chromium \
     NOTEBOOK_TEST_REGISTRATION=1 NOTEBOOK_TEST_ROTATION=1 NOTEBOOK_TEST_AUTOSYNC=1 \
-    NOTEBOOK_TEST_ACCOUNT_SWITCH=1 NOTEBOOK_TEST_ATTACHMENTS=1 NOTEBOOK_TEST_DRAFTS=1 \
+    NOTEBOOK_TEST_ACCOUNT_SWITCH=1 NOTEBOOK_TEST_ATTACHMENTS=1 NOTEBOOK_TEST_DRAFTS=1 NOTEBOOK_TEST_BINDINGS=1 \
     node --test tests/fixtures/isolated-full-browser-acceptance.mjs
 
 普通 npm run build:pages 不引入试点地址或注册按钮，即使误设上述预览变量。只有隔离构建才挂接预览适配器。源码没有默认账号、D1 实例标识、部署密钥、现有用户资料或可直接部署的生产配置。
 
-发布前要单独完成真实 Cloudflare 地址和身份入口、公开注册及旧用户名归属、持久化多账号绑定、实际跨设备同步与公开分享回归。私有试点不算主站已切换。切换后才更新正式日期、版本号和 Release。
+## 同一浏览器绑定多个账号
+
+「设置 → 管理云端账号」可在验证身份之后给账号保存一个本机昵称，也可进入现有邀请注册流程。这个列表只存在当前浏览器、不会进入云同步快照；不记录真实用户名、密码、会话或 API 密钥。点击已绑定的账号要重新输入该账号的凭据，若登录成另一个账号，页面只核对账号标识，不读取或写入错题数据。移除快捷入口不删除云端账号、草稿或学习资料。
+
+此候选保留现有的本机资料归属保护：切换后可使用当前账号自己的独立云端工作区；不会把已归属旧账号的本机资料迁移给新账号。当前不包含每账号各一套完整本机离线工作区，也不会在其他设备同步这个快捷列表。
+
+发布前要单独完成真实 Cloudflare 地址和身份入口、公开注册及旧用户名归属、实际跨设备同步与公开分享回归。私有试点不算主站已切换。切换后才更新正式日期、版本号和 Release。

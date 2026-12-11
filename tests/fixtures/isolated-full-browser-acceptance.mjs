@@ -15,6 +15,7 @@ const nativeRoot=resolve(process.env.NOTEBOOK_NATIVE_FIXTURE_DIR||'infrastructur
 const esbuild=process.env.NOTEBOOK_ESBUILD_BIN||join(nativeRoot,'node_modules/@esbuild/linux-x64/bin/esbuild');
 const miniflare=process.env.NOTEBOOK_MINIFLARE_MODULE||join(nativeRoot,'node_modules/miniflare/dist/src/index.js');
 const AUTO=process.env.NOTEBOOK_TEST_AUTOSYNC==='1',DRAFTS=process.env.NOTEBOOK_TEST_DRAFTS==='1',ATTACH=process.env.NOTEBOOK_TEST_ATTACHMENTS==='1';
+const BIND=process.env.NOTEBOOK_TEST_BINDINGS==='1';
 const legacyV10=process.env.NOTEBOOK_LEGACY_V10_SOURCE?resolve(process.env.NOTEBOOK_LEGACY_V10_SOURCE):null;
 const REG=process.env.NOTEBOOK_TEST_REGISTRATION==='1',ROTATE=process.env.NOTEBOOK_TEST_ROTATION==='1',SWITCH=process.env.NOTEBOOK_TEST_ACCOUNT_SWITCH==='1';
 if(SWITCH&&(!REG||!AUTO))throw Error('account switch requires registration and autosync fixtures');
@@ -26,7 +27,7 @@ const random=()=>randomBytes(32).toString('base64url');
 const platform='synthetic-private-ingress-owner';
 const legacyUser='legacy-username-preserved';
 const oldPassword=random(),newPassword=random();
-test('real Chromium with full Pages build and D1-only app verifies local choice, old-account linking, and explicit import', {timeout:60000},async t=>{
+test('real Chromium with full Pages build and D1-only app verifies local choice, old-account linking, and explicit import', {timeout:BIND?125000:65000},async t=>{
   const tmp=await mkdtemp(join(resolve('.'),'full-browser-native-'));
   let mf,server,browser;
   t.after(async()=>{await browser?.close();if(server)await new Promise(r=>server.close(r));await mf?.dispose();await rm(tmp,{recursive:true,force:true});});
@@ -516,6 +517,60 @@ test('real Chromium with full Pages build and D1-only app verifies local choice,
       assert.equal(await active.page.locator('#f-summary').inputValue(),privateDraft);
       assert.equal(await active.page.locator('#blockEditors .b-md').first().inputValue(),draftBody);
       assert.ok(await detector(2));assert.equal(countWrites(),2);
+      if(BIND){
+        const key='sanke-notebook-account-bindings-v1:isolated-preview';
+        async function manage(){
+          await active.page.locator('[data-act=open-settings]:visible').first().click();
+          await active.page.locator('#settings [data-act=manage-cloud-accounts]').click();
+          return modal(active,'accounts');
+        }
+        async function enter(username,password){
+          await active.page.waitForURL(BACK+'/notebook-account/login?*');
+          await active.page.locator('input[name=username]').fill(username);
+          await active.page.locator('input[name=password]').fill(password);
+          await active.page.getByRole('button',{name:'登录',exact:true}).click();
+          await active.page.waitForURL(FRONT+'/');
+          await active.page.waitForFunction(()=>window.__NOTEBOOK_PILOT_PENDING_NOTICE__===false);
+        }
+        async function remember(dialog,label){
+          await dialog.getByLabel('当前账号的本机昵称').fill(label);
+          await dialog.getByRole('button',{name:'保存昵称'}).click();
+          await dialog.getByText('已记住此账号。只保存在本机浏览器。').waitFor();
+        }
+        await active.page.keyboard.press('Escape');
+        let panel=await manage();
+        await remember(panel,'练习本甲');
+        await panel.getByRole('button',{name:'登录并绑定其他账号'}).click();
+        await enter(registered.username,registered.password);
+        panel=modal(active,'accounts');
+        await remember(panel,'练习本乙');
+        const saved=await active.page.evaluate(k=>JSON.parse(localStorage.getItem(k)),key);
+        assert.deepEqual(saved.map(r=>r.label),['练习本甲','练习本乙']);
+        assert.ok(saved.every(r=>Object.keys(r).sort().join(',')==='label,scope'));
+        assert.notEqual(saved[0].scope,saved[1].scope);
+        // Deliberately signing into the other *synthetic* account does not open its notebook.
+        const selectedRequests=[];
+        const recordSelected=req=>{const url=new URL(req.url());if(url.origin===BACK)selectedRequests.push(url.pathname);};
+        active.page.on('request',recordSelected);
+        await panel.getByRole('button',{name:'登录 练习本甲'}).click();
+        await enter(registered.username,registered.password);
+        panel=modal(active,'accounts');
+        await panel.getByText('登录的不是所选账号，未打开任何云端资料。').waitFor();
+        assert.equal(await active.page.evaluate(()=>window.__NOTEBOOK_CLOUD_MIGRATION__.hasSession()),false);
+        active.page.off('request',recordSelected);
+        assert.equal(selectedRequests.includes('/v1/notebook/state'),false,selectedRequests.join(' '));
+        await panel.getByRole('button',{name:'登录 练习本甲'}).click();
+        await enter(legacyUser,newPassword);
+        assert.equal(await active.page.evaluate(()=>window.__NOTEBOOK_CLOUD_MIGRATION__.hasSession()),true);
+        if(await active.page.locator('#apiWelcomeDialog[open]').isVisible())await active.page.keyboard.press('Escape');
+        panel=await manage();
+        await panel.getByText('练习本甲（当前）',{exact:true}).waitFor();
+        await panel.getByRole('button',{name:'移除 练习本乙'}).click();
+        await panel.getByText('已移除此浏览器的快捷入口；账号和资料未删除。').waitFor();
+        assert.deepEqual((await active.page.evaluate(k=>JSON.parse(localStorage.getItem(k)),key)).map(r=>r.label),['练习本甲']);
+        assert.ok(await detector(2));assert.equal(countWrites(),2);
+        console.log('BROWSER remembers two verified aliases only, rejects wrong selected account without notebook reads, removes shortcut without cloud writes');
+      }
       await active.context.close();
       console.log('BROWSER draft scoped to the signed-in account; no draft restore on B; returning to A recovers the exact unsent formula, and A sync resumes');
     }

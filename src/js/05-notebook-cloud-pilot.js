@@ -53,7 +53,15 @@ async function bootNotebookCloudPilot() {
   var a=notebookCloudPilotAvailable();
   if(!a)return;
   if(a.autosyncEnabled&&typeof a.resolveDraftScope==='function')await a.resolveDraftScope();
-  if(a.autosyncEnabled&&await notebookAutoResume(a)){
+  var bindingError=a.takeAccountReturnError?.();
+  if(bindingError){
+    await notebookCloudBindings(bindingError==='wrong-account'?'登录的不是所选账号，未打开任何云端资料。':'暂时无法核对所选账号，请重新登录。');
+    return;
+  }
+  var bindingReturn=a.takeBindingReturn?.();
+  var resumed=a.autosyncEnabled&&await notebookAutoResume(a);
+  if(bindingReturn){await notebookCloudBindings();return;}
+  if(resumed){
     if(typeof a.takeAuthenticatedReturn==='function')a.takeAuthenticatedReturn();
     if(typeof a.takeWorkspaceReturn==='function')a.takeWorkspaceReturn();
     return;
@@ -514,7 +522,87 @@ function notebookAutoPinOwner(a,scope){
 function notebookAutoAfterLocalReset(){
   var a=notebookCloudPilotAvailable();if(a&&!notebookPilotHasLocal())safeStorage.remove(notebookAutoOwnerKey(a));
 }
-async function notebookCloudSwitchAccount(){
+// A binding is a local display name and a verified opaque account scope, not a credential.
+function notebookCloudBindingsKey(a){return 'sanke-notebook-account-bindings-v1:'+a.rollout;}
+function notebookCloudBindingLabel(value){
+  return typeof value==='string'&&!/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(value)?value.trim().slice(0,40):'';
+}
+function notebookCloudBindingsRead(a){
+  var raw=safeStorage.getJSON(notebookCloudBindingsKey(a),null),seen=new Set();
+  if(!Array.isArray(raw))return [];
+  return raw.slice(0,12).flatMap(function(row){
+    var label=notebookCloudBindingLabel(row?.label);
+    if(!label||!notebookAutoValidScope(row?.scope)||seen.has(row.scope))return [];
+    seen.add(row.scope);return [{scope:row.scope,label:label}];
+  });
+}
+async function notebookCloudBindings(notice){
+  var a=notebookCloudPilotAvailable();
+  if(!a||typeof a.takeBindingReturn!=='function')return;
+  var d=notebookPilotDialog('accounts','管理云端账号',
+    '<div class="dlg-body"><p>此浏览器只记住你取的昵称，不保存密码。切换时须登录所选账号；不同账号的云端资料不会合并。</p>'+
+    '<p role="status" data-bind-status></p><ul data-bind-list></ul>'+
+    '<form data-bind-form hidden><label>当前账号的本机昵称 <input maxlength="40" required autocomplete="off"></label> '+
+    '<button class="btn btn-xs">保存昵称</button></form></div>'+
+    '<div class="dlg-foot" style="flex-wrap:wrap"><button type="button" class="btn" data-bind-close>关闭</button>'+
+    '<button type="button" class="btn" data-bind-other>登录并绑定其他账号</button>'+
+    (a.registrationEnabled?'<button type="button" class="btn" data-bind-register>注册并绑定新账号</button>':'')+'</div>');
+  if(!d)return;
+  var el=function(x){return d.querySelector('[data-bind-'+x+']');};
+  var rows=notebookCloudBindingsRead(a),scope=null,busy=false;
+  function status(s){el('status').textContent=s;}
+  status(notice||'正在核对当前登录。');
+  async function use(mode,expected){
+    if(busy)return;
+    busy=true;
+    try{
+      await notebookCloudSwitchAccount({mode:mode,intent:expected?'cloud-workspace':'bind-account',...(expected?{expectedScope:expected}:{})},true);
+    }catch{status('暂时无法打开登录，本机资料没有移动。');busy=false;}
+  }
+  function write(next){
+    if(!safeStorage.set(notebookCloudBindingsKey(a),JSON.stringify(next),{silent:true})){status('无法保存此浏览器的账号列表。');return false;}
+    rows=next;draw();return true;
+  }
+  function button(text,action){
+    var b=document.createElement('button');b.className='btn btn-xs';b.type='button';b.textContent=text;b.onclick=action;return b;
+  }
+  function draw(){
+    var list=el('list'),current=rows.find(function(row){return row.scope===scope;});
+    list.replaceChildren();
+    rows.forEach(function(row){
+      var li=document.createElement('li'),label=document.createElement('span');
+      label.textContent=row.label+(row.scope===scope?'（当前）':'');
+      li.append(label,document.createTextNode(' '));
+      if(row.scope!==scope)li.append(button('登录 '+row.label,function(){use('login',row.scope);}),document.createTextNode(' '));
+      li.append(button('移除 '+row.label,function(){
+        if(!busy&&write(rows.filter(function(x){return x.scope!==row.scope;})))status('已移除此浏览器的快捷入口；账号和资料未删除。');
+      }));list.append(li);
+    });
+    if(!rows.length){var empty=document.createElement('li');empty.textContent='此浏览器还没有绑定账号。';list.append(empty);}
+    var form=el('form');form.hidden=!notebookAutoValidScope(scope);
+    form.querySelector('input').value=current?.label||'';
+  }
+  el('close').onclick=function(){if(!busy)d.close();};
+  d.addEventListener('cancel',function(e){if(busy)e.preventDefault();});
+  el('other').onclick=function(){use('login');};
+  if(el('register'))el('register').onclick=function(){use('register');};
+  el('form').onsubmit=function(e){
+    e.preventDefault();
+    if(busy||!notebookAutoValidScope(scope)||scope!==a.draftScope()){status('登录已改变，请重新核对账号。');return;}
+    var label=notebookCloudBindingLabel(el('form').querySelector('input').value);
+    if(!label||rows.some(function(row){return row.scope!==scope&&row.label===label;})){status('请输入一个还未使用的昵称。');return;}
+    var next=rows.filter(function(x){return x.scope!==scope;});
+    if(next.length>=12){status('此浏览器最多记住 12 个账号。请先移除不用的快捷入口。');return;}
+    next.push({scope:scope,label:label});
+    if(write(next))status('已记住此账号。只保存在本机浏览器。');
+  };
+  draw();
+  try{scope=await a.resolveDraftScope();}catch{}
+  if(!d.isConnected)return;
+  draw();
+  if(!notice)status(notebookAutoValidScope(scope)?'可为当前账号取一个昵称。':'未登录。先登录，再保存一个本机昵称。');
+}
+async function notebookCloudSwitchAccount(input,propagate){
   var a=notebookCloudPilotAvailable();if(!a)return;
   try{
     var owner=notebookAutoOwner(a);
@@ -525,8 +613,8 @@ async function notebookCloudSwitchAccount(){
     notebookAutoTimer=notebookAutoPolling=null;
     window.removeEventListener('online',notebookAutoSchedule);
     await a.logout();
-    await a.beginAuth({mode:'login',intent:'cloud-workspace'});
-  }catch{toast('暂时无法切换账号，本机资料未移动。');}
+    await a.beginAuth(input||{mode:'login',intent:'cloud-workspace'});
+  }catch(error){if(propagate)throw error;toast('暂时无法切换账号，本机资料未移动。');}
 }
 function notebookAutoCopy(value){
   // Use exactly the same allowlist as manual import. Device-only data remains local.
