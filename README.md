@@ -9,7 +9,7 @@
 <a href="https://github.com/lanzaihua/lanzaihua.github.io"><img src="https://img.shields.io/badge/SOURCE-MIT-C2410C?style=for-the-badge&labelColor=7C2D12" alt="Source MIT"></a>
 <a href="https://lanzaihua.github.io/"><img src="https://img.shields.io/badge/LIVE-online-0F766E?style=for-the-badge&labelColor=134E4A" alt="Site online"></a>
 <a href="https://github.com/lanzaihua/lanzaihua.github.io/releases/tag/v2026.12.09"><img src="https://img.shields.io/badge/RELEASE-v2026.12.09-15803D?style=for-the-badge&labelColor=14532D" alt="Release v2026.12.09"></a>
-<a href="#更新记录"><img src="https://img.shields.io/badge/VERSION-2026.12.09--26f2affa-1D4ED8?style=for-the-badge&labelColor=1E3A8A" alt="Version"></a>
+<a href="#更新记录"><img src="https://img.shields.io/badge/VERSION-2026.12.09--c4924197-1D4ED8?style=for-the-badge&labelColor=1E3A8A" alt="Version"></a>
 <a href="#隐私与限制"><img src="https://img.shields.io/badge/DATA-local%20first-B45309?style=for-the-badge&labelColor=78350F" alt="Local first"></a>
 <a href="#技术说明"><img src="https://img.shields.io/badge/MODE-single%20%2B%20split-6D28D9?style=for-the-badge&labelColor=4C1D95" alt="Single file"></a>
 <a href="https://lanzaihua.github.io/"><img src="https://img.shields.io/badge/HOST-GitHub%20Pages-A21CAF?style=for-the-badge&labelColor=701A75" alt="GitHub Pages"></a>
@@ -1105,7 +1105,7 @@ AI 排程完成后按钮改为「AI 已排程」，不再和「恢复本地排�
 
 ## 隐私与限制
 
-- 不注册也可以继续本机使用。账号及跨设备云同步已在候选版实现，未在正式主站开放；请见 [Cloudflare 动态版候选](docs/cloudflare-notebook-preview.md)。
+- 不注册也可以继续本机使用。账号及跨设备云同步已在候选版实现，未在正式主站开放。本分支顶部徽标为候选源码的普通 Pages 构建号，不代表正式站已发布；请见 [Cloudflare 动态版候选](docs/cloudflare-notebook-preview.md)。
 - 错题默认保存在当前浏览器。未开启云同步时，换浏览器、换设备或清缓存前请导出备份；开启云同步也不会未经确认上传已有本机资料。
 - AI Key 只存在浏览器；使用本机 server 时，页面携带的配置会发到你自己的服务端。
 - 浏览器直连 AI 接口依赖接口的 CORS 支持；也可在自行运行的 Node 服务中使用代理。

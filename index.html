@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>四科错题本</title>
-<script>window.__BUILD_ID__="2026.12.09-26f2affa";</script>
+<script>window.__BUILD_ID__="2026.12.09-c4924197";</script>
   <meta name="application-name" content="四科错题本">
 <meta name="description" content="高等代数、数学分析、解析几何、西方经济学四科错题本合一的在线复习台：掌握标记、考研同型题库、AI 智能录入、期末复习、随时编辑。">
 <meta name="theme-color" content="#f4f1e9">
@@ -10837,6 +10837,12 @@ body.share-mode .home-screen { display:none !important; }
   .rg-bar i,.rs-progress i{transition:none}
 }
 
+/* Keep action buttons hidden when their recovery flow is not available. */
+#editor [data-entry-draft-restore][hidden],
+#editor [data-entry-draft-discard][hidden],
+#editor [data-entry-draft-export][hidden],
+[data-notebook-pilot="autosync"] [hidden] { display: none !important; }
+
 </style>
 </head>
 <body>
@@ -14503,9 +14509,10 @@ var VIEWS = [
   { id: 'bank', label: '题库' },
   { id: 'guide', label: '规范' }
 ];
-var STORAGE_KEY = 'sanke-cuotiben-v1';
-var STORAGE_META_KEY = 'sanke-cuotiben-meta-v2';
-var IDB_NAME = 'sanke-cuotiben-store';
+function notebookStorageName(key) { return typeof window === 'undefined' ? key : (window.__NOTEBOOK_LOCAL_WORKSPACE__?.name(key)||key); }
+var STORAGE_KEY = notebookStorageName('sanke-cuotiben-v1');
+var STORAGE_META_KEY = notebookStorageName('sanke-cuotiben-meta-v2');
+var IDB_NAME = notebookStorageName('sanke-cuotiben-store');
 var IDB_VERSION = 1;
 var IDB_STORE = 'state';
 var IDB_KEY = 'current';
@@ -14514,7 +14521,7 @@ var LS_MIRROR_LIMIT = 3 * 1024 * 1024;
 // 这里只留一个防失控的硬上限，避免单次 stringify 把页面卡死。
 var STORAGE_GUARD_CHARS = 1024 * 1024 * 1024;
 var EMPTY_EPOCH = '2026-10-24-empty-v1';
-var TOKEN_KEY = 'sanke-sync-token';
+var TOKEN_KEY = notebookStorageName('sanke-sync-token');
 var THEME_ORDER = ['auto', 'light', 'dark'];
 var THEME_LABEL = { auto: '自动', light: '浅色', dark: '深色' };
 var STATUS_LABEL = { mastered: '已掌握', unmastered: '未掌握' };
@@ -14536,7 +14543,7 @@ var safeStorage = (function () {
   var warned = Object.create(null);
   var STALE_KEYS = ['sanke-i18n-cache-v10', 'sanke-i18n-cache-v9', 'sanke-i18n-cache-v8', 'sanke-i18n-cache-v7', 'sanke-i18n-cache-v6'];
   function cleanupStale() {
-    STALE_KEYS.forEach(function (k) { try { localStorage.removeItem(k); } catch (e) { /* 旧缓存可丢弃 */ } });
+    STALE_KEYS.forEach(function (k) { try { localStorage.removeItem(notebookStorageName(k)); } catch (e) { /* 旧缓存可丢弃 */ } });
   }
   function warnWriteFailure(key, options, reason) {
     memoryOnly[key] = true;
@@ -14602,7 +14609,8 @@ var safeStorage = (function () {
       return true;
     } catch (e) { return false; }
   }
-  return { get: get, set: set, remove: remove, getJSON: getJSON, setJSON: setJSON, backupCorrupted: backupCorrupted, clearByPrefix: clearByPrefix, supported: supported, memory: memory };
+  function readPersisted(key) { return localStorage.getItem(key); }
+  return { get: get, readPersisted: readPersisted, set: set, remove: remove, getJSON: getJSON, setJSON: setJSON, backupCorrupted: backupCorrupted, clearByPrefix: clearByPrefix, supported: supported, memory: memory };
 })();
 
 /* ---------------------------------------------------------
@@ -16133,7 +16141,9 @@ if (typeof window !== 'undefined' && window.addEventListener) {
   });
 }
 
+var lastLocalSaveConfirmed=Promise.resolve(false);
 function persistLocal(quiet) {
+  lastLocalSaveConfirmed=Promise.resolve(false);
   if (storageRecoveryBlocked) {
     if (typeof toast === 'function') toast('原始数据需要恢复，当前改动未保存；请先恢复有效备份');
     return false;
@@ -16173,20 +16183,24 @@ function persistLocal(quiet) {
   }
   var queued = storageQueueIdbWrite(rawOut, quiet);
   if (queued) {
+    lastLocalSaveConfirmed=wroteLS?Promise.resolve(true):idbWriteChain.then(function(){return storageIdb.ok;});
     lastWrittenRaw = rawOut;
     storageMetaWrite({ bytes: rawOut.length });
     persistQuotaWarned = false;
     storageUnsaved = false;
     storageGuardBanner(false);
     subjectMigrationPending = false;
+    if (typeof notebookAutoAfterLocalSave === 'function') notebookAutoAfterLocalSave();
     return true;
   }
   if (wroteLS) {
+    lastLocalSaveConfirmed=Promise.resolve(true);
     lastWrittenRaw = rawOut;
     persistQuotaWarned = false;
     storageUnsaved = false;
     storageGuardBanner(false);
     subjectMigrationPending = false;
+    if (typeof notebookAutoAfterLocalSave === 'function') notebookAutoAfterLocalSave();
     return true;
   }
   storageUnsaved = true;
@@ -17149,7 +17163,7 @@ function localHasContent() {
 
 async function initSync() {
   if (PAGES) {
-    setSyncState('local', 'GitHub Pages 静态版 · 本机保存');
+    setSyncState('local', '本机保存');
     return;
   }
   if (!/^https?:$/.test(location.protocol)) {
@@ -17399,7 +17413,7 @@ function renderSyncStatus() {
    06-shortlink — 短链接分享 v1.0
    长链接仍是默认路径；短链接只保存已生成的分享 token，不改旧载荷。
    ========================================================= */
-var SHORTLINK_DB = 'sanke-shortlink-v1';
+var SHORTLINK_DB = typeof notebookStorageName==='function' ? notebookStorageName('sanke-shortlink-v1') : 'sanke-shortlink-v1';
 var SHORTLINK_STORE = 'shares';
 var SHORTLINK_LONG_STORE = 'longlinks';
 var SHORTLINK_DB_VERSION = 2;
@@ -17434,7 +17448,7 @@ var SHORTLINK_EXPIRY_MAX = 3 * 365 * 24 * 60 * 60;
 var shortlinkDbPromise = null;
 var shortlinkTurnstilePromise = null;
 var shortlinkManager = { status: 'idle', items: [], longItems: [], filter: 'all', error: '', refreshing: false };
-var SHARE_RETURN_KEY = 'sike-share-return';
+var SHARE_RETURN_KEY = typeof notebookStorageName==='function' ? notebookStorageName('sike-share-return') : 'sike-share-return';
 var shortlinkShare = { step: 'loading', kind: '', id: '', index: null, payload: null, token: '', longUrl: '', record: null, error: '', busy: false, turnstileToken: '', turnstileError: '', pow: null, powStatus: '', powError: '', expiry: '', customAmount: '30', customUnit: 'minutes', cloudConsent: false };
 var shortlinkTurnstileWidget = null;
 var shortlinkTurnstileHost = null;
@@ -20465,6 +20479,7 @@ function showApiWelcome() {
   if (typeof examAccessLocked === 'function' && examAccessLocked()) return;
   apiWelcomeTimer = null;
   if (!apiWelcomeNeeded()) return;
+  if (window.__NOTEBOOK_ISOLATED_PREVIEW__ && (window.__NOTEBOOK_PILOT_PENDING_NOTICE__ || document.querySelector('dialog[open]'))) return;
   var dlg = qs('#apiWelcomeDialog');
   if (!dlg || dlg.open) return;
   if (typeof dlg.showModal === 'function') dlg.showModal();
@@ -20814,7 +20829,7 @@ function renderRail() {
   var note = qs('#railNote');
   if (note) {
     note.innerHTML = PAGES
-      ? '<span class="sync-pill"><span class="sync-dot" data-sync-dot></span><span data-sync-text>' + (IS_GITHUB_PAGES ? 'GitHub Pages' : '静态版') + ' · 本机保存</span></span>' +
+      ? '<span class="sync-pill"><span class="sync-dot" data-sync-dot></span><span data-sync-text>本机保存</span></span>' +
         '<br>数据只保存在本机浏览器；换设备请用设置里的导出/导入备份。'
       : '<span class="sync-pill"><span class="sync-dot" data-sync-dot></span><span data-sync-text>本机优先</span></span>' +
         '<br>数据保存在本机浏览器；可导出备份，换设备再导入；本机运行 server.js 时可选同步。';
@@ -20943,7 +20958,7 @@ function footSubject() {
 function renderFoot() {
   var left = qs('#footLeft');
   if (left) left.innerHTML = PAGES
-    ? '<span class="sync-pill"><span class="sync-dot" data-sync-dot></span><span data-sync-text>' + (IS_GITHUB_PAGES ? 'GitHub Pages' : '静态版') + ' · 本机保存</span></span> · 可导出/导入备份'
+    ? '<span class="sync-pill"><span class="sync-dot" data-sync-dot></span><span data-sync-text>本机保存</span></span> · 可导出/导入备份'
     : '<span class="sync-pill"><span class="sync-dot" data-sync-dot></span><span data-sync-text>本机优先</span></span> · 可导出/导入备份';
   var right = qs('#footRight');
   if (right) {
@@ -20972,8 +20987,10 @@ function renderMain() {
   var main = qs('#main');
   if (!main) return;
   var subj = state.activeSubject;
-  var bannerText = '数据默认保存在本机浏览器；需要跨设备时，可导出备份后在另一设备导入，或在本机启动 server.js 后连接同步；AI 配置不随数据同步传输。';
-  var pagesBanner = (PAGES && !pagesBannerDismissed) ? '<div class="restore-banner pages-banner"><span class="pages-banner-badge">' + 'LOCAL FIRST' + '</span><span class="pages-banner-copy">' + bannerText + '</span><button class="btn btn-xs" data-act="export-state" type="button">导出备份</button><button class="banner-close" data-act="dismiss-pages-banner" type="button" aria-label="关闭静态版提示" title="关闭提示">×</button></div>' : '';
+  var bannerText = typeof notebookAutoAvailable === 'function' && notebookAutoAvailable()
+    ? '数据默认保存在本机浏览器。登录后可选择开启云同步，已有资料须确认后才上传；也可导出备份。'
+    : '数据默认保存在本机浏览器；可导出备份，并在另一设备导入。';
+  var pagesBanner = (PAGES && !pagesBannerDismissed) ? '<div class="restore-banner pages-banner"><span class="pages-banner-badge">' + 'LOCAL FIRST' + '</span><span class="pages-banner-copy">' + bannerText + '</span><button class="btn btn-xs" data-act="export-state" type="button">导出备份</button><button class="banner-close" data-act="dismiss-pages-banner" type="button" aria-label="关闭本机保存提示" title="关闭提示">×</button></div>' : '';
   var lockBanner = sync.mode === 'locked'
     ? '<div class="restore-banner" style="border-style:solid;border-color:var(--line-strong)"><span>云端同步需要访问口令。页面本身可以离线使用，填写口令后才会读写云端数据。</span><button class="btn btn-xs" data-act="open-settings" type="button">填写口令</button></div>'
     : '';
@@ -23047,7 +23064,9 @@ function viewGuide(subjectId) {
       '<ul>' +
       '<li>网页数据默认保存在浏览器 IndexedDB；用同一台设备打开即可继续编辑。</li>' +
       '<li>换设备时：在「设置与同步」里导出 JSON，再到另一台设备导入。</li>' +
-      '<li>只有在自己的电脑上运行 <code>node server.js</code> 时，页面才会把改动 PUT 到 <code>data/state.json</code>，同一局域网的手机和电脑可共享；GitHub Pages 静态版没有这个接口。</li>' +
+      (typeof notebookAutoAvailable === 'function' && notebookAutoAvailable()
+        ? '<li>登录后可选择开启云同步。已有资料须确认后才上传；另一设备登录同一账号可同步已保存的资料。</li>'
+        : '<li>当前入口未启用账号云同步；已有资料不会自动上传。</li>') +
       '<li>条目里的 LaTeX 用 <code>$...$</code>（行内）或 <code>$$...$$</code>（独立公式）；网页统一用 Temml 渲染。</li>' +
       '</ul>' +
     '</div></div></section>';
@@ -23314,6 +23333,7 @@ function openEditor(subjectId, entryId, prefill) {
 
   qs('#editorTitle').textContent = (entryId ? '编辑' : '新增') + ' · ' + s.name;
   qs('#editorBody').innerHTML = form;
+  if (typeof entryDraftBind === 'function') entryDraftBind(dlg);
   dlg.showModal();
   setTimeout(function () { var first = qs('#f-code'); if (first) first.focus(); }, 60);
 }
@@ -23426,6 +23446,7 @@ function saveEditor() {
   var dlg = qs('#editor');
   var subjectId = dlg.dataset.subject;
   var mode = dlg.dataset.mode;
+  if (dlg._recoveryDraft && !dlg._recoveryDraft.mayCommit()) { toast('原题已更新。草稿仍在本机，请重新打开后核对，不会覆盖现有内容。'); return; }
   var e;
   try { e = collectEditor(); } catch (err) { toast('保存失败：' + err.message); return; }
   if (!e.code) { toast('编号不能为空'); return; }
@@ -23462,6 +23483,7 @@ function saveEditor() {
     toast('保存失败：本机存储不可用，内容还在编辑器里，请先修复存储或导出备份', { title: '未保存' });
     return;
   }
+  if (dlg._recoveryDraft) dlg._recoveryDraft.saved(lastLocalSaveConfirmed);
   toast(mode === 'edit' ? '已保存 · ' + e.code : '已新增 · ' + e.code);
   if (typeof queueAutoAi === 'function') queueAutoAi(e);
   dlg.close();
@@ -23544,8 +23566,10 @@ function openSettings() {
   var theme = (state.prefs && state.prefs.theme) || 'auto';
   var st = statsFor(state.activeSubject);
   var compactNote = window.innerWidth < 560;
-  var staticNote = PAGES
-    ? '<div class="restore-banner" style="margin-bottom:6px"><span><b>' + (IS_GITHUB_PAGES ? 'GitHub Pages 静态版' : '静态版') + '</b>：' + (compactNote ? '数据只在本机浏览器；AI与同步在设置里配置；用「导出」保存备份。' : '数据只在本机浏览器；AI 可在下面配置 OpenAI / DeepSeek / Gemini / Claude / Grok / Qwen / Kimi 等模型，跨设备同步需本机运行 server.js。用「导出」保存备份。') + '</span></div>'
+  var storageNote = typeof notebookAutoAvailable === 'function' && notebookAutoAvailable()
+    ? '<div class="restore-banner"><span>本机优先保存。只有确认开启自动云同步后，支持的学习资料才会同步至你的账号。</span></div>'
+    : PAGES
+    ? '<div class="restore-banner" style="margin-bottom:6px"><span><b>本机保存</b>：' + (compactNote ? '数据保存在本机浏览器；用「导出」保存备份。' : '当前未启用账号云同步。可继续使用本机数据，或导出备份后在另一设备导入。') + '</span></div>'
     : '';
   var currentLang = (state.prefs && state.prefs.lang) || 'zh-CN';
   var languageRow =
@@ -23571,7 +23595,7 @@ function openSettings() {
         '<label class="ai-thinking-toggle"><input type="checkbox" id="settingsThinkingToggle" aria-label="开启思考模式"' + (thinkCfg.enabled ? ' checked' : '') + '> <span id="settingsThinkingState">' + (thinkCfg.enabled ? '已开启' : '已关闭') + '</span></label>' +
         '<label class="ai-thinking-effort"><span>强度</span><select id="settingsThinkingEffort" class="select" aria-label="思考强度"' + (thinkCfg.enabled ? '' : ' disabled') + '>' + thinkOptions + '</select></label>' +
       '</div></div>';
-  var body = staticNote +
+  var body = storageNote +
 '<div class="settings-section"><div class="settings-section-head"><span class="settings-section-title">外观与称呼</span><span class="settings-section-note">PROFILE</span></div>' +
     '<div class="setting-row"><div><div class="st">主题</div><div class="sd">浅色 / 深色 / 跟随系统</div></div>' +
       '<div class="seg">' + THEME_ORDER.map(function (t) {
@@ -23582,7 +23606,7 @@ function openSettings() {
     '</div>' +
 languageRow +
 '<div class="settings-section"><div class="settings-section-head"><span class="settings-section-title">AI与智能录入</span><span class="settings-section-note">AI</span></div>' +
-    '<div class="setting-row ai-config-row"><div class="ai-config-head"><div><div class="st">在线 AI 服务</div><div class="sd">支持 OpenAI、DeepSeek、Google Gemini、Anthropic、xAI Grok、通义千问、Moonshot Kimi、DeepSeek Harness 等厂商接口。API Key 加密后只保存在本机浏览器（IndexedDB），不写入错题数据；纯静态页需要接口允许浏览器跨域。</div></div><span class="chip ' + (aiReadyNow ? 'chip-ok' : '') + '">' + (aiReadyNow ? (typeof aiRuntimeLabel === 'function' ? aiRuntimeLabel() : '已配置') : '未配置') + '</span></div>' +
+    '<div class="setting-row ai-config-row"><div class="ai-config-head"><div><div class="st">在线 AI 服务</div><div class="sd">支持 OpenAI、DeepSeek、Google Gemini、Anthropic、xAI Grok、通义千问、Moonshot Kimi、DeepSeek Harness 等厂商接口。API Key 加密后只保存在本机浏览器（IndexedDB），不写入错题数据；从浏览器直连接口时，需由接口允许跨域请求。</div></div><span class="chip ' + (aiReadyNow ? 'chip-ok' : '') + '">' + (aiReadyNow ? (typeof aiRuntimeLabel === 'function' ? aiRuntimeLabel() : '已配置') : '未配置') + '</span></div>' +
       '<div class="ai-config-grid">' +
         '<label class="field full"><span>协议</span>' +
           '<div class="model-combo protocol-combo">' +
@@ -23627,6 +23651,15 @@ languageRow +
       '<input id="syncToken" value="' + attr(sync.token) + '" placeholder="留空表示不使用" class="sync-token-input"></div>' +
     '<div class="setting-row"><div><div class="st">服务器</div><div class="sd">' + (sync.available ? '已连接 /api/state；数据写入 data/state.json' : '未连接 server.js：数据只在本机；启动后刷新页面即可同步') + '</div></div>' +
       '<span class="chip">' + (sync.available ? 'ONLINE' : 'LOCAL') + '</span></div>' +
+    (typeof notebookCloudPilotAvailable === 'function' && notebookCloudPilotAvailable()
+      ? '<div class="setting-row"><div><div class="st">云端工作区</div><div class="sd">先认证并读取云端资料，再编辑；不会替代本机记录。</div></div>' +
+        '<div class="multi-actions"><button class="btn btn-xs" data-act="open-cloud-workspace" type="button">打开云端工作区</button>' +
+        '<button class="btn btn-xs" data-act="open-cloud-import" type="button">选择是否导入旧资料</button><button class="btn btn-xs" data-act="switch-cloud-account" type="button">切换云端账号</button></div></div>' : '') +
+    (typeof notebookCloudPilotAvailable === 'function' && typeof notebookCloudPilotAvailable()?.takeBindingReturn === 'function'
+      ? '<div class="setting-row"><div><div class="st">云端账号</div><div class="sd">管理此浏览器记住的账号快捷入口。</div></div><button class="btn btn-xs" data-act="manage-cloud-accounts" type="button">管理云端账号</button></div>' : '') +
+    (typeof notebookOfflineWorkspaceControls === 'function' ? notebookOfflineWorkspaceControls() : '') +
+    (typeof notebookAutoControls === 'function' ? notebookAutoControls() : '') +
+    (typeof notebookPasswordManagementControls === 'function' ? notebookPasswordManagementControls() : '') +
     '<div class="setting-row"><div><div class="st">本机容量</div><div class="sd" id="storageCapacityText">' + esc(typeof storageCapacityLabel === 'function' ? storageCapacityLabel() : 'IndexedDB 主存储') + '</div></div>' +
       '<button class="btn btn-xs" data-act="request-persist" type="button">申请持久化</button></div>' +
     '<div class="setting-row"><div><div class="st">数据备份</div><div class="sd">' + esc(backupStatusText()) + '</div></div>' +
@@ -24269,6 +24302,146 @@ function applyImportMode(mode) {
 }
 
 
+/* ---- 41-entry-draft.js ---- */
+/* Private recovery copy. A draft is not an entry and never enters cloud snapshots. */
+var entryDraftFields=['f-code','f-date','f-chapter','f-template','f-points','f-source','f-stars','f-status','f-summary','f-errornote','tn-features','tn-method','tn-skeleton','tn-pitfalls'];
+function entryDraftScope(){
+  if(window.__NOTEBOOK_LOCAL_WORKSPACE__)return window.__NOTEBOOK_LOCAL_WORKSPACE__.scope||'device';
+  var adapter=typeof notebookCloudPilotAvailable==='function'&&notebookCloudPilotAvailable();
+  return adapter?.autosyncEnabled&&typeof adapter.draftScope==='function'?adapter.draftScope():'device';
+}
+function entryDraftRead(key){
+  var raw=safeStorage.get(key);
+  try{
+    var row=JSON.parse(raw);
+    return row&&row.v===1&&typeof row.id==='string'&&typeof row.base==='string'&&row.form&&
+      Array.isArray(row.form.blocks)&&Array.isArray(row.form.variants)&&Array.isArray(row.form.errors)&&
+      Array.isArray(row.form.figures)&&row.form.fields&&typeof row.form.fields==='object'?row:null;
+  }catch{return null;}
+}
+function entryDraftCapture(d){
+  var fields={};
+  entryDraftFields.forEach(function(id){var e=d.querySelector('#'+id);if(e)fields[id]=e.value;});
+  var val=function(n,sel){var e=n.querySelector(sel);return e?e.value:'';};
+  return {
+    fields:fields,errors:Array.from(d.querySelectorAll('#f-errtypes input:checked'),function(e){return e.value;}),
+    blocks:Array.from(d.querySelectorAll('#blockEditors [data-block]'),function(n){return {key:n.dataset.key||'extra',title:val(n,'.b-title'),md:val(n,'.b-md')};}),
+    variants:Array.from(d.querySelectorAll('#variantEditors [data-variant]'),function(n){return {title:val(n,'.v-title'),q:val(n,'.v-q'),a:val(n,'.v-a')};}),
+    figures:JSON.parse(JSON.stringify(d._newFigures||[])),
+    removedFigures:(function(){
+      try{
+        var original=(d._draft?.attachments||[]).filter(function(a){return a&&a.figure;});
+        var retained=JSON.parse(d.querySelector('#f-attachments').value||'[]');
+        return original.filter(function(a){return !retained.some(function(b){return b&&b.id===a.id;});}).map(function(a){return a.id;});
+      }catch{return [];}
+    })()
+  };
+}
+function entryDraftApply(d,form){
+  entryDraftFields.forEach(function(id){var e=d.querySelector('#'+id);if(e&&typeof form.fields[id]==='string')e.value=form.fields[id];});
+  d.querySelectorAll('#f-errtypes input').forEach(function(e){e.checked=form.errors.includes(e.value);});
+  var blocks=d.querySelector('#blockEditors'),variants=d.querySelector('#variantEditors');
+  blocks.innerHTML=form.blocks.map(function(b){return blockEditorHtml({key:String(b.key||'extra'),title:String(b.title||''),md:String(b.md||'')});}).join('');
+  blocks.querySelectorAll('.b-title').forEach(function(e,i){e.value=String(form.blocks[i].title||'');});
+  variants.innerHTML=form.variants.map(function(v){return variantEditorHtml({q:String(v.q||''),a:String(v.a||'')});}).join('');
+  variants.querySelectorAll('.v-title').forEach(function(e,i){e.value=String(form.variants[i].title||'');});
+  d._newFigures=form.figures;
+  var attachments=d.querySelector('#f-attachments');
+  if(attachments&&Array.isArray(form.removedFigures)){
+    var retained=JSON.parse(attachments.value||'[]');
+    attachments.value=JSON.stringify(retained.filter(function(a){return !a.figure||!form.removedFigures.includes(a.id);}));
+  }
+  if(typeof figureRefreshEditorList==='function')figureRefreshEditorList(d);
+}
+function entryDraftBind(d){
+  if(d._recoveryDraft)d._recoveryDraft.stop();
+  var subject=d.dataset.subject,entry=d.dataset.entry;
+  if(!['gaodai','shufen','jieji','xijing'].includes(subject)||entry.length>250)return;
+  var scope=entryDraftScope();
+  if(!scope){
+    var notice=document.createElement('div');notice.className='restore-banner';notice.setAttribute('role','status');
+    notice.textContent='正在确认云端账号，暂不读取或保存草稿。请先保存当前编辑，或稍后重新打开编辑器。';
+    d.querySelector('#editorBody').prepend(notice);return;
+  }
+  var key='sanke-entry-draft-v1:'+scope+':'+subject+':'+(entry?'edit-'+encodeURIComponent(entry):'new');
+  var base=entry?String(d._draft?.updatedAt||d._draft?.createdAt||''):'new';
+  var previous=entryDraftRead(key),anchor=entryDraftCapture(d),last=JSON.stringify(anchor),own=null,done=false,applying=false,restored=false;
+  var strip=document.createElement('div');strip.className='restore-banner';
+  strip.innerHTML='<span role="status" data-entry-draft-status></span> <button type="button" class="btn btn-xs" data-entry-draft-restore hidden>恢复草稿</button> <button type="button" class="btn btn-xs" data-entry-draft-discard hidden>丢弃草稿</button> <button type="button" class="btn btn-xs" data-entry-draft-export hidden>导出这份草稿</button>';
+  d.querySelector('#editorBody').prepend(strip);
+  var msg=strip.querySelector('[data-entry-draft-status]'),restore=strip.querySelector('[data-entry-draft-restore]'),discard=strip.querySelector('[data-entry-draft-discard]'),exportButton=strip.querySelector('[data-entry-draft-export]');
+  function render(text){
+    msg.textContent=text;restore.hidden=!previous||previous.base!==base;
+    discard.hidden=!previous;exportButton.hidden=!previous;
+  }
+  function write(){
+    if(done||applying)return;
+    try{
+      if(entryDraftScope()!==scope){render('账号范围已变化，本页草稿没有覆盖原有记录。');return;}
+      var form=entryDraftCapture(d),serialized=JSON.stringify(form);
+      if(serialized===last)return;
+      var current=entryDraftRead(key);
+      if(previous||current&&current.id!==own){
+        if(current)previous=current;
+        render('已有一份草稿未处理。请先核对，当前编辑暂未自动保存。');return;
+      }
+      var row={v:1,id:crypto.randomUUID(),base:base,at:Date.now(),form:form};
+      var raw=JSON.stringify(row);
+      if(new TextEncoder().encode(raw).length>384*1024){render('草稿太大，最新改动尚未自动保存。请保留页面并手动保存。');return;}
+      if(!safeStorage.set(key,raw,{silent:true})){render('本机存储不可写，最新改动尚未自动保存。请保留页面并手动保存。');return;}
+      own=row.id;last=serialized;render('草稿已存本机 · 未上传');
+    }catch{render('未能自动保存草稿，请保留页面并手动保存。');}
+  }
+  restore.onclick=function(){
+    var saved=entryDraftRead(key);
+    if(!saved||saved.id!==previous?.id||saved.base!==base)return;
+    if(JSON.stringify(entryDraftCapture(d))!==last){
+      render('编辑器已有新输入。请先备份新输入，再重新打开编辑器恢复。');return;
+    }
+    applying=true;
+    try{
+      entryDraftApply(d,saved.form);own=saved.id;previous=null;restored=true;last=JSON.stringify(entryDraftCapture(d));render('已恢复本机草稿，请核对后保存。');
+    }catch{render('无法恢复该草稿，原草稿仍保留。');}
+    finally{applying=false;}
+  };
+  exportButton.onclick=function(){
+    var saved=entryDraftRead(key);if(!saved||saved.id!==previous?.id||entryDraftScope()!==scope)return;
+    var url=URL.createObjectURL(new Blob([JSON.stringify(saved.form,null,2)],{type:'application/json'}));
+    var link=document.createElement('a');link.href=url;link.download='错题本机草稿-'+subject+'.json';link.click();
+    setTimeout(function(){URL.revokeObjectURL(url);},1000);
+  };
+  discard.onclick=function(){
+    var saved=entryDraftRead(key);
+    if(!saved||saved.id!==previous?.id)return;
+    confirmDialog('丢弃本机草稿？','只删除这份未保存的草稿，不会改动已保存的错题。',function(){
+      if(entryDraftRead(key)?.id!==saved.id)return;
+      safeStorage.remove(key);
+      if(entryDraftRead(key)?.id===saved.id){render('未能丢弃草稿。');return;}
+      previous=null;own=null;render('已丢弃原草稿；新的编辑会继续自动保存。');write();
+    },true);
+  };
+  function writeOnHidden(){if(document.hidden)write();}
+  function stop(){done=true;observer.disconnect();d.removeEventListener('input',write);d.removeEventListener('change',write);
+    d.removeEventListener('close',close);window.removeEventListener('pagehide',write);document.removeEventListener('visibilitychange',writeOnHidden);}
+  function close(){write();stop();}
+  var observer=new MutationObserver(write);
+  ['#blockEditors','#variantEditors','#f-figures-list'].forEach(function(sel){var el=d.querySelector(sel);if(el)observer.observe(el,{childList:true,subtree:false});});
+  d.addEventListener('input',write);d.addEventListener('change',write);d.addEventListener('close',close);
+  window.addEventListener('pagehide',write);document.addEventListener('visibilitychange',writeOnHidden);
+  d._recoveryDraft={stop:stop,mayCommit:function(){
+    if(!restored||!entry)return true;
+    var latest=findEntry(subject,entry), disk=safeStorage.get(STORAGE_KEY);
+    if(!latest||String(latest.updatedAt||latest.createdAt||'')!==base)return false;
+    if(disk&&lastWrittenRaw!==null&&disk!==lastWrittenRaw)return false;
+    return true;
+  },saved:function(confirmed){
+    stop();
+    Promise.resolve(confirmed).then(function(ok){if(ok&&own&&entryDraftRead(key)?.id===own)safeStorage.remove(key);}).catch(function(){});
+  }};
+  render(previous?(previous.base===base?'找到这道题的未保存草稿，可选择恢复。':'原题已更新，旧草稿不会覆盖新版。'):'未提交的编辑会自动保留在本机。');
+}
+
+
 /* ---- 43-ai-progress.js ---- */
 /* =========================================================
    43-ai-progress — 真实进度组件
@@ -24625,10 +24798,11 @@ if (typeof document !== 'undefined' && document.addEventListener) {
 /* ---- 44-ai-config.js ---- */
 /* =========================================================
    44-ai-config — 可切换的 AI 模型服务配置
-   OpenAI 兼容 / DeepSeek / Anthropic / DeepSeek Harness；纯静态页直接连，
+   OpenAI 兼容 / DeepSeek / Anthropic / DeepSeek Harness；浏览器可直接连接，
    本机 server 模式可由请求携带同一份配置。
    ========================================================= */
-var AI_CONFIG_KEY = 'sanke-ai-config-v1';
+var AI_LEGACY_TOKEN_KEY = typeof notebookStorageName==='function' ? notebookStorageName('sanke-dsh-token') : 'sanke-dsh-token';
+var AI_CONFIG_KEY = typeof notebookStorageName==='function' ? notebookStorageName('sanke-ai-config-v1') : 'sanke-ai-config-v1';
 var AI_PROTOCOL_PRESETS = {
   openai: { label: 'OpenAI 兼容', baseUrl: 'https://api.openai.com/v1', model: 'gpt-6.1-sol-pro' },
   deepseek: { label: 'DeepSeek', baseUrl: 'https://api.deepseek.com/v1', model: 'deepseek-flash' },
@@ -24945,7 +25119,7 @@ function aiProtocolOrder() {
   });
 }
 
-var AI_BAD_MODEL_KEY = 'sanke-ai-bad-models-v1';
+var AI_BAD_MODEL_KEY = typeof notebookStorageName==='function' ? notebookStorageName('sanke-ai-bad-models-v1') : 'sanke-ai-bad-models-v1';
 
 function aiBadModelMap() {
   var raw = safeStorage.getJSON(AI_BAD_MODEL_KEY, {});
@@ -25105,7 +25279,7 @@ function aiProtocolLabel(protocol) {
   return aiProtocolPreset(protocol).label;
 }
 
-var AI_SECRET_DB = 'sanke-ai-secrets-v1';
+var AI_SECRET_DB = typeof notebookStorageName==='function' ? notebookStorageName('sanke-ai-secrets-v1') : 'sanke-ai-secrets-v1';
 var AI_SECRET_KEY_STORE = 'keys';
 var AI_SECRET_VALUE_STORE = 'secrets';
 var AI_KEY_CACHE = '';
@@ -25219,12 +25393,12 @@ async function aiHydrateKey() {
   AI_KEY_CACHE = '';
   var cfg = safeStorage.getJSON(AI_CONFIG_KEY, null);
   var legacy = '';
-  try { legacy = safeStorage.get('sanke-dsh-token') || ''; } catch (e) { legacy = ''; }
+  try { legacy = safeStorage.get(AI_LEGACY_TOKEN_KEY) || ''; } catch (e) { legacy = ''; }
   if ((!cfg || typeof cfg !== 'object') && legacy) {
     cfg = { protocol: 'dsh', baseUrl: AI_PROTOCOL_PRESETS.dsh.baseUrl, model: AI_PROTOCOL_PRESETS.dsh.model, apiKey: legacy };
   }
   if (!cfg || typeof cfg !== 'object') return;
-  if (legacy) safeStorage.remove('sanke-dsh-token');
+  if (legacy) safeStorage.remove(AI_LEGACY_TOKEN_KEY);
   if (cfg.apiKey) {
     // Migrate the old plaintext record on first boot after the upgrade.
     AI_KEY_CACHE = String(cfg.apiKey);
@@ -25340,7 +25514,7 @@ function aiSaveConfig(cfg) {
 function aiClearConfig() {
   AI_KEY_CACHE = '';
   safeStorage.remove(AI_CONFIG_KEY);
-  safeStorage.remove('sanke-dsh-token');
+  safeStorage.remove(AI_LEGACY_TOKEN_KEY);
   aiSecretDeleteKey();
   if (typeof clearDshToken === 'function') clearDshToken();
 }
@@ -25395,8 +25569,8 @@ var aiState = {
   statusNote: '正在检查 AI 服务…'
 };
 
-var AI_DEFER_KEY = 'sanke-ai-defer-v1';
-var AI_THINKING_KEY = 'sanke-ai-thinking-v1';
+var AI_DEFER_KEY = typeof notebookStorageName==='function' ? notebookStorageName('sanke-ai-defer-v1') : 'sanke-ai-defer-v1';
+var AI_THINKING_KEY = typeof notebookStorageName==='function' ? notebookStorageName('sanke-ai-thinking-v1') : 'sanke-ai-thinking-v1';
 var AI_THINKING_EFFORTS = [
   { id: 'low', label: '低' },
   { id: 'medium', label: '中' },
@@ -25987,6 +26161,7 @@ function renderAiForm() {
       '<div class="ai-submit-row">' +
         '<button class="btn" type="button" data-act="close-dialog" data-dialog="aiDialog">取消</button>' +
         '<button class="btn btn-primary" type="button" data-act="ai-submit">生成并自动入库</button>' +
+        (typeof notebookCloudVaultAiButton==='function'?notebookCloudVaultAiButton():'') +
       '</div>' +
     '</form>' +
     '<div class="ai-note" style="margin-top:12px">科目：' + esc(s.name) + '。也可以先去「设置与同步」确认访问口令；公网访问时必须带口令。</div>';
@@ -26104,7 +26279,7 @@ function updateAiSkillUI() {
 
 async function checkAiStatus() {
   if (PAGES) {
-    fallbackDirectStatus('GitHub Pages 静态版没有后端。');
+    fallbackDirectStatus('当前入口未提供站内 AI 代理，请使用已配置的浏览器直连服务。');
     aiState.statusChecked = true;
     updateAiStatusNote();
     return;
@@ -26513,7 +26688,7 @@ function renderAiError(err) {
   else if (err && err.code === 'UPSTREAM_AUTH') extra = 'API Key 可能无效或没有权限，请检查服务设置。';
   else if (err && err.code === 'SKILL_MISSING') extra = '请确认 ~/.agents/skills 下存在 /' + (AI_SKILLS[aiState.subject] || '') + ' 技能目录。';
   else if (err && err.code === 'NO_DECOMPRESSION') extra = '请升级浏览器，或在本机运行 node server.js 使用完整版。';
-  else if (err && err.code === 'SKILL_PACK_MISSING') extra = '这个静态页没有内置该科目的技能包，请更新页面。';
+  else if (err && err.code === 'SKILL_PACK_MISSING') extra = '当前页面没有内置该科目的技能包，请更新页面。';
   else if (err && err.code === 'TIMEOUT') extra = '题目可能太大或模型排队；可以只保留题干，去掉多余截图再试。';
   else if (err && err.status === 401) extra = '请在「设置与同步」里填写访问口令后再试。';
   else if (diag && diag.hint) extra = diag.hint;
@@ -26942,10 +27117,10 @@ function aiRetry() {
 
 /* ---- 46-direct-ai.js ---- */
 /* =========================================================
-   46-direct-ai — 纯静态页在线直连 DeepSeek Harness API
+   46-direct-ai — 浏览器在线直连 DeepSeek Harness API
    在线版按需加载技能包，单文件版内联；token 加密后只存本机 IndexedDB。
    ========================================================= */
-var DSH_TOKEN_KEY = 'sanke-dsh-token';
+var DSH_TOKEN_KEY = typeof notebookStorageName==='function' ? notebookStorageName('sanke-dsh-token') : 'sanke-dsh-token';
 var DSH_API_URL = 'https://api.deepseek.com/anthropic/v1/messages';
 var DSH_MODEL = 'deepseek-flash';
 var DSH_TIMEOUT_MS = 240000;
@@ -27652,8 +27827,14 @@ function entryNeedsAutoAi(e) {
   return !entryCoreSolution(e);
 }
 
-function autoAiLabel(e) {
+// A device without an AI provider must not rewrite a synced entry's queue state.
+function autoAiDisplayStatus(e) {
   var st = e && e.aiStatus;
+  return st === 'queued' && !autoAiTransport() ? 'waiting-token' : st;
+}
+
+function autoAiLabel(e) {
+  var st = autoAiDisplayStatus(e);
   if (st === 'queued') return 'AI 待补全';
   if (st === 'generating') return 'AI 补全中';
   if (st === 'waiting-token') return '待配置 AI';
@@ -27664,7 +27845,7 @@ function autoAiLabel(e) {
 }
 
 function autoAiBadge(e) {
-  var st = e && e.aiStatus;
+  var st = autoAiDisplayStatus(e);
   var label = autoAiLabel(e);
   if (!label || st === 'none' || st === 'skipped') return '';
   return '<span class="ai-state ai-state-' + attr(st) + '"><span class="ai-state-dot"></span>' + esc(label) + '</span>';
@@ -27673,7 +27854,7 @@ function autoAiBadge(e) {
 function autoAiDueText(e) {
   var now = Date.now();
   if (e.aiStatus === 'generating') return '正在调用 /' + esc(e.aiSkill || AI_SKILLS[e.subject] || '') + ' 生成…';
-  if (e.aiStatus === 'waiting-token') return '需要配置 AI 模型服务或本机 server.js；填好后会自动继续。';
+  if (autoAiDisplayStatus(e) === 'waiting-token') return '需要配置 AI 模型服务或本机 server.js；填好后会自动继续。';
   if (e.aiStatus === 'failed') return esc(e.aiError || '自动补全失败，可手动重试。');
   if (e.aiStatus === 'done') {
     var when = e.aiDoneAt || e.aiGeneratedAt;
@@ -27689,7 +27870,7 @@ function autoAiDueText(e) {
 }
 
 function autoAiPanel(e) {
-  var st = e && e.aiStatus;
+  var st = autoAiDisplayStatus(e);
   if (!st || st === 'none') return '';
   var label = autoAiLabel(e);
   var due = autoAiDueText(e);
@@ -27746,7 +27927,7 @@ function scheduleAutoAiScan() {
 function startAutoAi() {
   if (autoAiInterval) return;
   var changedStale = false;
-  SUBJECTS.forEach(function (s) {
+  if (autoAiTransport() && autoAiBackgroundAllowed()) SUBJECTS.forEach(function (s) {
     entriesOf(s.id).forEach(function (e) {
       if (e.aiStatus === 'generating') {
         e.aiStatus = 'queued';
@@ -27769,8 +27950,18 @@ function editorOpenFor(entryId) {
   return !!(d && d.open && d.dataset.entry === entryId);
 }
 
+function autoAiBackgroundAllowed() {
+  if(typeof navigator !== 'undefined' && !navigator.onLine)return false;
+  var a = typeof notebookCloudPilotAvailable === 'function' && notebookCloudPilotAvailable();
+  if (!a || !a.autosyncEnabled) return true;
+  var owner = notebookAutoOwner(a);
+  return owner === null || (typeof a.draftScope === 'function' && a.draftScope() === owner);
+}
+
 function scanAutoAi() {
-  if (!autoAiEnabled() || autoAiBusy) return;
+  if (!autoAiEnabled() || autoAiBusy || !autoAiBackgroundAllowed()) return;
+  var transport = autoAiTransport();
+  if (!transport) return;
   if (typeof aiState !== 'undefined' && aiState.busy) return;
   if (qs('#editor') && qs('#editor').open) return;
   if (qs('#aiDialog') && qs('#aiDialog').open) return;
@@ -27796,18 +27987,6 @@ function scanAutoAi() {
   pending.sort(function (a, b) { return (a.aiDueAt || 0) - (b.aiDueAt || 0); });
   var target = pending[0];
   if ((target.aiDueAt || 0) > now) return;
-  var transport = autoAiTransport();
-  if (!transport) {
-    if (target.aiStatus !== 'waiting-token') {
-      target.aiStatus = 'waiting-token';
-      target.aiError = '需要配置 AI 模型服务，或使用本机 server.js';
-      target.aiDueAt = now + 60000;
-      touchEntry(target);
-      markDirty();
-      render();
-    }
-    return;
-  }
   runAutoAi(target, transport);
 }
 
@@ -28057,6 +28236,7 @@ function autoAiCancel(entryId) {
 }
 
 function autoAiKick() {
+  if (!autoAiTransport() || !autoAiBackgroundAllowed()) { render(); return; }
   var changed = false;
   SUBJECTS.forEach(function (s) {
     entriesOf(s.id).forEach(function (e) {
@@ -36244,10 +36424,13 @@ function kbQueueSave() {
   n.updatedAt = nowIso();
   var status = qs('#kbSaved'); if (status) status.textContent = '正在保存…';
   if (kbSaveTimer) clearTimeout(kbSaveTimer);
-  kbSaveTimer = setTimeout(function () {
-    markDirty(); kbSaveTimer = null;
-    var st = qs('#kbSaved'); if (st) st.textContent = '已保存';
-  }, 500);
+  kbSaveTimer = setTimeout(kbFlushPending, 500);
+}
+function kbFlushPending() {
+  if (!kbSaveTimer) return;
+  clearTimeout(kbSaveTimer); kbSaveTimer = null;
+  var ok = markDirty();
+  var st = qs('#kbSaved'); if (st) st.textContent = ok ? '已保存' : '尚未保存，请保留页面';
 }
 
 function kbSidebarHtml() {
@@ -36941,7 +37124,7 @@ function initKnowledgeView() {
 /* =========================================================
    52-i18n — AI-assisted UI and content translation cache
    ========================================================= */
-var I18N_KEY = 'sanke-i18n-cache-v11';
+var I18N_KEY = typeof notebookStorageName==='function' ? notebookStorageName('sanke-i18n-cache-v11') : 'sanke-i18n-cache-v11';
 var i18nMemory = null;
 var i18nQueue = [];
 var i18nBusy = false;
@@ -45935,6 +46118,14 @@ function handleAction(act, el) {
       if (dlg) dlg.close();
       break;
     }
+    case 'ai-cloud-vault': if (typeof notebookCloudVaultAiEntry === 'function') notebookCloudVaultAiEntry(); break;
+    case 'copy-guest-workspace': if (typeof notebookGuestCopyDialog === 'function') notebookGuestCopyDialog(false); break;
+    case 'leave-offline-workspace': if (typeof notebookLeaveOfflineWorkspace === 'function') notebookLeaveOfflineWorkspace(); break;
+    case 'manage-cloud-accounts': if (typeof notebookCloudBindings === 'function') notebookCloudBindings(); break;
+    case 'switch-cloud-account': if (typeof notebookCloudSwitchAccount === 'function') notebookCloudSwitchAccount(); break;
+    case 'open-cloud-workspace': if (typeof notebookCloudPilotOpen === 'function') notebookCloudPilotOpen(); break;
+    case 'open-cloud-autosync': if (typeof notebookAutoSettings === 'function') notebookAutoSettings(); break;
+    case 'open-cloud-import': if (typeof notebookCloudPilotImport === 'function') notebookCloudPilotImport(); break;
     case 'open-settings': openSettings(); break;
     case 'dismiss-api-welcome': dismissApiWelcome(false); break;
     case 'configure-api-welcome': dismissApiWelcome(true); break;
@@ -46053,6 +46244,8 @@ function handleAction(act, el) {
     case 'reset-state': {
       confirmDialog('要恢复初始数据吗？', '这会清空错题、笔记、AI 服务配置、同步口令和所有设置，只保留模板库与题库；导出的 JSON 备份不受影响。此操作无法撤销，请确认。', function () {
         var oldRev = state.rev || 0;
+        // This is explicitly a local reset. Never mirror it to the cloud.
+        if (typeof notebookAutoBeforeLocalReset === 'function') notebookAutoBeforeLocalReset();
         safeStorage.clearByPrefix('sanke-');
         storageRecoveryBlocked = false;
         state = seedState();
@@ -46065,6 +46258,7 @@ function handleAction(act, el) {
         pagesBannerDismissed = false;
         qsa('dialog[open]').forEach(function (d) { d.close(); });
         persistLocal();
+        if(typeof notebookAutoAfterLocalReset==='function')lastLocalSaveConfirmed.then(function(ok){if(ok&&!storageUnsaved)notebookAutoAfterLocalReset();});
         applyTheme();
         render();
         renderSyncStatus();
@@ -46414,7 +46608,16 @@ async function boot() {
   });
   updateHomeVisibility();
   bindEvents();
-  if ('serviceWorker' in navigator && window.isSecureContext) {
+  if (typeof bootNotebookCloudPilot === 'function') bootNotebookCloudPilot().catch(function () {}).finally(function () {
+    if (window.__NOTEBOOK_ISOLATED_PREVIEW__) {
+      window.__NOTEBOOK_PILOT_PENDING_NOTICE__ = false;
+      if (!document.querySelector('dialog[open]') && typeof scheduleApiWelcome === 'function') scheduleApiWelcome();
+    }
+  });
+  if(window.__NOTEBOOK_LOCAL_WORKSPACE__&&'serviceWorker' in navigator&&window.isSecureContext){
+    navigator.serviceWorker.register('notebook-offline-shell.js?v='+encodeURIComponent(window.__BUILD_ID__||'dev')).catch(function(){});
+  }
+  if (!window.__NOTEBOOK_ISOLATED_PREVIEW__ && 'serviceWorker' in navigator && window.isSecureContext) {
     setTimeout(function () {
       var v = encodeURIComponent(window.__BUILD_ID__ || 'dev');
       navigator.serviceWorker.register('sw.js?v=' + v).catch(function () { /* 离线缓存不可用不影响主流程 */ });
@@ -46456,6 +46659,14 @@ document.addEventListener('keydown', function (e) {
 });
 
 boot();
+
+
+function flushLearningEditsOnLeave() {
+  if (typeof kbFlushPending === 'function') kbFlushPending();
+  if (typeof noteSaveTimer !== 'undefined' && (noteSaveTimer || ui.noteDirty) && typeof noteSaveNow === 'function') noteSaveNow();
+}
+window.addEventListener('pagehide', flushLearningEditsOnLeave);
+document.addEventListener('visibilitychange', function () { if (document.hidden) flushLearningEditsOnLeave(); });
 
 })();
 </script>
