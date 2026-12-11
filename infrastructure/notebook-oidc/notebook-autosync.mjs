@@ -2,7 +2,7 @@ const scopeForm=/^[a-zA-Z0-9_-]{43}$/;
 const stampForm=/^[a-f0-9]{64}$/;
 const version=n=>Number.isSafeInteger(n)&&n>=0;
 export function createNotebookAutosync({adapter,capture,apply,read,write,erase,hash,id,readOwner=()=>null,retainOwner=()=>true,notify=()=>{},canApply=()=>true,maxBytes=500*1024}) {
- let checkpoint=null, pending=null, busy=false, stopped=null, generation=0, plan=null;
+ let checkpoint=null, pending=null, rejectedStamp=null, busy=false, stopped=null, generation=0, plan=null;
  const update=(state)=>{stopped=state;notify(state);return state;};
  const valid=x=>x&&scopeForm.test(x.scope)&&version(x.rev)&&stampForm.test(x.stamp);
  const stamp=async text=>{const n=await hash(text);if(!stampForm.test(n))throw Error('invalid_stamp');return n;};
@@ -19,7 +19,7 @@ export function createNotebookAutosync({adapter,capture,apply,read,write,erase,h
  const enabled=()=>Boolean(checkpoint);
  const state=()=>stopped;
  const condition=error=>update([401,403].includes(error?.status)?'login':[409].includes(error?.status)?'conflict':[413].includes(error?.status)?'too-large':'retry');
- const pause=()=>{++generation;checkpoint=null;plan=null;pending=null;};
+ const pause=()=>{++generation;checkpoint=null;plan=null;pending=null;rejectedStamp=null;};
  function stillConsented(){
   if(!checkpoint)return false;
   const bound=read();if(!valid(bound)||bound.scope!==checkpoint.scope){pause();update('off');return false;}
@@ -83,16 +83,22 @@ export function createNotebookAutosync({adapter,capture,apply,read,write,erase,h
    const local=await snap();
    if(g!==generation)return state();
    if(!pending&&local.stamp===checkpoint.stamp)return update('ready');
-   if(!pending&&new TextEncoder().encode(local.raw).byteLength>maxBytes)return update('too-large');
+   if(!pending&&(local.stamp===rejectedStamp||new TextEncoder().encode(local.raw).byteLength>maxBytes))return update('too-large');
    pending=pending||{stamp:local.stamp,body:{baseRev:checkpoint.rev,writeId:id(),state:JSON.parse(local.raw)}};
    const job=pending;
    update('saving');
    const ack=await adapter.saveState(job.body);
    if(g!==generation||!stillConsented())return state();
    if(ack?.rev!==job.body.baseRev+1||ack?.writeId!==job.body.writeId)return update('retry');
-   save({scope:checkpoint.scope,rev:ack.rev,stamp:job.stamp});pending=null;
+   save({scope:checkpoint.scope,rev:ack.rev,stamp:job.stamp});pending=null;rejectedStamp=null;
    return update(current()===local.raw&&local.stamp===job.stamp?'ready':'pending');
-  }catch(e){return g===generation?condition(e):state();}
+  }catch(e){
+   if(g!==generation)return state();
+   // A definitive size rejection cannot commit; never keep resending the
+   // rejected snapshot. A smaller subsequent local snapshot gets a new write ID.
+   if(e?.status===413&&pending){rejectedStamp=pending.stamp;pending=null;}
+   return condition(e);
+  }
   finally{busy=false;}
  }
  async function pull(){

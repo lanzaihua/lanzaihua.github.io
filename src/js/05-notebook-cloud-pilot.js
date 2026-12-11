@@ -797,14 +797,14 @@ function notebookAutoText(s){
     'different-account':'本机已绑定其他账号，没有上传。',conflict:'本机和云端不同，已暂停；不会自动覆盖。',
     'needs-review':'本机与云端已有不同资料，先核对或导出，未覆盖。',
     'local-changed':'处理期间本机有新改动，请重试。','local-error':'无法确认本机保存，已暂停。',
-    'too-large':'资料超过当前试点同步上限，仍保存在本机。',
+    'too-large':'资料超过云同步上限，已保留在本机。可下载备份，或缩小图片后继续同步。',
     restoring:'正在恢复云端版本…','retry-restore':'未收到恢复确认，请重试同一次恢复。'
   })[s]||'正在检查云同步…';
 }
 function notebookAutoNotify(s){
   var last=notebookAutoStatus;notebookAutoStatus=s;
   document.querySelectorAll('[data-cloud-autosync-status]').forEach(function(p){p.textContent=notebookAutoText(s);});
-  document.querySelectorAll('dialog[data-notebook-pilot=autosync] [data-auto-backup]').forEach(function(b){b.hidden=s!=='conflict';});
+  document.querySelectorAll('dialog[data-notebook-pilot=autosync] [data-auto-backup]').forEach(function(b){b.hidden=s!=='conflict'&&s!=='too-large';});
   if((s==='conflict'||s==='local-error'||s==='too-large'||s==='login')&&last!==s)toast(notebookAutoText(s));
 }
 function notebookAutoController(a){
@@ -884,13 +884,13 @@ async function notebookAutoSettings(){
     el('enable').textContent=notebookAutoStatus==='login'?'重新登录':'确认开启自动同步';
     el('disable').hidden=!engine.enabled()&&!notebookAutoRead(a)||pendingRestore;
     el('restore').hidden=!engine.enabled()||pendingRestore||typeof a.previewRestore!=='function';
-    el('backup').hidden=notebookAutoStatus!=='conflict';
+    el('backup').hidden=notebookAutoStatus!=='conflict'&&notebookAutoStatus!=='too-large';
     el('confirm').hidden=!pendingRestore;el('cancel').hidden=!pendingRestore;
   }
   function close(){if(!working&&(!pendingRestore||engine.cancelRestore()))d.close();}
   el('close').onclick=close;
   el('backup').onclick=function(){
-    if(working||notebookAutoStatus!=='conflict')return;
+    if(working||!['conflict','too-large'].includes(notebookAutoStatus))return;
     try{
       var json=notebookAutoCopy(state);
       var link=document.createElement('a'),url=URL.createObjectURL(new Blob([json],{type:'application/json'}));

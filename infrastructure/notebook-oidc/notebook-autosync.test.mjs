@@ -161,3 +161,25 @@ test('after 409, reopening keeps both the local unsent draft and the remote revi
  assert.deepEqual((await f.adapter.getState()).state,data('other device saved'));
  assert.equal(f.writes.length,writes,'reopening and pulling must not silently upload');
 });
+
+test('a definitive size rejection preserves local data, stops duplicate uploads, and accepts a smaller new snapshot', async()=>{
+ const f=fixture(),engine=f.create();
+ await engine.open({confirmed:true});
+ const original=f.adapter.saveState, attempts=[];
+ f.adapter.saveState=async body=>{
+  attempts.push(body);
+  if(attempts.length===1)throw Object.assign(Error('cloud_snapshot_too_large'),{status:413});
+  return original(body);
+ };
+ f.change('large untouched local attachment');
+ assert.equal(await engine.flush(),'too-large');
+ assert.equal(await engine.flush(),'too-large');
+ assert.equal(attempts.length,1);
+ assert.deepEqual(f.local(),data('large untouched local attachment'));
+ assert.deepEqual(await f.adapter.getState(),{rev:0,state:null});
+ f.change('smaller saved copy');
+ assert.equal(await engine.flush(),'ready');
+ assert.equal(attempts.length,2);
+ assert.notEqual(attempts[0].writeId,attempts[1].writeId);
+ assert.deepEqual(await f.adapter.getState(),{rev:1,state:data('smaller saved copy')});
+});
