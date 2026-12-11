@@ -1,7 +1,7 @@
 /* =========================================================
    52-i18n — AI-assisted UI and content translation cache
    ========================================================= */
-var I18N_KEY = 'sanke-i18n-cache-v11';
+var I18N_KEY = typeof notebookStorageName==='function' ? notebookStorageName('sanke-i18n-cache-v11') : 'sanke-i18n-cache-v11';
 var i18nMemory = null;
 var i18nQueue = [];
 var i18nBusy = false;

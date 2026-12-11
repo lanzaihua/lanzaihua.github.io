@@ -22,9 +22,10 @@ var VIEWS = [
   { id: 'bank', label: '题库' },
   { id: 'guide', label: '规范' }
 ];
-var STORAGE_KEY = 'sanke-cuotiben-v1';
-var STORAGE_META_KEY = 'sanke-cuotiben-meta-v2';
-var IDB_NAME = 'sanke-cuotiben-store';
+function notebookStorageName(key) { return typeof window === 'undefined' ? key : (window.__NOTEBOOK_LOCAL_WORKSPACE__?.name(key)||key); }
+var STORAGE_KEY = notebookStorageName('sanke-cuotiben-v1');
+var STORAGE_META_KEY = notebookStorageName('sanke-cuotiben-meta-v2');
+var IDB_NAME = notebookStorageName('sanke-cuotiben-store');
 var IDB_VERSION = 1;
 var IDB_STORE = 'state';
 var IDB_KEY = 'current';
@@ -33,7 +34,7 @@ var LS_MIRROR_LIMIT = 3 * 1024 * 1024;
 // 这里只留一个防失控的硬上限，避免单次 stringify 把页面卡死。
 var STORAGE_GUARD_CHARS = 1024 * 1024 * 1024;
 var EMPTY_EPOCH = '2026-10-24-empty-v1';
-var TOKEN_KEY = 'sanke-sync-token';
+var TOKEN_KEY = notebookStorageName('sanke-sync-token');
 var THEME_ORDER = ['auto', 'light', 'dark'];
 var THEME_LABEL = { auto: '自动', light: '浅色', dark: '深色' };
 var STATUS_LABEL = { mastered: '已掌握', unmastered: '未掌握' };
@@ -55,7 +56,7 @@ var safeStorage = (function () {
   var warned = Object.create(null);
   var STALE_KEYS = ['sanke-i18n-cache-v10', 'sanke-i18n-cache-v9', 'sanke-i18n-cache-v8', 'sanke-i18n-cache-v7', 'sanke-i18n-cache-v6'];
   function cleanupStale() {
-    STALE_KEYS.forEach(function (k) { try { localStorage.removeItem(k); } catch (e) { /* 旧缓存可丢弃 */ } });
+    STALE_KEYS.forEach(function (k) { try { localStorage.removeItem(notebookStorageName(k)); } catch (e) { /* 旧缓存可丢弃 */ } });
   }
   function warnWriteFailure(key, options, reason) {
     memoryOnly[key] = true;

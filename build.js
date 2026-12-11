@@ -42,7 +42,8 @@ if (ISOLATED_NOTEBOOK_PREVIEW) {
     throw new Error('shortlink bindings are not supported in notebook preview artifacts');
   }
   previewConfig = { enabled:true, mode:'isolated-preview', loopbackQa:PRIVATE_LOOPBACK_QA, frontendOrigin, backendOrigin,
-    authorizationUrl:backendOrigin+'/notebook-account/login', rollout:'isolated-preview', onboardingEnabled:process.env.NOTEBOOK_PREVIEW_ONBOARDING==='1', registrationEnabled:process.env.NOTEBOOK_PREVIEW_REGISTRATION==='1', rotationEnabled:process.env.NOTEBOOK_PREVIEW_ROTATION==='1', autosyncEnabled:process.env.NOTEBOOK_PREVIEW_AUTOSYNC==='1', attachmentsEnabled:process.env.NOTEBOOK_PREVIEW_ATTACHMENTS==='1' };
+    authorizationUrl:backendOrigin+'/notebook-account/login', rollout:'isolated-preview', onboardingEnabled:process.env.NOTEBOOK_PREVIEW_ONBOARDING==='1', registrationEnabled:process.env.NOTEBOOK_PREVIEW_REGISTRATION==='1', rotationEnabled:process.env.NOTEBOOK_PREVIEW_ROTATION==='1', autosyncEnabled:process.env.NOTEBOOK_PREVIEW_AUTOSYNC==='1', attachmentsEnabled:process.env.NOTEBOOK_PREVIEW_ATTACHMENTS==='1', offlineWorkspaces:process.env.NOTEBOOK_PREVIEW_OFFLINE_WORKSPACES==='1' };
+  if(previewConfig.offlineWorkspaces&&!previewConfig.autosyncEnabled)throw new Error('offline workspaces require isolated account autosync');
   if (process.env.NOTEBOOK_PREVIEW_VAULT) {
     const broker=previewOrigin(process.env.NOTEBOOK_PREVIEW_VAULT);
     if (broker===frontendOrigin||broker===backendOrigin) throw new Error('vault broker origin must be distinct');
@@ -129,13 +130,24 @@ const previewBootstrap = !previewConfig ? '' : '/* NOTEBOOK_PREVIEW_BOOT_BEGIN *
   (previewConfig.attachmentsEnabled?read(path.join(ROOT,'infrastructure/notebook-oidc/attachment-client.mjs')).replace(/^export function /gm,'function ')+'\n':'') +
   read(path.join(ROOT,'infrastructure/notebook-oidc/pages-adapter.mjs')).replace(/^export function /gm,'function ') +
   '\nwindow.__NOTEBOOK_ISOLATED_PREVIEW__ = true;window.__NOTEBOOK_PILOT_PENDING_NOTICE__ = true;' +
-  '\nwindow.__NOTEBOOK_CLOUD_MIGRATION__=createPagesCloudAdapter(' + JSON.stringify(previewConfig) + ');})();\n/* NOTEBOOK_PREVIEW_BOOT_END */\n';
-const app = previewBootstrap + jsFiles.map(function (f) {
+  '\nvar authReturn=new URLSearchParams(location.hash.slice(1)).has("cloud_ticket");' +
+  '\nwindow.__NOTEBOOK_CLOUD_MIGRATION__=createPagesCloudAdapter(' + JSON.stringify(previewConfig) + ');' +
+  (previewConfig.offlineWorkspaces
+    ? read(path.join(ROOT,'infrastructure/notebook-oidc/local-workspace.mjs')).replace(/^export async function /gm,'async function ') +
+      '\nwindow.__NOTEBOOK_WORKSPACE_READY__=selectNotebookLocalWorkspace(window,window.__NOTEBOOK_CLOUD_MIGRATION__,{authReturn});'
+    : '') +
+  '})();\n/* NOTEBOOK_PREVIEW_BOOT_END */\n';
+const appBody = jsFiles.map(function (f) {
   return '/* ---- ' + f + ' ---- */\n' + read(path.join(jsDir, f));
 }).join('\n\n') + (NOTEBOOK_ACCEPTANCE ? '\n(function(){' +
   ['domain-merge.mjs','cloud-edit-session.mjs','notebook-autosync.mjs'].map(function (f) {
     return read(path.join(ROOT,'infrastructure/notebook-oidc',f)).replace(/^import .*;$/m,'').replace(/^export function /gm,'function ');
   }).join('\n') + '\nwindow.createCloudEditSession=createCloudEditSession;window.mergeNotebookTypedDomains=mergeNotebookTypedDomains;window.createNotebookAutosync=createNotebookAutosync;})();' : '');
+
+const app = previewBootstrap + (previewConfig?.offlineWorkspaces
+  ? 'window.__NOTEBOOK_WORKSPACE_READY__.then(function(workspace){window.__NOTEBOOK_LOCAL_WORKSPACE__=workspace;\n'+appBody+
+    '\n}).catch(function(){document.body.textContent="无法安全打开本机工作区，原有学习资料未改动。";});'
+  : appBody);
 
 const marked = read(path.join(SRC, 'vendor', 'marked.umd.js'));
 const temml = read(path.join(SRC, 'vendor', 'temml.min.js'));
@@ -497,6 +509,8 @@ if (fs.existsSync(staticDir)) {
 if (ISOLATED_NOTEBOOK_PREVIEW) {
   const dir = path.dirname(OUT);
   for (const file of ['sw.js','sitemap.xml']) fs.rmSync(path.join(dir,file),{force:true});
+  if(previewConfig.offlineWorkspaces)fs.copyFileSync(path.join(ROOT,'infrastructure/notebook-oidc/offline-shell.js'),path.join(dir,'notebook-offline-shell.js'));
+  else fs.rmSync(path.join(dir,'notebook-offline-shell.js'),{force:true});
   fs.writeFileSync(path.join(dir,'robots.txt'),'User-agent: *\nDisallow: /\n');
   const headers = read(path.join(staticDir,'_headers')).split('/*\n')[1].replace(
     /connect-src[^;]+;/, "connect-src 'self' "+[previewConfig.backendOrigin,previewConfig.vaultBrokerOrigin].filter(Boolean).join(' ')+";");

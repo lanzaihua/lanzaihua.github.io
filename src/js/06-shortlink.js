@@ -2,7 +2,7 @@
    06-shortlink — 短链接分享 v1.0
    长链接仍是默认路径；短链接只保存已生成的分享 token，不改旧载荷。
    ========================================================= */
-var SHORTLINK_DB = 'sanke-shortlink-v1';
+var SHORTLINK_DB = typeof notebookStorageName==='function' ? notebookStorageName('sanke-shortlink-v1') : 'sanke-shortlink-v1';
 var SHORTLINK_STORE = 'shares';
 var SHORTLINK_LONG_STORE = 'longlinks';
 var SHORTLINK_DB_VERSION = 2;
@@ -37,7 +37,7 @@ var SHORTLINK_EXPIRY_MAX = 3 * 365 * 24 * 60 * 60;
 var shortlinkDbPromise = null;
 var shortlinkTurnstilePromise = null;
 var shortlinkManager = { status: 'idle', items: [], longItems: [], filter: 'all', error: '', refreshing: false };
-var SHARE_RETURN_KEY = 'sike-share-return';
+var SHARE_RETURN_KEY = typeof notebookStorageName==='function' ? notebookStorageName('sike-share-return') : 'sike-share-return';
 var shortlinkShare = { step: 'loading', kind: '', id: '', index: null, payload: null, token: '', longUrl: '', record: null, error: '', busy: false, turnstileToken: '', turnstileError: '', pow: null, powStatus: '', powError: '', expiry: '', customAmount: '30', customUnit: 'minutes', cloudConsent: false };
 var shortlinkTurnstileWidget = null;
 var shortlinkTurnstileHost = null;

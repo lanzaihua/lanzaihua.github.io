@@ -3,7 +3,8 @@
    OpenAI 兼容 / DeepSeek / Anthropic / DeepSeek Harness；浏览器可直接连接，
    本机 server 模式可由请求携带同一份配置。
    ========================================================= */
-var AI_CONFIG_KEY = 'sanke-ai-config-v1';
+var AI_LEGACY_TOKEN_KEY = typeof notebookStorageName==='function' ? notebookStorageName('sanke-dsh-token') : 'sanke-dsh-token';
+var AI_CONFIG_KEY = typeof notebookStorageName==='function' ? notebookStorageName('sanke-ai-config-v1') : 'sanke-ai-config-v1';
 var AI_PROTOCOL_PRESETS = {
   openai: { label: 'OpenAI 兼容', baseUrl: 'https://api.openai.com/v1', model: 'gpt-6.1-sol-pro' },
   deepseek: { label: 'DeepSeek', baseUrl: 'https://api.deepseek.com/v1', model: 'deepseek-flash' },
@@ -320,7 +321,7 @@ function aiProtocolOrder() {
   });
 }
 
-var AI_BAD_MODEL_KEY = 'sanke-ai-bad-models-v1';
+var AI_BAD_MODEL_KEY = typeof notebookStorageName==='function' ? notebookStorageName('sanke-ai-bad-models-v1') : 'sanke-ai-bad-models-v1';
 
 function aiBadModelMap() {
   var raw = safeStorage.getJSON(AI_BAD_MODEL_KEY, {});
@@ -480,7 +481,7 @@ function aiProtocolLabel(protocol) {
   return aiProtocolPreset(protocol).label;
 }
 
-var AI_SECRET_DB = 'sanke-ai-secrets-v1';
+var AI_SECRET_DB = typeof notebookStorageName==='function' ? notebookStorageName('sanke-ai-secrets-v1') : 'sanke-ai-secrets-v1';
 var AI_SECRET_KEY_STORE = 'keys';
 var AI_SECRET_VALUE_STORE = 'secrets';
 var AI_KEY_CACHE = '';
@@ -594,12 +595,12 @@ async function aiHydrateKey() {
   AI_KEY_CACHE = '';
   var cfg = safeStorage.getJSON(AI_CONFIG_KEY, null);
   var legacy = '';
-  try { legacy = safeStorage.get('sanke-dsh-token') || ''; } catch (e) { legacy = ''; }
+  try { legacy = safeStorage.get(AI_LEGACY_TOKEN_KEY) || ''; } catch (e) { legacy = ''; }
   if ((!cfg || typeof cfg !== 'object') && legacy) {
     cfg = { protocol: 'dsh', baseUrl: AI_PROTOCOL_PRESETS.dsh.baseUrl, model: AI_PROTOCOL_PRESETS.dsh.model, apiKey: legacy };
   }
   if (!cfg || typeof cfg !== 'object') return;
-  if (legacy) safeStorage.remove('sanke-dsh-token');
+  if (legacy) safeStorage.remove(AI_LEGACY_TOKEN_KEY);
   if (cfg.apiKey) {
     // Migrate the old plaintext record on first boot after the upgrade.
     AI_KEY_CACHE = String(cfg.apiKey);
@@ -715,7 +716,7 @@ function aiSaveConfig(cfg) {
 function aiClearConfig() {
   AI_KEY_CACHE = '';
   safeStorage.remove(AI_CONFIG_KEY);
-  safeStorage.remove('sanke-dsh-token');
+  safeStorage.remove(AI_LEGACY_TOKEN_KEY);
   aiSecretDeleteKey();
   if (typeof clearDshToken === 'function') clearDshToken();
 }

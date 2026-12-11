@@ -170,6 +170,7 @@ function editorOpenFor(entryId) {
 }
 
 function autoAiBackgroundAllowed() {
+  if(typeof navigator !== 'undefined' && !navigator.onLine)return false;
   var a = typeof notebookCloudPilotAvailable === 'function' && notebookCloudPilotAvailable();
   if (!a || !a.autosyncEnabled) return true;
   var owner = notebookAutoOwner(a);

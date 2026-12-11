@@ -1,6 +1,7 @@
 /* Private recovery copy. A draft is not an entry and never enters cloud snapshots. */
 var entryDraftFields=['f-code','f-date','f-chapter','f-template','f-points','f-source','f-stars','f-status','f-summary','f-errornote','tn-features','tn-method','tn-skeleton','tn-pitfalls'];
 function entryDraftScope(){
+  if(window.__NOTEBOOK_LOCAL_WORKSPACE__)return window.__NOTEBOOK_LOCAL_WORKSPACE__.scope||'device';
   var adapter=typeof notebookCloudPilotAvailable==='function'&&notebookCloudPilotAvailable();
   return adapter?.autosyncEnabled&&typeof adapter.draftScope==='function'?adapter.draftScope():'device';
 }

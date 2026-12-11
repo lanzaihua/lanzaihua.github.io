@@ -616,6 +616,7 @@ function handleAction(act, el) {
       break;
     }
     case 'ai-cloud-vault': if (typeof notebookCloudVaultAiEntry === 'function') notebookCloudVaultAiEntry(); break;
+    case 'leave-offline-workspace': if (typeof notebookLeaveOfflineWorkspace === 'function') notebookLeaveOfflineWorkspace(); break;
     case 'manage-cloud-accounts': if (typeof notebookCloudBindings === 'function') notebookCloudBindings(); break;
     case 'switch-cloud-account': if (typeof notebookCloudSwitchAccount === 'function') notebookCloudSwitchAccount(); break;
     case 'open-cloud-workspace': if (typeof notebookCloudPilotOpen === 'function') notebookCloudPilotOpen(); break;
@@ -1109,6 +1110,9 @@ async function boot() {
       if (!document.querySelector('dialog[open]') && typeof scheduleApiWelcome === 'function') scheduleApiWelcome();
     }
   });
+  if(window.__NOTEBOOK_LOCAL_WORKSPACE__&&'serviceWorker' in navigator&&window.isSecureContext){
+    navigator.serviceWorker.register('notebook-offline-shell.js?v='+encodeURIComponent(window.__BUILD_ID__||'dev')).catch(function(){});
+  }
   if (!window.__NOTEBOOK_ISOLATED_PREVIEW__ && 'serviceWorker' in navigator && window.isSecureContext) {
     setTimeout(function () {
       var v = encodeURIComponent(window.__BUILD_ID__ || 'dev');

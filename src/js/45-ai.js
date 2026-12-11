@@ -25,8 +25,8 @@ var aiState = {
   statusNote: '正在检查 AI 服务…'
 };
 
-var AI_DEFER_KEY = 'sanke-ai-defer-v1';
-var AI_THINKING_KEY = 'sanke-ai-thinking-v1';
+var AI_DEFER_KEY = typeof notebookStorageName==='function' ? notebookStorageName('sanke-ai-defer-v1') : 'sanke-ai-defer-v1';
+var AI_THINKING_KEY = typeof notebookStorageName==='function' ? notebookStorageName('sanke-ai-thinking-v1') : 'sanke-ai-thinking-v1';
 var AI_THINKING_EFFORTS = [
   { id: 'low', label: '低' },
   { id: 'medium', label: '中' },

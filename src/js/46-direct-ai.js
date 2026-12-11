@@ -2,7 +2,7 @@
    46-direct-ai — 浏览器在线直连 DeepSeek Harness API
    在线版按需加载技能包，单文件版内联；token 加密后只存本机 IndexedDB。
    ========================================================= */
-var DSH_TOKEN_KEY = 'sanke-dsh-token';
+var DSH_TOKEN_KEY = typeof notebookStorageName==='function' ? notebookStorageName('sanke-dsh-token') : 'sanke-dsh-token';
 var DSH_API_URL = 'https://api.deepseek.com/anthropic/v1/messages';
 var DSH_MODEL = 'deepseek-flash';
 var DSH_TIMEOUT_MS = 240000;

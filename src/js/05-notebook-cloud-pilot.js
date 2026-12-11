@@ -58,6 +58,8 @@ async function bootNotebookCloudPilot() {
     await notebookCloudBindings(bindingError==='wrong-account'?'登录的不是所选账号，未打开任何云端资料。':'暂时无法核对所选账号，请重新登录。');
     return;
   }
+  var ws=window.__NOTEBOOK_LOCAL_WORKSPACE__;
+  if(ws&&ws.scope&&!await a.hasSession()){notebookAutoNotify(navigator.onLine?'login':'offline');return;}
   var bindingReturn=a.takeBindingReturn?.();
   var resumed=a.autosyncEnabled&&await notebookAutoResume(a);
   if(bindingReturn){await notebookCloudBindings();return;}
@@ -505,22 +507,24 @@ var notebookAutoEngine=null,notebookAutoTimer=null,notebookAutoPolling=null,note
 var notebookAutoStatus='off';
 function notebookAutoValidScope(value){return typeof value==='string'&&/^[a-zA-Z0-9_-]{43}$/.test(value);}
 function notebookAutoAvailable(){var a=notebookCloudPilotAvailable();return !!(a&&a.autosyncEnabled&&window.createNotebookAutosync&&!sync.available);}
-function notebookAutoKey(a){return 'sanke-notebook-autosync-v1:'+a.rollout;}
+function notebookAutoKey(a){return notebookStorageName('sanke-notebook-autosync-v1:'+a.rollout);}
 function notebookAutoRead(a){return safeStorage.getJSON(notebookAutoKey(a),null);}
 // This marker is independent of consent and excluded from exports/snapshots.
 // It remains in place until a confirmed successful local reset.
 function notebookAutoOwnerKey(a){return 'notebook-local-owner-v1:'+a.rollout;}
 function notebookAutoOwner(a){
+  if(window.__NOTEBOOK_LOCAL_WORKSPACE__)return window.__NOTEBOOK_LOCAL_WORKSPACE__.scope;
   var marker=safeStorage.get(notebookAutoOwnerKey(a)),old=notebookAutoRead(a);
   return marker!==null?marker:(notebookAutoValidScope(old?.scope)?old.scope:null);
 }
 function notebookAutoPinOwner(a,scope){
   var owner=notebookAutoOwner(a);
   if(!notebookAutoValidScope(scope)||owner!==null&&owner!==scope)return false;
+  if(window.__NOTEBOOK_LOCAL_WORKSPACE__)return owner===scope;
   return safeStorage.set(notebookAutoOwnerKey(a),scope,{silent:true});
 }
 function notebookAutoAfterLocalReset(){
-  var a=notebookCloudPilotAvailable();if(a&&!notebookPilotHasLocal())safeStorage.remove(notebookAutoOwnerKey(a));
+  var a=notebookCloudPilotAvailable();if(a&&!window.__NOTEBOOK_LOCAL_WORKSPACE__&&!notebookPilotHasLocal())safeStorage.remove(notebookAutoOwnerKey(a));
 }
 // A binding is a local display name and a verified opaque account scope, not a credential.
 function notebookCloudBindingsKey(a){return 'sanke-notebook-account-bindings-v1:'+a.rollout;}
@@ -602,16 +606,48 @@ async function notebookCloudBindings(notice){
   draw();
   if(!notice)status(notebookAutoValidScope(scope)?'可为当前账号取一个昵称。':'未登录。先登录，再保存一个本机昵称。');
 }
+function notebookOfflineWorkspaceControls(){
+  var ws=window.__NOTEBOOK_LOCAL_WORKSPACE__;
+  return ws?.scope?'<div class="setting-row"><div><div class="st">账号离线工作区</div><div class="sd">本标签页可断网继续使用；重新登录前不会上传。退出后须重新登录该账号。</div></div><button class="btn btn-xs" data-act="leave-offline-workspace" type="button">退出本机工作区</button></div>':'';
+}
+async function notebookFlushForWorkspaceChange(){
+  if(typeof flushLearningEditsOnLeave==='function')flushLearningEditsOnLeave();
+  await idbWriteChain;
+  if(storageUnsaved||storageRecoveryBlocked)throw Error('本机改动尚未确认保存');
+}
+function notebookPauseForWorkspaceChange(){
+  if(notebookAutoEngine)notebookAutoEngine.pauseForAccountSwitch();
+  clearTimeout(notebookAutoTimer);clearInterval(notebookAutoPolling);
+  notebookAutoTimer=notebookAutoPolling=null;
+  window.removeEventListener('online',notebookAutoSchedule);
+}
+var notebookLeavingWorkspace=false;
+async function notebookLeaveOfflineWorkspace(){
+  var ws=window.__NOTEBOOK_LOCAL_WORKSPACE__;
+  if(!ws?.scope||notebookLeavingWorkspace)return;
+  notebookLeavingWorkspace=true;
+  try{
+    await notebookFlushForWorkspaceChange();
+    if(!ws.clear())throw Error('无法清除本标签页访问状态');
+    notebookPauseForWorkspaceChange();
+    var a=notebookCloudPilotAvailable();
+    if(navigator.onLine&&a)await Promise.race([a.logout().catch(function(){}),new Promise(function(resolve){setTimeout(resolve,1800);})]);
+    location.reload();
+  }catch{notebookLeavingWorkspace=false;toast('暂时无法退出。请先保存或导出本机改动。');}
+}
 async function notebookCloudSwitchAccount(input,propagate){
   var a=notebookCloudPilotAvailable();if(!a)return;
   try{
+    var localWorkspace=window.__NOTEBOOK_LOCAL_WORKSPACE__;
+    if(localWorkspace){
+      if(!navigator.onLine)throw Error('account changes require a connection');
+      await notebookFlushForWorkspaceChange();
+    }
     var owner=notebookAutoOwner(a);
     if(owner!==null&&!notebookAutoPinOwner(a,owner))throw Error('unconfirmed local owner');
     // Save any legacy owner marker before stopping automatic sync.
-    if(notebookAutoEngine)notebookAutoEngine.pauseForAccountSwitch();
-    clearTimeout(notebookAutoTimer);clearInterval(notebookAutoPolling);
-    notebookAutoTimer=notebookAutoPolling=null;
-    window.removeEventListener('online',notebookAutoSchedule);
+    if(localWorkspace&&localWorkspace.scope&&!localWorkspace.clear())throw Error('local scope cannot be cleared');
+    notebookPauseForWorkspaceChange();
     await a.logout();
     await a.beginAuth(input||{mode:'login',intent:'cloud-workspace'});
   }catch(error){if(propagate)throw error;toast('暂时无法切换账号，本机资料未移动。');}

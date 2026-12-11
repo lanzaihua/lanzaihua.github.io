@@ -6,6 +6,8 @@ import {createHash,randomBytes,scryptSync} from 'node:crypto';
 import {readFile,writeFile,mkdtemp,rm} from 'node:fs/promises';
 import {resolve,join,extname} from 'node:path';
 import {createServer,request as httpsRequest} from 'node:https';
+import {createServer as httpServer} from 'node:http';
+import {connect as localConnect} from 'node:net';
 import {once} from 'node:events';
 import {pathToFileURL} from 'node:url';
 import {spawnSync} from 'node:child_process';
@@ -15,6 +17,7 @@ const nativeRoot=resolve(process.env.NOTEBOOK_NATIVE_FIXTURE_DIR||'infrastructur
 const esbuild=process.env.NOTEBOOK_ESBUILD_BIN||join(nativeRoot,'node_modules/@esbuild/linux-x64/bin/esbuild');
 const miniflare=process.env.NOTEBOOK_MINIFLARE_MODULE||join(nativeRoot,'node_modules/miniflare/dist/src/index.js');
 const AUTO=process.env.NOTEBOOK_TEST_AUTOSYNC==='1',DRAFTS=process.env.NOTEBOOK_TEST_DRAFTS==='1',ATTACH=process.env.NOTEBOOK_TEST_ATTACHMENTS==='1';
+const OFFLINE=process.env.NOTEBOOK_TEST_OFFLINE_WORKSPACES==='1';
 const BIND=process.env.NOTEBOOK_TEST_BINDINGS==='1';
 const legacyV10=process.env.NOTEBOOK_LEGACY_V10_SOURCE?resolve(process.env.NOTEBOOK_LEGACY_V10_SOURCE):null;
 const REG=process.env.NOTEBOOK_TEST_REGISTRATION==='1',ROTATE=process.env.NOTEBOOK_TEST_ROTATION==='1',SWITCH=process.env.NOTEBOOK_TEST_ACCOUNT_SWITCH==='1';
@@ -27,7 +30,7 @@ const random=()=>randomBytes(32).toString('base64url');
 const platform='synthetic-private-ingress-owner';
 const legacyUser='legacy-username-preserved';
 const oldPassword=random(),newPassword=random();
-test('real Chromium with full Pages build and D1-only app verifies local choice, old-account linking, and explicit import', {timeout:BIND?125000:65000},async t=>{
+test('real Chromium with full Pages build and D1-only app verifies local choice, old-account linking, and explicit import', {timeout:BIND||OFFLINE?160000:65000},async t=>{
   const tmp=await mkdtemp(join(resolve('.'),'full-browser-native-'));
   let mf,server,browser;
   t.after(async()=>{await browser?.close();if(server)await new Promise(r=>server.close(r));await mf?.dispose();await rm(tmp,{recursive:true,force:true});});
@@ -172,12 +175,33 @@ test('real Chromium with full Pages build and D1-only app verifies local choice,
   if(process.env.QA_TRACE==='1')server.on('tlsClientError',err=>console.log('TLS',err.code));
   server.listen(0,'127.0.0.1');await once(server,'listening');
   const port=server.address().port;
-  browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||'/usr/bin/chromium',
-    args:['--no-sandbox','--no-proxy-server','--disable-http2', '--host-resolver-rules='+origins.map(x=>'MAP '+new URL(x).hostname+' 127.0.0.1:'+port).join(',')]});
+  let proxy;
+  if(OFFLINE){
+    // A local-only TLS transport for Chromium and its service worker. It cannot
+    // connect to arbitrary hosts: every allowed destination is the same fixture.
+    const tunnel=httpServer((req,res)=>res.writeHead(404).end());
+    const clients=new Set();
+    t.after(()=>{for(const socket of clients)socket.destroy();return new Promise(resolve=>tunnel.close(resolve));});
+    tunnel.on('connect',(req,client,head)=>{
+      if(!origins.some(o=>new URL(o).hostname+':443'===req.url)){client.destroy();return;}
+      clients.add(client);client.on('close',()=>clients.delete(client));
+      const upstream=localConnect(port,'127.0.0.1',()=>{
+        client.write('HTTP/1.1 200 Connection Established\r\n\r\n');
+        if(head.length)upstream.write(head);
+        upstream.pipe(client);client.pipe(upstream);
+      });
+      upstream.on('error',()=>client.destroy());client.on('error',()=>upstream.destroy());client.on('close',()=>upstream.destroy());
+    });
+    tunnel.listen(0,'127.0.0.1');await once(tunnel,'listening');
+    proxy={server:'http://127.0.0.1:'+tunnel.address().port};
+  }
+  browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||'/usr/bin/chromium',...(proxy?{proxy}:{}),
+    args:['--no-sandbox','--disable-http2',...(OFFLINE?['--ignore-certificate-errors']:['--no-proxy-server',
+      '--host-resolver-rules='+origins.map(x=>'MAP '+new URL(x).hostname+' 127.0.0.1:'+port).join(',')])]});
   const oldNotebook={entries:{gaodai:[{id:'synthetic-local-entry',title:'本机合成旧错题',summary:'完整浏览器验收专用'}],shufen:[],jieji:[],xijing:[]},prefs:{}};
   async function make(seed=true){
-    const context=await browser.newContext({ignoreHTTPSErrors:true,serviceWorkers:'block',viewport:{width:390,height:780}});
-    await context.route('**/*',async route=>{
+    const context=await browser.newContext({ignoreHTTPSErrors:true,serviceWorkers:OFFLINE?'allow':'block',viewport:{width:390,height:780}});
+    if(!OFFLINE)await context.route('**/*',async route=>{
       const request=route.request(),url=new URL(request.url());
       if(!origins.includes(url.origin))return route.abort();
       // Browser evaluates cookies, navigation, CSP and cross-origin behavior
@@ -237,7 +261,7 @@ test('real Chromium with full Pages build and D1-only app verifies local choice,
   assert.ok(await guest.page.evaluate(()=>localStorage.getItem('sanke-cuotiben-v1').includes('synthetic-local-entry')));
   assert.equal(requests.length,0);assert.equal(await count(),0);
   console.log('BROWSER guest choice: no backend calls, local record retained, onboarding not repeated');
-  if(DRAFTS){
+  if(DRAFTS&&!OFFLINE){
     await guest.page.evaluate(()=>location.hash='#/gaodai/entries');
     const popup=guest.page.locator('#apiWelcomeDialog[open]');
     if(await popup.count())await guest.page.keyboard.press('Escape');
@@ -374,6 +398,118 @@ test('real Chromium with full Pages build and D1-only app verifies local choice,
     await x.page.locator('input[name=password]').fill(password);
     await x.page.getByRole('button',{name:'登录',exact:true}).click();
     await x.page.waitForURL(FRONT+'/');
+  }
+  if(OFFLINE){
+    assert.ok(registered);
+    const x=await make();
+    async function booted(){await x.page.waitForFunction(()=>window.__NOTEBOOK_PILOT_PENDING_NOTICE__===false);}
+    async function submit(username,password){
+      await x.page.waitForURL(BACK+'/notebook-account/login?*');
+      await x.page.locator('input[name=username]').fill(username);
+      await x.page.locator('input[name=password]').fill(password);
+      await x.page.getByRole('button',{name:'登录',exact:true}).click();
+      await x.page.waitForURL(FRONT+'/');
+      await booted();
+      assert.equal(await x.page.evaluate(()=>window.__NOTEBOOK_CLOUD_MIGRATION__.hasSession()),true);
+    }
+    async function dismiss(){
+      const auto=modal(x,'autosync');
+      if(await auto.isVisible())await auto.getByRole('button',{name:'关闭',exact:true}).click();
+      if(await x.page.locator('#apiWelcomeDialog[open]').isVisible())await x.page.keyboard.press('Escape');
+    }
+    async function switchTo(username,password){
+      await dismiss();
+      await x.page.locator('[data-act=open-settings]:visible').first().click();
+      await x.page.getByRole('button',{name:'切换云端账号',exact:true}).click();
+      await submit(username,password);
+    }
+    async function writeEntry(text){
+      await x.page.evaluate(()=>location.hash='#/gaodai/entries');
+      await dismiss();
+      await x.page.locator('[data-act=add-entry]:visible').first().click();
+      await x.page.locator('#f-summary').fill(text);
+      await x.page.locator('#editor [data-act=save-entry]').click();
+      await x.page.waitForFunction(t=>{
+        const k=window.__NOTEBOOK_LOCAL_WORKSPACE__.name('sanke-cuotiben-v1');
+        return String(localStorage.getItem(k)).includes(t);
+      },text);
+    }
+    async function keys(){
+      return x.page.evaluate(()=>({key:window.__NOTEBOOK_LOCAL_WORKSPACE__.name('sanke-cuotiben-v1'),scope:window.__NOTEBOOK_LOCAL_WORKSPACE__.scope}));
+    }
+    async function local(){
+      const {key}=await keys();
+      return x.page.evaluate(k=>localStorage.getItem(k)||'',key);
+    }
+    await app(x);
+    await modal(x,'onboarding').getByRole('button',{name:'登录已有账号'}).click();
+    await submit(legacyUser,newPassword);
+    const a=await keys();
+    assert.ok(!(await local()).includes('synthetic-local-entry'));
+    await dismiss();
+    // Allow the shell to cache public app assets, then take the network away.
+    await x.page.waitForFunction(()=>!!navigator.serviceWorker.controller,null,{timeout:30000});
+    await x.context.setOffline(true);
+    await writeEntry('甲账号真实断网错题');
+    await x.page.evaluate(()=>location.hash='#/notes/kb');
+    await x.page.locator('[data-act=kb-new]:visible').first().click();
+    await x.page.locator('#kbTitle').fill('甲账号独立笔记');
+    await x.page.locator('#kbBody').fill('断网公式 $$x^2+y^2$$');
+    await x.page.waitForFunction(()=>document.querySelector('#kbSaved')?.textContent==='已保存');
+    assert.equal(countWrites(),0);
+    await x.page.reload({waitUntil:'domcontentloaded'});
+    await booted();
+    assert.deepEqual(await keys(),a);
+    assert.ok((await local()).includes('甲账号真实断网错题')&&(await local()).includes('断网公式 $$x^2+y^2$$'));
+    assert.equal(await x.page.evaluate(()=>window.__NOTEBOOK_CLOUD_MIGRATION__.hasSession()),false);
+    // A brand-new tab cannot reuse the verified tab's offline scope.
+    const separate=await x.context.newPage();
+    await separate.goto(FRONT+'/',{waitUntil:'domcontentloaded'});
+    await separate.waitForFunction(()=>window.__NOTEBOOK_PILOT_PENDING_NOTICE__===false);
+    assert.equal(await separate.evaluate(()=>window.__NOTEBOOK_LOCAL_WORKSPACE__.scope),null);
+    assert.ok(await separate.evaluate(()=>localStorage.getItem('sanke-cuotiben-v1').includes('synthetic-local-entry')));
+    await separate.close();
+    await x.context.setOffline(false);
+    await switchTo(registered.username,registered.password);
+    const b=await keys();
+    assert.notEqual(b.scope,a.scope);assert.notEqual(b.key,a.key);
+    assert.ok(!(await local()).includes('甲账号真实断网错题'));
+    await x.context.setOffline(true);
+    await writeEntry('乙账号独立错题');
+    await x.page.reload({waitUntil:'domcontentloaded'});await booted();
+    assert.deepEqual(await keys(),b);
+    assert.ok((await local()).includes('乙账号独立错题')&&!(await local()).includes('甲账号真实断网错题'));
+    await x.context.setOffline(false);
+    await switchTo(legacyUser,newPassword);
+    assert.deepEqual(await keys(),a);
+    assert.ok((await local()).includes('甲账号真实断网错题')&&!(await local()).includes('乙账号独立错题'));
+    assert.equal(countWrites(),0);
+    assert.equal(await count(),0);
+    await dismiss();
+    await x.page.locator('[data-act=open-settings]:visible').first().click();
+    await x.page.getByRole('button',{name:'选择是否导入旧资料',exact:true}).click();
+    const importDialog=modal(x,'import');
+    await importDialog.getByText('目标：'+legacyUser).waitFor();
+    assert.equal(countWrites(),0);
+    await importDialog.getByRole('button',{name:'确认导入并开启自动同步'}).click();
+    await importDialog.getByText('云端已确认导入', {exact:false}).waitFor();
+    assert.equal(countWrites(),1);
+    assert.equal(await count(),1);
+    const cloud=await x.page.evaluate(()=>window.__NOTEBOOK_CLOUD_MIGRATION__.getState());
+    assert.ok(JSON.stringify(cloud.state).includes('断网公式 $$x^2+y^2$$'));
+    assert.ok(!JSON.stringify(cloud.state).includes('乙账号独立错题'));
+    await importDialog.getByRole('button',{name:'保留本机并关闭'}).click();
+    if(!await x.page.locator('#settings[open]').isVisible())await x.page.locator('[data-act=open-settings]:visible').first().click();
+    await x.context.setOffline(true);
+    const lockNavigation=x.page.waitForNavigation({waitUntil:'domcontentloaded'});
+    await x.page.getByRole('button',{name:'退出本机工作区'}).click();
+    await lockNavigation;await booted();
+    assert.equal((await keys()).scope,null);
+    assert.ok((await local()).includes('synthetic-local-entry'));
+    assert.ok(!(await local()).includes('甲账号真实断网错题'));
+    assert.equal(countWrites(),1);
+    console.log('BROWSER complete scoped shell: two accounts edit and reload genuinely offline, a new tab cannot open the prior account, switching back preserves originals, explicit import contains only A, locking drops back to the unchanged guest workspace');
+    return;
   }
   await login(owner);
   await modal(owner,'import').getByText('目标：'+legacyUser).waitFor();
