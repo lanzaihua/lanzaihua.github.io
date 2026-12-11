@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>四科错题本</title>
-<script>window.__BUILD_ID__="2026.12.09-c4924197";</script>
+<script>window.__BUILD_ID__="2026.12.09-d9dc17ef";</script>
   <meta name="application-name" content="四科错题本">
 <meta name="description" content="高等代数、数学分析、解析几何、西方经济学四科错题本合一的在线复习台：掌握标记、考研同型题库、AI 智能录入、期末复习、随时编辑。">
 <meta name="theme-color" content="#f4f1e9">
@@ -17042,7 +17042,7 @@ function viewShare() {
   }
   if (shareView.status === 'error') {
     return '<section class="share-page share-error"><p class="share-kicker">READ ONLY SHARE</p><h1>这条链接打不开</h1><p class="share-error-text">' + esc(shareView.error || '分享链接不完整') + '</p>' +
-      '<p class="share-hint">请让分享者重新点一次「复制链接」；如果链接被聊天软件截断，请改用文件或邮件发送完整链接。</p>' +
+      '<p class="share-hint">' + esc(shareView.hint || '请让分享者重新点一次「复制链接」；如果链接被聊天软件截断，请改用文件或邮件发送完整链接。') + '</p>' +
       '<div class="share-actions">' + (shareView.retryCode ? '<button class="btn btn-primary" data-act="shortlink-retry" type="button">重试</button>' : '') +
       '<button class="btn' + (shareView.retryCode ? '' : ' btn-primary') + '" data-act="share-go-home" type="button">' + shareHomeLabel() + '</button></div></section>';
   }
@@ -18305,7 +18305,10 @@ async function shortlinkLoad(code) {
     if (typeof render === 'function') render();
   } catch (e) {
     if (seq !== shortlinkLoad.seq || location.hash !== requestedHash) return;
-    shareView = { status: 'error', kind: '', payload: null, error: shortlinkMessage(e) || (e && e.message) || '短链接无法打开', seq: seq, retryCode: code };
+    var transient = e && (['NETWORK_ERROR', 'SERVICE_UNAVAILABLE', 'RATE_LIMITED'].indexOf(e.code) !== -1 || e.status >= 500);
+    shareView = { status: 'error', kind: '', payload: null, error: shortlinkMessage(e) || (e && e.message) || '短链接无法打开', seq: seq,
+      retryCode: transient ? code : '',
+      hint: transient ? '可以稍后重试，或请分享者发长链接；长链接不依赖短链接服务。' : '请联系分享者，确认链接是否完整，或请对方重新分享。' };
     document.title = '短链接无法打开 · 四科错题本';
     if (typeof render === 'function') render();
   }
@@ -20730,13 +20733,19 @@ function localDayKey(d) {
   return d.getFullYear() + '-' + pad(d.getMonth() + 1, 2) + '-' + pad(d.getDate(), 2);
 }
 
+function notebookAccountModeAvailable() {
+  return PAGES && typeof window !== 'undefined' &&
+    !!(window.__NOTEBOOK_CLOUD_MIGRATION__ && window.__NOTEBOOK_CLOUD_MIGRATION__.onboardingEnabled === true);
+}
+
 function renderHome() {
   renderHomeClock();
   if (typeof renderHomeWorkbench === 'function') renderHomeWorkbench();
   var footNote = qs('#homeFootNote');
   if (footNote) {
-    footNote.textContent = PAGES
-      ? '数据只保存在本机浏览器，可在设置里导出/导入备份'
+    footNote.textContent = notebookAccountModeAvailable()
+      ? '默认本机保存；登录并确认后可同步，可在设置里导出备份'
+      : PAGES ? '数据只保存在本机浏览器，可在设置里导出/导入备份'
       : '数据保存在本机浏览器，可在设置里导出或连接同步';
   }
   var wrap = qs('#homeSubjects');
@@ -20830,7 +20839,9 @@ function renderRail() {
   if (note) {
     note.innerHTML = PAGES
       ? '<span class="sync-pill"><span class="sync-dot" data-sync-dot></span><span data-sync-text>本机保存</span></span>' +
-        '<br>数据只保存在本机浏览器；换设备请用设置里的导出/导入备份。'
+        '<br>' + (notebookAccountModeAvailable()
+          ? '默认本机保存；登录并确认开启后可跨设备同步，未保存的草稿不上传。'
+          : '数据只保存在本机浏览器；换设备请用设置里的导出/导入备份。')
       : '<span class="sync-pill"><span class="sync-dot" data-sync-dot></span><span data-sync-text>本机优先</span></span>' +
         '<br>数据保存在本机浏览器；可导出备份，换设备再导入；本机运行 server.js 时可选同步。';
   }
@@ -23566,8 +23577,11 @@ function openSettings() {
   var theme = (state.prefs && state.prefs.theme) || 'auto';
   var st = statsFor(state.activeSubject);
   var compactNote = window.innerWidth < 560;
+  var accountCloud = typeof notebookCloudPilotAvailable === 'function' && notebookCloudPilotAvailable();
   var storageNote = typeof notebookAutoAvailable === 'function' && notebookAutoAvailable()
     ? '<div class="restore-banner"><span>本机优先保存。只有确认开启自动云同步后，支持的学习资料才会同步至你的账号。</span></div>'
+    : accountCloud
+    ? '<div class="restore-banner"><span>本机资料与云端工作区分开；只有登录后明确执行导入或保存，才写入云端。</span></div>'
     : PAGES
     ? '<div class="restore-banner" style="margin-bottom:6px"><span><b>本机保存</b>：' + (compactNote ? '数据保存在本机浏览器；用「导出」保存备份。' : '当前未启用账号云同步。可继续使用本机数据，或导出备份后在另一设备导入。') + '</span></div>'
     : '';
@@ -23644,14 +23658,14 @@ languageRow +
       '<button class="btn btn-xs" data-act="figure-tutorial-reset" type="button">恢复提示</button></div>' +
     '</div>' +
 '<div class="settings-section"><div class="settings-section-head"><span class="settings-section-title">同步与数据</span><span class="settings-section-note">SYNC</span></div>' +
-    '<div class="setting-row"><div><div class="st">同步状态</div><div class="sd"><span class="sync-pill"><span class="sync-dot" data-sync-dot></span><span data-sync-text>本机保存</span></span></div></div>' +
+    (!accountCloud ? '<div class="setting-row"><div><div class="st">同步状态</div><div class="sd"><span class="sync-pill"><span class="sync-dot" data-sync-dot></span><span data-sync-text>本机保存</span></span></div></div>' +
       '<div class="multi-actions"><button class="btn btn-xs" data-act="pull-sync" type="button">从云端拉取</button>' +
       '<button class="btn btn-xs" data-act="push-sync" type="button">立即推送</button></div></div>' +
     '<div class="setting-row"><div><div class="st">访问口令</div><div class="sd">服务器设置 NOTEBOOK_TOKEN 时填写；区分大小写</div></div>' +
       '<input id="syncToken" value="' + attr(sync.token) + '" placeholder="留空表示不使用" class="sync-token-input"></div>' +
     '<div class="setting-row"><div><div class="st">服务器</div><div class="sd">' + (sync.available ? '已连接 /api/state；数据写入 data/state.json' : '未连接 server.js：数据只在本机；启动后刷新页面即可同步') + '</div></div>' +
-      '<span class="chip">' + (sync.available ? 'ONLINE' : 'LOCAL') + '</span></div>' +
-    (typeof notebookCloudPilotAvailable === 'function' && notebookCloudPilotAvailable()
+      '<span class="chip">' + (sync.available ? 'ONLINE' : 'LOCAL') + '</span></div>' : '') +
+    (accountCloud
       ? '<div class="setting-row"><div><div class="st">云端工作区</div><div class="sd">先认证并读取云端资料，再编辑；不会替代本机记录。</div></div>' +
         '<div class="multi-actions"><button class="btn btn-xs" data-act="open-cloud-workspace" type="button">打开云端工作区</button>' +
         '<button class="btn btn-xs" data-act="open-cloud-import" type="button">选择是否导入旧资料</button><button class="btn btn-xs" data-act="switch-cloud-account" type="button">切换云端账号</button></div></div>' : '') +
@@ -23659,6 +23673,7 @@ languageRow +
       ? '<div class="setting-row"><div><div class="st">云端账号</div><div class="sd">管理此浏览器记住的账号快捷入口。</div></div><button class="btn btn-xs" data-act="manage-cloud-accounts" type="button">管理云端账号</button></div>' : '') +
     (typeof notebookOfflineWorkspaceControls === 'function' ? notebookOfflineWorkspaceControls() : '') +
     (typeof notebookAutoControls === 'function' ? notebookAutoControls() : '') +
+    (typeof notebookCloudDeletionControls === 'function' ? notebookCloudDeletionControls() : '') +
     (typeof notebookPasswordManagementControls === 'function' ? notebookPasswordManagementControls() : '') +
     '<div class="setting-row"><div><div class="st">本机容量</div><div class="sd" id="storageCapacityText">' + esc(typeof storageCapacityLabel === 'function' ? storageCapacityLabel() : 'IndexedDB 主存储') + '</div></div>' +
       '<button class="btn btn-xs" data-act="request-persist" type="button">申请持久化</button></div>' +
@@ -23677,7 +23692,9 @@ languageRow +
       '<button class="btn btn-xs" data-act="open-changelog" type="button">查看更新</button></div>' +
     '<div class="setting-row"><div><div class="st">当前科目规模</div><div class="sd">' + st.total + ' 道错题 · ' + st.templates + ' 张模板 · ' + st.bank + ' 道题库题</div></div></div>' +
     '</div>' +
-    '<p class="form-note">数据默认只保存在这个浏览器。手机上访问同一台电脑的地址（node server.js --lan 启动后看终端里的 LAN 地址）即可共享同一份 data/state.json；公网访问时请设置 NOTEBOOK_TOKEN 并走 HTTPS 隧道。</p>';
+    (accountCloud
+      ? '<p class="form-note">本机资料可导出备份。云端资料只在登录对应账号后读取；本机导入和历史恢复都需要确认。</p>'
+      : '<p class="form-note">数据默认只保存在这个浏览器。手机上访问同一台电脑的地址（node server.js --lan 启动后看终端里的 LAN 地址）即可共享同一份 data/state.json；公网访问时请设置 NOTEBOOK_TOKEN 并走 HTTPS 隧道。</p>');
   qs('#settingsBody').innerHTML = body;
   dlg.showModal();
   if (typeof aiUpdateModelHint === 'function') aiUpdateModelHint();
@@ -36268,7 +36285,7 @@ function kbEnsure() {
     if (!list.length) {
       var now = nowIso();
       list.push({ id: 'kb-welcome', title: '欢迎使用笔记库', createdAt: now, updatedAt: now,
-        body: '# 欢迎使用笔记库\n\n这是你的本地 Markdown 知识笔记。内容只保存在本机浏览器，并随 JSON 备份一起导出。\n\n- 双链：[[错题复习法]]\n- 标签：#笔记库 #开始\n\n点右上角「新建知识笔记」开始；输入 &#91;&#91;标题&#93;&#93; 可以连接到另一条笔记。' });
+        body: '# 欢迎使用笔记库\n\n这是你的 Markdown 知识笔记。内容默认在本机保存，也可随 JSON 备份导出。如果你所在的版本已开放云同步，需登录并确认开启后才会同步。\n\n- 双链：[[错题复习法]]\n- 标签：#笔记库 #开始\n\n点右上角「新建知识笔记」开始；输入 &#91;&#91;标题&#93;&#93; 可以连接到另一条笔记。' });
       list.push({ id: 'kb-review', title: '错题复习法', createdAt: now, updatedAt: now,
         body: '## 一条错题怎么复习\n\n1. 当天只看标准解答与模板。\n2. 按 1–5 星难度生成 20–32 个复习节点，按录入和上一节点时间解锁，遮住答案重做。\n3. 做对同模板变式，再标「已掌握」。\n\n相关：[[欢迎使用笔记库]]、[[公式与推导]]\n\n#复习 #方法' });
       list.push({ id: 'kb-formula', title: '公式与推导', createdAt: now, updatedAt: now,
@@ -41169,6 +41186,7 @@ function finalReviewCardHtml(e, day, nowMs, subjectId, preview) {
 function finalReviewSessionCardHtml(row, total, done, skipped, nowMs) {
   var e = row.e;
   var practice = !!ui.reviewPractice;
+  var warmup = practice && ui.reviewPractice.kind === 'warmup';
   var q = entryQuestionText(e) || entryTitle(e) || '（没有题干）';
   var due = practice ? '' : finalReviewDueText(e, row.day, nowMs);
   var late = row.late;
@@ -41180,8 +41198,11 @@ function finalReviewSessionCardHtml(row, total, done, skipped, nowMs) {
   var revealed = attempt.revealed;
   var pct = total ? Math.round(done / total * 100) : 0;
   var actions = revealed
-    ? (practice ? '<div class="rs-actions"><button class="btn btn-primary" data-act="review-practice-next" data-id="' +
-        attr(e.id) + '" type="button">完成这题</button></div>' : finalReviewRatingHtml(row, nowMs))
+    ? (warmup ? '<div class="rs-actions"><button class="btn btn-primary" data-act="review-practice-next" data-result="solved" data-id="' +
+        attr(e.id) + '" type="button">独立做对</button><button class="btn" data-act="review-practice-next" data-result="retry" data-id="' +
+        attr(e.id) + '" type="button">看了解析才会</button></div>'
+      : (practice ? '<div class="rs-actions"><button class="btn btn-primary" data-act="review-practice-next" data-id="' +
+        attr(e.id) + '" type="button">完成这题</button></div>' : finalReviewRatingHtml(row, nowMs)))
     : '<div class="rs-work"><label for="review-attempt">本次作答（可选）</label>' +
         '<textarea class="input" id="review-attempt" data-review-attempt aria-describedby="review-attempt-help" rows="3">' +
         '\n' + esc(attempt.text) + '</textarea>' +
@@ -41200,7 +41221,7 @@ function finalReviewSessionCardHtml(row, total, done, skipped, nowMs) {
       finalReviewComparisonHtml(e, attempt.text.trim()) + finalReviewDetailHtml(e) + '</div>' : '') +
     actions +
     '<div class="rs-foot"><button class="btn btn-sm" data-act="review-skip" data-id="' + attr(e.id) + '" data-subject="' + attr(row.subject) + '" data-day="' + attr(row.day) +
-      '" type="button">这题先跳过</button><button class="btn btn-sm" data-act="review-session-exit" type="button">' + (practice ? '返回筛选结果' : '退出逐题') + '</button></div>' +
+      '" type="button">这题先跳过</button><button class="btn btn-sm" data-act="review-session-exit" type="button">' + (warmup ? '返回每日安排' : (practice ? '返回筛选结果' : '退出逐题')) + '</button></div>' +
     '<p class="rs-keys">空格显示答案' + (practice ? '' : ' · 1 不熟 · 2 模糊 · 3 掌握 · 4 熟练') + ' · S 跳过 · Esc 退出</p>' +
   '</section>';
 }
@@ -41208,17 +41229,60 @@ function finalReviewSessionCardHtml(row, total, done, skipped, nowMs) {
 function finalReviewSessionDoneHtml(total, done, skipped, deferred) {
   var practice = !!ui.reviewPractice;
   var core = !practice && !!ui.reviewCoreKeys;
+  var warmup = practice && ui.reviewPractice.kind === 'warmup';
+  var retry = warmup ? ui.reviewPractice.retry.size : 0;
+  var next = warmup ? finalReviewWarmupAvailable(ui.reviewPractice.remaining).length : 0;
   return '<section class="review-session-card is-done" id="final-review-session">' +
     '<div class="rs-done-mark">✓</div><h3 id="review-current-title" tabindex="-1">' +
-      (practice ? '这一轮重练结束' : (core ? '核心复习结束' : (total ? '这一轮复习完成' : '今天没有到期错题'))) + '</h3>' +
+      (warmup ? '这一轮加练结束' : (practice ? '这一轮重练结束' : (core ? '核心复习结束' : (total ? '这一轮复习完成' : '今天没有到期错题')))) + '</h3>' +
     '<p>' + (total || core ? '完成 ' + done + ' 道' + (skipped ? '，跳过 ' + skipped + ' 道' : '') + '。' : (practice ? '筛选结果里已没有可练的题。' : '复习队列已经清空。')) +
-      (deferred ? ' 另有 ' + deferred + ' 道仍在今日队列。' : '') + '</p>' +
-    '<div class="rs-done-actions"><button class="btn" data-act="review-session-exit" type="button">' + (practice ? '返回筛选结果' : '返回复习队列') +
-      '</button>' + (skipped ? '<button class="btn btn-primary" data-act="review-session-clear-skip" type="button">重看跳过的 ' + skipped + ' 道</button>' : '') + '</div>' +
+      (deferred ? ' 另有 ' + deferred + ' 道仍在今日队列。' : '') +
+      (warmup ? ' 其中 ' + retry + ' 道看了解析才会；这轮没有改动复习日期。' : '') + '</p>' +
+    '<div class="rs-done-actions"><button class="btn" data-act="review-session-exit" type="button">' + (warmup ? '返回每日安排' : (practice ? '返回筛选结果' : '返回复习队列')) +
+      '</button>' + (retry && !skipped ? '<button class="btn btn-primary" data-act="review-warmup-retry" type="button">只重练这 ' + retry + ' 道</button>' : '') +
+      (next && !skipped ? '<button class="btn btn-sm" data-act="review-warmup-next" type="button">下一组 · ' + Math.min(3, next) + ' 道</button>' : '') +
+      (skipped ? '<button class="btn btn-primary" data-act="review-session-clear-skip" type="button">重看跳过的 ' + skipped + ' 道</button>' : '') + '</div>' +
   '</section>';
 }
 
+function finalReviewWarmupRows(scope) {
+  var ids = scope === 'all' ? SUBJECTS.map(function (s) { return s.id; }) : [finalSubject()];
+  var seen = new Set();
+  var rows = [];
+  ids.forEach(function (subject) {
+    entriesOf(subject).forEach(function (entry) {
+      if (!entry || !entry.id) return;
+      var key = finalReviewRowKey(subject, entry.id, '');
+      if (seen.has(key)) return;
+      seen.add(key);
+      rows.push({ e: entry, subject: subject, day: '' });
+    });
+  });
+  return rows.sort(function (a, b) {
+    return normalizeStars(b.e.stars) - normalizeStars(a.e.stars) ||
+      String(a.e.code || a.e.id).localeCompare(String(b.e.code || b.e.id));
+  });
+}
+
+function finalReviewWarmupAvailable(rows) {
+  if (!rows || !rows.length) return [];
+  return finalReviewPracticeRows({ kind: 'warmup', rows: rows, completed: new Set() }).map(function (row) {
+    return { subject: row.subject, id: row.e.id };
+  });
+}
+
 function finalReviewPracticeRows(practice) {
+  if (practice.kind === 'warmup') {
+    var subjects = new Map();
+    return practice.rows.reduce(function (rows, item) {
+      if (!subjects.has(item.subject)) subjects.set(item.subject, new Map(entriesOf(item.subject).map(function (entry) {
+        return [entry.id, entry];
+      })));
+      var e = subjects.get(item.subject).get(item.id);
+      if (e && !practice.completed.has(finalReviewRowKey(item.subject, item.id, ''))) rows.push({ e: e, subject: item.subject, day: '' });
+      return rows;
+    }, []);
+  }
   var byId = new Map(entriesOf(practice.subject).map(function (entry) { return [entry.id, entry]; }));
   return practice.ids.filter(function (id) {
     return byId.has(id) && !practice.completed.has(id);
@@ -41280,6 +41344,10 @@ function finalReviewCalendarHtml(plan, setup, now) {
     ' data-final-disclosure="finalQueueOpen"><summary>展开错题 · ' + rows.length + ' 道</summary>' + pagination +
     '<div class="final-review-list" data-final-lazy="queue"></div></details>' : '<p class="final-calendar-note">' +
     (isToday ? '今天没有到期错题。' : '按当前复习进度，预计当天没有到期错题。') + '</p>';
+  var warmupCount = isToday && !due ? finalReviewWarmupRows(scope).length : 0;
+  var warmup = warmupCount ? '<p class="final-calendar-note">当前范围共 ' + warmupCount +
+    ' 道错题。额外练习不打卡，不提前改变下一次安排。 <button class="btn btn-sm" type="button" data-act="review-warmup-start">加练 ' +
+    Math.min(3, warmupCount) + ' 题</button></p>' : '';
   var goalOptions = [0, 10, 20, 30, 50].map(function (n) {
     return '<option value="' + n + '"' + (n === goal ? ' selected' : '') + '>' + (n ? n + ' 道' : '不限') + '</option>';
   }).join('');
@@ -41295,7 +41363,7 @@ function finalReviewCalendarHtml(plan, setup, now) {
     '<section class="final-calendar-section"><div class="final-review-list-head"><h3>错题复习</h3><span>' +
     (isToday ? due + ' 道可复习' + (late ? ' · 逾期 ' + late + ' 道' : '') + (rows.length > due ? ' · 今日稍后 ' + (rows.length - due) + ' 道' : '') + ' · 已完成 ' + completed + (goal ? '/' + goal : '') :
       '预计 ' + rows.length + ' 道到期') + '</span></div>' +
-    '<div class="review-toolbar">' + scopeButtons + (isToday ? todayActions : '') + '</div>' + queue + '</section></div>' +
+    '<div class="review-toolbar">' + scopeButtons + (isToday ? todayActions : '') + '</div>' + queue + warmup + '</section></div>' +
     '<details class="final-calendar-disclosure" id="final-plan-block"' + (ui.finalSettingsOpen ? ' open' : '') + ' data-final-disclosure="finalSettingsOpen">' +
     '<summary>计划设置</summary><div class="final-plan-panel">' + setup + '<div class="final-plan-toolbar">' +
     finalSubjectTabsHtml(true, '复习计划只使用当前科目的章节与知识点。', '复习计划科目') + finalChapterFilterHtml(finalSubject()) + '</div>' + finalPlanHtml(plan) + '</div></details>' +
@@ -41323,8 +41391,11 @@ function viewFinal() {
   var now = Date.now();
   var section = finalSectionValue();
   if (section === 'plan' && ui.reviewSession && ui.reviewPractice) {
-    return '<div class="final-page"><div class="page-head"><div><h1 class="page-title">错题重练</h1><p class="page-sub">' +
-      esc(subjectOf(ui.reviewPractice.subject).name) + ' · 筛选结果。练习进度保留在当前轮次，每日打卡在复习计划中记录。</p></div></div>' +
+    var warmup = ui.reviewPractice.kind === 'warmup';
+    return '<div class="final-page"><div class="page-head"><div><h1 class="page-title">' + (warmup ? '错题加练' : '错题重练') + '</h1><p class="page-sub">' +
+      (warmup ? (ui.reviewPractice.scope === 'all' ? '四科' : esc(subjectOf(ui.reviewPractice.subject).name)) +
+        ' · 本轮优先较高星级的错题，不修改正式复习安排。'
+        : esc(subjectOf(ui.reviewPractice.subject).name) + ' · 筛选结果。练习进度保留在当前轮次，每日打卡在复习计划中记录。') + '</p></div></div>' +
       finalReviewTodayHtml(now) + '</div>';
   }
   var fe = finalData();
@@ -44508,13 +44579,13 @@ function finalReviewFocus(selector) {
 function finalReviewExit() {
   var practice = ui.reviewPractice;
   finalReviewSetSession(false);
-  if (practice) {
+  if (practice && practice.kind !== 'warmup') {
     state.activeSubject = practice.subject;
     state.activeView = 'entries';
     updateHash();
   }
   render();
-  if (practice) focusRouteHeading();
+  if (practice && practice.kind !== 'warmup') focusRouteHeading();
   else finalReviewFocus('#review-calendar-title');
 }
 
@@ -44531,6 +44602,37 @@ function finalReviewStartPractice() {
   render();
   finalReviewFocus('#review-current-title');
 }
+function finalReviewStartWarmup(action) {
+  if (state.activeView !== 'final' || finalSectionValue() !== 'plan') return;
+  var existing = ui.reviewPractice;
+  var continuing = action === 'retry' || action === 'next';
+  var scope = finalReviewScopeValue();
+  var rows, remaining;
+  if (continuing) {
+    if (!existing || existing.kind !== 'warmup' || finalReviewPracticeRows(existing).length) return;
+    scope = existing.scope;
+    remaining = finalReviewWarmupAvailable(existing.remaining);
+    if (action === 'retry') {
+      rows = finalReviewWarmupAvailable(existing.rows.filter(function (row) {
+        return existing.retry.has(finalReviewRowKey(row.subject, row.id, ''));
+      }));
+    } else {
+      rows = remaining.slice(0, 3);
+      remaining = remaining.slice(3);
+    }
+  } else {
+    if (ui.reviewSession || finalReviewDueRows(Date.now()).length) return;
+    var pool = finalReviewWarmupRows(scope).map(function (row) { return { subject: row.subject, id: row.e.id }; });
+    rows = pool.slice(0, 3);
+    remaining = pool.slice(3);
+  }
+  if (!rows.length) return;
+  finalReviewSetSession(true);
+  ui.reviewPractice = { kind: 'warmup', scope: scope, subject: finalSubject(), rows: rows, remaining: remaining, completed: new Set(), retry: new Set() };
+  render();
+  finalReviewFocus('#review-current-title');
+}
+
 document.addEventListener('change', function (e) {
   if (e.target && e.target.hasAttribute && e.target.hasAttribute('data-review-goal')) {
     var goal = Number(e.target.value);
@@ -44638,14 +44740,24 @@ document.addEventListener('click', function (e) {
     finalReviewFocus('#review-current-title');
   }
   else if (act === 'review-practice-start') { e.preventDefault(); finalReviewStartPractice(); }
+  else if (act === 'review-warmup-start' || act === 'review-warmup-retry' || act === 'review-warmup-next') {
+    e.preventDefault(); finalReviewStartWarmup(act.slice('review-warmup-'.length));
+  }
   else if (act === 'review-practice-next') {
     e.preventDefault();
     var practice = ui.reviewPractice;
     if (!practice) return;
     var practiceId = el.getAttribute('data-id');
-    var practiceKey = finalReviewRowKey(practice.subject, practiceId, '');
-    if (practiceKey !== finalReviewCurrentKey() || !finalReviewAttempt(practiceKey).revealed) return;
-    practice.completed.add(practiceId);
+    var warmup = practice.kind === 'warmup';
+    var practiceKey = warmup ? finalReviewCurrentKey() : finalReviewRowKey(practice.subject, practiceId, '');
+    if (!practiceKey || practiceKey !== finalReviewCurrentKey() || !finalReviewAttempt(practiceKey).revealed) return;
+    if (warmup) {
+      if (!practice.rows.some(function (row) { return row.id === practiceId && finalReviewRowKey(row.subject, row.id, '') === practiceKey; })) return;
+      var result = el.getAttribute('data-result');
+      if (result !== 'solved' && result !== 'retry') return;
+      if (result === 'retry') practice.retry.add(practiceKey);
+    }
+    practice.completed.add(warmup ? practiceKey : practiceId);
     ui.reviewSessionDone += 1;
     delete ui.reviewAttempts[practiceKey];
     render();
@@ -44677,6 +44789,7 @@ document.addEventListener('click', function (e) {
   }
   else if (act === 'review-rate') {
     e.preventDefault();
+    if (ui.reviewPractice) return;
     var rateSub = el.getAttribute('data-subject');
     var rateId = el.getAttribute('data-id');
     var rateDay = el.getAttribute('data-day');
@@ -46021,6 +46134,8 @@ function handleAction(act, el) {
       setHash(shareBack);
       parseHash();
       render();
+      // Only run the notebook onboarding after the reader elects to leave the public share.
+      if (state.activeView !== 'share' && typeof bootNotebookCloudPilot === 'function') bootNotebookCloudPilot().catch(function () {});
       break;
     }
     case 'shortlink-copy-long': shortlinkCopyLong(); break;
