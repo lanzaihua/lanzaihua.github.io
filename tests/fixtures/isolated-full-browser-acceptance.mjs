@@ -499,10 +499,16 @@ test('real Chromium with full Pages build and D1-only app verifies local choice,
       assert.notEqual(await active.page.locator('#blockEditors .b-md').first().inputValue(),draftBody);
       await active.page.locator('#editor [data-act=close-dialog]').last().click();
       await switchTo(legacyUser,newPassword);
+      // The ticket can exchange before the initial shell has bound its click handlers.
+      await active.page.waitForFunction(()=>window.__NOTEBOOK_PILOT_PENDING_NOTICE__===false);
       await active.page.waitForFunction(()=>window.__NOTEBOOK_CLOUD_MIGRATION__?.hasSession());
       if(await active.page.locator('#apiWelcomeDialog[open]').isVisible())await active.page.keyboard.press('Escape');
       await active.page.locator('[data-act=open-settings]:visible').first().click();
       await active.page.locator('#settings [data-cloud-autosync-status]').getByText('自动云同步已开启。',{exact:true}).waitFor();
+      // Let the initial auto-AI scan (2500 ms) and a sync debounce (750 ms) pass.
+      // A device with no AI configuration must not rewrite the queued entry.
+      await new Promise(resolve=>setTimeout(resolve,3500));
+      assert.equal(countWrites(),2);
       assert.equal(await active.page.evaluate(()=>localStorage.getItem('sanke-notebook-autosync-v1:isolated-preview')),activeConsent);
       await active.page.keyboard.press('Escape');
       await openNew(active);

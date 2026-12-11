@@ -46,8 +46,14 @@ function entryNeedsAutoAi(e) {
   return !entryCoreSolution(e);
 }
 
-function autoAiLabel(e) {
+// A device without an AI provider must not rewrite a synced entry's queue state.
+function autoAiDisplayStatus(e) {
   var st = e && e.aiStatus;
+  return st === 'queued' && !autoAiTransport() ? 'waiting-token' : st;
+}
+
+function autoAiLabel(e) {
+  var st = autoAiDisplayStatus(e);
   if (st === 'queued') return 'AI 待补全';
   if (st === 'generating') return 'AI 补全中';
   if (st === 'waiting-token') return '待配置 AI';
@@ -58,7 +64,7 @@ function autoAiLabel(e) {
 }
 
 function autoAiBadge(e) {
-  var st = e && e.aiStatus;
+  var st = autoAiDisplayStatus(e);
   var label = autoAiLabel(e);
   if (!label || st === 'none' || st === 'skipped') return '';
   return '<span class="ai-state ai-state-' + attr(st) + '"><span class="ai-state-dot"></span>' + esc(label) + '</span>';
@@ -67,7 +73,7 @@ function autoAiBadge(e) {
 function autoAiDueText(e) {
   var now = Date.now();
   if (e.aiStatus === 'generating') return '正在调用 /' + esc(e.aiSkill || AI_SKILLS[e.subject] || '') + ' 生成…';
-  if (e.aiStatus === 'waiting-token') return '需要配置 AI 模型服务或本机 server.js；填好后会自动继续。';
+  if (autoAiDisplayStatus(e) === 'waiting-token') return '需要配置 AI 模型服务或本机 server.js；填好后会自动继续。';
   if (e.aiStatus === 'failed') return esc(e.aiError || '自动补全失败，可手动重试。');
   if (e.aiStatus === 'done') {
     var when = e.aiDoneAt || e.aiGeneratedAt;
@@ -83,7 +89,7 @@ function autoAiDueText(e) {
 }
 
 function autoAiPanel(e) {
-  var st = e && e.aiStatus;
+  var st = autoAiDisplayStatus(e);
   if (!st || st === 'none') return '';
   var label = autoAiLabel(e);
   var due = autoAiDueText(e);
@@ -140,7 +146,7 @@ function scheduleAutoAiScan() {
 function startAutoAi() {
   if (autoAiInterval) return;
   var changedStale = false;
-  SUBJECTS.forEach(function (s) {
+  if (autoAiTransport() && autoAiBackgroundAllowed()) SUBJECTS.forEach(function (s) {
     entriesOf(s.id).forEach(function (e) {
       if (e.aiStatus === 'generating') {
         e.aiStatus = 'queued';
@@ -163,8 +169,17 @@ function editorOpenFor(entryId) {
   return !!(d && d.open && d.dataset.entry === entryId);
 }
 
+function autoAiBackgroundAllowed() {
+  var a = typeof notebookCloudPilotAvailable === 'function' && notebookCloudPilotAvailable();
+  if (!a || !a.autosyncEnabled) return true;
+  var owner = notebookAutoOwner(a);
+  return owner === null || (typeof a.draftScope === 'function' && a.draftScope() === owner);
+}
+
 function scanAutoAi() {
-  if (!autoAiEnabled() || autoAiBusy) return;
+  if (!autoAiEnabled() || autoAiBusy || !autoAiBackgroundAllowed()) return;
+  var transport = autoAiTransport();
+  if (!transport) return;
   if (typeof aiState !== 'undefined' && aiState.busy) return;
   if (qs('#editor') && qs('#editor').open) return;
   if (qs('#aiDialog') && qs('#aiDialog').open) return;
@@ -190,18 +205,6 @@ function scanAutoAi() {
   pending.sort(function (a, b) { return (a.aiDueAt || 0) - (b.aiDueAt || 0); });
   var target = pending[0];
   if ((target.aiDueAt || 0) > now) return;
-  var transport = autoAiTransport();
-  if (!transport) {
-    if (target.aiStatus !== 'waiting-token') {
-      target.aiStatus = 'waiting-token';
-      target.aiError = '需要配置 AI 模型服务，或使用本机 server.js';
-      target.aiDueAt = now + 60000;
-      touchEntry(target);
-      markDirty();
-      render();
-    }
-    return;
-  }
   runAutoAi(target, transport);
 }
 
@@ -451,6 +454,7 @@ function autoAiCancel(entryId) {
 }
 
 function autoAiKick() {
+  if (!autoAiTransport() || !autoAiBackgroundAllowed()) { render(); return; }
   var changed = false;
   SUBJECTS.forEach(function (s) {
     entriesOf(s.id).forEach(function (e) {
