@@ -1,42 +1,45 @@
 name: Deploy Pages
-
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
-
 permissions:
+  actions: read
   contents: read
   pages: write
   id-token: write
-
 concurrency:
   group: pages
-  cancel-in-progress: true
-
+  cancel-in-progress: false
 jobs:
   build:
+    if: github.repository == 'lanzaihua/lanzaihua.github.io' && github.ref == 'refs/heads/review/notebook-main-acceptance'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          node-version: 22
-          cache: npm
-      - run: npm ci --ignore-scripts
-      - name: Build static Pages artifact
+          persist-credentials: false
+      - name: Append only the reviewed test route to the live baseline artifact
         env:
-          SHORTLINK_API_BASE: https://four-subject-notebook.pages.dev/api
-          SHORTLINK_TURNSTILE_SITE_KEY: 0x4AAAAAAGXCoHTpX5KkMS_z
-        run: npm run build:pages
-      - name: Verify the artifact really contains working short links
-        run: npm run verify:shortlink-build
-      - uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
-      - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          base=feda3d00cb8117ad05b1d2da936cb3e5556df54b
+          test "$(gh api 'repos/lanzaihua/lanzaihua.github.io/git/ref/heads/main' --jq '.object.sha')" = "$base"
+          gh api 'repos/lanzaihua/lanzaihua.github.io/actions/artifacts/16386081015/zip' > "$RUNNER_TEMP/baseline.zip"
+          echo "b54f74aac4a7920b09bc42718d58174678f36bb4d921fb654fbb0458768e44bf  $RUNNER_TEMP/baseline.zip" | sha256sum -c -
+          unzip -p "$RUNNER_TEMP/baseline.zip" artifact.tar > "$RUNNER_TEMP/baseline.tar"
+          mkdir -p "$RUNNER_TEMP/notebook-pages"
+          tar -xf "$RUNNER_TEMP/baseline.tar" -C "$RUNNER_TEMP/notebook-pages"
+          test -f "$RUNNER_TEMP/notebook-pages/index.html"
+          test ! -e "$RUNNER_TEMP/notebook-pages/test"
+          if test -d notebook-main-test; then
+            test "$(find notebook-main-test -type f | LC_ALL=C sort | tr '\n' ' ')" = 'notebook-main-test/acceptance.js notebook-main-test/index.html '
+            mkdir "$RUNNER_TEMP/notebook-pages/test"
+            cp -- notebook-main-test/{index.html,acceptance.js} "$RUNNER_TEMP/notebook-pages/test/"
+          fi
+      - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa
         with:
-          path: dist-pages
-
+          path: ${{ runner.temp }}/notebook-pages
   deploy:
     needs: build
     runs-on: ubuntu-latest
@@ -44,5 +47,11 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      - name: Stop before deployment if main advanced
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(gh api 'repos/lanzaihua/lanzaihua.github.io/git/ref/heads/main' --jq '.object.sha')" = 'feda3d00cb8117ad05b1d2da936cb3e5556df54b'
       - id: deployment
-        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e
