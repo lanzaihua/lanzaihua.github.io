@@ -1,6 +1,12 @@
 name: Deploy Pages
 on:
   workflow_dispatch:
+    inputs:
+      publish_test:
+        description: Append only the temporary /test/ route (leave off to remove it)
+        type: boolean
+        default: false
+        required: true
 permissions:
   actions: read
   contents: read
@@ -21,18 +27,19 @@ jobs:
       - name: Append only the reviewed test route to the live baseline artifact
         env:
           GH_TOKEN: ${{ github.token }}
+          PUBLISH_TEST: ${{ inputs.publish_test }}
         run: |
           set -euo pipefail
           base=feda3d00cb8117ad05b1d2da936cb3e5556df54b
           test "$(gh api 'repos/lanzaihua/lanzaihua.github.io/git/ref/heads/main' --jq '.object.sha')" = "$base"
-          gh api 'repos/lanzaihua/lanzaihua.github.io/actions/artifacts/16386081015/zip' > "$RUNNER_TEMP/baseline.zip"
-          echo "b54f74aac4a7920b09bc42718d58174678f36bb4d921fb654fbb0458768e44bf  $RUNNER_TEMP/baseline.zip" | sha256sum -c -
+          gh api 'repos/lanzaihua/lanzaihua.github.io/actions/artifacts/16492885288/zip' > "$RUNNER_TEMP/baseline.zip"
+          echo "646a9cf20ede4631adf88cdeaf310e2b540ff5820a8a29a020bcd6ae5cca835c  $RUNNER_TEMP/baseline.zip" | sha256sum -c -
           unzip -p "$RUNNER_TEMP/baseline.zip" artifact.tar > "$RUNNER_TEMP/baseline.tar"
           mkdir -p "$RUNNER_TEMP/notebook-pages"
           tar -xf "$RUNNER_TEMP/baseline.tar" -C "$RUNNER_TEMP/notebook-pages"
-          test -f "$RUNNER_TEMP/notebook-pages/index.html"
+          echo "f3813d0cb0d71a73a17e42c9b839eb6f59118a3a359f0316e040114923ee03e9  $RUNNER_TEMP/notebook-pages/index.html" | sha256sum -c -
           test ! -e "$RUNNER_TEMP/notebook-pages/test"
-          if test -d notebook-main-test; then
+          if [ "$PUBLISH_TEST" = true ]; then
             test "$(find notebook-main-test -type f | LC_ALL=C sort | tr '\n' ' ')" = 'notebook-main-test/acceptance.js notebook-main-test/index.html '
             mkdir "$RUNNER_TEMP/notebook-pages/test"
             cp -- notebook-main-test/{index.html,acceptance.js} "$RUNNER_TEMP/notebook-pages/test/"
