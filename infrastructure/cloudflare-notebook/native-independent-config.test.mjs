@@ -64,14 +64,24 @@ test('release D1 requires bound private password compute; existing pilots remain
  assert.equal(pilot.loginConfig.derivePassword,undefined);
 });
 
-test('account flow gating requires session lineage and rollback can disable registration without reviving old sessions',()=>{
+test('existing-account settings and registration can be turned on separately',async()=>{
  const common={frontend:new URL('https://lanzaihua.github.io'),backend:new URL('https://release.fixture.invalid')};
  const ns={idFromName:()=>({}),get:()=>({})};
  const base={NATIVE_AUTH_DB:{},NOTEBOOK_PASSWORD_ENABLED:'1',NOTEBOOK_RELEASE_D1_SNAPSHOTS:'1',
    NOTEBOOK_PASSWORD_COMPUTE_REQUIRED:'1',NOTEBOOK_PASSWORD_COMPUTE:ns};
  assert.equal(passwordSettings({...base,NOTEBOOK_RELEASE_ACCOUNT_FLOWS_ENABLED:'1'},common),null);
  const active=passwordSettings({...base,NOTEBOOK_RELEASE_ACCOUNT_FLOWS_ENABLED:'1',NOTEBOOK_RELEASE_SESSION_LINEAGE:'1'},common);
- assert.equal(active.registration,true);assert.equal(active.rotation,true);assert.equal(active.lineage,true);
+ assert.equal(active.registration,false);assert.equal(active.rotation,true);assert.equal(active.lineage,true);
+ const conf={config:active.loginConfig,destinationDb:base.NATIVE_AUTH_DB,registrationEnabled:active.registration,
+   enrollmentEnabled:active.enrollment,rotationEnabled:active.rotation,rateLimit:async()=>true};
+ const url=path=>new URL(path,common.backend).href;
+ const login=await destinationRoute(new Request(url('/notebook-account/login')),conf);
+ assert.equal(login.status,200);assert.doesNotMatch(await login.text(),/获准新用户注册/);
+ assert.equal((await destinationRoute(new Request(url('/notebook-account/register')),conf)).status,404);
+ assert.equal((await destinationRoute(new Request(url('/notebook-account/register'),{method:'POST',
+   headers:{Origin:common.backend.origin},body:new URLSearchParams({username:'fixture-not-admitted'})}),conf)).status,404);
+ assert.equal(passwordSettings({...base,NOTEBOOK_RELEASE_ACCOUNT_FLOWS_ENABLED:'1',NOTEBOOK_RELEASE_SESSION_LINEAGE:'1',
+   NOTEBOOK_PASSWORD_REGISTRATION_ENABLED:'1'},common).registration,true);
  const rollback=passwordSettings({...base,NOTEBOOK_RELEASE_SESSION_LINEAGE:'1'},common);
  assert.equal(rollback.registration,false);assert.equal(rollback.rotation,false);assert.equal(rollback.lineage,true);
 });

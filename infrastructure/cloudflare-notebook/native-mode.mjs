@@ -38,7 +38,8 @@ export function passwordSettings(env,common){
  // reservations and single-use grants in the credential DB before writing.
  const accountDeletionEnabled=env.NOTEBOOK_RELEASE_ACCOUNT_DELETION_ENABLED==='1';
  if(accountDeletionEnabled&&(!releaseAccounts||!canRecoverNativeAccountDeletion(env)))return null;
- const registration=releaseAccounts||isolated&&env.NOTEBOOK_PASSWORD_REGISTRATION_ENABLED==='1';
+ // Existing-account settings must not enable the independent registration route.
+ const registration=(releaseAccounts||isolated)&&env.NOTEBOOK_PASSWORD_REGISTRATION_ENABLED==='1';
  const rotation=releaseAccounts||isolated&&env.NOTEBOOK_PASSWORD_ROTATION_ENABLED==='1';
  const lineage=rotation||releaseLineage;
  const legacyAdmission=enrollment&&(acceptance||isolated)&&env.NOTEBOOK_PASSWORD_LEGACY_ADMISSION_ENABLED==='1';
