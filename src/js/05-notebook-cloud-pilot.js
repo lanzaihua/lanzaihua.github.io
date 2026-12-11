@@ -804,6 +804,7 @@ function notebookAutoText(s){
 function notebookAutoNotify(s){
   var last=notebookAutoStatus;notebookAutoStatus=s;
   document.querySelectorAll('[data-cloud-autosync-status]').forEach(function(p){p.textContent=notebookAutoText(s);});
+  document.querySelectorAll('dialog[data-notebook-pilot=autosync] [data-auto-backup]').forEach(function(b){b.hidden=s!=='conflict';});
   if((s==='conflict'||s==='local-error'||s==='too-large'||s==='login')&&last!==s)toast(notebookAutoText(s));
 }
 function notebookAutoController(a){
@@ -873,6 +874,7 @@ async function notebookAutoSettings(){
     '<p role="status" data-cloud-autosync-status>'+notebookAutoText(notebookAutoStatus)+'</p><p data-auto-preview hidden></p></div>'+
     '<div class="dlg-foot" style="flex-wrap:wrap"><button class="btn" data-auto-close>关闭</button>'+
     '<button class="btn btn-primary" data-auto-enable>确认开启自动同步</button><button class="btn" data-auto-disable>关闭自动同步</button>'+
+    '<button class="btn" type="button" data-auto-backup hidden>下载本机改动备份</button>'+
     '<button class="btn" data-auto-restore>查看可恢复版本</button><button class="btn btn-primary" data-auto-confirm hidden>确认恢复</button>'+
     '<button class="btn" data-auto-cancel hidden>取消恢复</button></div>');
   if(!d)return;
@@ -882,10 +884,22 @@ async function notebookAutoSettings(){
     el('enable').textContent=notebookAutoStatus==='login'?'重新登录':'确认开启自动同步';
     el('disable').hidden=!engine.enabled()&&!notebookAutoRead(a)||pendingRestore;
     el('restore').hidden=!engine.enabled()||pendingRestore||typeof a.previewRestore!=='function';
+    el('backup').hidden=notebookAutoStatus!=='conflict';
     el('confirm').hidden=!pendingRestore;el('cancel').hidden=!pendingRestore;
   }
   function close(){if(!working&&(!pendingRestore||engine.cancelRestore()))d.close();}
   el('close').onclick=close;
+  el('backup').onclick=function(){
+    if(working||notebookAutoStatus!=='conflict')return;
+    try{
+      var json=notebookAutoCopy(state);
+      var link=document.createElement('a'),url=URL.createObjectURL(new Blob([json],{type:'application/json'}));
+      link.href=url;link.download='错题本本机改动-'+todayStamp()+'.json';
+      document.body.appendChild(link);link.click();link.remove();
+      setTimeout(function(){URL.revokeObjectURL(url);},1000);
+      toast('已请求下载本机改动备份，未覆盖云端。');
+    }catch{toast('暂时无法生成本机备份，未改动原资料。');}
+  };
   d.addEventListener('cancel',function(e){if(working||pendingRestore)e.preventDefault();});
   el('disable').onclick=function(){if(!working){var owner=notebookAutoOwner(a);if(owner!==null&&!notebookAutoPinOwner(a,owner)){notebookAutoNotify('local-error');return;}engine.disable();renderControls();}};
   el('enable').onclick=async function(){

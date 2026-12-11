@@ -25,6 +25,8 @@ const oldName='legacy-main-route-owner',oldPassword=opaque(),newPassword=opaque(
 const oldSession=randomBytes(32).toString('base64url');
 const oldHash=value=>createHash('sha256').update(value).digest('hex');
 const autosyncCase=process.env.NOTEBOOK_QA_AUTOSYNC==='1';
+const conflictBackupCase=process.env.NOTEBOOK_QA_CONFLICT_BACKUP==='1';
+if(conflictBackupCase && (!autosyncCase || !accountsCase || canary))throw Error('conflict backup requires isolated account autosync');
 const testName=legacyConflict?oldName:'release-fixture-only',password=opaque(),sal=opaque(),account=opaque();
 const owner=createHash('sha256').update(JSON.stringify(['notebook-password-v1',account])).digest('base64url');
 const type={'.html':'text/html; charset=utf-8','.js':'text/javascript','.json':'application/json','.svg':'image/svg+xml','.woff2':'font/woff2'};
@@ -212,6 +214,7 @@ test('browser at exact logical Pages origin uses separated native Workerd and D1
  }
  const a=await open();assert.equal(seen.length,0);
  if(accountsCase){
+  if(conflictBackupCase)assert.equal(await modal(a.page,'onboarding').getByRole('button',{name:'注册账号',exact:true}).count(),0);
   await modal(a.page,'onboarding').getByRole('button',{name:'继续本机'}).click();
   assert.equal(seen.length,0,'continuing locally does not call the cloud');
  }
@@ -251,6 +254,61 @@ test('browser at exact logical Pages origin uses separated native Workerd and D1
   assert.equal(seen.filter(x=>x[0]==='PUT').length,0);
   await record('A only saved note');
   await synced('A only saved note');
+  if(conflictBackupCase){
+   const device2=await open();
+   await modal(device2.page,'onboarding').getByRole('button',{name:'继续本机'}).click();
+   await signIn(device2.page);
+   const saved=await device2.page.evaluate(async()=>{
+    const a=window.__NOTEBOOK_CLOUD_MIGRATION__,snap=await a.getState();
+    const state={entries:{gaodai:[{id:'fixture-second-device',summary:'Device two saved to the cloud'}]}};
+    return a.saveState({baseRev:snap.rev,writeId:crypto.randomUUID(),state}).catch(e=>{throw Error('second-device HTTP '+e.status)});
+   });
+   assert.equal(saved.rev,2);
+   await record('Device one locally saved, pending upload');
+   await page.waitForFunction(()=>[...document.querySelectorAll('[data-cloud-autosync-status], .toast')].some(e=>e.textContent.includes('不会自动覆盖')),{},{timeout:12000});
+   assert.match((await info(page)).entries,/Device one locally saved, pending upload/);
+   await page.locator('[data-act=open-settings]:visible').first().click();
+   await page.locator('#settings [data-act=open-cloud-autosync]').click();
+   const dlButton=modal(page,'autosync').getByRole('button',{name:'下载本机改动备份',exact:true});
+   const beforeDownload=seen.filter(x=>x[0]==='PUT').length;
+   const [download]=await Promise.all([page.waitForEvent('download'),dlButton.click()]);
+   const bytes=await readFile(await download.path());
+   const backup=JSON.parse(bytes.toString('utf8'));
+   assert.match(download.suggestedFilename(),/^错题本本机改动-.*\.json$/);
+   assert.match(JSON.stringify(backup.entries),/Device one locally saved, pending upload/);
+   assert.doesNotMatch(JSON.stringify(backup.entries),/Device two saved to the cloud/);
+   assert.equal(Object.hasOwn(backup,'syncToken'),false);
+   assert.equal(seen.filter(x=>x[0]==='PUT').length,beforeDownload);
+   await modal(page,'autosync').getByRole('button',{name:'关闭',exact:true}).click();
+   await page.locator('#settings[open]').getByRole('button',{name:'关闭',exact:true}).click();
+
+   const clean=await open();
+   await modal(clean.page,'onboarding').getByRole('button',{name:'继续本机'}).click();
+   const recover='Device one locally saved, pending upload';
+   await clean.page.evaluate(()=>location.hash='#/gaodai/entries');
+   assert.equal(await clean.page.getByText(recover,{exact:true}).count(),0);
+   const beforeImport=seen.filter(x=>x[0]==='PUT').length;
+   for(let i=0;i<2;i++){
+    await clean.page.locator('#importFile').setInputFiles({name:download.suggestedFilename(),mimeType:'application/json',buffer:bytes});
+    const dialog=clean.page.locator('#importDialog[open]');
+    await dialog.waitFor();
+    assert.equal(await dialog.locator('input[name=importMode][value=merge]').isChecked(),true);
+    await dialog.getByRole('button',{name:'确认导入',exact:true}).click();
+    await dialog.waitFor({state:'hidden'});
+    await clean.page.getByText(recover,{exact:true}).first().waitFor();
+    assert.equal(await clean.page.getByText(recover,{exact:true}).count(),1);
+   }
+   assert.equal(await clean.page.getByText('Device two saved to the cloud',{exact:true}).count(),0);
+   assert.equal(seen.filter(x=>x[0]==='PUT').length,beforeImport);
+   const cloud=await state(device2.page);
+   assert.match(JSON.stringify(cloud.state),/Device two saved to the cloud/);
+   assert.doesNotMatch(JSON.stringify(cloud.state),/Device one locally saved/);
+   await page.reload();
+   await page.waitForFunction(()=>Object.keys(localStorage).filter(k=>k.startsWith('sanke-cuotiben-v1')).some(k=>(localStorage.getItem(k)||'').includes('Device one locally saved, pending upload')));
+   await page.evaluate(()=>location.hash='#/gaodai/entries');
+   await page.getByText('Device one locally saved, pending upload',{exact:true}).first().waitFor();
+   return;
+  }
   await record('A private unsaved draft',false);
   const writes=seen.filter(x=>x[0]==='PUT').length;
   await switchTo('release-fixture-second');
