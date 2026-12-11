@@ -11,7 +11,7 @@ export function createPagesCloudAdapter(config,w=window) {
   if(acceptance&&(w.location.pathname!=='/test/'||
      config.backendOrigin!=='https://notebook-hosted-check-dec11.lanzaihua.workers.dev'||
      config.rollout!=='main-site-acceptance'))return null;
-  if(release&&(config.frontendOrigin!==production||config.registrationEnabled!==releaseAccounts||
+  if(release&&(config.frontendOrigin!==production||(typeof config.registrationEnabled!=='boolean'||config.registrationEnabled&&!releaseAccounts)||
       (config.accountFlowsEnabled!==undefined&&typeof config.accountFlowsEnabled!=='boolean')||
       typeof config.autosyncEnabled!=='boolean'||(config.offlineWorkspaces??false)!==releaseAuto||(releaseAuto&&!releaseAccounts)||config.onboardingEnabled!==releaseAccounts||config.rotationEnabled!==releaseAccounts||
       config.attachmentsEnabled!==false||config.vaultBrokerOrigin!==undefined||
@@ -39,7 +39,7 @@ export function createPagesCloudAdapter(config,w=window) {
     }
   }catch{return null;}
   const bindingsEnabled=releaseAccounts||config.mode==='isolated-preview'&&config.autosyncEnabled===true;
-  const registrationEnabled=releaseAccounts||config.mode==='isolated-preview'&&config.registrationEnabled===true;
+  const registrationEnabled=(releaseAccounts||config.mode==='isolated-preview')&&config.registrationEnabled===true;
   const slot=acceptance?'notebook-cloud-acceptance-pkce':'sanke-cloud-pkce-txn';
   let token,expires=0,redirectWork,returnIntent,consumed=false,accountDraftScope=null,pendingAuth=false,scopeRead=null,accountReturnError=null;
   const enc=x=>w.btoa(String.fromCharCode(...new Uint8Array(x))).replace(/=/g,'').replace(/\+/g,'-').replace(/\//g,'_');

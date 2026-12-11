@@ -80,7 +80,7 @@ test('candidate account affordances are explicit and independent of autosync',as
  const f=fixture(),plain=createPagesCloudAdapter(config,f.w);
  assert.equal(plain.takeBindingReturn,undefined);
  assert.equal(plain.passwordManagementUrl,undefined);
- const enabled=releaseConfig({NOTEBOOK_RELEASE_BACKEND:backend,NOTEBOOK_RELEASE_ACCOUNT_FLOWS:'1'});
+ const enabled=releaseConfig({NOTEBOOK_RELEASE_BACKEND:backend,NOTEBOOK_RELEASE_ACCOUNT_FLOWS:'1',NOTEBOOK_RELEASE_REGISTRATION:'1'});
  const a=createPagesCloudAdapter(enabled,f.w);
  assert.equal(a.onboardingEnabled,true);
  assert.equal(a.registrationEnabled,true);
@@ -100,4 +100,16 @@ test('release autosync is opt-in at build time and requires isolated account sto
  assert.equal(createPagesCloudAdapter(enabled,f.w).autosyncEnabled,true);
  assert.equal(createPagesCloudAdapter({...enabled,offlineWorkspaces:false},f.w),null);
  assert.equal(f.calls.length,0);
+});
+
+test('existing-account UI never offers new registration without its own opt-in',async()=>{
+ const flags={NOTEBOOK_RELEASE_BACKEND:backend,NOTEBOOK_RELEASE_ACCOUNT_FLOWS:'1',NOTEBOOK_RELEASE_AUTOSYNC:'1'};
+ const closed=fixture(),a=createPagesCloudAdapter(releaseConfig(flags),closed.w);
+ assert.equal(a.registrationEnabled,false);
+ assert.equal(a.autosyncEnabled,true);
+ assert.equal(a.onboardingEnabled,true);
+ await assert.rejects(a.beginAuth({mode:'register'}),/native_registration_not_configured/);
+ assert.equal(closed.calls.length,0);
+ const open=fixture(),b=createPagesCloudAdapter(releaseConfig({...flags,NOTEBOOK_RELEASE_REGISTRATION:'1'}),open.w);
+ assert.equal(b.registrationEnabled,true);
 });

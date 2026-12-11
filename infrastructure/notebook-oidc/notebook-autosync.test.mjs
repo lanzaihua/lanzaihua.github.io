@@ -148,3 +148,16 @@ test('an account switch during matching-cloud reconciliation retains the old che
  engine.pauseForAccountSwitch();unblock();
  assert.equal(await inflight,'off');assert.equal(engine.enabled(),false);assert.equal(stored.rev,0);
 });
+
+test('after 409, reopening keeps both the local unsent draft and the remote revision',async()=>{
+ const f=fixture(),device=f.create();await device.open({confirmed:true});
+ f.change('last agreed');assert.equal(await device.flush(),'ready');
+ f.remoteChange('other device saved');f.change('my unsynced draft');
+ assert.equal(await device.flush(),'conflict');
+ const writes=f.writes.length, reopened=f.create();
+ assert.equal(await reopened.open(),'conflict');
+ assert.equal(await reopened.pull(),'conflict');
+ assert.deepEqual(f.local(),data('my unsynced draft'));
+ assert.deepEqual((await f.adapter.getState()).state,data('other device saved'));
+ assert.equal(f.writes.length,writes,'reopening and pulling must not silently upload');
+});
