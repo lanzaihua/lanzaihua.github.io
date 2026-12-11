@@ -46,3 +46,49 @@ test('legacy admission requires enrollment and stays off for the public frontend
  const publicFrontend=new URL('https://lanzaihua.github.io');
  assert.equal(passwordSettings({...env,NOTEBOOK_PILOT_FRONTEND:publicFrontend.origin},{frontend:publicFrontend,backend}).legacyAdmission,false);
 });
+
+test('release D1 requires bound private password compute; existing pilots remain opt-in',async()=>{
+ const frontend=new URL('https://lanzaihua.github.io'),backend=new URL('https://release.fixture.invalid');
+ const common={frontend,backend};
+ const base={NATIVE_AUTH_DB:{},NOTEBOOK_PASSWORD_ENABLED:'1',NOTEBOOK_RELEASE_D1_SNAPSHOTS:'1'};
+ const result=Buffer.alloc(32, 0xaa);
+ const namespace={idFromName:()=>({}),get:()=>({fetch:async()=>new Response(result,{headers:{'Content-Type':'application/octet-stream'}})})};
+ assert.equal(passwordSettings(base,common),null);
+ assert.equal(passwordSettings({...base,NOTEBOOK_PASSWORD_COMPUTE_REQUIRED:'0',NOTEBOOK_PASSWORD_COMPUTE:namespace},common),null);
+ assert.equal(passwordSettings({...base,NOTEBOOK_PASSWORD_COMPUTE_REQUIRED:'1'},common),null);
+ const configured=passwordSettings({...base,NOTEBOOK_PASSWORD_COMPUTE_REQUIRED:'1',NOTEBOOK_PASSWORD_COMPUTE:namespace},common);
+ assert.equal(configured.mode,'password');
+ assert.deepEqual(await configured.loginConfig.derivePassword('fixture-password','0'.repeat(64)),result);
+ const pilot=passwordSettings({...base,NOTEBOOK_PILOT_MODE:'1'},common);
+ assert.equal(pilot.mode,'password');
+ assert.equal(pilot.loginConfig.derivePassword,undefined);
+});
+
+test('account flow gating requires session lineage and rollback can disable registration without reviving old sessions',()=>{
+ const common={frontend:new URL('https://lanzaihua.github.io'),backend:new URL('https://release.fixture.invalid')};
+ const ns={idFromName:()=>({}),get:()=>({})};
+ const base={NATIVE_AUTH_DB:{},NOTEBOOK_PASSWORD_ENABLED:'1',NOTEBOOK_RELEASE_D1_SNAPSHOTS:'1',
+   NOTEBOOK_PASSWORD_COMPUTE_REQUIRED:'1',NOTEBOOK_PASSWORD_COMPUTE:ns};
+ assert.equal(passwordSettings({...base,NOTEBOOK_RELEASE_ACCOUNT_FLOWS_ENABLED:'1'},common),null);
+ const active=passwordSettings({...base,NOTEBOOK_RELEASE_ACCOUNT_FLOWS_ENABLED:'1',NOTEBOOK_RELEASE_SESSION_LINEAGE:'1'},common);
+ assert.equal(active.registration,true);assert.equal(active.rotation,true);assert.equal(active.lineage,true);
+ const rollback=passwordSettings({...base,NOTEBOOK_RELEASE_SESSION_LINEAGE:'1'},common);
+ assert.equal(rollback.registration,false);assert.equal(rollback.rotation,false);assert.equal(rollback.lineage,true);
+});
+
+test('main-site acceptance stays scoped to the dedicated test backend, callback path and deadline',()=>{
+ const frontend=new URL('https://lanzaihua.github.io');
+ const backend=new URL('https://notebook-hosted-check-dec11.lanzaihua.workers.dev');
+ const ns={idFromName:()=>({}),get:()=>({})}, now=Math.floor(Date.now()/1000);
+ const base={NATIVE_AUTH_DB:{},NOTEBOOK_PASSWORD_ENABLED:'1',NOTEBOOK_RELEASE_D1_SNAPSHOTS:'1',
+   NOTEBOOK_PASSWORD_COMPUTE_REQUIRED:'1',NOTEBOOK_PASSWORD_COMPUTE:ns,
+   NOTEBOOK_RELEASE_SESSION_LINEAGE:'1',NOTEBOOK_MAIN_ACCEPTANCE:'1',NOTEBOOK_MAIN_ACCEPTANCE_UNTIL:String(now+1800)};
+ const smoke=passwordSettings(base,{frontend,backend});
+ assert.equal(smoke.returnPath,'/test/');
+ assert.equal(smoke.registration,false);assert.equal(smoke.legacyAdmission,false);
+ for(const overrides of [{NOTEBOOK_MAIN_ACCEPTANCE_UNTIL:String(now-1)},{NOTEBOOK_MAIN_ACCEPTANCE_UNTIL:String(now+7200)},
+   {NOTEBOOK_RELEASE_ACCOUNT_FLOWS_ENABLED:'1'},{NOTEBOOK_RELEASE_SESSION_LINEAGE:'0'}])
+  assert.equal(passwordSettings({...base,...overrides},{frontend,backend}),null);
+ assert.equal(passwordSettings(base,{frontend,backend:new URL('https://notebook-production.fixture.invalid')}),null);
+ assert.equal(passwordSettings({...base,NOTEBOOK_MAIN_ACCEPTANCE:'0'},{frontend,backend}).returnPath,'/');
+});

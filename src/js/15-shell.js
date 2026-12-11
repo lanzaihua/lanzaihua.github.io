@@ -265,13 +265,19 @@ function localDayKey(d) {
   return d.getFullYear() + '-' + pad(d.getMonth() + 1, 2) + '-' + pad(d.getDate(), 2);
 }
 
+function notebookAccountModeAvailable() {
+  return PAGES && typeof window !== 'undefined' &&
+    !!(window.__NOTEBOOK_CLOUD_MIGRATION__ && window.__NOTEBOOK_CLOUD_MIGRATION__.onboardingEnabled === true);
+}
+
 function renderHome() {
   renderHomeClock();
   if (typeof renderHomeWorkbench === 'function') renderHomeWorkbench();
   var footNote = qs('#homeFootNote');
   if (footNote) {
-    footNote.textContent = PAGES
-      ? '数据只保存在本机浏览器，可在设置里导出/导入备份'
+    footNote.textContent = notebookAccountModeAvailable()
+      ? '默认本机保存；登录并确认后可同步，可在设置里导出备份'
+      : PAGES ? '数据只保存在本机浏览器，可在设置里导出/导入备份'
       : '数据保存在本机浏览器，可在设置里导出或连接同步';
   }
   var wrap = qs('#homeSubjects');
@@ -365,7 +371,9 @@ function renderRail() {
   if (note) {
     note.innerHTML = PAGES
       ? '<span class="sync-pill"><span class="sync-dot" data-sync-dot></span><span data-sync-text>本机保存</span></span>' +
-        '<br>数据只保存在本机浏览器；换设备请用设置里的导出/导入备份。'
+        '<br>' + (notebookAccountModeAvailable()
+          ? '默认本机保存；登录并确认开启后可跨设备同步，未保存的草稿不上传。'
+          : '数据只保存在本机浏览器；换设备请用设置里的导出/导入备份。')
       : '<span class="sync-pill"><span class="sync-dot" data-sync-dot></span><span data-sync-text>本机优先</span></span>' +
         '<br>数据保存在本机浏览器；可导出备份，换设备再导入；本机运行 server.js 时可选同步。';
   }

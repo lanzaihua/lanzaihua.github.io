@@ -1,7 +1,7 @@
 import {randomBytes,timingSafeEqual} from 'node:crypto';
 import {browserChallenge,redeemContinuityProof,hostedLogin,hostedLogout,registerNative,exactOrigin,isOpaque,samePost,passwordConfigOk,getHostedSession,rotateHostedPassword} from './native-credentials.mjs';
 const START='/notebook-account/start', SOURCE='/notebook-account/connect', CALLBACK='/notebook-account/callback', CLAIM='/notebook-account/claim', LOGIN='/notebook-account/login', LOGOUT='/notebook-account/logout';
-const PASSWORD='/notebook-account/password', REGISTER='/notebook-account/register', CSRF='__Host-notebook-registration-csrf';
+const PASSWORD='/notebook-account/password', DELETE='/notebook-account/delete', REGISTER='/notebook-account/register', CSRF='__Host-notebook-registration-csrf';
 const csrfCookie=(v,age)=>CSRF+'='+v+'; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age='+age;
 const FLOW='__Host-notebook-link-flow', LIMIT=8192;
 const random=()=>randomBytes(32).toString('base64url');
@@ -67,7 +67,16 @@ export async function destinationRoute(request,cfg){
    const f=await readNativeForm(request,c.audience),v=flowVerifier(request);
    if(!f||!v||!await rate('claim:edge'))return deny();
    const r=await redeemContinuityProof({request,fields:{...f,verifier:v},config:c,verificationKey:cfg.verificationKey,db:cfg.destinationDb,rateLimit:rate});
-   return r.ok?browserHandoff(c.audience+LOGIN,c.audience,LOGIN,t=>!t.search&&!t.hash,flowCookie('',0)):page('暂未接续账号','<p>请重新验证。若有重复用户名，原账号不受影响。</p>',409);
+   if(!r.ok){
+     if(r.code==='WAIT')return page('请稍后再试','<p>暂时无法继续，原有账号和资料未改动。</p><a href="'+START+'">重新开始验证</a>',429);
+     const hint=r.code==='NEEDS_REVIEW'
+       ?'没有覆盖任何账号或资料。如果你曾接续成功，请用原用户名和当时设置的新站密码登录。若仍不能登录，请联系站点支持核对。'
+       :'请重新在旧站验证。原有账号和资料未改动。';
+     const signin=' <a href="'+esc(cfg.claimReturnUrl||LOGIN)+'" rel="noreferrer">返回登录</a>';
+     return page('暂未接续账号','<p>'+hint+'</p><a href="'+START+'">重新开始验证</a>'+signin,409);
+   }
+   if(cfg.afterClaim)return cfg.afterClaim(flowCookie('',0));
+   return browserHandoff(c.audience+LOGIN,c.audience,LOGIN,t=>!t.search&&!t.hash,flowCookie('',0));
  }
  if(u.pathname===REGISTER){
    if(!cfg.registrationEnabled)return notFound();
@@ -101,22 +110,51 @@ export async function destinationRoute(request,cfg){
    const r=await hostedLogin({request,fields:f,config:c,db:cfg.destinationDb,rateLimit:rate});
    return r.ok&&f.cloud_flow&&cfg.afterLogin?cfg.afterLogin({request,flow:f.cloud_flow,result:r}):r;
  }
+ if(u.pathname===DELETE){
+   if(typeof cfg.accountDelete!=='function'||u.search)return notFound();
+   const session=await getHostedSession({request,config:c,db:cfg.destinationDb});
+   if(!session)return page('确认当前账号','<p>继续核对浏览器中的登录状态；若会话已失效，请回到错题本重新登录。</p><a href="'+DELETE+'">继续验证</a>',401);
+   if(request.method==='GET'){
+     return page('永久删除错题本账号','<dialog open><p>正在操作：<strong>'+esc(session.username)+'</strong></p>'+
+       '<p>删除后，所有共用此账号的人都会失去云端错题、笔记与同步历史，且无法恢复。各设备已保存的本地副本不会自动删除。</p>'+
+       '<form method="post" action="'+DELETE+'"><input type="hidden" name="expectedUsername" value="'+esc(session.username)+'">'+
+       passwordInput('currentPassword','current-password','当前密码')+
+       '<label><input name="decision" type="checkbox" value="permanently-delete" required> 我确认永久删除这个账号及其云端资料</label> '+
+       '<button>确认永久删除</button></form><a href="'+LOGIN+'">取消</a></dialog>');
+   }
+   const f=await readNativeForm(request,c.audience);
+   if(!f||!await rate('delete:edge'))return deny();
+   const result=await cfg.accountDelete(request,f);
+   if(!result)return page('未删除账号','<p>请核对当前密码和确认项。没有清除资料。</p><a href="'+DELETE+'">返回确认</a>',403);
+   const out=result==='removed-released'?page('账号及云端资料已删除','<p>所有设备的云端会话已退出。清理已核实，用户名已释放。</p>'):
+     result==='removed-held'?page('新版云端工作区已清空','<p>所有设备的新版云端会话已退出；旧站资料及用户名预留还需核实，因此尚未释放用户名。</p>'):
+     page('删除处理中','<p>账号已停止登录，云端资料正在清理。未确认清理完毕前不会显示已删除。</p>',202);
+   out.headers.set('Set-Cookie','__Host-notebook-continuity=; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=0');
+   return out;
+ }
  if(u.pathname===PASSWORD){
    if(cfg.rotationEnabled!==true||u.search)return notFound();
-   const show=(message='',status=200)=>page('修改错题本密码',(message?'<p role="status">'+esc(message)+'</p>':'')+
+   const show=(message='',status=200,username='')=>page('修改错题本密码',(message?'<p role="status">'+esc(message)+'</p>':'')+
+     (username?'<p>正在修改账号：<strong>'+esc(username)+'</strong></p>':'')+
      '<p>修改后，这个错题本账号在其他设备和共享成员的旧会话也会退出。学习记录不变。</p>'+
-     '<form method="post" action="'+PASSWORD+'">'+passwordInput('currentPassword','current-password','当前密码')+
+     '<form method="post" action="'+PASSWORD+'">'+(username?'<input type="hidden" name="expectedUsername" value="'+esc(username)+'">':'')+passwordInput('currentPassword','current-password','当前密码')+
      passwordInput('password','new-password','新密码')+passwordInput('confirmPassword','new-password','确认新密码')+
      '<button>保存新密码</button></form>',status);
    if(request.method==='GET'){
-    if(!await getHostedSession({request,config:c,db:cfg.destinationDb}))
-      return page('请先重新登录','<p>请回到错题本重新登录，再从设置进入修改密码。</p>',401);
-    return show();
+    const session=await getHostedSession({request,config:c,db:cfg.destinationDb});
+    if(!session) return page('请先重新登录','<p>请回到错题本重新登录，再从设置进入修改密码。</p>',401);
+    return show('',200,c.requireRotationAccount===true?session.username:'');
    }
    const f=await readNativeForm(request,c.audience);
    if(!f||!await rate('rotate:edge'))return deny();
+   let expected='';
+   if(c.requireRotationAccount===true){
+    const session=await getHostedSession({request,config:c,db:cfg.destinationDb});
+    if(!session||f.expectedUsername!==session.username)return page('未修改密码','<p>当前登录账号已改变或会话已过期，请重新打开设置确认账号。</p>',403);
+    expected=session.username;
+   }
    const rotated=await rotateHostedPassword({request,fields:f,config:c,db:cfg.destinationDb,rateLimit:rate});
-   if(!rotated.ok)return show('未修改密码。请核对当前密码、新密码和确认项；会话过期后请重新登录。',rotated.status);
+   if(!rotated.ok)return show('未修改密码。请核对当前密码、新密码和确认项；会话过期后请重新登录。',rotated.status,expected);
    const result=page('密码已修改','<p>这个账号的旧会话已退出。请回错题本用新密码登录。</p>');
    result.headers.set('Set-Cookie',rotated.headers.get('Set-Cookie'));
    return result;

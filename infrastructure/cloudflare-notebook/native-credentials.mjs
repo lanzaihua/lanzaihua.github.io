@@ -41,8 +41,8 @@ export async function redeemContinuityProof({request,fields,config,verificationK
  const salt=randomBytes(32).toString('hex'), hash=(await derive(config,fields.password,salt)).toString('hex');
  const result=await db.withSession('first-primary').prepare(`INSERT INTO notebook_credentials
   (username,account_key,source_subject,consent_jti,credential_version,password_salt,password_hash,enrolled_at)
-  VALUES(?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING`).bind(p.name,randomBytes(32).toString('hex'),p.sub,legacyPrefix(config)+sha(p.jti),version,salt,hash,now).run();
- return result.meta.changes===1?{ok:true,username:p.name}:{ok:false,code:'NEEDS_REVIEW'};
+  VALUES(?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING RETURNING username`).bind(p.name,randomBytes(32).toString('hex'),p.sub,legacyPrefix(config)+sha(p.jti),version,salt,hash,now).first();
+ return result?.username===p.name?{ok:true,username:p.name}:{ok:false,code:'NEEDS_REVIEW'};
 }
 export async function hostedLogin({request,fields,config,db,rateLimit,now=nowSec()}){
  if(!passwordConfigOk(config)||!samePost(request,config.audience)||!db||typeof rateLimit!=='function')return reply(invalid,403);
@@ -79,7 +79,7 @@ export async function rotateHostedPassword({request,fields,config,db,rateLimit,n
  if(!passwordConfigOk(config)||!samePost(request,config.audience)||!db||typeof rateLimit!=='function')return reply(invalid,403);
  if(!goodPassword(fields?.currentPassword)||!goodPassword(fields?.password)||fields.password!==fields.confirmPassword||fields.password===fields.currentPassword)return reply(invalid,400);
  const session=await getHostedSession({request,config,db,now});
- if(!session||!await rateLimit('rotate:'+session.account_id))return reply(invalid,403);
+ if(!session||config.requireRotationAccount===true&&fields.expectedUsername!==session.username||!await rateLimit('rotate:'+session.account_id))return reply(invalid,403);
  const d=db.withSession('first-primary');
  const row=await d.prepare('SELECT password_salt,password_hash,credential_version FROM notebook_credentials WHERE account_key=?').bind(session.account_id).first();
  if(!row||row.credential_version!==version)return reply(invalid,403);
@@ -113,6 +113,9 @@ export async function registerNative({request,fields,config,db,rateLimit,now=now
  const eligible=`SELECT g.verified_subject,g.token_hash FROM native_registration_grants g
  JOIN native_registration_control c ON c.id=1 AND c.reservation_inventory_complete=1
  WHERE g.token_hash=? AND g.username=? AND g.expires_at>?
+ AND (SELECT COUNT(*) FROM sqlite_schema WHERE type='trigger' AND name IN (
+  'native_reserve_used_username_insert','native_reserve_used_username_update',
+  'native_hold_legacy_username_delete','native_hold_legacy_username_update'))=4
  AND NOT EXISTS(SELECT 1 FROM native_registration_reserved r WHERE r.username=g.username)
  AND NOT EXISTS(SELECT 1 FROM notebook_credentials a WHERE a.username=g.username OR a.consent_jti=g.token_hash OR a.source_subject='native:'||g.verified_subject)`;
  if(!await d.prepare(eligible).bind(grant,fields.username,now).first())return false;
@@ -121,7 +124,7 @@ export async function registerNative({request,fields,config,db,rateLimit,now=now
  // the grant and prevent retry from changing the existing password, even across concurrent requests.
  const result=await d.prepare(`INSERT INTO notebook_credentials
  (username,account_key,source_subject,consent_jti,credential_version,password_salt,password_hash,enrolled_at)
- SELECT ?,?,'native:'||e.verified_subject,e.token_hash,?,?,?,? FROM (${eligible}) e WHERE 1 ON CONFLICT DO NOTHING`)
- .bind(fields.username,randomBytes(32).toString('hex'),version,salt,digest,now,grant,fields.username,nowSec()).run();
- return result.meta.changes===1;
+ SELECT ?,?,'native:'||e.verified_subject,e.token_hash,?,?,?,? FROM (${eligible}) e WHERE 1 ON CONFLICT DO NOTHING RETURNING username`)
+ .bind(fields.username,randomBytes(32).toString('hex'),version,salt,digest,now,grant,fields.username,nowSec()).first();
+ return result?.username===fields.username;
 }

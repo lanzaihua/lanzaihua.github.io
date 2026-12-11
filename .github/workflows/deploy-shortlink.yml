@@ -2,6 +2,7 @@ name: Deploy shortlink worker
 
 on:
   push:
+    branches: [main]
     paths:
       - 'infrastructure/shortlink-worker/**'
       - '.github/workflows/deploy-shortlink.yml'
@@ -16,9 +17,10 @@ concurrency:
 
 jobs:
   deploy:
+    # 生产部署仅限 main；评审分支即使改动短链接源码也不触发部署。
     # 只有仓库变量 SHORTLINK_DEPLOY_ENABLED=true 且已配置 Secrets 时才运行。
     # True 并不代表凭据存在；缺少凭据时步骤会失败，不会静默发布。
-    if: ${{ vars.SHORTLINK_DEPLOY_ENABLED == 'true' }}
+    if: ${{ github.ref == 'refs/heads/main' && vars.SHORTLINK_DEPLOY_ENABLED == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:

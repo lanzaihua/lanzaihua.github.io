@@ -518,6 +518,8 @@ function handleAction(act, el) {
       setHash(shareBack);
       parseHash();
       render();
+      // Only run the notebook onboarding after the reader elects to leave the public share.
+      if (state.activeView !== 'share' && typeof bootNotebookCloudPilot === 'function') bootNotebookCloudPilot().catch(function () {});
       break;
     }
     case 'shortlink-copy-long': shortlinkCopyLong(); break;

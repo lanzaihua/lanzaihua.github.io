@@ -1,15 +1,16 @@
 # 发布流程
 
-四科错题本有两个托管端，职责不同：
+四科错题本的前端、公开短链与私有云同步职责分开：
 
 | 托管端 | 地址 | 状态 | 说明 |
 |---|---|---|---|
 | GitHub Pages | https://lanzaihua.github.io/ | 正式入口 | 由 GitHub Actions 从 main 构建并发布；页面与题库都从这里访问 |
 | 内部测试镜像 | 仅内部使用，不在 README、更新记录或文档中公开 | 测试 | 只用于预览与后端转发验证，不作为对外入口 |
+| Cloudflare 账号与云同步后端 | 由前端在许可配置中连接，不替换主站域名 | 候选，未在正式站开放 | 负责注册、登录、同步及恢复；私有同步数据进入 Cloudflare D1，不提交 GitHub |
 
 短链后端是 Cloudflare Worker + D1，前端通过一个可达的 HTTPS API 前缀访问。正式入口
 必须使用 GitHub Pages 构建，产物里的 `__SHORTLINK_API_BASE__` 指向可达的后端转发地址；
-不要再把 GitHub Pages 构建指向 `workers.dev`，本机与部分网络无法稳定解析它。
+不要把已验证的公开短链前缀替换成云同步 Worker 地址。账号和云同步有独立连接、存储与发布验收；候选包不能作为公开 Pages 产物上传。
 
 ## 构建
 
@@ -48,7 +49,7 @@ Workers 静态资源有单文件限制，因此镜像打包时保留四科分片
 
 ## 发布步骤
 
-1. 在 `D:/work/live-main` 确认工作树干净，`git log -1` 是本次要发布的提交。
+1. 在获准发布的工作树确认无额外改动，`git log -1` 是本次要发布的提交。
 2. 更新 `src/js/48-changelog.js` 当天更新块、`README.md` 最近更新、`CHANGELOG.md`
    与 `docs/shortlink/FINAL-IMPLEMENTATION-REPORT.md`；同日只保留一条更新块。
 3. 用生产变量执行 `npm run build`，再执行 `npm run prepare:pages`。

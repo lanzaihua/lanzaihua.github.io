@@ -6,9 +6,9 @@ const identity=id=>hash(JSON.stringify(['notebook-password-v1',id]));
 const now=()=>Math.floor(Date.now()/1000);
 const requestOrigin=(r,to,from)=>new URL(r.url).origin===to&&r.headers.get('Origin')===from;
 const post=(r,to,from)=>r.method==='POST'&&requestOrigin(r,to,from);
-export function createPasswordAppBridge({enabled,frontend,backend,loginPath,registrationEnabled,rotationEnabled,legacyAdmissionEnabled,appDb,credentialDb,loginConfig,rateLimit}){
+export function createPasswordAppBridge({enabled,frontend,backend,loginPath,registrationEnabled,rotationEnabled,legacyAdmissionEnabled,returnPath='/',appDb,credentialDb,loginConfig,rateLimit}){
  if(enabled!==true||!exactOrigin(frontend)||!exactOrigin(backend)||frontend===backend||loginConfig?.audience!==backend||
-  loginConfig.enabled!==true||loginPath!=='/notebook-account/login'||!appDb||!credentialDb||typeof rateLimit!=='function')return null;
+  loginConfig.enabled!==true||!['/','/test/'].includes(returnPath)||loginPath!=='/notebook-account/login'||!appDb||!credentialDb||typeof rateLimit!=='function')return null;
  return {
   async start(request,{challenge,mode}){
    if(!post(request,backend,frontend)||!isOpaque(challenge)||mode!==undefined&&(mode!=='register'||registrationEnabled!==true)||!await rateLimit('password-app-start',request))return null;
@@ -42,7 +42,7 @@ export function createPasswordAppBridge({enabled,frontend,backend,loginPath,regi
    const ticketRow=db.prepare('INSERT INTO oidc_tickets VALUES (?,?,?,?,?)').bind(hash(ticket),id,native.account_id,tx.browser_challenge,expires);
    if(rotationEnabled===true)await db.batch([ticketRow,db.prepare("INSERT INTO native_session_lineage VALUES('ticket',?,?,?)").bind(hash(ticket),native.native_hash,expires)]);
    else await ticketRow.run();
-   const u=new URL(frontend);u.hash=new URLSearchParams({cloud_ticket:ticket});return {location:u.href};
+   const u=new URL(returnPath,frontend);u.hash=new URLSearchParams({cloud_ticket:ticket});return {location:u.href};
   }
  };
 }

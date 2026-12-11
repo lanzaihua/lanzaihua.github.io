@@ -52,7 +52,7 @@ Turnstile 挑战节点在本机网络不可达，页面停在 Verifying 并报 6
 
 ~~~text
 浏览器
-  └─ https://lanzaihua.github.io/（GitHub Pages 静态站）
+  └─ https://lanzaihua.github.io/（GitHub Pages 前端）
        ├─ 静态资源与题库分片
        └─ fetch(构建时注入的内部 HTTPS 转发端点)
               └─ Pages Functions /api/*  → Worker four-subject-shortlink
@@ -62,7 +62,7 @@ Turnstile 挑战节点在本机网络不可达，页面停在 Verifying 并报 6
                    └─ cron 0 3 * * * 清理过期行
 ~~~
 
-- 正式入口是 GitHub Pages；Cloudflare 侧只作为短链后端与内部转发。
+- 正式入口是 GitHub Pages；本报告所述的 Cloudflare 服务负责公开短链与转发；账号和云同步使用独立后端，不使用短链资料库。
 - Worker 严格 CORS：允许正式站点来源，其余 Origin 403。
 - 转发层重设 Origin、传递客户端 IP 供限流，并统一返回 Cache-Control: no-store。
 - 构建变量由 workflow 注入；README、更新记录与公开文档不写内部端点地址。

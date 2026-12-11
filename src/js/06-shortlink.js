@@ -894,7 +894,10 @@ async function shortlinkLoad(code) {
     if (typeof render === 'function') render();
   } catch (e) {
     if (seq !== shortlinkLoad.seq || location.hash !== requestedHash) return;
-    shareView = { status: 'error', kind: '', payload: null, error: shortlinkMessage(e) || (e && e.message) || '短链接无法打开', seq: seq, retryCode: code };
+    var transient = e && (['NETWORK_ERROR', 'SERVICE_UNAVAILABLE', 'RATE_LIMITED'].indexOf(e.code) !== -1 || e.status >= 500);
+    shareView = { status: 'error', kind: '', payload: null, error: shortlinkMessage(e) || (e && e.message) || '短链接无法打开', seq: seq,
+      retryCode: transient ? code : '',
+      hint: transient ? '可以稍后重试，或请分享者发长链接；长链接不依赖短链接服务。' : '请联系分享者，确认链接是否完整，或请对方重新分享。' };
     document.title = '短链接无法打开 · 四科错题本';
     if (typeof render === 'function') render();
   }

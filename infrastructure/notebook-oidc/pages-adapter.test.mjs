@@ -128,3 +128,18 @@ test('saved account selection verifies the resulting session before permitting a
     assert.equal(f.slot.size,0);
   }
 });
+
+test('already revoked logout allows a new sign-in and unconfirmed network errors still surface',async()=>{
+ for(const status of [401,503]){
+  const verifier=opaque(),ticket=opaque();
+  const f=fixture({hash:'#cloud_ticket='+ticket,pending:{verifier,until:Date.now()+5000,intent:'workspace'}});
+  f.method.reply=u=>u.pathname.endsWith('/exchange')?Response.json({token:opaque(),expiresIn:60}):
+   u.pathname.endsWith('/logout')?Response.json({},{status}):
+   Response.json({authorizationUrl:login+'?cloud_flow='+opaque()});
+  const a=create(config,f.w);
+  assert.equal(await a.hasSession(),true);
+  if(status===401){await a.logout();await a.beginAuth({mode:'login'});assert.equal(f.nav.length,1);}
+  else {await assert.rejects(a.logout(),{status:503});assert.equal(f.nav.length,0);}
+  assert.equal(await a.hasSession(),false);
+ }
+});

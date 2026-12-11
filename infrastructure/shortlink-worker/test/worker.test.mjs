@@ -90,6 +90,17 @@ test('challenge and proof-of-work allow creation without Turnstile', async () =>
   assert.equal(wrong.res.status, 403);
 });
 
+test('status for a missing share is an empty not-found result', async () => {
+  const { app, store } = setup();
+  const res = await app.fetch(req('GET', '/v1/shares/Status404/status'));
+  assert.equal(res.status, 200);
+  assert.deepEqual(await res.json(), { ok: true, data: {
+    code: 'Status404', status: 'not_found', serverTime: now(),
+    createdAt: null, expiresAt: null, revokedAt: null
+  } });
+  assert.equal(store.rows.size, 0);
+});
+
 test('create, read, status and revoke happy path', async () => {
   const { app, store, logs } = setup();
   const created = await createShare(app, 'g.hello');

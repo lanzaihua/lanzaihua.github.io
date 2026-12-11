@@ -63,3 +63,41 @@ test('server size rejection keeps draft and original revision, and does not retr
  assert.equal(s.status().revision,1);assert.deepEqual(s.currentState(),base);assert.deepEqual(s.exportUncommitted(),draft);
  assert.equal(s.close(),false);await assert.rejects(s.flush(),/cannot_save/);assert.equal(writes,1);
 });
+
+test('candidate restore transport is disabled unless explicitly selected; still needs login',async()=>{
+ const plain=fixture(),off=createPagesCloudAdapter(config,plain.w);
+ assert.equal(off.previewRestore,undefined);
+ assert.equal(off.restorePrevious,undefined);
+ const enabled=releaseConfig({NOTEBOOK_RELEASE_BACKEND:backend,NOTEBOOK_RELEASE_RESTORE:'1'});
+ const f=fixture(),a=createPagesCloudAdapter(enabled,f.w);
+ assert.equal(typeof a.previewRestore,'function');
+ await assert.rejects(a.previewRestore(),{status:401});
+ assert.equal(f.calls.length,0);
+ assert.equal(createPagesCloudAdapter({...enabled,restoreEnabled:'1'},f.w),null);
+});
+
+test('candidate account affordances are explicit and independent of autosync',async()=>{
+ const f=fixture(),plain=createPagesCloudAdapter(config,f.w);
+ assert.equal(plain.takeBindingReturn,undefined);
+ assert.equal(plain.passwordManagementUrl,undefined);
+ const enabled=releaseConfig({NOTEBOOK_RELEASE_BACKEND:backend,NOTEBOOK_RELEASE_ACCOUNT_FLOWS:'1'});
+ const a=createPagesCloudAdapter(enabled,f.w);
+ assert.equal(a.onboardingEnabled,true);
+ assert.equal(a.registrationEnabled,true);
+ assert.equal(a.autosyncEnabled,false);
+ assert.equal(a.isAuthenticatedNow(),false);
+ assert.equal(a.passwordManagementUrl,backend+'/notebook-account/password');
+ assert.equal(typeof a.takeBindingReturn,'function');
+ assert.equal(f.calls.length,0);
+ assert.equal(createPagesCloudAdapter({...enabled,autosyncEnabled:true},f.w),null);
+ assert.equal(createPagesCloudAdapter({...enabled,onboardingEnabled:false},f.w),null);
+});
+
+test('release autosync is opt-in at build time and requires isolated account storage',()=>{
+ const f=fixture();
+ assert.throws(()=>releaseConfig({NOTEBOOK_RELEASE_BACKEND:backend,NOTEBOOK_RELEASE_AUTOSYNC:'1'}));
+ const enabled=releaseConfig({NOTEBOOK_RELEASE_BACKEND:backend,NOTEBOOK_RELEASE_ACCOUNT_FLOWS:'1',NOTEBOOK_RELEASE_AUTOSYNC:'1'});
+ assert.equal(createPagesCloudAdapter(enabled,f.w).autosyncEnabled,true);
+ assert.equal(createPagesCloudAdapter({...enabled,offlineWorkspaces:false},f.w),null);
+ assert.equal(f.calls.length,0);
+});

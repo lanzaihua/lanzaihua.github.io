@@ -3,10 +3,19 @@
 export function createPagesCloudAdapter(config,w=window) {
   const production='https://lanzaihua.github.io', opaque=/^[A-Za-z0-9_-]{43}$/;
   let frontend=production,server,login,vault;
-  const release=config?.mode==='release-candidate';
-  if(release&&(config.frontendOrigin!==production||config.registrationEnabled!==false||
-      config.autosyncEnabled!==false||config.onboardingEnabled!==false||config.rotationEnabled!==false||
+  const release=config?.mode==='release-candidate',releaseAccounts=release&&config.accountFlowsEnabled===true;
+  const deletion=releaseAccounts&&config.accountDeletionEnabled===true;
+  if(release&&(config.accountDeletionEnabled!==undefined&&typeof config.accountDeletionEnabled!=='boolean'||config.accountDeletionEnabled===true&&!deletion))return null;
+  const releaseAuto=release&&config.autosyncEnabled===true;
+  const acceptance=config?.mode==='main-site-acceptance';
+  if(acceptance&&(w.location.pathname!=='/test/'||
+     config.backendOrigin!=='https://notebook-hosted-check-dec11.lanzaihua.workers.dev'||
+     config.rollout!=='main-site-acceptance'))return null;
+  if(release&&(config.frontendOrigin!==production||config.registrationEnabled!==releaseAccounts||
+      (config.accountFlowsEnabled!==undefined&&typeof config.accountFlowsEnabled!=='boolean')||
+      typeof config.autosyncEnabled!=='boolean'||(config.offlineWorkspaces??false)!==releaseAuto||(releaseAuto&&!releaseAccounts)||config.onboardingEnabled!==releaseAccounts||config.rotationEnabled!==releaseAccounts||
       config.attachmentsEnabled!==false||config.vaultBrokerOrigin!==undefined||
+      (config.restoreEnabled!==undefined&&typeof config.restoreEnabled!=='boolean')||
       !Number.isSafeInteger(config.maxSnapshotBytes)||config.maxSnapshotBytes!==6*1024*1024-128||
       !/^https:\/\/[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.workers\.dev$/.test(config.backendOrigin)||
       /(?:^|[.\/-])(?:pilot|preview|test|staging|shortlink)(?:[.-]|$)/.test(config.backendOrigin))) return null;
@@ -17,7 +26,7 @@ export function createPagesCloudAdapter(config,w=window) {
       const preview=new URL(config.frontendOrigin);
       if(preview.protocol!=='https:'||preview.origin!==config.frontendOrigin||preview.origin===production||(preview.port&&!loopbackQa)) return null;
       frontend=preview.origin;
-    }else if(config?.mode!==undefined&&!release) return null;
+    }else if(config?.mode!==undefined&&!release&&!acceptance) return null;
     if(config?.enabled!==true||w.location.origin!==frontend||!/^[a-z0-9-]{1,40}$/.test(config.rollout||'')) return null;
     server=new URL(config.backendOrigin);login=new URL(config.authorizationUrl);
     if(server.protocol!=='https:'||server.href!==server.origin+'/'||server.origin===frontend||(config.mode==='isolated-preview'&&server.origin===production)||server.username||server.password||
@@ -29,9 +38,9 @@ export function createPagesCloudAdapter(config,w=window) {
         [server.origin,frontend,production].includes(vault.origin))return null;
     }
   }catch{return null;}
-  const bindingsEnabled=config.mode==='isolated-preview'&&config.autosyncEnabled===true;
-  const registrationEnabled=config.mode==='isolated-preview'&&config.registrationEnabled===true;
-  const slot='sanke-cloud-pkce-txn';
+  const bindingsEnabled=releaseAccounts||config.mode==='isolated-preview'&&config.autosyncEnabled===true;
+  const registrationEnabled=releaseAccounts||config.mode==='isolated-preview'&&config.registrationEnabled===true;
+  const slot=acceptance?'notebook-cloud-acceptance-pkce':'sanke-cloud-pkce-txn';
   let token,expires=0,redirectWork,returnIntent,consumed=false,accountDraftScope=null,pendingAuth=false,scopeRead=null,accountReturnError=null;
   const enc=x=>w.btoa(String.fromCharCode(...new Uint8Array(x))).replace(/=/g,'').replace(/\+/g,'-').replace(/\//g,'_');
   async function request(path,{method='GET',payload,binary,arrayBuffer=false,withAuth=false,host=server,handoffBearer}={}) {
@@ -104,14 +113,16 @@ export function createPagesCloudAdapter(config,w=window) {
     return scopeRead;
   }
   return Object.freeze({
-    enabled:true,frontendOrigin:frontend,rollout:config.rollout,onboardingEnabled:config.mode==='isolated-preview'&&config.onboardingEnabled===true,registrationEnabled,attachmentsEnabled:!!codec,autosyncEnabled:config.mode==='isolated-preview'&&config.autosyncEnabled===true,
+    enabled:true,frontendOrigin:frontend,rollout:config.rollout,onboardingEnabled:releaseAccounts||config.mode==='isolated-preview'&&config.onboardingEnabled===true,registrationEnabled,attachmentsEnabled:!!codec,autosyncEnabled:releaseAuto||config.mode==='isolated-preview'&&config.autosyncEnabled===true,
     hasSession,draftScope,resolveDraftScope,
+    ...(releaseAccounts?{isAuthenticatedNow:()=>!!token&&expires>Date.now()}:{}),
+    ...(deletion?{accountDeletionUrl:server.origin+'/notebook-account/delete'}:{}),
     ...(release?{maxSnapshotBytes:config.maxSnapshotBytes}:{}),
     ...(bindingsEnabled?{
       takeBindingReturn:()=>take('bind'),
       takeAccountReturnError:()=>{const error=accountReturnError;accountReturnError=null;if(error)consumed=true;return error;}
     }:{}),
-    ...(config.mode==='isolated-preview'&&config.rotationEnabled===true?{passwordManagementUrl:server.origin+'/notebook-account/password'}:{}),
+    ...(releaseAccounts||config.mode==='isolated-preview'&&config.rotationEnabled===true?{passwordManagementUrl:server.origin+'/notebook-account/password'}:{}),
     async beginAuth(input={}){
       const verifier=enc(w.crypto.getRandomValues(new Uint8Array(32)));
       const challenge=enc(await w.crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier)));
@@ -132,7 +143,7 @@ export function createPagesCloudAdapter(config,w=window) {
     commitImport:payload=>writeState('/v1/notebook/import',payload),
     getState:readState,
     saveState:payload=>writeState('/v1/notebook/state',payload),
-    ...(config.mode==='isolated-preview'?{
+    ...(config.mode==='isolated-preview'||release&&config.restoreEnabled===true?{
       previewRestore:()=>request('/v1/notebook/restore',{withAuth:true}),
       restorePrevious:payload=>request('/v1/notebook/restore',{method:'PUT',withAuth:true,payload})
     }:{}),
@@ -147,6 +158,9 @@ export function createPagesCloudAdapter(config,w=window) {
     })}:{}),
     async logout(){
       try{if(await hasSession())await request('/v1/auth/logout',{method:'POST',withAuth:true});}
+      // Permanent deletion or another device can already have revoked this session.
+      // An explicit 401 means there is nothing left to revoke, not a failed switch.
+      catch(error){if(error?.status!==401)throw error;}
       finally{token=undefined;expires=0;accountDraftScope=null;}
     }
   });

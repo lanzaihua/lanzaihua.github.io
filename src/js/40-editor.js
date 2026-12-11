@@ -413,8 +413,11 @@ function openSettings() {
   var theme = (state.prefs && state.prefs.theme) || 'auto';
   var st = statsFor(state.activeSubject);
   var compactNote = window.innerWidth < 560;
+  var accountCloud = typeof notebookCloudPilotAvailable === 'function' && notebookCloudPilotAvailable();
   var storageNote = typeof notebookAutoAvailable === 'function' && notebookAutoAvailable()
     ? '<div class="restore-banner"><span>本机优先保存。只有确认开启自动云同步后，支持的学习资料才会同步至你的账号。</span></div>'
+    : accountCloud
+    ? '<div class="restore-banner"><span>本机资料与云端工作区分开；只有登录后明确执行导入或保存，才写入云端。</span></div>'
     : PAGES
     ? '<div class="restore-banner" style="margin-bottom:6px"><span><b>本机保存</b>：' + (compactNote ? '数据保存在本机浏览器；用「导出」保存备份。' : '当前未启用账号云同步。可继续使用本机数据，或导出备份后在另一设备导入。') + '</span></div>'
     : '';
@@ -491,14 +494,14 @@ languageRow +
       '<button class="btn btn-xs" data-act="figure-tutorial-reset" type="button">恢复提示</button></div>' +
     '</div>' +
 '<div class="settings-section"><div class="settings-section-head"><span class="settings-section-title">同步与数据</span><span class="settings-section-note">SYNC</span></div>' +
-    '<div class="setting-row"><div><div class="st">同步状态</div><div class="sd"><span class="sync-pill"><span class="sync-dot" data-sync-dot></span><span data-sync-text>本机保存</span></span></div></div>' +
+    (!accountCloud ? '<div class="setting-row"><div><div class="st">同步状态</div><div class="sd"><span class="sync-pill"><span class="sync-dot" data-sync-dot></span><span data-sync-text>本机保存</span></span></div></div>' +
       '<div class="multi-actions"><button class="btn btn-xs" data-act="pull-sync" type="button">从云端拉取</button>' +
       '<button class="btn btn-xs" data-act="push-sync" type="button">立即推送</button></div></div>' +
     '<div class="setting-row"><div><div class="st">访问口令</div><div class="sd">服务器设置 NOTEBOOK_TOKEN 时填写；区分大小写</div></div>' +
       '<input id="syncToken" value="' + attr(sync.token) + '" placeholder="留空表示不使用" class="sync-token-input"></div>' +
     '<div class="setting-row"><div><div class="st">服务器</div><div class="sd">' + (sync.available ? '已连接 /api/state；数据写入 data/state.json' : '未连接 server.js：数据只在本机；启动后刷新页面即可同步') + '</div></div>' +
-      '<span class="chip">' + (sync.available ? 'ONLINE' : 'LOCAL') + '</span></div>' +
-    (typeof notebookCloudPilotAvailable === 'function' && notebookCloudPilotAvailable()
+      '<span class="chip">' + (sync.available ? 'ONLINE' : 'LOCAL') + '</span></div>' : '') +
+    (accountCloud
       ? '<div class="setting-row"><div><div class="st">云端工作区</div><div class="sd">先认证并读取云端资料，再编辑；不会替代本机记录。</div></div>' +
         '<div class="multi-actions"><button class="btn btn-xs" data-act="open-cloud-workspace" type="button">打开云端工作区</button>' +
         '<button class="btn btn-xs" data-act="open-cloud-import" type="button">选择是否导入旧资料</button><button class="btn btn-xs" data-act="switch-cloud-account" type="button">切换云端账号</button></div></div>' : '') +
@@ -506,6 +509,7 @@ languageRow +
       ? '<div class="setting-row"><div><div class="st">云端账号</div><div class="sd">管理此浏览器记住的账号快捷入口。</div></div><button class="btn btn-xs" data-act="manage-cloud-accounts" type="button">管理云端账号</button></div>' : '') +
     (typeof notebookOfflineWorkspaceControls === 'function' ? notebookOfflineWorkspaceControls() : '') +
     (typeof notebookAutoControls === 'function' ? notebookAutoControls() : '') +
+    (typeof notebookCloudDeletionControls === 'function' ? notebookCloudDeletionControls() : '') +
     (typeof notebookPasswordManagementControls === 'function' ? notebookPasswordManagementControls() : '') +
     '<div class="setting-row"><div><div class="st">本机容量</div><div class="sd" id="storageCapacityText">' + esc(typeof storageCapacityLabel === 'function' ? storageCapacityLabel() : 'IndexedDB 主存储') + '</div></div>' +
       '<button class="btn btn-xs" data-act="request-persist" type="button">申请持久化</button></div>' +
@@ -524,7 +528,9 @@ languageRow +
       '<button class="btn btn-xs" data-act="open-changelog" type="button">查看更新</button></div>' +
     '<div class="setting-row"><div><div class="st">当前科目规模</div><div class="sd">' + st.total + ' 道错题 · ' + st.templates + ' 张模板 · ' + st.bank + ' 道题库题</div></div></div>' +
     '</div>' +
-    '<p class="form-note">数据默认只保存在这个浏览器。手机上访问同一台电脑的地址（node server.js --lan 启动后看终端里的 LAN 地址）即可共享同一份 data/state.json；公网访问时请设置 NOTEBOOK_TOKEN 并走 HTTPS 隧道。</p>';
+    (accountCloud
+      ? '<p class="form-note">本机资料可导出备份。云端资料只在登录对应账号后读取；本机导入和历史恢复都需要确认。</p>'
+      : '<p class="form-note">数据默认只保存在这个浏览器。手机上访问同一台电脑的地址（node server.js --lan 启动后看终端里的 LAN 地址）即可共享同一份 data/state.json；公网访问时请设置 NOTEBOOK_TOKEN 并走 HTTPS 隧道。</p>');
   qs('#settingsBody').innerHTML = body;
   dlg.showModal();
   if (typeof aiUpdateModelHint === 'function') aiUpdateModelHint();

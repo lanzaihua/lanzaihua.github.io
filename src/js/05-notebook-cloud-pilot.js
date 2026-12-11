@@ -50,6 +50,8 @@ function notebookPilotDialog(kind,title,html) {
   return d;
 }
 async function bootNotebookCloudPilot() {
+  // Public recipient routes never prompt for a notebook account or read its workspace.
+  if (state.activeView==='share') return;
   var a=notebookCloudPilotAvailable();
   if(!a)return;
   if(a.autosyncEnabled&&typeof a.resolveDraftScope==='function')await a.resolveDraftScope();
@@ -74,7 +76,7 @@ async function bootNotebookCloudPilot() {
     return;
   }
   if(typeof a.takeWorkspaceReturn==='function'&&a.takeWorkspaceReturn()) { if(a.autosyncEnabled)await notebookAutoSettings();else notebookCloudPilotOpen(true);return; }
-  if(a.onboardingEnabled!==true||await a.hasSession()||document.querySelector('dialog[open]')||
+  if(a.onboardingEnabled!==true||await a.hasSession()||state.activeView==='share'||document.querySelector('dialog[open]')||
       (typeof examAccessLocked==='function'&&examAccessLocked()))return;
   var key='sanke-notebook-onboarding:'+a.rollout;
   if(safeStorage.get(key))return;
@@ -600,7 +602,7 @@ async function notebookCloudVaultOpen(api,options={}) {
   return d;
 }
 
-/* Account-scoped automatic sync, only in the explicitly enabled isolated build. */
+/* Account-scoped automatic sync; the release candidate requires explicit enablement. */
 var notebookAutoEngine=null,notebookAutoTimer=null,notebookAutoPolling=null,notebookAutoApplying=false;
 var notebookAutoStatus='off';
 function notebookAutoValidScope(value){return typeof value==='string'&&/^[a-zA-Z0-9_-]{43}$/.test(value);}
@@ -814,7 +816,7 @@ function notebookAutoController(a){
     write:function(v){return safeStorage.set(notebookAutoKey(a),JSON.stringify(v),{silent:true});},
     erase:function(){safeStorage.remove(notebookAutoKey(a));},
     hash:async function(v){return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(v))),function(x){return x.toString(16).padStart(2,'0');}).join('');},
-    id:function(){return crypto.randomUUID();},notify:notebookAutoNotify,maxBytes:a.attachmentsEnabled?16*1024*1024:500*1024
+    id:function(){return crypto.randomUUID();},notify:notebookAutoNotify,maxBytes:a.maxSnapshotBytes||(a.attachmentsEnabled?16*1024*1024:500*1024)
   });
   return notebookAutoEngine;
 }
@@ -850,9 +852,15 @@ async function notebookAutoResume(a){
 }
 function notebookPasswordManagementControls(){
   var a=notebookCloudPilotAvailable();
-  if(!a||!a.passwordManagementUrl)return '';
+  if(!a||!a.passwordManagementUrl||typeof a.isAuthenticatedNow==='function'&&!a.isAuthenticatedNow())return '';
   return '<div class="setting-row"><div><div class="st">错题本账号密码</div><div class="sd">用当前密码验证。修改后须在其他设备重新登录。</div></div>'+
     '<a class="btn btn-xs" href="'+attr(a.passwordManagementUrl)+'" target="_blank" rel="noopener noreferrer">修改账号密码</a></div>';
+}
+function notebookCloudDeletionControls(){
+  var a=notebookCloudPilotAvailable();
+  if(!a?.accountDeletionUrl||!a.isAuthenticatedNow?.())return '';
+  return '<div class="setting-row"><div><div class="st">永久删除云端账号</div><div class="sd">需要当前密码与二次确认；会影响所有共用者。</div></div>'+
+    '<a class="btn btn-xs" target="_blank" rel="noopener noreferrer" href="'+attr(a.accountDeletionUrl)+'">删除账号…</a></div>';
 }
 function notebookAutoControls(){
   return notebookAutoAvailable()?'<div class="setting-row"><div><div class="st">自动云同步与恢复</div><div class="sd" role="status" data-cloud-autosync-status>'+notebookAutoText(notebookAutoStatus)+'</div></div><button class="btn btn-xs" data-act="open-cloud-autosync" type="button">管理</button></div>':'';
@@ -885,6 +893,10 @@ async function notebookAutoSettings(){
     working=true;el('enable').disabled=true;
     try{
       if(!await a.hasSession()){await a.beginAuth({mode:'login',intent:'cloud-workspace'});return;}
+      if(a.maxSnapshotBytes&&!notebookAutoRead(a)&&notebookPilotHasLocal()){
+        var target=await a.previewTarget();
+        if(target.rev===0&&!target.hasCloudState){d.close();await notebookCloudPilotPreview(a);return;}
+      }
       var result=await engine.open({confirmed:true,acceptCloud:!notebookPilotHasLocal()});
       if(result==='ready'||result==='pending')notebookAutoSchedule();
     }catch{notebookAutoNotify('retry');}

@@ -331,7 +331,7 @@ export function createApp(options) {
     const current = epochSeconds(now()) || Math.floor(Date.now() / 1000);
     return ok({
       code: code, status: statusOf(row, current), serverTime: current,
-      createdAt: epochSeconds(row.created_at), expiresAt: epochSeconds(row.expires_at), revokedAt: epochSeconds(row.revoked_at)
+      createdAt: epochSeconds(row?.created_at), expiresAt: epochSeconds(row?.expires_at), revokedAt: epochSeconds(row?.revoked_at)
     }, 200, origin);
   }
 

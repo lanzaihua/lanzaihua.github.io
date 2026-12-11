@@ -44,6 +44,8 @@ export function createNotebookAutosync({adapter,capture,apply,read,write,erase,h
     checkpoint=stored;
     if(base.rev!==stored.rev){
      if(base.state&&await stamp(normalize(base.state))===local.stamp){
+      if(g!==generation)return state();
+      if(!stillConsented()||current()!==local.raw)return update('local-changed');
       save({scope:stored.scope,rev:base.rev,stamp:local.stamp});
      }else if(local.stamp===stored.stamp&&base.state&&canApply()){
       if(g!==generation||current()!==local.raw)return update('local-changed');
@@ -71,7 +73,7 @@ export function createNotebookAutosync({adapter,capture,apply,read,write,erase,h
     save({scope:meta.syncScope,rev:base.rev,stamp:local.stamp});
    }
    return update('ready');
-  }catch(e){return condition(e);}
+  }catch(e){return g===generation?condition(e):state();}
   finally{busy=false;}
  }
  async function flush(){
@@ -90,7 +92,7 @@ export function createNotebookAutosync({adapter,capture,apply,read,write,erase,h
    if(ack?.rev!==job.body.baseRev+1||ack?.writeId!==job.body.writeId)return update('retry');
    save({scope:checkpoint.scope,rev:ack.rev,stamp:job.stamp});pending=null;
    return update(current()===local.raw&&local.stamp===job.stamp?'ready':'pending');
-  }catch(e){return condition(e);}
+  }catch(e){return g===generation?condition(e):state();}
   finally{busy=false;}
  }
  async function pull(){
@@ -108,7 +110,7 @@ export function createNotebookAutosync({adapter,capture,apply,read,write,erase,h
    const applied=await snap();if(g!==generation)return state();
    save({scope:checkpoint.scope,rev:base.rev,stamp:applied.stamp});
    return update('ready');
-  }catch(e){return condition(e);}
+  }catch(e){return g===generation?condition(e):state();}
   finally{busy=false;}
  }
  async function prepareRestore(){
@@ -121,7 +123,7 @@ export function createNotebookAutosync({adapter,capture,apply,read,write,erase,h
    if(g!==generation||!checkpoint||current()!==local.raw||point?.rev!==checkpoint.rev||!version(point.previousRev)||point.previousRev<1||point.previousRev>=point.rev)return null;
    plan={local:local.raw,body:{baseRev:point.rev,restoreRev:point.previousRev,writeId:id()},sent:false};
    return {current:point.rev,previous:point.previousRev};
-  }catch(e){condition(e);return null;}
+  }catch(e){if(g===generation)condition(e);return null;}
   finally{busy=false;}
  }
  async function restore(){
@@ -142,6 +144,7 @@ export function createNotebookAutosync({adapter,capture,apply,read,write,erase,h
    save({scope:checkpoint.scope,rev:base.rev,stamp:applied.stamp});
    return update('ready');
   }catch(e){
+   if(g!==generation)return state();
    if(e?.status===409||e?.status===401||e?.status===403){plan=null;return condition(e);}
    return update('retry-restore');
   }finally{busy=false;}

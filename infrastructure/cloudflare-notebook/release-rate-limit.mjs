@@ -5,13 +5,15 @@ const authGate={name:'auth-flow',seconds:60,perKey:30,global:480};
 const formGate={name:'auth-form',seconds:60,perKey:12,global:240};
 const verifyGate={name:'auth-verification',seconds:600,perKey:6,global:1200};
 const workspaceGate={name:'workspace',seconds:60,perKey:90,global:1200};
+const registrationGate={name:'registration',seconds:600,perKey:20,global:20};
 function policy(k){
  if(typeof k!=='string'||k.length>180)return null;
  // Only keys constructed by the Worker. No request value determines its policy.
+ if(k==='release-registration-global')return registrationGate;
  if(/^native-app:[0-9A-Fa-f:.]{1,64}$/.test(k)||k==='native-app:unknown')return authGate;
  if(/^native-edge:password-app-(?:start|handoff):(?:[0-9A-Fa-f:.]{1,64}|unknown)$/.test(k))return authGate;
- if(/^native-edge:(?:login|start|claim|rotate|register):edge:(?:[0-9A-Fa-f:.]{1,64}|unknown)$/.test(k))return formGate;
- if(/^native-account:(?:login|enroll|rotate|register|register-name):[a-f0-9]{64}$/.test(k))return verifyGate;
+ if(/^native-edge:(?:login|start|claim|rotate|register|delete):edge:(?:[0-9A-Fa-f:.]{1,64}|unknown)$/.test(k))return formGate;
+ if(/^native-account:(?:login|enroll|rotate|register|register-name|delete):[a-f0-9]{64}$/.test(k))return verifyGate;
  if(/^native-account:[a-f0-9]{64}$/.test(k))return workspaceGate;
  return null;
 }

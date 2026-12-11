@@ -1660,6 +1660,7 @@ function finalReviewCardHtml(e, day, nowMs, subjectId, preview) {
 function finalReviewSessionCardHtml(row, total, done, skipped, nowMs) {
   var e = row.e;
   var practice = !!ui.reviewPractice;
+  var warmup = practice && ui.reviewPractice.kind === 'warmup';
   var q = entryQuestionText(e) || entryTitle(e) || '（没有题干）';
   var due = practice ? '' : finalReviewDueText(e, row.day, nowMs);
   var late = row.late;
@@ -1671,8 +1672,11 @@ function finalReviewSessionCardHtml(row, total, done, skipped, nowMs) {
   var revealed = attempt.revealed;
   var pct = total ? Math.round(done / total * 100) : 0;
   var actions = revealed
-    ? (practice ? '<div class="rs-actions"><button class="btn btn-primary" data-act="review-practice-next" data-id="' +
-        attr(e.id) + '" type="button">完成这题</button></div>' : finalReviewRatingHtml(row, nowMs))
+    ? (warmup ? '<div class="rs-actions"><button class="btn btn-primary" data-act="review-practice-next" data-result="solved" data-id="' +
+        attr(e.id) + '" type="button">独立做对</button><button class="btn" data-act="review-practice-next" data-result="retry" data-id="' +
+        attr(e.id) + '" type="button">看了解析才会</button></div>'
+      : (practice ? '<div class="rs-actions"><button class="btn btn-primary" data-act="review-practice-next" data-id="' +
+        attr(e.id) + '" type="button">完成这题</button></div>' : finalReviewRatingHtml(row, nowMs)))
     : '<div class="rs-work"><label for="review-attempt">本次作答（可选）</label>' +
         '<textarea class="input" id="review-attempt" data-review-attempt aria-describedby="review-attempt-help" rows="3">' +
         '\n' + esc(attempt.text) + '</textarea>' +
@@ -1691,7 +1695,7 @@ function finalReviewSessionCardHtml(row, total, done, skipped, nowMs) {
       finalReviewComparisonHtml(e, attempt.text.trim()) + finalReviewDetailHtml(e) + '</div>' : '') +
     actions +
     '<div class="rs-foot"><button class="btn btn-sm" data-act="review-skip" data-id="' + attr(e.id) + '" data-subject="' + attr(row.subject) + '" data-day="' + attr(row.day) +
-      '" type="button">这题先跳过</button><button class="btn btn-sm" data-act="review-session-exit" type="button">' + (practice ? '返回筛选结果' : '退出逐题') + '</button></div>' +
+      '" type="button">这题先跳过</button><button class="btn btn-sm" data-act="review-session-exit" type="button">' + (warmup ? '返回每日安排' : (practice ? '返回筛选结果' : '退出逐题')) + '</button></div>' +
     '<p class="rs-keys">空格显示答案' + (practice ? '' : ' · 1 不熟 · 2 模糊 · 3 掌握 · 4 熟练') + ' · S 跳过 · Esc 退出</p>' +
   '</section>';
 }
@@ -1699,17 +1703,60 @@ function finalReviewSessionCardHtml(row, total, done, skipped, nowMs) {
 function finalReviewSessionDoneHtml(total, done, skipped, deferred) {
   var practice = !!ui.reviewPractice;
   var core = !practice && !!ui.reviewCoreKeys;
+  var warmup = practice && ui.reviewPractice.kind === 'warmup';
+  var retry = warmup ? ui.reviewPractice.retry.size : 0;
+  var next = warmup ? finalReviewWarmupAvailable(ui.reviewPractice.remaining).length : 0;
   return '<section class="review-session-card is-done" id="final-review-session">' +
     '<div class="rs-done-mark">✓</div><h3 id="review-current-title" tabindex="-1">' +
-      (practice ? '这一轮重练结束' : (core ? '核心复习结束' : (total ? '这一轮复习完成' : '今天没有到期错题'))) + '</h3>' +
+      (warmup ? '这一轮加练结束' : (practice ? '这一轮重练结束' : (core ? '核心复习结束' : (total ? '这一轮复习完成' : '今天没有到期错题')))) + '</h3>' +
     '<p>' + (total || core ? '完成 ' + done + ' 道' + (skipped ? '，跳过 ' + skipped + ' 道' : '') + '。' : (practice ? '筛选结果里已没有可练的题。' : '复习队列已经清空。')) +
-      (deferred ? ' 另有 ' + deferred + ' 道仍在今日队列。' : '') + '</p>' +
-    '<div class="rs-done-actions"><button class="btn" data-act="review-session-exit" type="button">' + (practice ? '返回筛选结果' : '返回复习队列') +
-      '</button>' + (skipped ? '<button class="btn btn-primary" data-act="review-session-clear-skip" type="button">重看跳过的 ' + skipped + ' 道</button>' : '') + '</div>' +
+      (deferred ? ' 另有 ' + deferred + ' 道仍在今日队列。' : '') +
+      (warmup ? ' 其中 ' + retry + ' 道看了解析才会；这轮没有改动复习日期。' : '') + '</p>' +
+    '<div class="rs-done-actions"><button class="btn" data-act="review-session-exit" type="button">' + (warmup ? '返回每日安排' : (practice ? '返回筛选结果' : '返回复习队列')) +
+      '</button>' + (retry && !skipped ? '<button class="btn btn-primary" data-act="review-warmup-retry" type="button">只重练这 ' + retry + ' 道</button>' : '') +
+      (next && !skipped ? '<button class="btn btn-sm" data-act="review-warmup-next" type="button">下一组 · ' + Math.min(3, next) + ' 道</button>' : '') +
+      (skipped ? '<button class="btn btn-primary" data-act="review-session-clear-skip" type="button">重看跳过的 ' + skipped + ' 道</button>' : '') + '</div>' +
   '</section>';
 }
 
+function finalReviewWarmupRows(scope) {
+  var ids = scope === 'all' ? SUBJECTS.map(function (s) { return s.id; }) : [finalSubject()];
+  var seen = new Set();
+  var rows = [];
+  ids.forEach(function (subject) {
+    entriesOf(subject).forEach(function (entry) {
+      if (!entry || !entry.id) return;
+      var key = finalReviewRowKey(subject, entry.id, '');
+      if (seen.has(key)) return;
+      seen.add(key);
+      rows.push({ e: entry, subject: subject, day: '' });
+    });
+  });
+  return rows.sort(function (a, b) {
+    return normalizeStars(b.e.stars) - normalizeStars(a.e.stars) ||
+      String(a.e.code || a.e.id).localeCompare(String(b.e.code || b.e.id));
+  });
+}
+
+function finalReviewWarmupAvailable(rows) {
+  if (!rows || !rows.length) return [];
+  return finalReviewPracticeRows({ kind: 'warmup', rows: rows, completed: new Set() }).map(function (row) {
+    return { subject: row.subject, id: row.e.id };
+  });
+}
+
 function finalReviewPracticeRows(practice) {
+  if (practice.kind === 'warmup') {
+    var subjects = new Map();
+    return practice.rows.reduce(function (rows, item) {
+      if (!subjects.has(item.subject)) subjects.set(item.subject, new Map(entriesOf(item.subject).map(function (entry) {
+        return [entry.id, entry];
+      })));
+      var e = subjects.get(item.subject).get(item.id);
+      if (e && !practice.completed.has(finalReviewRowKey(item.subject, item.id, ''))) rows.push({ e: e, subject: item.subject, day: '' });
+      return rows;
+    }, []);
+  }
   var byId = new Map(entriesOf(practice.subject).map(function (entry) { return [entry.id, entry]; }));
   return practice.ids.filter(function (id) {
     return byId.has(id) && !practice.completed.has(id);
@@ -1771,6 +1818,10 @@ function finalReviewCalendarHtml(plan, setup, now) {
     ' data-final-disclosure="finalQueueOpen"><summary>展开错题 · ' + rows.length + ' 道</summary>' + pagination +
     '<div class="final-review-list" data-final-lazy="queue"></div></details>' : '<p class="final-calendar-note">' +
     (isToday ? '今天没有到期错题。' : '按当前复习进度，预计当天没有到期错题。') + '</p>';
+  var warmupCount = isToday && !due ? finalReviewWarmupRows(scope).length : 0;
+  var warmup = warmupCount ? '<p class="final-calendar-note">当前范围共 ' + warmupCount +
+    ' 道错题。额外练习不打卡，不提前改变下一次安排。 <button class="btn btn-sm" type="button" data-act="review-warmup-start">加练 ' +
+    Math.min(3, warmupCount) + ' 题</button></p>' : '';
   var goalOptions = [0, 10, 20, 30, 50].map(function (n) {
     return '<option value="' + n + '"' + (n === goal ? ' selected' : '') + '>' + (n ? n + ' 道' : '不限') + '</option>';
   }).join('');
@@ -1786,7 +1837,7 @@ function finalReviewCalendarHtml(plan, setup, now) {
     '<section class="final-calendar-section"><div class="final-review-list-head"><h3>错题复习</h3><span>' +
     (isToday ? due + ' 道可复习' + (late ? ' · 逾期 ' + late + ' 道' : '') + (rows.length > due ? ' · 今日稍后 ' + (rows.length - due) + ' 道' : '') + ' · 已完成 ' + completed + (goal ? '/' + goal : '') :
       '预计 ' + rows.length + ' 道到期') + '</span></div>' +
-    '<div class="review-toolbar">' + scopeButtons + (isToday ? todayActions : '') + '</div>' + queue + '</section></div>' +
+    '<div class="review-toolbar">' + scopeButtons + (isToday ? todayActions : '') + '</div>' + queue + warmup + '</section></div>' +
     '<details class="final-calendar-disclosure" id="final-plan-block"' + (ui.finalSettingsOpen ? ' open' : '') + ' data-final-disclosure="finalSettingsOpen">' +
     '<summary>计划设置</summary><div class="final-plan-panel">' + setup + '<div class="final-plan-toolbar">' +
     finalSubjectTabsHtml(true, '复习计划只使用当前科目的章节与知识点。', '复习计划科目') + finalChapterFilterHtml(finalSubject()) + '</div>' + finalPlanHtml(plan) + '</div></details>' +
@@ -1814,8 +1865,11 @@ function viewFinal() {
   var now = Date.now();
   var section = finalSectionValue();
   if (section === 'plan' && ui.reviewSession && ui.reviewPractice) {
-    return '<div class="final-page"><div class="page-head"><div><h1 class="page-title">错题重练</h1><p class="page-sub">' +
-      esc(subjectOf(ui.reviewPractice.subject).name) + ' · 筛选结果。练习进度保留在当前轮次，每日打卡在复习计划中记录。</p></div></div>' +
+    var warmup = ui.reviewPractice.kind === 'warmup';
+    return '<div class="final-page"><div class="page-head"><div><h1 class="page-title">' + (warmup ? '错题加练' : '错题重练') + '</h1><p class="page-sub">' +
+      (warmup ? (ui.reviewPractice.scope === 'all' ? '四科' : esc(subjectOf(ui.reviewPractice.subject).name)) +
+        ' · 本轮优先较高星级的错题，不修改正式复习安排。'
+        : esc(subjectOf(ui.reviewPractice.subject).name) + ' · 筛选结果。练习进度保留在当前轮次，每日打卡在复习计划中记录。') + '</p></div></div>' +
       finalReviewTodayHtml(now) + '</div>';
   }
   var fe = finalData();

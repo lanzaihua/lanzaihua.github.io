@@ -2677,13 +2677,13 @@ function finalReviewFocus(selector) {
 function finalReviewExit() {
   var practice = ui.reviewPractice;
   finalReviewSetSession(false);
-  if (practice) {
+  if (practice && practice.kind !== 'warmup') {
     state.activeSubject = practice.subject;
     state.activeView = 'entries';
     updateHash();
   }
   render();
-  if (practice) focusRouteHeading();
+  if (practice && practice.kind !== 'warmup') focusRouteHeading();
   else finalReviewFocus('#review-calendar-title');
 }
 
@@ -2700,6 +2700,37 @@ function finalReviewStartPractice() {
   render();
   finalReviewFocus('#review-current-title');
 }
+function finalReviewStartWarmup(action) {
+  if (state.activeView !== 'final' || finalSectionValue() !== 'plan') return;
+  var existing = ui.reviewPractice;
+  var continuing = action === 'retry' || action === 'next';
+  var scope = finalReviewScopeValue();
+  var rows, remaining;
+  if (continuing) {
+    if (!existing || existing.kind !== 'warmup' || finalReviewPracticeRows(existing).length) return;
+    scope = existing.scope;
+    remaining = finalReviewWarmupAvailable(existing.remaining);
+    if (action === 'retry') {
+      rows = finalReviewWarmupAvailable(existing.rows.filter(function (row) {
+        return existing.retry.has(finalReviewRowKey(row.subject, row.id, ''));
+      }));
+    } else {
+      rows = remaining.slice(0, 3);
+      remaining = remaining.slice(3);
+    }
+  } else {
+    if (ui.reviewSession || finalReviewDueRows(Date.now()).length) return;
+    var pool = finalReviewWarmupRows(scope).map(function (row) { return { subject: row.subject, id: row.e.id }; });
+    rows = pool.slice(0, 3);
+    remaining = pool.slice(3);
+  }
+  if (!rows.length) return;
+  finalReviewSetSession(true);
+  ui.reviewPractice = { kind: 'warmup', scope: scope, subject: finalSubject(), rows: rows, remaining: remaining, completed: new Set(), retry: new Set() };
+  render();
+  finalReviewFocus('#review-current-title');
+}
+
 document.addEventListener('change', function (e) {
   if (e.target && e.target.hasAttribute && e.target.hasAttribute('data-review-goal')) {
     var goal = Number(e.target.value);
@@ -2807,14 +2838,24 @@ document.addEventListener('click', function (e) {
     finalReviewFocus('#review-current-title');
   }
   else if (act === 'review-practice-start') { e.preventDefault(); finalReviewStartPractice(); }
+  else if (act === 'review-warmup-start' || act === 'review-warmup-retry' || act === 'review-warmup-next') {
+    e.preventDefault(); finalReviewStartWarmup(act.slice('review-warmup-'.length));
+  }
   else if (act === 'review-practice-next') {
     e.preventDefault();
     var practice = ui.reviewPractice;
     if (!practice) return;
     var practiceId = el.getAttribute('data-id');
-    var practiceKey = finalReviewRowKey(practice.subject, practiceId, '');
-    if (practiceKey !== finalReviewCurrentKey() || !finalReviewAttempt(practiceKey).revealed) return;
-    practice.completed.add(practiceId);
+    var warmup = practice.kind === 'warmup';
+    var practiceKey = warmup ? finalReviewCurrentKey() : finalReviewRowKey(practice.subject, practiceId, '');
+    if (!practiceKey || practiceKey !== finalReviewCurrentKey() || !finalReviewAttempt(practiceKey).revealed) return;
+    if (warmup) {
+      if (!practice.rows.some(function (row) { return row.id === practiceId && finalReviewRowKey(row.subject, row.id, '') === practiceKey; })) return;
+      var result = el.getAttribute('data-result');
+      if (result !== 'solved' && result !== 'retry') return;
+      if (result === 'retry') practice.retry.add(practiceKey);
+    }
+    practice.completed.add(warmup ? practiceKey : practiceId);
     ui.reviewSessionDone += 1;
     delete ui.reviewAttempts[practiceKey];
     render();
@@ -2846,6 +2887,7 @@ document.addEventListener('click', function (e) {
   }
   else if (act === 'review-rate') {
     e.preventDefault();
+    if (ui.reviewPractice) return;
     var rateSub = el.getAttribute('data-subject');
     var rateId = el.getAttribute('data-id');
     var rateDay = el.getAttribute('data-day');

@@ -130,3 +130,21 @@ test('a delayed receipt from the account being left never updates the new accoun
  await arriving.flush();
  assert.equal(f.writes.length,1);
 });
+
+test('an account switch during matching-cloud reconciliation retains the old checkpoint without re-enabling it',async()=>{
+ const f=fixture(),old=f.create();
+ await old.open({confirmed:true});
+ f.remoteChange('original');
+ let unblock,hashes=0, stored={scope:'a'.repeat(43),rev:0,stamp:createHash('sha256').update(JSON.stringify(f.local())).digest('hex')};
+ const engine=createNotebookAutosync({
+  adapter:f.adapter,capture:(v=f.local())=>JSON.stringify(v),apply:()=>assert.fail('must not apply a switched account'),
+  read:()=>stored,write:v=>(stored=v,true),erase:()=>stored=null,id:()=>'',hash:async v=>{
+   if(++hashes===2)await new Promise(r=>unblock=r);
+   return createHash('sha256').update(v).digest('hex');
+  }
+ });
+ const inflight=engine.open();
+ while(!unblock)await new Promise(r=>setImmediate(r));
+ engine.pauseForAccountSwitch();unblock();
+ assert.equal(await inflight,'off');assert.equal(engine.enabled(),false);assert.equal(stored.rev,0);
+});

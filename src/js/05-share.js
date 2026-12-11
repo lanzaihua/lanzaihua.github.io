@@ -578,7 +578,7 @@ function viewShare() {
   }
   if (shareView.status === 'error') {
     return '<section class="share-page share-error"><p class="share-kicker">READ ONLY SHARE</p><h1>这条链接打不开</h1><p class="share-error-text">' + esc(shareView.error || '分享链接不完整') + '</p>' +
-      '<p class="share-hint">请让分享者重新点一次「复制链接」；如果链接被聊天软件截断，请改用文件或邮件发送完整链接。</p>' +
+      '<p class="share-hint">' + esc(shareView.hint || '请让分享者重新点一次「复制链接」；如果链接被聊天软件截断，请改用文件或邮件发送完整链接。') + '</p>' +
       '<div class="share-actions">' + (shareView.retryCode ? '<button class="btn btn-primary" data-act="shortlink-retry" type="button">重试</button>' : '') +
       '<button class="btn' + (shareView.retryCode ? '' : ' btn-primary') + '" data-act="share-go-home" type="button">' + shareHomeLabel() + '</button></div></section>';
   }

@@ -25,13 +25,17 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --ignore-scripts
-      - name: Build static Pages artifact
+      - name: Build public Pages artifact
         env:
           SHORTLINK_API_BASE: https://four-subject-notebook.pages.dev/api
           SHORTLINK_TURNSTILE_SITE_KEY: 0x4AAAAAAGXCoHTpX5KkMS_z
         run: npm run build:pages
       - name: Verify the artifact really contains working short links
         run: npm run verify:shortlink-build
+      - name: Verify public artifact excludes private and test builds
+        env:
+          EXPECTED_PAGES_SHORTLINK_BASE: https://four-subject-notebook.pages.dev/api
+        run: node tools/verify-pages-public-artifact.js dist-pages
       - uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
         with:
