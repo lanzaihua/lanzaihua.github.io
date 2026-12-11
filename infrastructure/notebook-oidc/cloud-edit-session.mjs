@@ -58,6 +58,7 @@ export function createCloudEditSession(adapter,{normalizeSnapshot,mergeOnConflic
         catch(error){
           if(closed) return;
           if(error?.status===401||error?.status===403){stopped='relogin-required';return;}
+          if(error?.status===413){stopped='too-large';return;}
           if(error?.status!==409) return;
           if(!mergeOnConflict||edit){stopped='conflict';return;}
           try{
@@ -76,6 +77,7 @@ export function createCloudEditSession(adapter,{normalizeSnapshot,mergeOnConflic
             await send(pending);
           }catch(e){
             if(e?.status===401||e?.status===403) stopped='relogin-required';
+            else if(e?.status===413) stopped='too-large';
             else if(e?.message==='too_large'||e?.message==='invalid_snapshot') stopped='conflict';
           }
         }

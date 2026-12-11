@@ -21,3 +21,5 @@ debug/
 
 node_modules
 /full-browser-native-*/
+
+/dist-notebook-release-candidate/

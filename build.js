@@ -16,7 +16,12 @@ const PAGES = process.argv.indexOf('--pages') >= 0;
 const LOCAL_NOTEBOOK_CLOUD = process.argv.includes('--local-cloud-migration-e2e');
 const ISOLATED_NOTEBOOK_PREVIEW = process.argv.includes('--isolated-notebook-preview');
 const PRIVATE_LOOPBACK_QA = process.argv.includes('--private-notebook-loopback-qa');
+const NOTEBOOK_RELEASE_CANDIDATE = process.argv.includes('--notebook-cloud-release-candidate');
 const NOTEBOOK_ACCEPTANCE = LOCAL_NOTEBOOK_CLOUD || ISOLATED_NOTEBOOK_PREVIEW;
+const NOTEBOOK_BUILD = NOTEBOOK_ACCEPTANCE || NOTEBOOK_RELEASE_CANDIDATE;
+if (NOTEBOOK_RELEASE_CANDIDATE && (!PAGES || NOTEBOOK_ACCEPTANCE || PRIVATE_LOOPBACK_QA ||
+   /^(1|true)$/i.test(process.env.CI || '') || /^(1|true)$/i.test(process.env.GITHUB_ACTIONS || '')))
+  throw new Error('release cloud candidate is a separate local Pages artifact, never a publish job');
 if (PRIVATE_LOOPBACK_QA && !ISOLATED_NOTEBOOK_PREVIEW) throw new Error('loopback QA requires the isolated preview build');
 if (NOTEBOOK_ACCEPTANCE && (!PAGES || (LOCAL_NOTEBOOK_CLOUD && ISOLATED_NOTEBOOK_PREVIEW) ||
     /^(1|true)$/i.test(process.env.CI || '') || /^(1|true)$/i.test(process.env.GITHUB_ACTIONS || ''))) {
@@ -31,7 +36,7 @@ function previewOrigin(raw) {
   }
   return url.origin;
 }
-let previewConfig;
+let previewConfig=NOTEBOOK_RELEASE_CANDIDATE?require('./tools/notebook-cloud-release-config').releaseConfig(process.env):undefined;
 if (ISOLATED_NOTEBOOK_PREVIEW) {
   const qaFront='https://localhost:31479', qaBack='https://127.0.0.1:31479';
   if (PRIVATE_LOOPBACK_QA && (process.env.NOTEBOOK_PREVIEW_FRONTEND!==qaFront || process.env.NOTEBOOK_PREVIEW_BACKEND!==qaBack || process.env.NOTEBOOK_PREVIEW_VAULT)) throw new Error('QA requires the exact isolated loopback pair and no broker');
@@ -51,7 +56,7 @@ if (ISOLATED_NOTEBOOK_PREVIEW) {
   }
 }
 const outDir = PRIVATE_LOOPBACK_QA ? 'dist-notebook-loopback-qa' : ISOLATED_NOTEBOOK_PREVIEW ? 'dist-notebook-private-preview' :
-  LOCAL_NOTEBOOK_CLOUD ? 'dist-notebook-local-e2e' : 'dist-pages';
+  LOCAL_NOTEBOOK_CLOUD ? 'dist-notebook-local-e2e' : NOTEBOOK_RELEASE_CANDIDATE ? 'dist-notebook-release-candidate' : 'dist-pages';
 const OUT = path.join(PAGES ? path.join(ROOT, outDir) : DIST, 'index.html');
 
 function read(p) { return fs.readFileSync(p, 'utf8'); }
@@ -67,7 +72,7 @@ const styles = read(path.join(SRC, 'styles.css'));
 if (styles.indexOf('mobile overflow hardening') < 0 || styles.indexOf('mobile content visibility pass') < 0 || styles.indexOf('mobile table hint') < 0) throw new Error('styles.css 缺少手机端溢出保护');
 
 const jsDir = path.join(SRC, 'js');
-const jsFiles = fs.readdirSync(jsDir).filter(function (f) { return /\.js$/.test(f) && (NOTEBOOK_ACCEPTANCE || f !== '05-notebook-cloud-pilot.js'); }).sort();
+const jsFiles = fs.readdirSync(jsDir).filter(function (f) { return /\.js$/.test(f) && (NOTEBOOK_BUILD || f !== '05-notebook-cloud-pilot.js'); }).sort();
 // 更新记录日期完整性：历史日期不允许因新版本构建而消失。
 const REQUIRED_CHANGELOG_DATES = ['2026-11-05','2026-11-04','2026-11-03','2026-11-02','2026-11-01','2026-10-31','2026-10-30','2026-10-29','2026-10-28','2026-10-27','2026-10-26','2026-10-25','2026-10-24','2026-10-23'];
 const changelogSource = read(path.join(SRC, 'js', '48-changelog.js'));
@@ -139,7 +144,7 @@ const previewBootstrap = !previewConfig ? '' : '/* NOTEBOOK_PREVIEW_BOOT_BEGIN *
   '})();\n/* NOTEBOOK_PREVIEW_BOOT_END */\n';
 const appBody = jsFiles.map(function (f) {
   return '/* ---- ' + f + ' ---- */\n' + read(path.join(jsDir, f));
-}).join('\n\n') + (NOTEBOOK_ACCEPTANCE ? '\n(function(){' +
+}).join('\n\n') + (NOTEBOOK_BUILD ? '\n(function(){' +
   ['domain-merge.mjs','cloud-edit-session.mjs','notebook-autosync.mjs'].map(function (f) {
     return read(path.join(ROOT,'infrastructure/notebook-oidc',f)).replace(/^import .*;$/m,'').replace(/^export function /gm,'function ');
   }).join('\n') + '\nwindow.createCloudEditSession=createCloudEditSession;window.mergeNotebookTypedDomains=mergeNotebookTypedDomains;window.createNotebookAutosync=createNotebookAutosync;})();' : '');
@@ -501,18 +506,19 @@ if (splitBanks) {
 const staticDir = path.join(SRC, 'static');
 if (fs.existsSync(staticDir)) {
   fs.readdirSync(staticDir).forEach(function (f) {
-    if (ISOLATED_NOTEBOOK_PREVIEW && ['sitemap.xml','sw.js','robots.txt','_headers'].includes(f)) return;
+    if ((ISOLATED_NOTEBOOK_PREVIEW||NOTEBOOK_RELEASE_CANDIDATE) && ['sitemap.xml','sw.js','robots.txt','_headers'].includes(f)) return;
     fs.copyFileSync(path.join(staticDir, f), path.join(path.dirname(OUT), f));
   });
 }
 
-if (ISOLATED_NOTEBOOK_PREVIEW) {
+if (ISOLATED_NOTEBOOK_PREVIEW||NOTEBOOK_RELEASE_CANDIDATE) {
   const dir = path.dirname(OUT);
   for (const file of ['sw.js','sitemap.xml']) fs.rmSync(path.join(dir,file),{force:true});
   if(previewConfig.offlineWorkspaces)fs.copyFileSync(path.join(ROOT,'infrastructure/notebook-oidc/offline-shell.js'),path.join(dir,'notebook-offline-shell.js'));
   else fs.rmSync(path.join(dir,'notebook-offline-shell.js'),{force:true});
   fs.writeFileSync(path.join(dir,'robots.txt'),'User-agent: *\nDisallow: /\n');
-  const headers = read(path.join(staticDir,'_headers')).split('/*\n')[1].replace(
+  const securityHeaders = read(path.join(staticDir,'_headers')).split('/*\n')[1];
+  const headers = NOTEBOOK_RELEASE_CANDIDATE ? securityHeaders : securityHeaders.replace(
     /connect-src[^;]+;/, "connect-src 'self' "+[previewConfig.backendOrigin,previewConfig.vaultBrokerOrigin].filter(Boolean).join(' ')+";");
   fs.writeFileSync(path.join(dir,'_headers'),'/*\n  Cache-Control: private, no-store\n  X-Robots-Tag: noindex, nofollow\n'+headers);
 }

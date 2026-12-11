@@ -227,6 +227,9 @@ async function notebookCloudPilotPreview(a) {
       if(busy || button.disabled)return;
       if(auto&&!notebookAutoPinOwner(a,target.syncScope)){button.disabled=true;status.textContent='无法验证本机资料所属账号，未上传。';return;}
       if(notebookPilotSnapshot(state)!==payload){button.disabled=true;status.textContent='本机记录已变化，请重新预览。';return;}
+      if(a.maxSnapshotBytes&&new TextEncoder().encode(payload).length>a.maxSnapshotBytes){
+        status.textContent='超过云端单次同步上限（约 6 MiB），没有上传。本机资料仍保留，可在数据管理中导出备份。';return;
+      }
       p=p||{baseRev:0,writeId:crypto.randomUUID(),state:JSON.parse(payload)};
       if(new TextEncoder().encode(JSON.stringify(p)).length>24*1024*1024){button.disabled=true;status.textContent='超过 24 MiB，请先备份。';return;}
       busy=true;button.disabled=true;status.textContent='等待云端确认…';
@@ -240,7 +243,8 @@ async function notebookCloudPilotPreview(a) {
           else status.textContent+=' 自动同步尚未开启，可在设置中核对。';
         }
       }catch(e){
-        if([401,403,409].includes(e&&e.status))status.textContent='账号或云端版本已变化，未覆盖资料。请重新预览。';
+        if(e?.status===413)status.textContent='超过云端单次同步上限，未覆盖资料。本机原件仍保留，可在数据管理中导出。';
+        else if([401,403,409].includes(e&&e.status))status.textContent='账号或云端版本已变化，未覆盖资料。请重新预览。';
         else{status.textContent='未收到成功确认，本机原件仍保留，可用同一次提交重试。';button.disabled=false;}
       }finally{busy=false;}
     };
@@ -316,7 +320,7 @@ function notebookCloudPilotOpen(returning) {
     reflect();
   }
   function reflect(){
-    var state=stateName(),locked=restoreBusy||!!restorePlan||state==='saving'||state==='conflict'||state==='relogin-required';
+    var state=stateName(),locked=restoreBusy||!!restorePlan||state==='saving'||state==='conflict'||state==='relogin-required'||state==='too-large';
     ['domain','subject','record','new','title','text'].forEach(function(k){
       ui(k).disabled=locked||(!rowId&&['record','title','text'].includes(k));
     });
@@ -324,11 +328,11 @@ function notebookCloudPilotOpen(returning) {
     ui('restore').hidden=!draft||!restoreAvailable;
     ui('restore').disabled=locked||oversize||state!=='clean';
     ui('close').disabled=restoreBusy||!!restorePlan&&restoreSent;
-    ui('export').hidden=!oversize&&!['saving','unsaved','conflict','relogin-required'].includes(state);
+    ui('export').hidden=!oversize&&!['saving','unsaved','conflict','relogin-required','too-large'].includes(state);
     ui('discard').hidden=ui('export').hidden||state==='saving';
   }
   function stage(){
-    try{s.stage(draft);oversize=false;msg('草稿尚未保存到云端。');}
+    try{if(a.maxSnapshotBytes&&new TextEncoder().encode(notebookPilotSnapshot(draft)).length>a.maxSnapshotBytes)throw Error('too_large');s.stage(draft);oversize=false;msg('草稿尚未保存到云端。');}
     catch{oversize=true;msg('草稿超出上传能力，可以先导出。');}
     reflect();
   }
@@ -420,6 +424,7 @@ function notebookCloudPilotOpen(returning) {
         result.outcome==='saved-refresh-pending'?'本次改动已保存；暂未能读取其他设备的更新。':
         '已保存到云端，版本 '+result.revision+'。');
     }else if(result.status==='conflict'){msg('云端已有不同改动，未覆盖任何版本。可比较并导出草稿。');showConflict();}
+    else if(result.status==='too-large')msg('超过云端单次同步上限，未覆盖任何版本。草稿可导出。');
     else if(result.status==='relogin-required')msg('会话已失效，未确认保存，请先导出草稿。');
     else msg('尚未收到保存确认；草稿保留，可重试。');
     reflect();
@@ -486,7 +491,7 @@ function notebookCloudPilotOpen(returning) {
   ui('close').onclick=function(){if(couldClose())d.close();else msg('请先保存、导出或明确放弃草稿。');};
   ui('discard').onclick=function(){s.close({discard:true});d.close();};
   d.addEventListener('cancel',function(e){if(!couldClose())e.preventDefault();});
-  function beforeunload(e){if(restoreBusy||restoreSent||oversize||['saving','unsaved','conflict','relogin-required'].includes(stateName())){e.preventDefault();e.returnValue='';}}
+  function beforeunload(e){if(restoreBusy||restoreSent||oversize||['saving','unsaved','conflict','relogin-required','too-large'].includes(stateName())){e.preventDefault();e.returnValue='';}}
   window.addEventListener('beforeunload',beforeunload);
   d.addEventListener('close',function(){window.removeEventListener('beforeunload',beforeunload);});
   if(returning===true)load(false);

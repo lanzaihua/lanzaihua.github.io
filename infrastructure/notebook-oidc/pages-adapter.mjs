@@ -3,6 +3,13 @@
 export function createPagesCloudAdapter(config,w=window) {
   const production='https://lanzaihua.github.io', opaque=/^[A-Za-z0-9_-]{43}$/;
   let frontend=production,server,login,vault;
+  const release=config?.mode==='release-candidate';
+  if(release&&(config.frontendOrigin!==production||config.registrationEnabled!==false||
+      config.autosyncEnabled!==false||config.onboardingEnabled!==false||config.rotationEnabled!==false||
+      config.attachmentsEnabled!==false||config.vaultBrokerOrigin!==undefined||
+      !Number.isSafeInteger(config.maxSnapshotBytes)||config.maxSnapshotBytes!==6*1024*1024-128||
+      !/^https:\/\/[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.workers\.dev$/.test(config.backendOrigin)||
+      /(?:^|[.\/-])(?:pilot|preview|test|staging|shortlink)(?:[.-]|$)/.test(config.backendOrigin))) return null;
   const loopbackQa=config?.mode==='isolated-preview'&&config.loopbackQa===true;
   if(loopbackQa&&(config.frontendOrigin!=='https://localhost:31479'||config.backendOrigin!=='https://127.0.0.1:31479'||config.vaultBrokerOrigin!==undefined))return null;
   try{
@@ -10,7 +17,7 @@ export function createPagesCloudAdapter(config,w=window) {
       const preview=new URL(config.frontendOrigin);
       if(preview.protocol!=='https:'||preview.origin!==config.frontendOrigin||preview.origin===production||(preview.port&&!loopbackQa)) return null;
       frontend=preview.origin;
-    }else if(config?.mode!==undefined) return null;
+    }else if(config?.mode!==undefined&&!release) return null;
     if(config?.enabled!==true||w.location.origin!==frontend||!/^[a-z0-9-]{1,40}$/.test(config.rollout||'')) return null;
     server=new URL(config.backendOrigin);login=new URL(config.authorizationUrl);
     if(server.protocol!=='https:'||server.href!==server.origin+'/'||server.origin===frontend||(config.mode==='isolated-preview'&&server.origin===production)||server.username||server.password||
@@ -42,7 +49,10 @@ export function createPagesCloudAdapter(config,w=window) {
     return arrayBuffer?r.arrayBuffer():r.json();
   }
   const codec=config.mode==='isolated-preview'&&config.attachmentsEnabled===true&&typeof createNotebookAttachmentCodec==='function'?createNotebookAttachmentCodec(request):null;
-  async function writeState(path,payload){if(codec)payload={...payload,state:await codec.pack(payload.state)};return request(path,{method:'PUT',withAuth:true,payload});}
+  async function writeState(path,payload){
+    if(release&&new TextEncoder().encode(JSON.stringify(payload.state)).length>config.maxSnapshotBytes)
+      throw Object.assign(Error('cloud_snapshot_too_large'),{status:413});
+    if(codec)payload={...payload,state:await codec.pack(payload.state)};return request(path,{method:'PUT',withAuth:true,payload});}
   async function readState(){const reply=await request('/v1/notebook/state',{withAuth:true});if(codec&&reply.state)reply.state=await codec.unpack(reply.state);return reply;}
   const fragment=new URLSearchParams(w.location.hash.slice(1));
   if(fragment.has('cloud_ticket')){
@@ -96,6 +106,7 @@ export function createPagesCloudAdapter(config,w=window) {
   return Object.freeze({
     enabled:true,frontendOrigin:frontend,rollout:config.rollout,onboardingEnabled:config.mode==='isolated-preview'&&config.onboardingEnabled===true,registrationEnabled,attachmentsEnabled:!!codec,autosyncEnabled:config.mode==='isolated-preview'&&config.autosyncEnabled===true,
     hasSession,draftScope,resolveDraftScope,
+    ...(release?{maxSnapshotBytes:config.maxSnapshotBytes}:{}),
     ...(bindingsEnabled?{
       takeBindingReturn:()=>take('bind'),
       takeAccountReturnError:()=>{const error=accountReturnError;accountReturnError=null;if(error)consumed=true;return error;}
