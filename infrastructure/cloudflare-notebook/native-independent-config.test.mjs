@@ -22,3 +22,13 @@ test('independent native login need not trust a legacy origin; enrollment still 
  assert.equal(prod.registration,false);
  assert.equal(prod.rotation,false);
 });
+
+test('required private password compute fails closed when the binding is missing',()=>{
+ const frontend=new URL('https://front.fixture.invalid'),backend=new URL('https://auth.fixture.invalid');
+ const env={NATIVE_AUTH_DB:{},NOTEBOOK_PASSWORD_ENABLED:'1',NOTEBOOK_PASSWORD_COMPUTE_REQUIRED:'1'};
+ assert.equal(passwordSettings(env,{frontend,backend}),null);
+ const namespace={idFromName:()=>({}),get:()=>({fetch:async()=>new Response(null,{status:503})})};
+ const configured=passwordSettings({...env,NOTEBOOK_PASSWORD_COMPUTE:namespace},{frontend,backend});
+ assert.equal(typeof configured.loginConfig.derivePassword,'function');
+ return assert.rejects(configured.loginConfig.derivePassword('not-a-real-password','0'.repeat(64)),/unavailable/);
+});

@@ -1,8 +1,8 @@
-import {createHash,randomBytes,scrypt,timingSafeEqual} from 'node:crypto';
+import {createHash,randomBytes,timingSafeEqual} from 'node:crypto';
 import {Buffer} from 'node:buffer';
-import {promisify} from 'node:util';
+import {deriveNotebookPassword} from './password-compute.mjs';
 import {jwtVerify} from 'jose';
-const derive=promisify(scrypt), opts={N:32768,r:8,p:3,maxmem:48*1024*1024};
+const derive=(config,password,salt)=>(config.derivePassword||deriveNotebookPassword)(password,salt);
 const version='scrypt-v1-32768-8-3', cookie='__Host-notebook-continuity';
 const name=/^[a-z0-9][a-z0-9_.-]{2,31}$/, opaque=/^[A-Za-z0-9_-]{43}$/, hex=/^[a-f0-9]{64}$/;
 const nowSec=()=>Math.floor(Date.now()/1000);
@@ -33,7 +33,7 @@ export async function redeemContinuityProof({request,fields,config,verificationK
  if(h.kid!==config.keyId||p.aud!==config.audience||p.action!=='enroll-one'||p.exp-p.iat!==90||!goodName(p.name)||
   p.challenge!==challenge||typeof p.sub!=='string'||!hex.test(p.sub)||!isOpaque(p.jti))return invalid;
  if(!await rateLimit('enroll:'+p.sub))return {ok:false,code:'WAIT'};
- const salt=randomBytes(32).toString('hex'), hash=(await derive(fields.password,salt,32,opts)).toString('hex');
+ const salt=randomBytes(32).toString('hex'), hash=(await derive(config,fields.password,salt)).toString('hex');
  const result=await db.withSession('first-primary').prepare(`INSERT INTO notebook_credentials
   (username,account_key,source_subject,consent_jti,credential_version,password_salt,password_hash,enrolled_at)
   VALUES(?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING`).bind(p.name,randomBytes(32).toString('hex'),p.sub,sha(p.jti),version,salt,hash,now).run();
@@ -45,7 +45,7 @@ export async function hostedLogin({request,fields,config,db,rateLimit,now=nowSec
  if(!await rateLimit('login:'+sha(fields.username)))return reply({ok:false,code:'WAIT'},429);
  const d=db.withSession('first-primary');
  const row=await d.prepare('SELECT account_key,credential_version,password_salt,password_hash FROM notebook_credentials WHERE username=?').bind(fields.username).first();
- const derived=await derive(fields.password,row?.password_salt??'0'.repeat(64),32,opts);
+ const derived=await derive(config,fields.password,row?.password_salt??'0'.repeat(64));
  const expected=Buffer.from(row?.password_hash??'0'.repeat(64),'hex');
  if(expected.length!==derived.length||!timingSafeEqual(derived,expected)||row?.credential_version!==version)return reply(invalid,401);
  const tok=rand();
@@ -78,9 +78,9 @@ export async function rotateHostedPassword({request,fields,config,db,rateLimit,n
  const d=db.withSession('first-primary');
  const row=await d.prepare('SELECT password_salt,password_hash,credential_version FROM notebook_credentials WHERE account_key=?').bind(session.account_id).first();
  if(!row||row.credential_version!==version)return reply(invalid,403);
- const computed=await derive(fields.currentPassword,row.password_salt,32,opts),old=Buffer.from(row.password_hash,'hex');
+ const computed=await derive(config,fields.currentPassword,row.password_salt),old=Buffer.from(row.password_hash,'hex');
  if(old.length!==computed.length||!timingSafeEqual(old,computed))return reply(invalid,403);
- const salt=randomBytes(32).toString('hex'),next=(await derive(fields.password,salt,32,opts)).toString('hex');
+ const salt=randomBytes(32).toString('hex'),next=(await derive(config,fields.password,salt)).toString('hex');
  const [changed]=await d.batch([
   d.prepare(`UPDATE notebook_credentials SET password_salt=?,password_hash=?
     WHERE account_key=? AND password_salt=? AND password_hash=? AND EXISTS (
@@ -111,7 +111,7 @@ export async function registerNative({request,fields,config,db,rateLimit,now=now
  AND NOT EXISTS(SELECT 1 FROM native_registration_reserved r WHERE r.username=g.username)
  AND NOT EXISTS(SELECT 1 FROM notebook_credentials a WHERE a.username=g.username OR a.consent_jti=g.token_hash OR a.source_subject='native:'||g.verified_subject)`;
  if(!await d.prepare(eligible).bind(grant,fields.username,now).first())return false;
- const salt=randomBytes(32).toString('hex'), digest=(await derive(fields.password,salt,32,opts)).toString('hex');
+ const salt=randomBytes(32).toString('hex'), digest=(await derive(config,fields.password,salt)).toString('hex');
  // Recheck eligibility at mutation time. The credential's uniqueness constraints also consume
  // the grant and prevent retry from changing the existing password, even across concurrent requests.
  const result=await d.prepare(`INSERT INTO notebook_credentials

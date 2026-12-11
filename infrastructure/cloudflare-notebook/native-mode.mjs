@@ -2,9 +2,13 @@ import {importJWK} from 'jose';
 import {createPasswordAppBridge} from './app-session.mjs';
 import {browserHandoff,destinationRoute} from './native-hosted.mjs';
 import {exactOrigin} from './native-credentials.mjs';
+import {bindNotebookPasswordCompute} from './password-compute.mjs';
 // Reuse B's applicationSettings for the exact frontend/backend production gate.
 export function passwordSettings(env,common){
  if(!common||env.NOTEBOOK_PASSWORD_ENABLED!=='1'||env.NOTEBOOK_OIDC_ENABLED==='1'||!env.NATIVE_AUTH_DB)return null;
+ const useCompute=env.NOTEBOOK_PASSWORD_COMPUTE_REQUIRED==='1';
+ const derivePassword=useCompute?bindNotebookPasswordCompute(env.NOTEBOOK_PASSWORD_COMPUTE):null;
+ if(useCompute&&!derivePassword)return null;
  const {frontend,backend}=common, source=env.NOTEBOOK_PASSWORD_LEGACY_ORIGIN||null;
  const enrollment=env.NOTEBOOK_PASSWORD_ENROLLMENT_ENABLED==='1';
  if((source!==null&&(!exactOrigin(source)||source===frontend.origin||source===backend.origin))||(enrollment&&!source))return null;
@@ -18,7 +22,7 @@ export function passwordSettings(env,common){
  const registration=env.NOTEBOOK_PILOT_MODE==='1'&&frontend.origin!=='https://lanzaihua.github.io'&&
   frontend.origin===env.NOTEBOOK_PILOT_FRONTEND&&env.NOTEBOOK_PASSWORD_REGISTRATION_ENABLED==='1';
  const rotation=env.NOTEBOOK_PILOT_MODE==='1'&&frontend.origin!=='https://lanzaihua.github.io'&&frontend.origin===env.NOTEBOOK_PILOT_FRONTEND&&env.NOTEBOOK_PASSWORD_ROTATION_ENABLED==='1';
- return {...common,mode:'password',registration,rotation,enrollment,proofJwk,loginConfig:{enabled:true,issuer:source,audience:backend.origin,keyId}};
+ return {...common,mode:'password',registration,rotation,enrollment,proofJwk,loginConfig:{enabled:true,issuer:source,audience:backend.origin,keyId,...(derivePassword?{derivePassword}:{})}};
 }
 export function mountPasswordMode(env,config){
  if(config?.mode!=='password')return null;

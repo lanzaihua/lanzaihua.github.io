@@ -93,4 +93,5 @@ export function createWorker() {
   // Completed attachments are handled only by the separately gated per-owner sweep.
  }};
 }
+export {NotebookPasswordCompute} from '../password-compute.mjs';
 export default createWorker();

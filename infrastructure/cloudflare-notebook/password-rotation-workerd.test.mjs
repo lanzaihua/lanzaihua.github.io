@@ -17,9 +17,10 @@ test('private D1: immediate login after password rotation preserves the notebook
   name:'notebook-password-fixture',compatibilityDate:'2026-12-04',compatibilityFlags:['nodejs_compat'],
   modules:[{type:'ESModule',path:'worker.mjs',contents:bundle.outputFiles[0].text}],
   d1Databases:{DB:'private-test-app',NATIVE_AUTH_DB:'private-test-auth'},
+  durableObjects:{NOTEBOOK_PASSWORD_COMPUTE:{className:'NotebookPasswordCompute',useSQLite:true}},
   ratelimits:{AUTH_LIMIT:{namespace_id:'112',simple:{limit:100,period:60}}},
   bindings:{NOTEBOOK_FRONTEND:front,NOTEBOOK_BACKEND:back,NOTEBOOK_PILOT_FRONTEND:front,NOTEBOOK_PILOT_MODE:'1',
-   NOTEBOOK_PASSWORD_ENABLED:'1',NOTEBOOK_PASSWORD_ROTATION_ENABLED:'1',NOTEBOOK_PILOT_D1_SNAPSHOTS:'1'}
+   NOTEBOOK_PASSWORD_ENABLED:'1',NOTEBOOK_PASSWORD_COMPUTE_REQUIRED:'1',NOTEBOOK_PASSWORD_ROTATION_ENABLED:'1',NOTEBOOK_PILOT_D1_SNAPSHOTS:'1'}
  }]}));
  t.after(()=>mf.dispose());
  const app=await mf.getD1Database('DB'), auth=await mf.getD1Database('NATIVE_AUTH_DB');
@@ -88,3 +89,4 @@ test('private D1: immediate login after password rotation preserves the notebook
  const isolated=await get(other);assert.equal(isolated.status,200);
  assert.equal((await isolated.json()).rev,0);
 });
+
