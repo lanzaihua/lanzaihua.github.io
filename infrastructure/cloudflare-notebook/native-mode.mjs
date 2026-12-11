@@ -22,7 +22,9 @@ export function passwordSettings(env,common){
  const registration=env.NOTEBOOK_PILOT_MODE==='1'&&frontend.origin!=='https://lanzaihua.github.io'&&
   frontend.origin===env.NOTEBOOK_PILOT_FRONTEND&&env.NOTEBOOK_PASSWORD_REGISTRATION_ENABLED==='1';
  const rotation=env.NOTEBOOK_PILOT_MODE==='1'&&frontend.origin!=='https://lanzaihua.github.io'&&frontend.origin===env.NOTEBOOK_PILOT_FRONTEND&&env.NOTEBOOK_PASSWORD_ROTATION_ENABLED==='1';
- return {...common,mode:'password',registration,rotation,enrollment,proofJwk,loginConfig:{enabled:true,issuer:source,audience:backend.origin,keyId,...(derivePassword?{derivePassword}:{})}};
+ const legacyAdmission=enrollment&&env.NOTEBOOK_PILOT_MODE==='1'&&frontend.origin!=='https://lanzaihua.github.io'&&
+  frontend.origin===env.NOTEBOOK_PILOT_FRONTEND&&env.NOTEBOOK_PASSWORD_LEGACY_ADMISSION_ENABLED==='1';
+ return {...common,mode:'password',registration,rotation,enrollment,legacyAdmission,proofJwk,loginConfig:{enabled:true,issuer:source,audience:backend.origin,keyId,...(derivePassword?{derivePassword}:{})}};
 }
 export function mountPasswordMode(env,config){
  if(config?.mode!=='password')return null;
@@ -35,7 +37,7 @@ export function mountPasswordMode(env,config){
   return (await env.AUTH_LIMIT.limit({key:bucket})).success;
  };
  const bridge=createPasswordAppBridge({enabled:true,frontend:config.frontend.origin,backend:config.backend.origin,
-  loginPath:'/notebook-account/login',registrationEnabled:config.registration,rotationEnabled:config.rotation,appDb:env.DB,credentialDb:env.NATIVE_AUTH_DB,
+  loginPath:'/notebook-account/login',registrationEnabled:config.registration,rotationEnabled:config.rotation,legacyAdmissionEnabled:config.legacyAdmission,appDb:env.DB,credentialDb:env.NATIVE_AUTH_DB,
   loginConfig:config.loginConfig,rateLimit});
  if(!bridge)return null;
  return {start:bridge.start,

@@ -7,6 +7,11 @@ const version='scrypt-v1-32768-8-3', cookie='__Host-notebook-continuity';
 const name=/^[a-z0-9][a-z0-9_.-]{2,31}$/, opaque=/^[A-Za-z0-9_-]{43}$/, hex=/^[a-f0-9]{64}$/;
 const nowSec=()=>Math.floor(Date.now()/1000);
 const sha=s=>createHash('sha256').update(s).digest('hex');
+const legacyPrefix=c=>'legacy-v1:'+sha(JSON.stringify([c.issuer,c.keyId]))+':';
+export function isVerifiedLegacyEnrollment(config,row){
+ const prefix=legacyPrefix(config), marker=row?.consent_jti;
+ return exactOrigin(config.issuer)&&hex.test(row?.source_subject||'')&&typeof marker==='string'&&marker.startsWith(prefix)&&hex.test(marker.slice(prefix.length));
+}
 const rand=()=>randomBytes(32).toString('base64url');
 const headers={'Cache-Control':'private, no-store','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff'};
 const invalid={ok:false,code:'NOT_VERIFIED'};
@@ -36,7 +41,7 @@ export async function redeemContinuityProof({request,fields,config,verificationK
  const salt=randomBytes(32).toString('hex'), hash=(await derive(config,fields.password,salt)).toString('hex');
  const result=await db.withSession('first-primary').prepare(`INSERT INTO notebook_credentials
   (username,account_key,source_subject,consent_jti,credential_version,password_salt,password_hash,enrolled_at)
-  VALUES(?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING`).bind(p.name,randomBytes(32).toString('hex'),p.sub,sha(p.jti),version,salt,hash,now).run();
+  VALUES(?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING`).bind(p.name,randomBytes(32).toString('hex'),p.sub,legacyPrefix(config)+sha(p.jti),version,salt,hash,now).run();
  return result.meta.changes===1?{ok:true,username:p.name}:{ok:false,code:'NEEDS_REVIEW'};
 }
 export async function hostedLogin({request,fields,config,db,rateLimit,now=nowSec()}){
@@ -58,7 +63,7 @@ export async function hostedLogin({request,fields,config,db,rateLimit,now=nowSec
 export async function getHostedSession({request,config,db,now=nowSec()}){
  if(!passwordConfigOk(config)||new URL(request.url).origin!==config.audience||!db)return null;
  const token=getToken(request);if(!token)return null;
- return db.withSession('first-primary').prepare(`SELECT s.account_key AS account_id,s.token_hash AS native_hash,c.username,c.source_subject
+ return db.withSession('first-primary').prepare(`SELECT s.account_key AS account_id,s.token_hash AS native_hash,c.username,c.source_subject,c.consent_jti
   FROM notebook_sessions s JOIN notebook_credentials c USING(account_key)
   WHERE s.token_hash=? AND s.expires_at>?`)
   .bind(sha(token),now).first();

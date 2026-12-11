@@ -96,7 +96,7 @@ test('real Chromium with full Pages build and D1-only app verifies local choice,
     d1Databases:{DB:'legacy-app-fixture',NATIVE_AUTH_DB:'legacy-auth-fixture',LEGACY_DB:'source-legacy-fixture'},
 
     bindings:{NOTEBOOK_PASSWORD_ROTATION_ENABLED:ROTATE?'1':'0',NOTEBOOK_PASSWORD_REGISTRATION_ENABLED:REG?'1':'0',NOTEBOOK_ATTACHMENT_GC_ENABLED:ATTACH?'1':'0',NOTEBOOK_ATTACHMENTS_ENABLED:ATTACH?'1':'0',NOTEBOOK_AUTOSYNC_ENABLED:AUTO?'1':'0',NOTEBOOK_PILOT_MODE:'1',NOTEBOOK_PILOT_FRONTEND:FRONT,NOTEBOOK_RESTORE_ENABLED:'1',NOTEBOOK_PILOT_D1_SNAPSHOTS:'1',NOTEBOOK_PASSWORD_ENABLED:'1',NOTEBOOK_FRONTEND:FRONT,NOTEBOOK_BACKEND:BACK,NOTEBOOK_PASSWORD_LEGACY_ORIGIN:OLD,
-      NOTEBOOK_PASSWORD_ENROLLMENT_ENABLED:'1',NOTEBOOK_PASSWORD_LEGACY_KEY_ID:'synthetic-legacy-key',
+      NOTEBOOK_PASSWORD_ENROLLMENT_ENABLED:'1',NOTEBOOK_PASSWORD_LEGACY_ADMISSION_ENABLED:'1',NOTEBOOK_PASSWORD_LEGACY_KEY_ID:'synthetic-legacy-key',
       NOTEBOOK_PASSWORD_LEGACY_PUBLIC_JWK:JSON.stringify(publicJwk),TEST_PRIVATE_JWK:JSON.stringify(privateJwk)}
   },...extra]}));
   const db=await mf.getD1Database('DB'),auth=await mf.getD1Database('NATIVE_AUTH_DB'),old=await mf.getD1Database('LEGACY_DB');
@@ -386,8 +386,7 @@ test('real Chromium with full Pages build and D1-only app verifies local choice,
   console.log('BROWSER old and new passwords stayed on their own origins; no plaintext in headers or response bodies; old hash unchanged');
   assert.deepEqual(await old.prepare('SELECT * FROM notebook_accounts WHERE account_key=?').bind(oldIdentity).first(),oldRow);
   assert.equal(await count(),0);
-  // Production admission is deliberately manual; only this synthetic owner is admitted.
-  await db.prepare('INSERT INTO oidc_admissions VALUES (?,?,?,?)').bind(h(JSON.stringify(['notebook-password-v1',c.account_key]),'base64url'),c.account_key,legacyUser,'owner').run();
+  assert.equal(await db.prepare('SELECT role FROM oidc_admissions WHERE account=?').bind(c.account_key).first('role'),null,'claim alone cannot grant app admission');
   console.log('BROWSER old account linked: original username kept, old data unchanged, no new notebook yet');
 
   async function login(x,password=newPassword){
@@ -539,6 +538,8 @@ test('real Chromium with full Pages build and D1-only app verifies local choice,
     return;
   }
   await login(owner);
+  assert.equal(await db.prepare('SELECT role FROM oidc_admissions WHERE account=?').bind(c.account_key).first('role'),'owner','re-authenticated legacy owner enters the workspace');
+  assert.equal(await db.prepare('SELECT revision FROM notebook_accounts WHERE account_key=?').bind(c.account_key).first('revision'),null,'entering workspace does not upload local data');
   await modal(owner,'import').getByText('目标：'+legacyUser).waitFor();
   assert.equal(await count(),0);assert.equal(countWrites(),0);
   await modal(owner,'import').getByRole('button',{name:'保留本机并关闭'}).click();

@@ -32,3 +32,17 @@ test('required private password compute fails closed when the binding is missing
  assert.equal(typeof configured.loginConfig.derivePassword,'function');
  return assert.rejects(configured.loginConfig.derivePassword('not-a-real-password','0'.repeat(64)),/unavailable/);
 });
+
+test('legacy admission requires enrollment and stays off for the public frontend',()=>{
+ const frontend=new URL('https://front.fixture.invalid'),backend=new URL('https://auth.fixture.invalid');
+ const env={NATIVE_AUTH_DB:{},NOTEBOOK_PASSWORD_ENABLED:'1',NOTEBOOK_PILOT_MODE:'1',
+  NOTEBOOK_PILOT_FRONTEND:frontend.origin,NOTEBOOK_PASSWORD_LEGACY_ORIGIN:'https://old.fixture.invalid',
+  NOTEBOOK_PASSWORD_ENROLLMENT_ENABLED:'1',NOTEBOOK_PASSWORD_LEGACY_ADMISSION_ENABLED:'1',
+  NOTEBOOK_PASSWORD_LEGACY_PUBLIC_JWK:JSON.stringify({kty:'EC',crv:'P-256'})};
+ assert.equal(passwordSettings(env,{frontend,backend}).legacyAdmission,true);
+ assert.equal(passwordSettings({...env,NOTEBOOK_PASSWORD_LEGACY_ADMISSION_ENABLED:'0'},{frontend,backend}).legacyAdmission,false);
+ assert.equal(passwordSettings({...env,NOTEBOOK_PASSWORD_ENROLLMENT_ENABLED:'0'},{frontend,backend}).legacyAdmission,false);
+ assert.equal(passwordSettings({...env,NOTEBOOK_PILOT_MODE:'0'},{frontend,backend}).legacyAdmission,false);
+ const publicFrontend=new URL('https://lanzaihua.github.io');
+ assert.equal(passwordSettings({...env,NOTEBOOK_PILOT_FRONTEND:publicFrontend.origin},{frontend:publicFrontend,backend}).legacyAdmission,false);
+});

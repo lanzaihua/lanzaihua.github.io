@@ -1,12 +1,12 @@
 import {createHash, randomBytes} from 'node:crypto';
-import {getHostedSession,activeNativeHash,browserChallenge,isOpaque,exactOrigin} from './native-credentials.mjs';
+import {getHostedSession,activeNativeHash,browserChallenge,isOpaque,exactOrigin,isVerifiedLegacyEnrollment} from './native-credentials.mjs';
 const random=()=>randomBytes(32).toString('base64url');
 const hash=x=>createHash('sha256').update(x).digest('base64url');
 const identity=id=>hash(JSON.stringify(['notebook-password-v1',id]));
 const now=()=>Math.floor(Date.now()/1000);
 const requestOrigin=(r,to,from)=>new URL(r.url).origin===to&&r.headers.get('Origin')===from;
 const post=(r,to,from)=>r.method==='POST'&&requestOrigin(r,to,from);
-export function createPasswordAppBridge({enabled,frontend,backend,loginPath,registrationEnabled,rotationEnabled,appDb,credentialDb,loginConfig,rateLimit}){
+export function createPasswordAppBridge({enabled,frontend,backend,loginPath,registrationEnabled,rotationEnabled,legacyAdmissionEnabled,appDb,credentialDb,loginConfig,rateLimit}){
  if(enabled!==true||!exactOrigin(frontend)||!exactOrigin(backend)||frontend===backend||loginConfig?.audience!==backend||
   loginConfig.enabled!==true||loginPath!=='/notebook-account/login'||!appDb||!credentialDb||typeof rateLimit!=='function')return null;
  return {
@@ -24,10 +24,11 @@ export function createPasswordAppBridge({enabled,frontend,backend,loginPath,regi
    const id=identity(native.account_id), db=appDb.withSession('first-primary');
    const admission=()=>db.prepare('SELECT role FROM oidc_admissions WHERE identity=? AND account=?').bind(id,native.account_id).first();
    let admitted=await admission();
-   // Only a validated account created by the gated invite-registration flow
-   // qualifies. Legacy proof or an existing denied role never grants admission.
-   if(!admitted&&registrationEnabled===true&&/^[a-z0-9][a-z0-9_.-]{2,31}$/.test(native.username||'')&&
-      /^native:[a-f0-9]{64}$/.test(native.source_subject||'')){
+   // Only a verified credential on the live flow can receive admission.
+   // Never promote existing roles or treat an unmarked legacy row as proof.
+   const verifiedNew=registrationEnabled===true&&/^native:[a-f0-9]{64}$/.test(native.source_subject||'');
+   const verifiedLegacy=legacyAdmissionEnabled===true&&isVerifiedLegacyEnrollment(loginConfig,native);
+   if(!admitted&&(verifiedNew||verifiedLegacy)&&/^[a-z0-9][a-z0-9_.-]{2,31}$/.test(native.username||'')){
     await db.prepare(`INSERT INTO oidc_admissions(identity,account,display_label,role)
       SELECT ?,?,?,'owner' WHERE EXISTS(SELECT 1 FROM app_password_flows WHERE state_hash=? AND expires>?)
       ON CONFLICT DO NOTHING`).bind(id,native.account_id,native.username,hash(flow),now()).run();
