@@ -1,7 +1,9 @@
+import {releaseD1SnapshotStore} from './d1-release-snapshots.mjs';
 // Narrow interface for small synthetic pilot records only, not file storage.
 const maximum=512*1024;
 const pattern=/^notebooks\/[0-9a-f]{64}\/[0-9a-f-]{36}\.json$/;
 export function snapshotStorage(env){
+ if(env.NOTEBOOK_RELEASE_D1_SNAPSHOTS==='1')return releaseD1SnapshotStore(env);
  if(env.NOTEBOOK_PILOT_D1_SNAPSHOTS!=='1')return env.NOTEBOOKS??null;
  if(env.NOTEBOOK_PILOT_MODE!=='1'||!env.DB||env.NOTEBOOKS||
     env.NOTEBOOK_PILOT_FRONTEND==='https://lanzaihua.github.io')return null;
