@@ -1,18 +1,32 @@
 import {randomBytes,timingSafeEqual} from 'node:crypto';
-import {browserChallenge,redeemContinuityProof,hostedLogin,hostedLogout,registerNative,exactOrigin,isOpaque,samePost,passwordConfigOk,getHostedSession,rotateHostedPassword} from './native-credentials.mjs';
+import {browserChallenge,redeemContinuityProof,hostedLogin,hostedLogout,registerNative,exactOrigin,isOpaque,samePost,passwordConfigOk,getHostedSession,rotateHostedPassword,meetsPasswordPolicy,scoreNewPassword} from './native-credentials.mjs';
 const START='/notebook-account/start', SOURCE='/notebook-account/connect', CALLBACK='/notebook-account/callback', CLAIM='/notebook-account/claim', LOGIN='/notebook-account/login', LOGOUT='/notebook-account/logout';
 const PASSWORD='/notebook-account/password', DELETE='/notebook-account/delete', REGISTER='/notebook-account/register', CSRF='__Host-notebook-registration-csrf';
 const csrfCookie=(v,age)=>CSRF+'='+v+'; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age='+age;
 const FLOW='__Host-notebook-link-flow', LIMIT=8192;
+const policy='密码至少 8 位，须包含大写字母、小写字母和数字；特殊符号可选。';
+const tooWeak='密码强度不足。'+policy;
+const updateNotice='当前密码强度不足。你可以继续登录，之后在错题本设置中修改密码。'+policy;
 const random=()=>randomBytes(32).toString('base64url');
 const esc=v=>String(v).replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
 const base={'Cache-Control':'private, no-store','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY'};
 const csp=n=>"default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; "+(n?"script-src 'nonce-"+n+"';":'');
-export const page=(title,body,status=200,nonce='')=>new Response('<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(title)+'</title><main><h1>'+esc(title)+'</h1>'+body+'</main></html>',{status,headers:{...base,'Referrer-Policy':'same-origin','Content-Type':'text/html; charset=utf-8','Content-Security-Policy':csp(nonce)}});
+// Fixed labels and local scoring only: no requests, persistence, or input logging.
+const meterMarker='data-password-strength';
+const meter='<div '+meterMarker+' hidden><label>密码强度（估算） <meter min="0" max="3" low="1.5" high="2.5" optimum="3" value="0"></meter></label> <span role="status" aria-live="polite">尚未输入</span></div> ';
+function meterScript(nonce){
+ return '<script nonce="'+nonce+'">const scorePassword=('+scoreNewPassword.toString()+');const labels=["尚未输入","低：未达到设置要求","中：已达到设置要求","高：建议仍使用独一无二的密码"];for(const panel of document.querySelectorAll("[data-password-strength]")){const input=panel.closest("form").querySelector("input[name=password]"),meter=panel.querySelector("meter"),status=panel.querySelector("[role=status]");const draw=()=>{const level=scorePassword(input.value);meter.value=level;if(status.textContent!==labels[level])status.textContent=labels[level];};panel.hidden=false;input.addEventListener("input",draw);input.addEventListener("change",draw);draw();}</script>';
+}
+export const page=(title,body,status=200,nonce='')=>{
+ const showMeter=body.includes('<div '+meterMarker+' hidden>');
+ if(showMeter&&!nonce)nonce=random();
+ const html='<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(title)+'</title><main><h1>'+esc(title)+'</h1>'+body+'</main>'+(showMeter?meterScript(nonce):'')+'</html>';
+ return new Response(html,{status,headers:{...base,'Referrer-Policy':'same-origin','Content-Type':'text/html; charset=utf-8','Content-Security-Policy':csp(nonce)}});
+};
 export const redirect=(url,cookie)=>new Response(null,{status:303,headers:{...base,Location:url,...(cookie?{'Set-Cookie':cookie}:{})}});
 // A strict form-action policy must not be relaxed to allow cross-site
 // 303s. Serve a same-origin page, then navigate to a validated target.
-export function browserHandoff(url,expectedOrigin,path,valid,cookie){
+export function browserHandoff(url,expectedOrigin,path,valid,cookie,passwordNotice=false){
  let target;
  try{
    target=new URL(url);
@@ -20,8 +34,9 @@ export function browserHandoff(url,expectedOrigin,path,valid,cookie){
       target.username||target.password||!valid(target))return deny();
  }catch{return deny();}
  const nonce=random();
- const res=page('正在继续','<p>正在跳转…</p><a id="notebook-handoff" href="'+esc(target.href)+'" rel="noreferrer">继续</a>'+
-   '<script nonce="'+nonce+'">location.replace(document.getElementById("notebook-handoff").href)</script>',200,nonce);
+ const res=page('正在继续',(passwordNotice?'<p role="status">'+esc(updateNotice)+'</p>':'<p>正在跳转…</p>')+
+   '<a id="notebook-handoff" href="'+esc(target.href)+'" rel="noreferrer">继续</a>'+
+   (passwordNotice?'':'<script nonce="'+nonce+'">location.replace(document.getElementById("notebook-handoff").href)</script>'),200,passwordNotice?'':nonce);
  res.headers.set('Referrer-Policy','no-referrer');
  if(cookie)res.headers.set('Set-Cookie',cookie);
  return res;
@@ -44,11 +59,11 @@ function flowVerifier(r){
  return list.length===1&&isOpaque(list[0])?list[0]:'';
 }
 export const consent='<label><input type="checkbox" name="consent" value="yes" required> 我同意接续此账号（不会传输旧密码或笔记）</label> ';
-export const passwordInput=(n,ac,cap)=>'<label>'+esc(cap)+' <input type="password" name="'+esc(n)+'" required autocomplete="'+esc(ac)+'" maxlength="128"></label> ';
+export const passwordInput=(n,ac,cap,showStrength=false)=>'<label>'+esc(cap)+' <input type="password" name="'+esc(n)+'" required autocomplete="'+esc(ac)+'" maxlength="256"></label> '+(showStrength&&n==='password'&&ac==='new-password'?meter:'');
 function callbackPage(){
  const n=random();
  const cleanup='const p=new URLSearchParams(location.hash.slice(1)).get("proof");history.replaceState(null,"",location.pathname);document.addEventListener("DOMContentLoaded",()=>{const f=document.querySelector("form");if(!p||p.length>3072||!/^[A-Za-z0-9_.-]+$/.test(p)){f.remove();document.querySelector("main").append("请重新开始账号接续。");return;}f.elements.proof.value=p;f.hidden=false;});';
- return page('确认账号接续','<p>保留原用户名；请设置新站密码。不会自动迁移错题资料。</p><form hidden method="post" action="'+CLAIM+'"><input type="hidden" name="proof">'+passwordInput('password','new-password','新站密码')+passwordInput('confirmPassword','new-password','确认新密码')+consent+'<button>接续账号</button></form><script nonce="'+n+'">'+cleanup+'</script>',200,n);
+ return page('确认账号接续','<p>保留原用户名；请设置新站密码。不会自动迁移错题资料。</p><p>'+esc(policy)+'</p><form hidden method="post" action="'+CLAIM+'"><input type="hidden" name="proof">'+passwordInput('password','new-password','新站密码')+passwordInput('confirmPassword','new-password','确认新密码')+consent+'<button>接续账号</button></form><script nonce="'+n+'">'+cleanup+'</script>',200,n);
 }
 export async function destinationRoute(request,cfg){
  const c=cfg?.config,u=new URL(request.url);
@@ -66,6 +81,7 @@ export async function destinationRoute(request,cfg){
  if(u.pathname===CLAIM){
    const f=await readNativeForm(request,c.audience),v=flowVerifier(request);
    if(!f||!v||!await rate('claim:edge'))return deny();
+   if(!meetsPasswordPolicy(f.password))return page('密码强度不足','<p role="alert">'+esc(policy)+'</p><a href="'+START+'">重新开始接续</a>',400);
    const r=await redeemContinuityProof({request,fields:{...f,verifier:v},config:c,verificationKey:cfg.verificationKey,db:cfg.destinationDb,rateLimit:rate});
    if(!r.ok){
      if(r.code==='WAIT')return page('请稍后再试','<p>暂时无法继续，原有账号和资料未改动。</p><a href="'+START+'">重新开始验证</a>',429);
@@ -86,7 +102,7 @@ export async function destinationRoute(request,cfg){
      const field=flow?'<input type="hidden" name="cloud_flow" value="'+esc(flow)+'">':'';
      if(!await rate('register:edge'))return deny();
      const csrf=random();
-     const result=page('注册错题本','<p>仅限已获准的新用户。旧账号请走原账号接续流程。</p><form method="post" action="'+REGISTER+'"><input type="hidden" name="csrf" value="'+csrf+'">'+field+'<label>用户名 <input name="username" required maxlength="32" autocomplete="username"></label> <label>一次性注册码 <input name="grant" required maxlength="43" autocomplete="off"></label> '+passwordInput('password','new-password','设置密码')+passwordInput('confirmPassword','new-password','确认密码')+'<label><input type="checkbox" name="consent" value="yes" required> 我同意创建新账号</label> <button>注册</button></form>');
+     const result=page('注册错题本','<p>仅限已获准的新用户。旧账号请走原账号接续流程。</p><p>'+esc(policy)+'</p><form method="post" action="'+REGISTER+'"><input type="hidden" name="csrf" value="'+csrf+'">'+field+'<label>用户名 <input name="username" required maxlength="32" autocomplete="username"></label> <label>一次性注册码 <input name="grant" required maxlength="43" autocomplete="off"></label> '+passwordInput('password','new-password','设置密码',true)+passwordInput('confirmPassword','new-password','确认密码')+'<label><input type="checkbox" name="consent" value="yes" required> 我同意创建新账号</label> <button>注册</button></form>');
      result.headers.set('Set-Cookie',csrfCookie(csrf,300));return result;
    }
    if(u.search)return deny();
@@ -94,6 +110,10 @@ export async function destinationRoute(request,cfg){
    if(f?.cloud_flow!==undefined&&!isOpaque(f.cloud_flow))return deny();
    const tags=(request.headers.get('Cookie')||'').split(';').map(x=>x.trim()).filter(x=>x.startsWith(CSRF+'=')).map(x=>x.slice(CSRF.length+1));
    if(!f||tags.length!==1||!isOpaque(tags[0])||!isOpaque(f.csrf)||!timingSafeEqual(new TextEncoder().encode(tags[0]),new TextEncoder().encode(f.csrf))||!await rate('register:edge'))return deny();
+   if(!meetsPasswordPolicy(f.password)){
+     const retry=REGISTER+(f.cloud_flow?'?cloud_flow='+f.cloud_flow:'');
+     return page('密码强度不足','<p role="alert">'+esc(policy)+'</p><a href="'+esc(retry)+'">返回注册</a>',400);
+   }
    if(!await registerNative({request,fields:f,config:c,db:cfg.destinationDb,rateLimit:rate}))return page('暂不能注册','<p>请核对注册信息，或使用原账号接续。</p>',409);
    return browserHandoff(c.audience+LOGIN+(f.cloud_flow?'?cloud_flow='+f.cloud_flow:''),c.audience,LOGIN,
      dst=>!dst.hash&&(!f.cloud_flow?!dst.search:dst.searchParams.size===1&&dst.searchParams.get('cloud_flow')===f.cloud_flow),csrfCookie('',0));
@@ -108,7 +128,15 @@ export async function destinationRoute(request,cfg){
    const f=await readNativeForm(request,c.audience);
    if(!f||!await rate('login:edge')||f.cloud_flow&&!isOpaque(f.cloud_flow))return deny();
    const r=await hostedLogin({request,fields:f,config:c,db:cfg.destinationDb,rateLimit:rate});
-   return r.ok&&f.cloud_flow&&cfg.afterLogin?cfg.afterLogin({request,flow:f.cloud_flow,result:r}):r;
+   if(!r.ok)return r;
+   const passwordNotice=!meetsPasswordPolicy(f.password);
+   if(f.cloud_flow&&cfg.afterLogin)return cfg.afterLogin({request,flow:f.cloud_flow,result:r,passwordNotice});
+   if(passwordNotice&&(request.headers.get('Accept')||'').includes('text/html')){
+     const out=page('登录成功','<p role="status">'+esc(updateNotice)+'</p>'+(cfg.rotationEnabled?'<a href="'+PASSWORD+'">修改密码</a>':''));
+     out.headers.set('Set-Cookie',r.headers.get('Set-Cookie'));
+     return out;
+   }
+   return r;
  }
  if(u.pathname===DELETE){
    if(typeof cfg.accountDelete!=='function'||u.search)return notFound();
@@ -136,9 +164,9 @@ export async function destinationRoute(request,cfg){
    if(cfg.rotationEnabled!==true||u.search)return notFound();
    const show=(message='',status=200,username='')=>page('修改错题本密码',(message?'<p role="status">'+esc(message)+'</p>':'')+
      (username?'<p>正在修改账号：<strong>'+esc(username)+'</strong></p>':'')+
-     '<p>修改后，这个错题本账号在其他设备和共享成员的旧会话也会退出。学习记录不变。</p>'+
+     '<p>修改后，这个错题本账号在其他设备和共享成员的旧会话也会退出。学习记录不变。</p><p>'+esc(policy)+'</p>'+
      '<form method="post" action="'+PASSWORD+'">'+(username?'<input type="hidden" name="expectedUsername" value="'+esc(username)+'">':'')+passwordInput('currentPassword','current-password','当前密码')+
-     passwordInput('password','new-password','新密码')+passwordInput('confirmPassword','new-password','确认新密码')+
+     passwordInput('password','new-password','新密码',true)+passwordInput('confirmPassword','new-password','确认新密码')+
      '<button>保存新密码</button></form>',status);
    if(request.method==='GET'){
     const session=await getHostedSession({request,config:c,db:cfg.destinationDb});
@@ -153,6 +181,7 @@ export async function destinationRoute(request,cfg){
     if(!session||f.expectedUsername!==session.username)return page('未修改密码','<p>当前登录账号已改变或会话已过期，请重新打开设置确认账号。</p>',403);
     expected=session.username;
    }
+   if(!meetsPasswordPolicy(f.password))return show(tooWeak,400,expected);
    const rotated=await rotateHostedPassword({request,fields:f,config:c,db:cfg.destinationDb,rateLimit:rate});
    if(!rotated.ok)return show('未修改密码。请核对当前密码、新密码和确认项；会话过期后请重新登录。',rotated.status,expected);
    const result=page('密码已修改','<p>这个账号的旧会话已退出。请回错题本用新密码登录。</p>');

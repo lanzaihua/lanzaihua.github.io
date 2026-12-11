@@ -16,7 +16,7 @@ function fixture(){
   d.prepare('INSERT INTO native_registration_grants VALUES (?,?,?,?)').run(lookup,name,hex(),Math.floor(Date.now()/1000)+90);
   return raw;
  }
- function tryName(username,g,derivePassword=async()=>Buffer.alloc(32,7)){const password='synthetic-fixture-passphrase';
+ function tryName(username,g,derivePassword=async()=>Buffer.alloc(32,7)){const password='Fixture9';
   return registerNative({request:new Request(origin+'/notebook-account/register',{method:'POST',headers:{Origin:origin}}),
    fields:{username,grant:g,password,confirmPassword:password,consent:'yes'},db:auth,rateLimit:async()=>true,
    config:{enabled:true,audience:origin,keyId:'fixture',derivePassword}});

@@ -38,7 +38,7 @@ export function passwordSettings(env,common){
  // reservations and single-use grants in the credential DB before writing.
  const accountDeletionEnabled=env.NOTEBOOK_RELEASE_ACCOUNT_DELETION_ENABLED==='1';
  if(accountDeletionEnabled&&(!releaseAccounts||!canRecoverNativeAccountDeletion(env)))return null;
- // Existing-account settings must not enable the independent registration route.
+ // Turning on existing-account settings must never expose registration by itself.
  const registration=(releaseAccounts||isolated)&&env.NOTEBOOK_PASSWORD_REGISTRATION_ENABLED==='1';
  const rotation=releaseAccounts||isolated&&env.NOTEBOOK_PASSWORD_ROTATION_ENABLED==='1';
  const lineage=rotation||releaseLineage;
@@ -77,7 +77,7 @@ export function mountPasswordMode(env,config){
     ...(claimReturnUrl?{claimReturnUrl,afterClaim:cookie=>browserHandoff(
       claimReturnUrl,config.frontend.origin,config.returnPath,
       dst=>!dst.search&&!dst.hash,cookie)}:{}),
-    afterLogin:async({request,flow,result})=>{
+    afterLogin:async({request,flow,result,passwordNotice})=>{
       const cookie=result.headers.get('Set-Cookie');
       if(!cookie)return new Response(null,{status:403,headers:{'Cache-Control':'private, no-store'}});
       // Only the new native session minted by the current validated login may
@@ -88,7 +88,7 @@ export function mountPasswordMode(env,config){
       }});
       const completed=await bridge.completeHosted(req,{flow});
       return completed?browserHandoff(completed.location,config.frontend.origin,config.returnPath,
-        t=>!t.search&&/^#cloud_ticket=[A-Za-z0-9_-]{43}$/.test(t.hash),cookie):new Response(null,{status:403,headers:{'Cache-Control':'private, no-store'}});
+        t=>!t.search&&/^#cloud_ticket=[A-Za-z0-9_-]{43}$/.test(t.hash),cookie,passwordNotice):new Response(null,{status:403,headers:{'Cache-Control':'private, no-store'}});
     }});
  }};
 

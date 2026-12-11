@@ -56,7 +56,7 @@ test('confirmed current password revokes sessions; retryable scoped D1 purge pre
  const grant='G'.repeat(43);
  au.prepare('INSERT INTO native_registration_grants VALUES(?,?,?,?)').run(hex(grant),'owner-qa','d'.repeat(64),Math.floor(Date.now()/1000)+60);
  const registered=await registerNative({request:new Request(origin+'/notebook-account/register',{method:'POST',headers:{Origin:origin}}),
-   fields:{username:'owner-qa',grant,password:correct,confirmPassword:correct,consent:'yes'},config:conf,db:authDb,rateLimit:async()=>true});
+   fields:{username:'owner-qa',grant,password:'Fixture9',confirmPassword:'Fixture9',consent:'yes'},config:conf,db:authDb,rateLimit:async()=>true});
  assert.equal(registered,true);
  const newOwner=au.prepare("SELECT account_key FROM notebook_credentials WHERE username='owner-qa'").get().account_key;
  assert.notEqual(newOwner,a);

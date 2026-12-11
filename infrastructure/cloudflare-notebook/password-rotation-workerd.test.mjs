@@ -30,8 +30,8 @@ test('private D1: immediate login after password rotation preserves the notebook
    await db.batch(sql.replace(/^--.*$/gm,'').split(';').map(s=>s.trim()).filter(Boolean).map(s=>db.prepare(s)));
   }
  }
- async function fixture(username){
-  const account=randomBytes(32).toString('hex'),salt=randomBytes(32).toString('hex'),password=random();
+ async function fixture(username,password='Qa9'+random()){
+  const account=randomBytes(32).toString('hex'),salt=randomBytes(32).toString('hex');
   const verifier=scryptSync(password,salt,32,{N:32768,r:8,p:3,maxmem:48*1024*1024}).toString('hex');
   await auth.prepare('INSERT INTO notebook_credentials(account_key,username,password_salt,password_hash,source_subject,consent_jti,credential_version,enrolled_at) VALUES (?,?,?,?,?,?,?,?)')
    .bind(account,username,salt,verifier,random(),random(),'scrypt-v1-32768-8-3',Math.floor(Date.now()/1000)).run();
@@ -44,7 +44,7 @@ test('private D1: immediate login after password rotation preserves the notebook
   Origin:front,...(body===undefined?{}:{'Content-Type':'application/json'}),...(token?{Authorization:'Bearer '+token}:{})
  },body===undefined?undefined:JSON.stringify(body));
  const form=(path,fields,cookie)=>call(path,'POST',{Origin:back,'Content-Type':'application/x-www-form-urlencoded',...(cookie?{Cookie:cookie}:{})},new URLSearchParams(fields).toString());
- async function login(username,password,expected=200){
+ async function login(username,password,expected=200,notice=false){
   const verifier=random();
   const begin=await api('/v1/auth/start','POST',{challenge:hash(verifier,'base64url')});
   assert.equal(begin.status,200,'start auth');
@@ -52,8 +52,10 @@ test('private D1: immediate login after password rotation preserves the notebook
   assert.equal(url.origin,back);
   const login=await form(url.pathname,{username,password,cloud_flow:url.searchParams.get('cloud_flow')});
   assert.equal(login.status,expected,'password handoff');
-  if(expected!==200){await login.arrayBuffer();return;}
-  const urlMatch=(await login.text()).match(/id="notebook-handoff" href="([^"]+)"/);
+  const html=await login.text();
+  assert.equal(html.includes('当前密码强度不足'),notice);
+  if(expected!==200)return;
+  const urlMatch=html.match(/id="notebook-handoff" href="([^"]+)"/);
   assert.ok(urlMatch,'handoff is present');
   const handoff=new URL(urlMatch[1]);assert.equal(handoff.origin,front);
   const ticket=new URLSearchParams(handoff.hash.slice(1)).get('cloud_ticket');
@@ -62,17 +64,23 @@ test('private D1: immediate login after password rotation preserves the notebook
   return {token:(await end.json()).token,cookie:login.headers.get('Set-Cookie').split(';')[0]};
  }
  const get=s=>api('/v1/notebook/state','GET',undefined,s.token);
- let password=await fixture('synthetic-a');
+ let password=await fixture('synthetic-a','oldweak');
  const otherPassword=await fixture('synthetic-b');
- let session=await login('synthetic-a',password);
+ let session=await login('synthetic-a',password,200,true);
  const other=await login('synthetic-b',otherPassword);
  const title='synthetic note retained across password changes';
  const state={entries:{gaodai:[{id:'synthetic-note',title}],shufen:[],jieji:[],xijing:[]}};
  const saved=await api('/v1/notebook/import','PUT',{baseRev:0,writeId:randomUUID(),state},session.token);
  assert.equal(saved.status,200);
  assert.equal((await saved.json()).rev,1);
+ const weakChange=await form('/notebook-account/password',{currentPassword:password,password:'NoDigitHere',confirmPassword:'NoDigitHere'},session.cookie);
+ assert.equal(weakChange.status,400);
+ assert.match(await weakChange.text(),/密码强度不足/);
+ const afterRejected=await get(session);
+ assert.equal(afterRejected.status,200);
+ assert.equal((await afterRejected.json()).state.entries.gaodai[0].title,title);
  for(let i=0;i<5;i++){
-  const parallelSession=await login('synthetic-a',password), next=random();
+  const parallelSession=await login('synthetic-a',password,200,i===0),next=i===0?'Qa9Long8':'Qa9'+random();
   const changed=await form('/notebook-account/password',{currentPassword:password,password:next,confirmPassword:next},session.cookie);
   assert.equal(changed.status,200);
   assert.match(changed.headers.get('Set-Cookie'),/Max-Age=0/);

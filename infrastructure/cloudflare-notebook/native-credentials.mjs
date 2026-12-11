@@ -20,7 +20,17 @@ export function exactOrigin(s){try{const u=new URL(s);return u.protocol==='https
 export function samePost(r,origin){return exactOrigin(origin)&&r.method==='POST'&&new URL(r.url).origin===origin&&r.headers.get('Origin')===origin;}
 export function isOpaque(v){return typeof v==='string'&&opaque.test(v);}
 export function browserChallenge(v){return typeof v==='string'&&/^[A-Za-z0-9._~-]{43,128}$/.test(v)?createHash('sha256').update(v).digest('base64url'):'';}
-const goodPassword=p=>typeof p==='string'&&p.length<=256&&[...p].length>=12&&[...p].length<=128;
+export const isPasswordInput=p=>typeof p==='string'&&p.length>0&&p.length<=256&&[...p].length<=128;
+// Self-contained so the hosted forms can reuse exactly the same local calculation.
+export function scoreNewPassword(p){
+ if(typeof p!=='string'||!p.length)return 0;
+ if(p.length>256)return 1;
+ const chars=[...p];
+ if(chars.length<8||chars.length>128||!/[A-Z]/.test(p)||!/[a-z]/.test(p)||!/[0-9]/.test(p))return 1;
+ if(chars.length<16||new Set(chars).size<10||/(?:password|qwerty|12345|abcdef)/i.test(p))return 2;
+ return 3;
+}
+export const meetsPasswordPolicy=p=>scoreNewPassword(p)>=2;
 const goodName=n=>typeof n==='string'&&name.test(n);
 export const passwordConfigOk=c=>c?.enabled===true&&exactOrigin(c.audience)&&(c.issuer==null||exactOrigin(c.issuer)&&c.issuer!==c.audience)&&typeof c.keyId==='string'&&/^[A-Za-z0-9_-]{3,40}$/.test(c.keyId);
 const setCookie=(v,ttl)=>cookie+'='+v+'; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age='+ttl;
@@ -30,7 +40,7 @@ function getToken(request){
 }
 export async function redeemContinuityProof({request,fields,config,verificationKey,db,rateLimit,now=nowSec()}){
  if(!passwordConfigOk(config)||!exactOrigin(config.issuer)||!samePost(request,config.audience)||fields?.consent!=='yes'||!verificationKey||!db||typeof rateLimit!=='function'||
-  typeof fields.proof!=='string'||fields.proof.length>3072||!goodPassword(fields.password)||fields.password!==fields.confirmPassword)return invalid;
+  typeof fields.proof!=='string'||fields.proof.length>3072||!meetsPasswordPolicy(fields.password)||fields.password!==fields.confirmPassword)return invalid;
  const challenge=browserChallenge(fields.verifier);if(!challenge)return invalid;
  let verified;try{verified=await jwtVerify(fields.proof,verificationKey,{algorithms:['ES256'],issuer:config.issuer,audience:config.audience,
   typ:'notebook-continuity+jwt',maxTokenAge:90,currentDate:new Date(now*1000),requiredClaims:['sub','jti','iat','exp','iss','aud']});}catch{return invalid;}
@@ -46,7 +56,7 @@ export async function redeemContinuityProof({request,fields,config,verificationK
 }
 export async function hostedLogin({request,fields,config,db,rateLimit,now=nowSec()}){
  if(!passwordConfigOk(config)||!samePost(request,config.audience)||!db||typeof rateLimit!=='function')return reply(invalid,403);
- if(!goodName(fields?.username)||!goodPassword(fields?.password))return reply(invalid,401);
+ if(!goodName(fields?.username)||!isPasswordInput(fields?.password))return reply(invalid,401);
  if(!await rateLimit('login:'+sha(fields.username)))return reply({ok:false,code:'WAIT'},429);
  const d=db.withSession('first-primary');
  const row=await d.prepare('SELECT account_key,credential_version,password_salt,password_hash FROM notebook_credentials WHERE username=?').bind(fields.username).first();
@@ -77,7 +87,7 @@ export async function hostedLogout({request,config,db}){
 // Account rotation is atomic with revocation in the credentials database.
 export async function rotateHostedPassword({request,fields,config,db,rateLimit,now=nowSec()}){
  if(!passwordConfigOk(config)||!samePost(request,config.audience)||!db||typeof rateLimit!=='function')return reply(invalid,403);
- if(!goodPassword(fields?.currentPassword)||!goodPassword(fields?.password)||fields.password!==fields.confirmPassword||fields.password===fields.currentPassword)return reply(invalid,400);
+ if(!isPasswordInput(fields?.currentPassword)||!meetsPasswordPolicy(fields?.password)||fields.password!==fields.confirmPassword||fields.password===fields.currentPassword)return reply(invalid,400);
  const session=await getHostedSession({request,config,db,now});
  if(!session||config.requireRotationAccount===true&&fields.expectedUsername!==session.username||!await rateLimit('rotate:'+session.account_id))return reply(invalid,403);
  const d=db.withSession('first-primary');
@@ -106,7 +116,7 @@ export async function activeNativeHash(db,hash,account,now=nowSec()){
 
 export async function registerNative({request,fields,config,db,rateLimit,now=nowSec()}){
  if(!passwordConfigOk(config)||!samePost(request,config.audience)||!db||typeof rateLimit!=='function'||
-  !goodName(fields?.username)||!goodPassword(fields?.password)||fields.password!==fields.confirmPassword||
+  !goodName(fields?.username)||!meetsPasswordPolicy(fields?.password)||fields.password!==fields.confirmPassword||
   !isOpaque(fields.grant)||fields.consent!=='yes')return false;
  if(!await rateLimit('register:global')||!await rateLimit('register:'+sha(fields.username)))return false;
  const d=db.withSession('first-primary'), grant=sha(fields.grant);

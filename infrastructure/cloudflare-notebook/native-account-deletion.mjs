@@ -2,7 +2,7 @@
 // Routes, user confirmation UI, and a recovery scheduler are separate gates.
 import {timingSafeEqual} from 'node:crypto';
 import {deriveNotebookPassword} from './password-compute.mjs';
-import {getHostedSession,samePost} from './native-credentials.mjs';
+import {getHostedSession,samePost,isPasswordInput} from './native-credentials.mjs';
 const hex=/^[a-f0-9]{64}$/;
 const sec=()=>Math.floor(Date.now()/1000);
 // The job drain stays enabled during rollback while the interactive app is closed.
@@ -28,8 +28,7 @@ export async function recoverQueuedNativeAccountDeletions(env){
 // password and explicitly confirm. Never select a target from an account ID field.
 export async function queueNativeAccountDeletion({request,config,authDb,fields,rateLimit}){
  if(config?.accountDeletionEnabled!==true||!samePost(request,config.audience)||!authDb||
-    fields?.decision!=='permanently-delete'||typeof fields.currentPassword!=='string'||
-    [...fields.currentPassword].length<12||fields.currentPassword.length>256||typeof rateLimit!=='function')return false;
+    fields?.decision!=='permanently-delete'||!isPasswordInput(fields.currentPassword)||typeof rateLimit!=='function')return false;
  const s=await getHostedSession({request,config,db:authDb});
  if(!s||!hex.test(s.account_id)||s.username!==fields.expectedUsername||!await rateLimit('delete:'+s.account_id))return false;
  const d=authDb.withSession('first-primary');
