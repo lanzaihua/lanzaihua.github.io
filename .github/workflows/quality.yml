@@ -18,6 +18,10 @@ jobs:
       - run: npm ci --ignore-scripts
       - name: Unit, data, QA and repo-language gates
         run: npm run check
+      - name: Install locked notebook test dependencies
+        run: npm ci --ignore-scripts --prefix infrastructure/cloudflare-notebook
+      - name: Verify isolated public signup
+        run: node --test infrastructure/cloudflare-notebook/local-root-acceptance/public-signup/challenge.test.mjs infrastructure/cloudflare-notebook/local-root-acceptance/public-signup/form.test.mjs
       - name: Install browser for real interaction tests
         run: npx playwright-core install --with-deps chromium
       - name: Build single-file and static-site artifacts
