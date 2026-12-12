@@ -6,18 +6,21 @@ import {fileURLToPath} from 'node:url';
 import {build} from 'esbuild';
 import {Miniflare,convertV4MiniflareOptions} from 'miniflare';
 
-const front='https://lanzaihua.github.io', back='https://four-subject-notebook-cloud-release.lanzaihua.workers.dev';
+import {ROOT_ACCEPTANCE_BACKEND} from './local-root-acceptance/origins.mjs';
+const front='https://lanzaihua.github.io', configuredReleaseOrigin='https://four-subject-notebook-cloud-release.lanzaihua.workers.dev';
 const ids=['a'.repeat(64),'b'.repeat(64)],mark=randomBytes(32).toString('hex');
 const hash=(value,encoding='hex')=>createHash('sha256').update(value).digest(encoding);
 const random=()=>randomBytes(32).toString('base64url');
 
-test('root-origin acceptance: gate and real local D1 preserve isolation and restore', {timeout:60000}, async t=>{
+for(const [label,back] of [['previous local fixture',configuredReleaseOrigin],['separate test Worker',ROOT_ACCEPTANCE_BACKEND]])test('root-origin acceptance: '+label,{timeout:60000},async t=>{
  const entry=fileURLToPath(new URL('recovered-gateway/worker.mjs',import.meta.url));
  const gate=fileURLToPath(new URL('local-root-acceptance/gate.mjs',import.meta.url));
- const bundle=await build({stdin:{contents:`import app,{NotebookPasswordCompute} from ${JSON.stringify(entry)};
+ const workerEntry=fileURLToPath(new URL('local-root-acceptance/worker.mjs',import.meta.url));
+ const opts=back===ROOT_ACCEPTANCE_BACKEND?{entryPoints:[workerEntry]}:{stdin:{contents:`import app,{NotebookPasswordCompute} from ${JSON.stringify(entry)};
   import {createRootAcceptance} from ${JSON.stringify(gate)};
   export {NotebookPasswordCompute};
-  export default createRootAcceptance(app);`,resolveDir:fileURLToPath(new URL('.',import.meta.url))},write:false,bundle:true,platform:'browser',target:'es2022',format:'esm',external:['node:*']});
+  export default createRootAcceptance(app);`,resolveDir:fileURLToPath(new URL('.',import.meta.url))}};
+ const bundle=await build({...opts,write:false,bundle:true,platform:'browser',target:'es2022',format:'esm',external:['node:*']});
  const mf=new Miniflare(convertV4MiniflareOptions({host:'127.0.0.1',port:0,workers:[{
   name:'notebook-password-fixture',compatibilityDate:'2026-12-04',compatibilityFlags:['nodejs_compat'],
   modules:[{type:'ESModule',path:'worker.mjs',contents:bundle.outputFiles[0].text}],
@@ -73,6 +76,7 @@ test('root-origin acceptance: gate and real local D1 preserve isolation and rest
   return {token:(await end.json()).token,cookie:login.headers.get('Set-Cookie').split(';')[0]};
  }
  const get=s=>api('/v1/notebook/state','GET',undefined,s.token);
+ if(back===ROOT_ACCEPTANCE_BACKEND)assert.equal((await mf.dispatchFetch(configuredReleaseOrigin+'/v1/notebook/meta',{headers:{Origin:front}})).status,404);
  const password=await fixture(ids[0],'synthetic-a');
  const otherPassword=await fixture(ids[1],'synthetic-b');
  const a=await login('synthetic-a',password), b=await login('synthetic-b',otherPassword);

@@ -24,3 +24,5 @@ node_modules
 
 /dist-notebook-release-candidate/
 /dist-notebook-formal/
+
+/dist-notebook-root-acceptance/

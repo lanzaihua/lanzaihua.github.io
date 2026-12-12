@@ -1,6 +1,7 @@
 // Standalone acceptance gate. Never imported by the regular release Worker.
 const FRONT='https://lanzaihua.github.io';
 const BACK='https://four-subject-notebook-cloud-release.lanzaihua.workers.dev';
+import { ROOT_ACCEPTANCE_BACKEND } from './origins.mjs';
 const ROUTES=new Map([
  ['/notebook-account/login',['GET','POST']],
  ['/notebook-account/logout',['POST']],
@@ -13,14 +14,15 @@ const hidden=()=>new Response(null,{status:404,headers:{'Cache-Control':'private
 const hex=/^[a-f0-9]{64}$/;
 const markerSql='SELECT role, marker FROM notebook_fixture_marker WHERE slot = 1';
 const accountSql='SELECT account_key FROM notebook_credentials LIMIT 3';
-export function createRootAcceptance(app, now=()=>Math.floor(Date.now()/1000)){
+export function createRootAcceptance(app, now=()=>Math.floor(Date.now()/1000), backend=BACK){
+  if(backend!==BACK&&backend!==ROOT_ACCEPTANCE_BACKEND)throw new Error('Unexpected acceptance backend');
   return {async fetch(request,env,ctx){
     const end=Number(env.ROOT_ACCEPTANCE_END), start=Number(env.ROOT_ACCEPTANCE_START);
     const active=()=>env.ROOT_ACCEPTANCE_ENABLED==='1'&&Number.isSafeInteger(start)&&
       Number.isSafeInteger(end)&&end>start&&end-start<=1800&&now()>=start&&now()<end;
     if(!active())return hidden();
     const url=new URL(request.url);
-    if(url.origin!==BACK||!ROUTES.get(url.pathname)?.includes(request.method))return hidden();
+    if(url.origin!==backend||!ROUTES.get(url.pathname)?.includes(request.method))return hidden();
     if(url.pathname.startsWith('/v1/')&&request.headers.get('Origin')!==FRONT)return hidden();
     const {FIXTURE_DATA, FIXTURE_AUTH, ROOT_FIXTURE_MARKER, ROOT_FIXTURE_KEYS}=env;
     const allowed=typeof ROOT_FIXTURE_KEYS==='string'?ROOT_FIXTURE_KEYS.split(','):[];
@@ -37,7 +39,7 @@ export function createRootAcceptance(app, now=()=>Math.floor(Date.now()/1000)){
       if(keys?.length!==2||new Set(keys).size!==2||!keys.every(k=>allowed.includes(k))||!active())return hidden();
       // Build the environment from an allowlist. No enrollment, live D1, Cron, or deletion.
       return await app.fetch(request,{
-        DB:FIXTURE_DATA,NATIVE_AUTH_DB:FIXTURE_AUTH,NOTEBOOK_FRONTEND:FRONT,NOTEBOOK_BACKEND:BACK,
+        DB:FIXTURE_DATA,NATIVE_AUTH_DB:FIXTURE_AUTH,NOTEBOOK_FRONTEND:FRONT,NOTEBOOK_BACKEND:backend,
         NOTEBOOK_PASSWORD_ENABLED:'1',NOTEBOOK_RELEASE_D1_SNAPSHOTS:'1',
         NOTEBOOK_PASSWORD_COMPUTE_REQUIRED:'1',NOTEBOOK_PASSWORD_COMPUTE:env.NOTEBOOK_PASSWORD_COMPUTE,
         NOTEBOOK_RELEASE_RATE_KEY:env.NOTEBOOK_RELEASE_RATE_KEY,NOTEBOOK_RELEASE_ACCOUNT_FLOWS_ENABLED:'1',
