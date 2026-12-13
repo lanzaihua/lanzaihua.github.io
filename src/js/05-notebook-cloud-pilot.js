@@ -82,12 +82,12 @@ async function bootNotebookCloudPilot() {
   if(safeStorage.get(key))return;
   var old=notebookPilotHasLocal();
   var d=notebookPilotDialog('onboarding','要开启跨设备同步吗？',
-    '<div class="dlg-body"><p>'+(a.registrationEnabled===false?'已有账号可登录，也可以继续本机使用。':'新用户可选择「注册账号」，填写用户名并设置密码。')+'</p>'+
+    '<div class="dlg-body"><p>'+(a.registrationEnabled!==true?'已有账号可登录，也可以继续本机使用。':'新用户可选择「注册账号」，填写用户名并设置密码。')+'</p>'+
     '<p><strong>使用账号：</strong>跨设备同步已保存的错题、笔记和复习进度，换设备登录即可继续。</p>'+
     '<p><strong>继续本机：</strong>无需注册，只在当前浏览器保存；清除浏览器数据可能丢失资料，建议先导出备份。</p>'+
     (old?'<p>不会自动上传旧资料。登录后你可以先预览，再决定是否导入。</p>':'')+
     '<p role="status" data-error hidden>暂时无法登录，本机资料没有变化。</p></div>'+
-    '<div class="dlg-foot" style="flex-wrap:wrap">'+(a.registrationEnabled===false?'':'<button class="btn" data-mode="register">注册账号</button>')+
+    '<div class="dlg-foot" style="flex-wrap:wrap">'+(a.registrationEnabled!==true?'':'<button class="btn" data-mode="register">注册账号</button>')+
     '<button class="btn" data-mode="login">登录已有账号</button><button class="btn" data-mode="guest">继续本机</button>'+
     '<button class="btn" data-mode="close" aria-label="关闭介绍">关闭</button></div>');
   if(!d)return;
@@ -650,7 +650,7 @@ async function notebookCloudBindings(notice){
     '<button class="btn btn-xs">保存昵称</button></form></div>'+
     '<div class="dlg-foot" style="flex-wrap:wrap"><button type="button" class="btn" data-bind-close>关闭</button>'+
     '<button type="button" class="btn" data-bind-other>登录并绑定其他账号</button>'+
-    (a.registrationEnabled?'<button type="button" class="btn" data-bind-register>注册并绑定新账号</button>':'')+'</div>');
+    (a.registrationEnabled===true?'<button type="button" class="btn" data-bind-register>注册并绑定新账号</button>':'')+'</div>');
   if(!d)return;
   var el=function(x){return d.querySelector('[data-bind-'+x+']');};
   var rows=notebookCloudBindingsRead(a),scope=null,busy=false;
@@ -738,6 +738,8 @@ async function notebookLeaveOfflineWorkspace(){
 async function notebookCloudSwitchAccount(input,propagate){
   var a=notebookCloudPilotAvailable();if(!a)return;
   try{
+    // Refuse a stale or unconfigured registration action before changing local/login state.
+    if(input?.mode==='register'&&a.registrationEnabled!==true)throw Error('native_registration_not_configured');
     var localWorkspace=window.__NOTEBOOK_LOCAL_WORKSPACE__;
     if(localWorkspace){
       if(!navigator.onLine)throw Error('account changes require a connection');
