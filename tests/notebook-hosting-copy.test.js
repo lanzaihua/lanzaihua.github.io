@@ -83,19 +83,19 @@ test('disabled or malformed registration does not flush, pause or log out the cu
   const a={registrationEnabled:flag,logout:async()=>steps.push('logout'),beginAuth:async x=>steps.push(x.mode)};
   const env={notebookCloudPilotAvailable:()=>a,window:{__NOTEBOOK_LOCAL_WORKSPACE__:{scope:'fake',clear:()=>{steps.push('clear');return true;}}},
    navigator:{onLine:true},notebookFlushForWorkspaceChange:async()=>steps.push('flush'),notebookAutoOwner:()=>null,
-   notebookPauseForWorkspaceChange:()=>steps.push('pause'),toast:x=>steps.push(x)};
+   notebookPauseForWorkspaceChange:()=>steps.push('pause'),notebookInvalidateDraftForWorkspaceChange:()=>steps.push('draft-invalidate'),toast:x=>steps.push(x)};
   vm.runInNewContext(source.slice(begin,end),env);
   if(flag===true){
    await env.notebookCloudSwitchAccount({mode:'register',intent:'bind-account'},true);
-   assert.deepEqual(steps,['flush','clear','pause','logout','register']);
+   assert.deepEqual(steps,['flush','clear','pause','logout','register','draft-invalidate']);
    steps.length=0;
    await env.notebookCloudSwitchAccount({mode:'login',intent:'bind-account'},true);
-   assert.deepEqual(steps,['flush','clear','pause','logout','login']);
+   assert.deepEqual(steps,['flush','clear','pause','logout','login','draft-invalidate']);
   }else{
    await assert.rejects(env.notebookCloudSwitchAccount({mode:'register',intent:'bind-account'},true),/native_registration_not_configured/);
    assert.deepEqual(steps,[]);
    await env.notebookCloudSwitchAccount({mode:'login',intent:'bind-account'},true);
-   assert.deepEqual(steps,['flush','clear','pause','logout','login']);
+   assert.deepEqual(steps,['flush','clear','pause','logout','login','draft-invalidate']);
   }
  }
 });
