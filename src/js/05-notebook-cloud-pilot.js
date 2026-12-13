@@ -1,4 +1,4 @@
-/* Recovered local-only cloud UI, excluded entirely from normal Pages builds. */
+/* 云端账号与同步界面：普通 Pages 构建排除，显式试点和正式发布候选构建包含。 */
 function notebookCloudPilotAvailable() {
   var a=window.__NOTEBOOK_CLOUD_MIGRATION__;
   return PAGES && a && a.enabled===true && a.frontendOrigin===location.origin &&
@@ -644,7 +644,7 @@ async function notebookCloudBindings(notice){
   var a=notebookCloudPilotAvailable();
   if(!a||typeof a.takeBindingReturn!=='function')return;
   var d=notebookPilotDialog('accounts','管理云端账号',
-    '<div class="dlg-body"><p>此浏览器只记住你取的昵称，不保存密码。切换时须登录所选账号；不同账号的云端资料不会合并。</p>'+
+    '<div class="dlg-body"><p>此浏览器只保存你取的昵称，不保存密码。登录其他账号前会先退出当前账号。若登录失败，需重新登录；各账号的资料仍分别保存。</p>'+
     '<p role="status" data-bind-status></p><ul data-bind-list></ul>'+
     '<form data-bind-form hidden><label>当前账号的本机昵称 <input maxlength="40" required autocomplete="off"></label> '+
     '<button class="btn btn-xs">保存昵称</button></form></div>'+

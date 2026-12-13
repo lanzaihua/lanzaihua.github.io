@@ -100,15 +100,22 @@ test('real Chromium with full Pages build and D1-only app verifies local choice,
       NOTEBOOK_PASSWORD_LEGACY_PUBLIC_JWK:JSON.stringify(publicJwk),TEST_PRIVATE_JWK:JSON.stringify(privateJwk)}
   },...extra]}));
   const db=await mf.getD1Database('DB'),auth=await mf.getD1Database('NATIVE_AUTH_DB'),old=await mf.getD1Database('LEGACY_DB');
-  const schema=async(binding,path)=>{
+  const schema=async(binding,path,{oneStatementPerLine=false}={})=>{
     const sql=await readFile(path,'utf8');
-    await binding.batch(sql.replace(/^--.*$/gm,'').split(';').map(s=>s.trim()).filter(Boolean).map(s=>binding.prepare(s)));
+    const statements=sql.replace(/^--.*$/gm,'').split(oneStatementPerLine?'\n':';').map(s=>s.trim()).filter(Boolean);
+    await binding.batch(statements.map(s=>binding.prepare(s)));
   };
   for(const name of ['recovered-gateway/schema.sql','native-flows.sql','recovered-gateway/restore-migration.sql','recovered-gateway/pilot-snapshots.sql'])await schema(db,join(nativeRoot,name));
   if(ROTATE)await schema(db,join(nativeRoot,'native-session-lineage.sql'));
   if(ATTACH)await schema(db,join(nativeRoot,'recovered-gateway/attachment-chunks.sql'));
   await schema(auth,join(nativeRoot,'native-credentials.sql'));
-  if(REG)await schema(auth,join(nativeRoot,'native-registration.sql'));
+  if(REG){
+    await schema(auth,join(nativeRoot,'native-registration.sql'));
+    // Each trigger in this migration is one line, with statement separators inside its body.
+    await schema(auth,join(nativeRoot,'native-registration-used-names.sql'),{oneStatementPerLine:true});
+    const reservedNameGuards=await auth.prepare("SELECT count(*) AS n FROM sqlite_schema WHERE type='trigger' AND name IN ('native_reserve_used_username_insert','native_reserve_used_username_update','native_hold_legacy_username_delete','native_hold_legacy_username_update')").first('n');
+    assert.equal(reservedNameGuards,4,'isolated registration must install the same username reservation guards');
+  }
   for(const file of ['0001_notebook_accounts.sql','0002_notebook_login.sql','0003_notebook_account_members.sql'])
     await schema(old,join(legacyV10?join(legacyV10,'drizzle'):join(nativeRoot,'fixtures/legacy-schema'),file));
   const keyDb=VAULT?await mf.getD1Database('API_VAULT_DB','browser-vault'):null;
@@ -271,11 +278,18 @@ test('real Chromium with full Pages build and D1-only app verifies local choice,
     await guest.context.route('**/*',offline);
     assert.ok(await guest.page.evaluate(async()=>{try{await fetch('/__qa_offline_probe',{cache:'no-store'});return false;}catch{return true;}}));
     const line='断网草稿：x² + y²', raw='  markdown fixture\n$$a^2$$\n';
-    await guest.page.locator('#f-summary').fill(line);
-    await guest.page.locator('#blockEditors .b-md').first().fill(raw);
+    const draftBlocks=guest.page.locator('#blockEditors .b-md');
+    const priorBlocks=await draftBlocks.count();
     await guest.page.locator('#editor [data-act=add-block]').click();
-    await guest.page.locator('#blockEditors .b-md').last().fill('unused extra block');
-    await guest.page.waitForFunction(()=>document.querySelector('#editor [data-entry-draft-status]')?.textContent.includes('草稿已存本机'));
+    await guest.page.waitForFunction(n=>document.querySelectorAll('#blockEditors .b-md').length===n+1,priorBlocks);
+    await guest.page.locator('#f-summary').fill(line);
+    await draftBlocks.first().fill(raw);
+    await draftBlocks.last().fill('unused extra block');
+    assert.equal(await draftBlocks.first().inputValue(),raw);
+    assert.equal(await draftBlocks.last().inputValue(),'unused extra block');
+    await guest.page.waitForFunction(({line,raw})=>Object.keys(localStorage).filter(k=>k.startsWith('sanke-entry-draft-v1:')).some(k=>{
+      try{const form=JSON.parse(localStorage.getItem(k))?.form;return form?.fields?.['f-summary']===line&&form.blocks?.[0]?.md===raw&&form.blocks?.at(-1)?.md==='unused extra block';}catch{return false;}
+    }),{line,raw});
     assert.equal(requests.length,0);
     assert.ok(!await guest.page.evaluate(s=>String(localStorage.getItem('sanke-cuotiben-v1')).includes(s),line));
     await guest.page.close();await guest.context.unroute('**/*',offline);await guest.context.setOffline(false);
@@ -642,17 +656,37 @@ test('real Chromium with full Pages build and D1-only app verifies local choice,
       await active.page.waitForFunction(()=>document.querySelector('#editor [data-entry-draft-status]')?.textContent.includes('草稿已存本机'));
       await active.page.locator('#editor [data-act=close-dialog]').last().click();
       assert.ok(await active.page.evaluate(needle=>Object.keys(localStorage).some(k=>k.startsWith('sanke-entry-draft-v1:')&&localStorage.getItem(k).includes(needle)),privateDraft));
-      async function switchTo(username,password){
+      async function switchTo(username,password,beforeSubmit){
         await active.page.locator('[data-act=open-settings]:visible').first().click();
         await active.page.locator('#settings').getByRole('button',{name:'切换云端账号',exact:true}).click();
         await active.page.waitForURL(BACK+'/notebook-account/login?*');
         await active.page.locator('input[name=username]').fill(username);
         await active.page.locator('input[name=password]').fill(password);
+        beforeSubmit?.();
         await active.page.getByRole('button',{name:'登录',exact:true}).click();
         await active.page.waitForURL(FRONT+'/');
       }
-      await switchTo(registered.username,registered.password);
-      await modal(active,'autosync').getByText('本机已绑定其他账号，没有上传。').waitFor();
+
+      // Count outgoing notebook mutations in this browser, even if blocked by the backend.
+      const otherAccountMutationAttempts=[];
+      const trackOtherAccountMutation=request=>{
+        const url=new URL(request.url());
+        if(url.origin===BACK&&url.pathname.startsWith('/v1/notebook/')&&['POST','PUT','PATCH','DELETE'].includes(request.method())){
+          otherAccountMutationAttempts.push([request.method(),url.pathname]);
+        }
+      };
+
+      try{
+        await switchTo(registered.username,registered.password,()=>active.page.on('request',trackOtherAccountMutation));
+        await active.page.waitForFunction(()=>window.__NOTEBOOK_CLOUD_MIGRATION__?.hasSession());
+        await modal(active,'autosync').getByText('本机已绑定其他账号，没有上传。').waitFor();
+        // Exceed both the initial auto-scan and sync debounce while B is still active.
+        await new Promise(resolve=>setTimeout(resolve,3500));
+        assert.deepEqual(otherAccountMutationAttempts,[],'A draft must not cause any outgoing mutation under B');
+        assert.equal(await db.prepare('SELECT count(*) AS n FROM notebook_accounts WHERE account_key=?').bind(registered.id).first('n'),0);
+        assert.ok(await detector(2),'A cloud revision unchanged while B is active');
+        console.log('BROWSER retained consent with B active: no outgoing notebook mutation; A cloud revision unchanged');
+      }finally{active.page.off('request',trackOtherAccountMutation);}
       assert.equal(await active.page.evaluate(()=>localStorage.getItem('sanke-notebook-autosync-v1:isolated-preview')),activeConsent);
       assert.equal(await active.page.evaluate(()=>window.__NOTEBOOK_CLOUD_MIGRATION__.getState().then(r=>r.rev)),0);
       assert.equal(await db.prepare('SELECT count(*) AS n FROM notebook_accounts WHERE account_key=?').bind(registered.id).first('n'),0);
@@ -704,7 +738,31 @@ test('real Chromium with full Pages build and D1-only app verifies local choice,
         await active.page.keyboard.press('Escape');
         let panel=await manage();
         await remember(panel,'练习本甲');
+        await panel.getByText('登录其他账号前会先退出当前账号。',{exact:false}).waitFor();
+        const beforeFailedBind=(await active.context.storageState()).origins.find(x=>x.origin===FRONT)?.localStorage.find(x=>x.name===key)?.value;
+        assert.deepEqual(JSON.parse(beforeFailedBind).map(row=>row.label),['练习本甲']);
+        const beforeWrongWrites=countWrites(), wrongBindingCalls=[];
+        const watchWrongBinding=req=>{
+          const url=new URL(req.url());
+          if(url.origin===BACK)wrongBindingCalls.push(url.pathname);
+        };
+        active.page.on('request',watchWrongBinding);
         await panel.getByRole('button',{name:'登录并绑定其他账号'}).click();
+        await active.page.waitForURL(BACK+'/notebook-account/login?*');
+        const localRetryUrl=active.page.url();
+        await active.page.locator('input[name=username]').fill(registered.username);
+        await active.page.locator('input[name=password]').fill('IncorrectSyntheticPassword012aA');
+        const badBind=active.page.waitForResponse(r=>r.request().method()==='POST'&&r.url()===BACK+'/notebook-account/login');
+        await active.page.getByRole('button',{name:'登录',exact:true}).click();
+        assert.equal((await badBind).status(),401);
+        assert.equal(new URL(active.page.url()).origin,BACK);
+        active.page.off('request',watchWrongBinding);
+        assert.equal(wrongBindingCalls.some(path=>path.startsWith('/v1/notebook/')),false);
+        assert.equal(countWrites(),beforeWrongWrites);
+        const afterFailedBind=(await active.context.storageState()).origins.find(x=>x.origin===FRONT)?.localStorage.find(x=>x.name===key)?.value;
+        assert.equal(afterFailedBind,beforeFailedBind);
+        console.log('BROWSER wrong password during binding does not add an alias or access any notebook endpoint');
+        await active.page.goto(localRetryUrl);
         await enter(registered.username,registered.password);
         panel=modal(active,'accounts');
         await remember(panel,'练习本乙');
