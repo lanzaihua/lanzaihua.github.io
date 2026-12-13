@@ -43,7 +43,7 @@ export function createPagesCloudAdapter(config,w=window) {
   const bindingsEnabled=releaseAccounts||config.mode==='isolated-preview'&&config.autosyncEnabled===true;
   const registrationEnabled=(releaseAccounts||config.mode==='isolated-preview')&&config.registrationEnabled===true;
   const slot=acceptance?'notebook-cloud-acceptance-pkce':'sanke-cloud-pkce-txn';
-  let token,expires=0,redirectWork,returnIntent,consumed=false,accountDraftScope=null,pendingAuth=false,scopeRead=null,accountReturnError=null;
+  let token,expires=0,redirectWork,returnIntent,consumed=false,accountDraftScope=null,pendingAuth=false,scopeRead=null,accountReturnError=null,authAttempt=0;
   const enc=x=>w.btoa(String.fromCharCode(...new Uint8Array(x))).replace(/=/g,'').replace(/\+/g,'-').replace(/\//g,'_');
   async function request(path,{method='GET',payload,binary,arrayBuffer=false,withAuth=false,host=server,handoffBearer}={}) {
     if(withAuth){
@@ -126,18 +126,29 @@ export function createPagesCloudAdapter(config,w=window) {
     }:{}),
     ...(releaseAccounts||config.mode==='isolated-preview'&&config.rotationEnabled===true?{passwordManagementUrl:server.origin+'/notebook-account/password'}:{}),
     async beginAuth(input={}){
-      const verifier=enc(w.crypto.getRandomValues(new Uint8Array(32)));
-      const challenge=enc(await w.crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier)));
-      const register=input.mode==='register', binding=input.intent==='bind-account', expected=input.expectedScope;
+      const intent=input.intent;
+      const register=input.mode==='register', binding=intent==='bind-account', expected=input.expectedScope;
       if(register&&!registrationEnabled) throw Error('native_registration_not_configured');
       if((binding||expected!==undefined)&&!bindingsEnabled)throw Error('notebook_bindings_unavailable');
       if(expected!==undefined&&(register||binding||typeof expected!=='string'||!opaque.test(expected)))throw Error('notebook_binding_invalid');
-      const reply=await request('/v1/auth/start',{method:'POST',payload:{challenge,...(register?{mode:'register'}:{})}});
+      const attempt=++authAttempt;
+      const superseded={authenticated:false};
+      let verifier,reply;
+      try{
+        verifier=enc(w.crypto.getRandomValues(new Uint8Array(32)));
+        const challenge=enc(await w.crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier)));
+        if(attempt!==authAttempt)return superseded;
+        reply=await request('/v1/auth/start',{method:'POST',payload:{challenge,...(register?{mode:'register'}:{})}});
+      }catch(error){
+        if(attempt!==authAttempt)return superseded;
+        throw error;
+      }
+      if(attempt!==authAttempt)return superseded;
       const url=new URL(reply.authorizationUrl);
       if(url.origin+url.pathname!==(register?server.origin+'/notebook-account/register':login.href)||url.hash||url.username||url.password||
          url.searchParams.size!==1||!opaque.test(url.searchParams.get('cloud_flow')||''))throw Error('unexpected_authorization_destination');
       w.sessionStorage.setItem(slot,JSON.stringify({verifier,until:Date.now()+300000,
-        intent:binding?'bind':input.intent==='cloud-workspace'?'workspace':'migration',...(expected?{expectedScope:expected}:{})}));
+        intent:binding?'bind':intent==='cloud-workspace'?'workspace':'migration',...(expected?{expectedScope:expected}:{})}));
       w.location.assign(url.href);return {authenticated:false};
     },
     takeAuthenticatedReturn:()=>take('migration'),takeWorkspaceReturn:()=>take('workspace'),
@@ -159,6 +170,8 @@ export function createPagesCloudAdapter(config,w=window) {
       infer:payload=>request('/v1/vault/inference',{host:vault,withAuth:true,method:'POST',payload})
     })}:{}),
     async logout(){
+      ++authAttempt;
+      try{w.sessionStorage.removeItem(slot);}catch{}
       try{if(await hasSession())await request('/v1/auth/logout',{method:'POST',withAuth:true});}
       // Permanent deletion or another device can already have revoked this session.
       // An explicit 401 means there is nothing left to revoke, not a failed switch.

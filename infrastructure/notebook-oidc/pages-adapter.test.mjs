@@ -143,3 +143,68 @@ test('already revoked logout allows a new sign-in and unconfirmed network errors
   assert.equal(await a.hasSession(),false);
  }
 });
+
+function deferAuthStep(){
+  let resolve,reject;
+  const promise=new Promise((yes,no)=>{resolve=yes;reject=no;});
+  return {promise,resolve,reject};
+}
+test('latest auth intent wins before digest, even when the first click finishes last',async()=>{
+  const f=fixture(), first=deferAuthStep();
+  let digests=0;
+  f.w.crypto={getRandomValues:bytes=>crypto.getRandomValues(bytes),subtle:{digest:(...args)=>++digests===1?first.promise:crypto.subtle.digest(...args)}};
+  const url=login+'?cloud_flow='+opaque();
+  f.method.reply=()=>Response.json({authorizationUrl:url});
+  const a=create(config,f.w), old=a.beginAuth({intent:'legacy-import-preview'});
+  await a.beginAuth({intent:'cloud-workspace'});
+  first.resolve(new Uint8Array(32));
+  await old;
+  assert.deepEqual(f.nav,[url]);
+  assert.equal(f.sent.length,1);
+  assert.equal(JSON.parse(f.slot.get('sanke-cloud-pkce-txn')).intent,'workspace');
+});
+test('latest auth response wins when both clicks have sent a start request',async()=>{
+  const f=fixture(), first=deferAuthStep(), started=deferAuthStep();
+  const oldUrl=login+'?cloud_flow='+opaque(), latestUrl=login+'?cloud_flow='+opaque();
+  f.method.reply=()=>{if(f.sent.length===1){started.resolve();return first.promise;}return Response.json({authorizationUrl:latestUrl});};
+  const a=create(config,f.w), old=a.beginAuth({intent:'legacy-import-preview'});
+  await started.promise;
+  await a.beginAuth({intent:'cloud-workspace'});
+  first.resolve(Response.json({authorizationUrl:oldUrl}));
+  await old;
+  assert.deepEqual(f.nav,[latestUrl]);
+  assert.equal(JSON.parse(f.slot.get('sanke-cloud-pkce-txn')).intent,'workspace');
+});
+test('logout cancels a pending auth click and clears its local transaction',async()=>{
+  const f=fixture({pending:{verifier:opaque(),until:Date.now()+5000,intent:'migration'}}), digest=deferAuthStep();
+  f.w.crypto={getRandomValues:bytes=>crypto.getRandomValues(bytes),subtle:{digest:()=>digest.promise}};
+  f.method.reply=()=>Response.json({authorizationUrl:login+'?cloud_flow='+opaque()});
+  const a=create(config,f.w), opening=a.beginAuth();
+  await a.logout();
+  digest.resolve(new Uint8Array(32));
+  await opening;
+  assert.equal(f.sent.length,0);
+  assert.equal(f.nav.length,0);
+  assert.equal(f.slot.size,0);
+});
+
+test('a stale auth failure does not affect a newer request that is still waiting',async()=>{
+  const f=fixture(), first=deferAuthStep(), second=deferAuthStep(), both=deferAuthStep();
+  const latestUrl=login+'?cloud_flow='+opaque();
+  let digests=0;
+  f.w.crypto={getRandomValues:bytes=>crypto.getRandomValues(bytes),subtle:{digest:()=>{
+    if(++digests===1)return first.promise;
+    both.resolve();
+    return second.promise;
+  }}};
+  f.method.reply=()=>Response.json({authorizationUrl:latestUrl});
+  const a=create(config,f.w), old=a.beginAuth(), latest=a.beginAuth({intent:'cloud-workspace'});
+  await both.promise;
+  first.reject(Error('old synthetic digest failure'));
+  await old;
+  assert.equal(f.sent.length,0);
+  assert.equal(f.slot.size,0);
+  second.resolve(new Uint8Array(32));
+  await latest;
+  assert.deepEqual(f.nav,[latestUrl]);
+});
