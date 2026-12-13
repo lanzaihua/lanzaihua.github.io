@@ -69,10 +69,15 @@ function entryDraftBind(d){
     msg.textContent=text;restore.hidden=!previous||previous.base!==base;
     discard.hidden=!previous;exportButton.hidden=!previous;
   }
+  var draftScopeChanged=false;
+  function ownsDraft(){
+    if(entryDraftScope()!==scope)draftScopeChanged=true;
+    return !draftScopeChanged;
+  }
   function write(){
     if(done||applying)return;
     try{
-      if(entryDraftScope()!==scope){render('账号范围已变化，本页草稿没有覆盖原有记录。');return;}
+      if(!ownsDraft()){render('账号范围已变化，本页草稿没有覆盖原有记录。');return;}
       var form=entryDraftCapture(d),serialized=JSON.stringify(form);
       if(serialized===last)return;
       var current=entryDraftRead(key);
@@ -88,6 +93,7 @@ function entryDraftBind(d){
     }catch{render('未能自动保存草稿，请保留页面并手动保存。');}
   }
   restore.onclick=function(){
+    if(done||!ownsDraft())return;
     var saved=entryDraftRead(key);
     if(!saved||saved.id!==previous?.id||saved.base!==base)return;
     if(JSON.stringify(entryDraftCapture(d))!==last){
@@ -100,16 +106,18 @@ function entryDraftBind(d){
     finally{applying=false;}
   };
   exportButton.onclick=function(){
-    var saved=entryDraftRead(key);if(!saved||saved.id!==previous?.id||entryDraftScope()!==scope)return;
+    if(done||!ownsDraft())return;
+    var saved=entryDraftRead(key);if(!saved||saved.id!==previous?.id)return;
     var url=URL.createObjectURL(new Blob([JSON.stringify(saved.form,null,2)],{type:'application/json'}));
     var link=document.createElement('a');link.href=url;link.download='错题本机草稿-'+subject+'.json';link.click();
     setTimeout(function(){URL.revokeObjectURL(url);},1000);
   };
   discard.onclick=function(){
+    if(done||!ownsDraft())return;
     var saved=entryDraftRead(key);
     if(!saved||saved.id!==previous?.id)return;
     confirmDialog('丢弃本机草稿？','只删除这份未保存的草稿，不会改动已保存的错题。',function(){
-      if(entryDraftRead(key)?.id!==saved.id)return;
+      if(done||!ownsDraft()||entryDraftRead(key)?.id!==saved.id)return;
       safeStorage.remove(key);
       if(entryDraftRead(key)?.id===saved.id){render('未能丢弃草稿。');return;}
       previous=null;own=null;render('已丢弃原草稿；新的编辑会继续自动保存。');write();
@@ -123,7 +131,8 @@ function entryDraftBind(d){
   ['#blockEditors','#variantEditors','#f-figures-list'].forEach(function(sel){var el=d.querySelector(sel);if(el)observer.observe(el,{childList:true,subtree:false});});
   d.addEventListener('input',write);d.addEventListener('change',write);d.addEventListener('close',close);
   window.addEventListener('pagehide',write);document.addEventListener('visibilitychange',writeOnHidden);
-  d._recoveryDraft={stop:stop,mayCommit:function(){
+  d._recoveryDraft={stop:stop,invalidateForWorkspaceChange:function(){draftScopeChanged=true;},scopeChanged:function(){return !ownsDraft();},mayCommit:function(){
+    if(done||!ownsDraft())return false;
     if(!restored||!entry)return true;
     var latest=findEntry(subject,entry), disk=safeStorage.get(STORAGE_KEY);
     if(!latest||String(latest.updatedAt||latest.createdAt||'')!==base)return false;
@@ -131,7 +140,7 @@ function entryDraftBind(d){
     return true;
   },saved:function(confirmed){
     stop();
-    Promise.resolve(confirmed).then(function(ok){if(ok&&own&&entryDraftRead(key)?.id===own)safeStorage.remove(key);}).catch(function(){});
+    Promise.resolve(confirmed).then(function(ok){if(ok&&own&&ownsDraft()&&entryDraftRead(key)?.id===own)safeStorage.remove(key);}).catch(function(){});
   }};
   render(previous?(previous.base===base?'找到这道题的未保存草稿，可选择恢复。':'原题已更新，旧草稿不会覆盖新版。'):'未提交的编辑会自动保留在本机。');
 }

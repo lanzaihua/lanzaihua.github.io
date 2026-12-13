@@ -293,7 +293,12 @@ function saveEditor() {
   var dlg = qs('#editor');
   var subjectId = dlg.dataset.subject;
   var mode = dlg.dataset.mode;
-  if (dlg._recoveryDraft && !dlg._recoveryDraft.mayCommit()) { toast('原题已更新。草稿仍在本机，请重新打开后核对，不会覆盖现有内容。'); return; }
+  if (dlg._recoveryDraft && !dlg._recoveryDraft.mayCommit()) {
+    toast(dlg._recoveryDraft.scopeChanged?.()
+      ? '账号已切换过。草稿仍在本机，请在原账号下重新打开编辑器。'
+      : '原题已更新。草稿仍在本机，请重新打开后核对，不会覆盖现有内容。');
+    return;
+  }
   var e;
   try { e = collectEditor(); } catch (err) { toast('保存失败：' + err.message); return; }
   if (!e.code) { toast('编号不能为空'); return; }

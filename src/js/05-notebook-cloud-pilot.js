@@ -715,6 +715,9 @@ async function notebookFlushForWorkspaceChange(){
   await idbWriteChain;
   if(storageUnsaved||storageRecoveryBlocked)throw Error('本机改动尚未确认保存');
 }
+function notebookInvalidateDraftForWorkspaceChange(){
+  document.getElementById('editor')?._recoveryDraft?.invalidateForWorkspaceChange?.();
+}
 function notebookPauseForWorkspaceChange(){
   if(notebookAutoEngine)notebookAutoEngine.pauseForAccountSwitch();
   clearTimeout(notebookAutoTimer);clearInterval(notebookAutoPolling);
@@ -732,6 +735,7 @@ async function notebookLeaveOfflineWorkspace(){
     notebookPauseForWorkspaceChange();
     var a=notebookCloudPilotAvailable();
     if(navigator.onLine&&a)await Promise.race([a.logout().catch(function(){}),new Promise(function(resolve){setTimeout(resolve,1800);})]);
+    notebookInvalidateDraftForWorkspaceChange();
     location.reload();
   }catch{notebookLeavingWorkspace=false;toast('暂时无法退出。请先保存或导出本机改动。');}
 }
@@ -752,6 +756,7 @@ async function notebookCloudSwitchAccount(input,propagate){
     notebookPauseForWorkspaceChange();
     await a.logout();
     await a.beginAuth(input||{mode:'login',intent:'cloud-workspace'});
+    notebookInvalidateDraftForWorkspaceChange();
   }catch(error){if(propagate)throw error;toast('暂时无法切换账号，本机资料未移动。');}
 }
 function notebookAutoCopy(value){
