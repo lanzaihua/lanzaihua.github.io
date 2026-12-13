@@ -20,10 +20,10 @@ export function createNotebookAutosync({adapter,capture,apply,read,write,erase,h
  const state=()=>stopped;
  const condition=error=>update([401,403].includes(error?.status)?'login':[409].includes(error?.status)?'conflict':[413].includes(error?.status)?'too-large':'retry');
  const pause=()=>{++generation;checkpoint=null;plan=null;pending=null;rejectedStamp=null;};
- function stillConsented(){
-  if(!checkpoint)return false;
-  const bound=read();if(!valid(bound)||bound.scope!==checkpoint.scope){pause();update('off');return false;}
-  if(bound.rev!==checkpoint.rev||bound.stamp!==checkpoint.stamp){update('conflict');return false;}
+ function stillConsented(expected=checkpoint){
+  if(!expected)return false;
+  const bound=read();if(!valid(bound)||bound.scope!==expected.scope){pause();update('off');return false;}
+  if(bound.rev!==expected.rev||bound.stamp!==expected.stamp){update('conflict');return false;}
   return true;
  }
  async function open({confirmed=false,acceptCloud=false,imported=null}={}){
@@ -33,25 +33,30 @@ export function createNotebookAutosync({adapter,capture,apply,read,write,erase,h
    const stored=read();
    if(!confirmed&&!valid(stored))return update('off');
    const meta=requireMetadata(await adapter.previewTarget());
-   if(g!==generation)return state();
+   if(g!==generation||(!confirmed&&!stillConsented(stored)))return state();
    const owner=readOwner();
    if((owner!==null&&owner!==meta.syncScope)||(valid(stored)&&stored.scope!==meta.syncScope))return update('different-account');
    if(!retainOwner(meta.syncScope))return update('local-error');
-   const local=await snap(), base=await remote();
-   if(g!==generation)return state();
+   const local=await snap();
+   if(g!==generation||(!confirmed&&!stillConsented(stored)))return state();
+   const base=await remote();
+   if(g!==generation||(!confirmed&&!stillConsented(stored)))return state();
    if(current()!==local.raw)return update('local-changed');
    if(!confirmed){
     checkpoint=stored;
     if(base.rev!==stored.rev){
      if(base.state&&await stamp(normalize(base.state))===local.stamp){
       if(g!==generation)return state();
-      if(!stillConsented()||current()!==local.raw)return update('local-changed');
+      if(!stillConsented())return state();
+      if(current()!==local.raw)return update('local-changed');
       save({scope:stored.scope,rev:base.rev,stamp:local.stamp});
      }else if(local.stamp===stored.stamp&&base.state&&canApply()){
-      if(g!==generation||current()!==local.raw)return update('local-changed');
+      if(g!==generation||!stillConsented())return state();
+      if(current()!==local.raw)return update('local-changed');
       if(!apply(base.state))return update('local-error');
-      const applied=await snap();if(g!==generation)return state();
+      const applied=await snap();if(g!==generation||!stillConsented())return state();
       save({scope:stored.scope,rev:base.rev,stamp:applied.stamp});
+      return update(current()===applied.raw?'ready':'pending');
      }else return update('conflict');
     }
     return update(local.stamp===checkpoint.stamp||current()!==local.raw?'ready':'pending');
@@ -81,12 +86,14 @@ export function createNotebookAutosync({adapter,capture,apply,read,write,erase,h
   busy=true;const g=generation;
   try{
    const local=await snap();
-   if(g!==generation)return state();
+   if(g!==generation||!stillConsented())return state();
    if(!pending&&local.stamp===checkpoint.stamp)return update('ready');
    if(!pending&&(local.stamp===rejectedStamp||new TextEncoder().encode(local.raw).byteLength>maxBytes))return update('too-large');
    pending=pending||{stamp:local.stamp,body:{baseRev:checkpoint.rev,writeId:id(),state:JSON.parse(local.raw)}};
    const job=pending;
    update('saving');
+   // Another tab can revoke or replace the persisted consent before dispatch.
+   if(g!==generation||!stillConsented())return state();
    const ack=await adapter.saveState(job.body);
    if(g!==generation||!stillConsented())return state();
    if(ack?.rev!==job.body.baseRev+1||ack?.writeId!==job.body.writeId)return update('retry');
@@ -106,16 +113,17 @@ export function createNotebookAutosync({adapter,capture,apply,read,write,erase,h
   busy=true;const g=generation;
   try{
    const local=await snap();
-   if(local.stamp!==checkpoint.stamp)return update('pending');
+   if(g!==generation||!stillConsented())return state();
+   if(current()!==local.raw||local.stamp!==checkpoint.stamp)return update('pending');
    const base=await remote();
    if(g!==generation||!stillConsented())return state();
    if(base.rev===checkpoint.rev)return state();
    if(!base.state||base.rev<checkpoint.rev)return update('conflict');
    if(current()!==local.raw||!canApply())return state();
    if(!apply(base.state))return update('local-error');
-   const applied=await snap();if(g!==generation)return state();
+   const applied=await snap();if(g!==generation||!stillConsented())return state();
    save({scope:checkpoint.scope,rev:base.rev,stamp:applied.stamp});
-   return update('ready');
+   return update(current()===applied.raw?'ready':'pending');
   }catch(e){return g===generation?condition(e):state();}
   finally{busy=false;}
  }
@@ -124,9 +132,9 @@ export function createNotebookAutosync({adapter,capture,apply,read,write,erase,h
   busy=true;const g=generation;
   try{
    const local=await snap();
-   if(local.stamp!==checkpoint.stamp)return null;
+   if(g!==generation||!stillConsented()||current()!==local.raw||!canApply()||local.stamp!==checkpoint.stamp)return null;
    const point=await adapter.previewRestore();
-   if(g!==generation||!checkpoint||current()!==local.raw||point?.rev!==checkpoint.rev||!version(point.previousRev)||point.previousRev<1||point.previousRev>=point.rev)return null;
+   if(g!==generation||!stillConsented()||!canApply()||current()!==local.raw||point?.rev!==checkpoint.rev||!version(point.previousRev)||point.previousRev<1||point.previousRev>=point.rev)return null;
    plan={local:local.raw,body:{baseRev:point.rev,restoreRev:point.previousRev,writeId:id()},sent:false};
    return {current:point.rev,previous:point.previousRev};
   }catch(e){if(g===generation)condition(e);return null;}
@@ -137,7 +145,10 @@ export function createNotebookAutosync({adapter,capture,apply,read,write,erase,h
   busy=true;const g=generation;const job=plan;
   try{
    if(current()!==job.local||!canApply()){plan=null;return update('conflict');}
-   job.sent=true;update('restoring');
+   update('restoring');
+   if(g!==generation||!stillConsented()||plan!==job)return state();
+   if(current()!==job.local||!canApply()){plan=null;return update('conflict');}
+   job.sent=true;
    const out=await adapter.restorePrevious(job.body);
    if(g!==generation||!stillConsented())return state();
    if(out?.rev!==job.body.baseRev+1||out?.writeId!==job.body.writeId)return update('retry-restore');
@@ -146,9 +157,9 @@ export function createNotebookAutosync({adapter,capture,apply,read,write,erase,h
    plan=null;
    if(base.rev!==out.rev||!base.state||current()!==job.local||!canApply())return update('conflict');
    if(!apply(base.state))return update('local-error');
-   const applied=await snap();if(g!==generation)return state();
+   const applied=await snap();if(g!==generation||!stillConsented())return state();
    save({scope:checkpoint.scope,rev:base.rev,stamp:applied.stamp});
-   return update('ready');
+   return update(current()===applied.raw?'ready':'pending');
   }catch(e){
    if(g!==generation)return state();
    if(e?.status===409||e?.status===401||e?.status===403){plan=null;return condition(e);}
