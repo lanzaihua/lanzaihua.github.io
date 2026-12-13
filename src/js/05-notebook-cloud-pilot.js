@@ -82,7 +82,7 @@ async function bootNotebookCloudPilot() {
   if(safeStorage.get(key))return;
   var old=notebookPilotHasLocal();
   var d=notebookPilotDialog('onboarding','要开启跨设备同步吗？',
-    '<div class="dlg-body"><p>注册后可以在不同设备上继续学习；不注册也能正常使用。</p>'+
+    '<div class="dlg-body"><p>'+(a.registrationEnabled===false?'已有账号可登录，也可以继续本机使用。':'新用户可选择「注册账号」，填写用户名并设置密码。')+'</p>'+
     '<p><strong>使用账号：</strong>跨设备同步已保存的错题、笔记和复习进度，换设备登录即可继续。</p>'+
     '<p><strong>继续本机：</strong>无需注册，只在当前浏览器保存；清除浏览器数据可能丢失资料，建议先导出备份。</p>'+
     (old?'<p>不会自动上传旧资料。登录后你可以先预览，再决定是否导入。</p>':'')+

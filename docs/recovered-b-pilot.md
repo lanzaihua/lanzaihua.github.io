@@ -109,7 +109,7 @@ scope is confirmed. Never infer original ownership from password-based
 membership; a separate trusted ownership record is needed for that case.
 
 
-### Invited first registration through the main frontend flow (isolated only)
+### First registration in the isolated browser fixture (test only)
 
 The opt-in preview build switch `NOTEBOOK_PREVIEW_REGISTRATION=1` works only with the independently gated native Worker flag `NOTEBOOK_PASSWORD_REGISTRATION_ENABLED=1`, exact nonproduction frontend, and configured registration limits. A verified, unexpired test invitation binds the allowed username. The registration form keeps the browser flow through sign-in. Correct sign-in grants the account access to its own notebook, without a manual database edit per new account; protected old accounts still have a separate route and require separate admission. Neither registering nor signing in uploads learning records. Old-site origin is not required when legacy enrollment is disabled; enabling enrollment still requires verified issuer and public key.
 
