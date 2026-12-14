@@ -1,7 +1,7 @@
 const scopeForm=/^[a-zA-Z0-9_-]{43}$/;
 const stampForm=/^[a-f0-9]{64}$/;
 const version=n=>Number.isSafeInteger(n)&&n>=0;
-export function createNotebookAutosync({adapter,capture,apply,read,write,erase,hash,id,readOwner=()=>null,retainOwner=()=>true,notify=()=>{},canApply=()=>true,maxBytes=500*1024}) {
+export function createNotebookAutosync({adapter,capture,apply,read,write,erase,hash,id,readOwner=()=>null,retainOwner=()=>true,notify=()=>{},matchesLegacyStamp=null,canApply=()=>true,maxBytes=500*1024}) {
  let checkpoint=null, pending=null, rejectedStamp=null, busy=false, stopped=null, generation=0, plan=null;
  const update=(state)=>{stopped=state;notify(state);return state;};
  const valid=x=>x&&scopeForm.test(x.scope)&&version(x.rev)&&stampForm.test(x.stamp);
@@ -44,6 +44,15 @@ export function createNotebookAutosync({adapter,capture,apply,read,write,erase,h
    if(current()!==local.raw)return update('local-changed');
    if(!confirmed){
     checkpoint=stored;
+    if(matchesLegacyStamp&&base.rev===stored.rev&&local.stamp!==stored.stamp){
+     const equivalent=await matchesLegacyStamp({raw:local.raw,stamp:stored.stamp,rev:base.rev,cloudRaw:base.state?normalize(base.state):null});
+     if(g!==generation||!stillConsented(stored))return state();
+     if(current()!==local.raw)return update('local-changed');
+     if(equivalent){
+      save({scope:stored.scope,rev:stored.rev,stamp:local.stamp});
+      return update('ready');
+     }
+    }
     if(base.rev!==stored.rev){
      if(base.state&&await stamp(normalize(base.state))===local.stamp){
       if(g!==generation)return state();

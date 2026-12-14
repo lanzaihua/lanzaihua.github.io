@@ -770,6 +770,57 @@ function notebookAutoCopy(value){
   }
   return JSON.stringify(sorted(parsed));
 }
+function notebookAutoFingerprint(raw){
+  var parsed=JSON.parse(raw);
+  // Identical empty defaults may be materialized when the workspace reloads.
+  // Normalize those values before comparing sync fingerprints.
+  if(parsed.finalExam&&typeof parsed.finalExam==='object'&&!Array.isArray(parsed.finalExam)){
+    if(!Object.hasOwn(parsed.finalExam,'mock'))parsed.finalExam.mock=null;
+    if(!Object.hasOwn(parsed.finalExam,'samePointAttempts'))parsed.finalExam.samePointAttempts=[];
+  }
+  if(parsed.notes===undefined||(Array.isArray(parsed.notes)&&!parsed.notes.length))parsed.notes={};
+  if(parsed.notes&&typeof parsed.notes==='object'&&!Array.isArray(parsed.notes)){
+    Object.keys(SUBJ_BY_ID).forEach(function(k){
+      if(!Object.hasOwn(parsed.notes,k))parsed.notes[k]=[];
+    });
+  }
+  if(!Object.hasOwn(parsed,'difficultyVersion')&&
+      Object.keys(parsed.entries).length===SUBJECTS.length&&
+      SUBJECTS.every(function(s){var rows=parsed.entries[s.id];return Array.isArray(rows)&&!rows.length;})){
+    parsed.difficultyVersion=DIFFICULTY_VERSION;
+  }
+  function sorted(x){
+    if(!x||typeof x!=='object')return x;
+    if(Array.isArray(x))return x.map(sorted);
+    return Object.fromEntries(Object.keys(x).sort().map(function(k){return [k,sorted(x[k])];}));
+  }
+  return JSON.stringify(sorted(parsed));
+}
+function notebookAutoLegacyEmpty(raw){
+  var parsed=JSON.parse(notebookAutoFingerprint(raw)),e=parsed.finalExam;
+  if(Object.keys(parsed.entries).length!==SUBJECTS.length||
+      !SUBJECTS.every(function(s){var rows=parsed.entries[s.id];return Array.isArray(rows)&&!rows.length;})||
+      !parsed.notes||Array.isArray(parsed.notes)||Object.keys(parsed.notes).length!==SUBJECTS.length||
+      !SUBJECTS.every(function(s){var rows=parsed.notes[s.id];return Array.isArray(rows)&&!rows.length;})||
+      !e||e.mock!==null||!Array.isArray(e.samePointAttempts)||e.samePointAttempts.length||
+      parsed.difficultyVersion!==DIFFICULTY_VERSION)return null;
+  // This is the exact historical empty-default form verified in the fixture.
+  parsed.notes={};delete e.mock;delete e.samePointAttempts;delete parsed.difficultyVersion;
+  return JSON.stringify(parsed);
+}
+async function notebookAutoHashText(raw){
+  return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(raw))),function(x){return x.toString(16).padStart(2,'0');}).join('');
+}
+async function notebookAutoLegacyMatches(input){
+  if(input.rev===0&&input.cloudRaw===null){
+    if(await notebookAutoHashText(input.raw)===input.stamp)return true;
+    var older=notebookAutoLegacyEmpty(input.raw);
+    return older!==null&&await notebookAutoHashText(older)===input.stamp;
+  }
+  if(input.cloudRaw===null||notebookAutoFingerprint(input.raw)!==notebookAutoFingerprint(input.cloudRaw))return false;
+  return await notebookAutoHashText(input.raw)===input.stamp||
+    await notebookAutoHashText(input.cloudRaw)===input.stamp;
+}
 function notebookAutoCanApply(){
   if(storageRecoveryBlocked||storageUnsaved||ui.noteDirty||(state.finalExam?.mock?.status==='active')||examAccessLocked())return false;
   var focus=document.activeElement,disk=safeStorage.get(STORAGE_KEY);
@@ -823,8 +874,8 @@ function notebookAutoController(a){
     readOwner:function(){return notebookAutoOwner(a);},retainOwner:function(scope){return notebookAutoPinOwner(a,scope);},
     write:function(v){return safeStorage.set(notebookAutoKey(a),JSON.stringify(v),{silent:true});},
     erase:function(){safeStorage.remove(notebookAutoKey(a));},
-    hash:async function(v){return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(v))),function(x){return x.toString(16).padStart(2,'0');}).join('');},
-    id:function(){return crypto.randomUUID();},notify:notebookAutoNotify,maxBytes:a.maxSnapshotBytes||(a.attachmentsEnabled?16*1024*1024:500*1024)
+    hash:async function(v){return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(notebookAutoFingerprint(v)))),function(x){return x.toString(16).padStart(2,'0');}).join('');},
+    id:function(){return crypto.randomUUID();},notify:notebookAutoNotify,matchesLegacyStamp:notebookAutoLegacyMatches,maxBytes:a.maxSnapshotBytes||(a.attachmentsEnabled?16*1024*1024:500*1024)
   });
   return notebookAutoEngine;
 }
