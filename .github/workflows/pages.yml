@@ -3,13 +3,18 @@ on:
   workflow_dispatch:
     inputs:
       publish_test:
-        description: Append only the temporary /test/ route (leave off to remove it)
+        description: Open temporary test route and automatically remove it at the authorised cutoff
         type: boolean
         default: false
         required: true
+      close_epoch:
+        description: UTC Unix seconds cutoff; leave blank for build-only verification
+        type: string
+        default: ''
 permissions:
   actions: read
   contents: read
+  deployments: read
   pages: write
   id-token: write
 concurrency:
@@ -19,46 +24,132 @@ jobs:
   build:
     if: github.repository == 'lanzaihua/lanzaihua.github.io' && github.ref == 'refs/heads/review/notebook-main-acceptance'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
-      - name: Append only the reviewed test route to the live baseline artifact
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: feda3d00cb8117ad05b1d2da936cb3e5556df54b
+          path: baseline-source
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22
+      - name: Rebuild verified original source
+        working-directory: baseline-source
         env:
-          GH_TOKEN: ${{ github.token }}
-          PUBLISH_TEST: ${{ inputs.publish_test }}
+          SHORTLINK_API_BASE: https://four-subject-notebook.pages.dev/api
+          SHORTLINK_TURNSTILE_SITE_KEY: 0x4AAAAAAGXCoHTpX5KkMS_z
         run: |
           set -euo pipefail
-          base=feda3d00cb8117ad05b1d2da936cb3e5556df54b
-          test "$(gh api 'repos/lanzaihua/lanzaihua.github.io/git/ref/heads/main' --jq '.object.sha')" = "$base"
-          gh api 'repos/lanzaihua/lanzaihua.github.io/actions/artifacts/16492885288/zip' > "$RUNNER_TEMP/baseline.zip"
-          echo "646a9cf20ede4631adf88cdeaf310e2b540ff5820a8a29a020bcd6ae5cca835c  $RUNNER_TEMP/baseline.zip" | sha256sum -c -
-          unzip -p "$RUNNER_TEMP/baseline.zip" artifact.tar > "$RUNNER_TEMP/baseline.tar"
-          mkdir -p "$RUNNER_TEMP/notebook-pages"
-          tar -xf "$RUNNER_TEMP/baseline.tar" -C "$RUNNER_TEMP/notebook-pages"
-          echo "f3813d0cb0d71a73a17e42c9b839eb6f59118a3a359f0316e040114923ee03e9  $RUNNER_TEMP/notebook-pages/index.html" | sha256sum -c -
-          test ! -e "$RUNNER_TEMP/notebook-pages/test"
-          if [ "$PUBLISH_TEST" = true ]; then
-            test "$(find notebook-main-test -type f | LC_ALL=C sort | tr '\n' ' ')" = 'notebook-main-test/acceptance.js notebook-main-test/index.html '
-            mkdir "$RUNNER_TEMP/notebook-pages/test"
-            cp -- notebook-main-test/{index.html,acceptance.js} "$RUNNER_TEMP/notebook-pages/test/"
-          fi
+          npm ci --ignore-scripts
+          npm run build:pages
+          npm run verify:shortlink-build
+      - name: Check every baseline file, then add only two test files to a copy
+        run: |
+          set -euo pipefail
+          manifest="$PWD/tools/notebook-main-test-baseline.sha256"
+          base="$PWD/baseline-source/dist-pages"
+          test -z "$(find "$base" -type l -print -quit)"
+          diff -u <(cut -c67- "$manifest" | LC_ALL=C sort) <(cd "$base" && find . -type f -printf '%P\n' | LC_ALL=C sort)
+          (cd "$base" && sha256sum -c "$manifest")
+          test ! -e "$base/test"
+          stage="$RUNNER_TEMP/notebook-pages"
+          cp -a -- "$base" "$stage"
+          mkdir -- "$stage/test"
+          cp -- notebook-main-test/{index.html,acceptance.js} "$stage/test/"
+          (cd "$stage" && sha256sum -c "$manifest")
+          test "$(find "$stage/test" -type f -printf '%f\n' | LC_ALL=C sort | paste -sd,)" = 'acceptance.js,index.html'
+          echo "a4f562bd878f2e08e23120d38f789f4ec78c491ae3509b095a81024fdfdb520e  $stage/test/acceptance.js" | sha256sum -c -
+          echo "789ff283800ed42e1a8519f6b3b2b9a358a73295f1cd2a68d52ea75dc86ca71e  $stage/test/index.html" | sha256sum -c -
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa
         with:
+          name: notebook-pages-baseline
+          path: baseline-source/dist-pages
+      - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa
+        with:
+          name: notebook-pages-test
           path: ${{ runner.temp }}/notebook-pages
-  deploy:
+  open-test:
+    if: inputs.publish_test
     needs: build
     runs-on: ubuntu-latest
+    timeout-minutes: 8
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - name: Stop before deployment if main advanced
+      - name: Guard exact public baseline and window
         env:
           GH_TOKEN: ${{ github.token }}
+          CLOSE_EPOCH: ${{ inputs.close_epoch }}
         run: |
           set -euo pipefail
-          test "$(gh api 'repos/lanzaihua/lanzaihua.github.io/git/ref/heads/main' --jq '.object.sha')" = 'feda3d00cb8117ad05b1d2da936cb3e5556df54b'
+          [[ "$CLOSE_EPOCH" =~ ^[1-9][0-9]{9}$ ]]
+          remain="$((CLOSE_EPOCH-$(date +%s)))"
+          (( remain >= 360 && remain <= 1800 ))
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')" = feda3d00cb8117ad05b1d2da936cb3e5556df54b
+          latest="$(gh api "repos/$GITHUB_REPOSITORY/deployments?environment=github-pages&per_page=12" --jq '.[].id')"
+          current=''
+          for dep in $latest; do
+            state="$(gh api "repos/$GITHUB_REPOSITORY/deployments/$dep/statuses?per_page=1" --jq '.[0].state')"
+            if [ "$state" = success ]; then current="$dep"; break; fi
+          done
+          test "$current" = 8468082260
+          test "$(curl --fail --silent --show-error --max-time 30 https://lanzaihua.github.io/ | sha256sum | cut -d' ' -f1)" = f3813d0cb0d71a73a17e42c9b839eb6f59118a3a359f0316e040114923ee03e9
+          test "$(curl --silent --show-error --max-time 15 -o /dev/null -w '%{http_code}' https://lanzaihua.github.io/test/)" = 404
       - id: deployment
         uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e
+        with:
+          artifact_name: notebook-pages-test
+  close-test:
+    if: always() && inputs.publish_test && needs.build.result == 'success'
+    needs: [build, open-test]
+    runs-on: ubuntu-latest
+    timeout-minutes: 37
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Wait for cutoff and confirm our test route is still the live one
+        id: cleanup
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CLOSE_EPOCH: ${{ inputs.close_epoch }}
+        run: |
+          set -euo pipefail
+          [[ "$CLOSE_EPOCH" =~ ^[1-9][0-9]{9}$ ]]
+          remain="$((CLOSE_EPOCH-$(date +%s)))"
+          (( remain <= 1800 ))
+          if (( remain > 0 )); then sleep "$remain"; fi
+          u='https://lanzaihua.github.io/test/'
+          status="$(curl --silent --show-error --max-time 15 -o "$RUNNER_TEMP/temporary-index" -w '%{http_code}' "$u")"
+          if [ "$status" = 404 ]; then echo 'rollback=false' >> "$GITHUB_OUTPUT"; exit 0; fi
+          test "$status" = 200
+          api="repos/$GITHUB_REPOSITORY"
+          test "$(gh api "$api/git/ref/heads/main" --jq '.object.sha')" = feda3d00cb8117ad05b1d2da936cb3e5556df54b
+          own_live=0
+          latest="$(gh api "$api/deployments?environment=github-pages&per_page=12" --jq '.[].id')"
+          for dep in $latest; do
+            result="$(gh api "$api/deployments/$dep/statuses?per_page=1" --jq '.[0] | [.state,.log_url] | @tsv')"
+            case "$result" in
+              success$'\t'*/actions/runs/"$GITHUB_RUN_ID"/job/*) own_live=1; break ;;
+              success$'\t'*|inactive$'\t'*) break ;;
+            esac
+          done
+          test "$own_live" = 1
+          echo "789ff283800ed42e1a8519f6b3b2b9a358a73295f1cd2a68d52ea75dc86ca71e  $RUNNER_TEMP/temporary-index" | sha256sum -c -
+          echo 'rollback=true' >> "$GITHUB_OUTPUT"
+      - id: deployment
+        if: steps.cleanup.outputs.rollback == 'true'
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e
+        with:
+          artifact_name: notebook-pages-baseline
+      - name: Verify the temporary route has been removed
+        if: steps.cleanup.outputs.rollback == 'true'
+        run: |
+          set -euo pipefail
+          test "$(curl --silent --show-error --max-time 30 -o /dev/null -w '%{http_code}' https://lanzaihua.github.io/test/)" = 404
+          test "$(curl --fail --silent --show-error --max-time 30 https://lanzaihua.github.io/ | sha256sum | cut -d' ' -f1)" = f3813d0cb0d71a73a17e42c9b839eb6f59118a3a359f0316e040114923ee03e9

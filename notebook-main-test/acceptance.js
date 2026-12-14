@@ -3,7 +3,9 @@
 function createPagesCloudAdapter(config,w=window) {
   const production='https://lanzaihua.github.io', opaque=/^[A-Za-z0-9_-]{43}$/;
   let frontend=production,server,login,vault;
-  const release=config?.mode==='release-candidate',releaseAccounts=release&&config.accountFlowsEnabled===true;
+  const formal=config?.mode==='formal-release';
+  if(formal&&(config.backendOrigin!=='https://four-subject-notebook-cloud-release.lanzaihua.workers.dev'||config.registrationEnabled!==false||config.accountDeletionEnabled!==false||w.location.pathname!=='/'))return null;
+  const release=config?.mode==='release-candidate'||formal,releaseAccounts=release&&config.accountFlowsEnabled===true;
   const deletion=releaseAccounts&&config.accountDeletionEnabled===true;
   if(release&&(config.accountDeletionEnabled!==undefined&&typeof config.accountDeletionEnabled!=='boolean'||config.accountDeletionEnabled===true&&!deletion))return null;
   const releaseAuto=release&&config.autosyncEnabled===true;
@@ -11,7 +13,7 @@ function createPagesCloudAdapter(config,w=window) {
   if(acceptance&&(w.location.pathname!=='/test/'||
      config.backendOrigin!=='https://notebook-hosted-check-dec11.lanzaihua.workers.dev'||
      config.rollout!=='main-site-acceptance'))return null;
-  if(release&&(config.frontendOrigin!==production||config.registrationEnabled!==releaseAccounts||
+  if(release&&(config.frontendOrigin!==production||(typeof config.registrationEnabled!=='boolean'||config.registrationEnabled&&!releaseAccounts)||
       (config.accountFlowsEnabled!==undefined&&typeof config.accountFlowsEnabled!=='boolean')||
       typeof config.autosyncEnabled!=='boolean'||(config.offlineWorkspaces??false)!==releaseAuto||(releaseAuto&&!releaseAccounts)||config.onboardingEnabled!==releaseAccounts||config.rotationEnabled!==releaseAccounts||
       config.attachmentsEnabled!==false||config.vaultBrokerOrigin!==undefined||
@@ -39,9 +41,9 @@ function createPagesCloudAdapter(config,w=window) {
     }
   }catch{return null;}
   const bindingsEnabled=releaseAccounts||config.mode==='isolated-preview'&&config.autosyncEnabled===true;
-  const registrationEnabled=releaseAccounts||config.mode==='isolated-preview'&&config.registrationEnabled===true;
+  const registrationEnabled=(releaseAccounts||config.mode==='isolated-preview')&&config.registrationEnabled===true;
   const slot=acceptance?'notebook-cloud-acceptance-pkce':'sanke-cloud-pkce-txn';
-  let token,expires=0,redirectWork,returnIntent,consumed=false,accountDraftScope=null,pendingAuth=false,scopeRead=null,accountReturnError=null;
+  let token,expires=0,redirectWork,returnIntent,consumed=false,accountDraftScope=null,pendingAuth=false,scopeRead=null,accountReturnError=null,authAttempt=0;
   const enc=x=>w.btoa(String.fromCharCode(...new Uint8Array(x))).replace(/=/g,'').replace(/\+/g,'-').replace(/\//g,'_');
   async function request(path,{method='GET',payload,binary,arrayBuffer=false,withAuth=false,host=server,handoffBearer}={}) {
     if(withAuth){
@@ -124,18 +126,29 @@ function createPagesCloudAdapter(config,w=window) {
     }:{}),
     ...(releaseAccounts||config.mode==='isolated-preview'&&config.rotationEnabled===true?{passwordManagementUrl:server.origin+'/notebook-account/password'}:{}),
     async beginAuth(input={}){
-      const verifier=enc(w.crypto.getRandomValues(new Uint8Array(32)));
-      const challenge=enc(await w.crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier)));
-      const register=input.mode==='register', binding=input.intent==='bind-account', expected=input.expectedScope;
+      const intent=input.intent;
+      const register=input.mode==='register', binding=intent==='bind-account', expected=input.expectedScope;
       if(register&&!registrationEnabled) throw Error('native_registration_not_configured');
       if((binding||expected!==undefined)&&!bindingsEnabled)throw Error('notebook_bindings_unavailable');
       if(expected!==undefined&&(register||binding||typeof expected!=='string'||!opaque.test(expected)))throw Error('notebook_binding_invalid');
-      const reply=await request('/v1/auth/start',{method:'POST',payload:{challenge,...(register?{mode:'register'}:{})}});
+      const attempt=++authAttempt;
+      const superseded={authenticated:false};
+      let verifier,reply;
+      try{
+        verifier=enc(w.crypto.getRandomValues(new Uint8Array(32)));
+        const challenge=enc(await w.crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier)));
+        if(attempt!==authAttempt)return superseded;
+        reply=await request('/v1/auth/start',{method:'POST',payload:{challenge,...(register?{mode:'register'}:{})}});
+      }catch(error){
+        if(attempt!==authAttempt)return superseded;
+        throw error;
+      }
+      if(attempt!==authAttempt)return superseded;
       const url=new URL(reply.authorizationUrl);
       if(url.origin+url.pathname!==(register?server.origin+'/notebook-account/register':login.href)||url.hash||url.username||url.password||
          url.searchParams.size!==1||!opaque.test(url.searchParams.get('cloud_flow')||''))throw Error('unexpected_authorization_destination');
       w.sessionStorage.setItem(slot,JSON.stringify({verifier,until:Date.now()+300000,
-        intent:binding?'bind':input.intent==='cloud-workspace'?'workspace':'migration',...(expected?{expectedScope:expected}:{})}));
+        intent:binding?'bind':intent==='cloud-workspace'?'workspace':'migration',...(expected?{expectedScope:expected}:{})}));
       w.location.assign(url.href);return {authenticated:false};
     },
     takeAuthenticatedReturn:()=>take('migration'),takeWorkspaceReturn:()=>take('workspace'),
@@ -157,6 +170,8 @@ function createPagesCloudAdapter(config,w=window) {
       infer:payload=>request('/v1/vault/inference',{host:vault,withAuth:true,method:'POST',payload})
     })}:{}),
     async logout(){
+      ++authAttempt;
+      try{w.sessionStorage.removeItem(slot);}catch{}
       try{if(await hasSession())await request('/v1/auth/logout',{method:'POST',withAuth:true});}
       // Permanent deletion or another device can already have revoked this session.
       // An explicit 401 means there is nothing left to revoke, not a failed switch.
@@ -169,8 +184,8 @@ function createPagesCloudAdapter(config,w=window) {
 const scopeForm=/^[a-zA-Z0-9_-]{43}$/;
 const stampForm=/^[a-f0-9]{64}$/;
 const version=n=>Number.isSafeInteger(n)&&n>=0;
-function createNotebookAutosync({adapter,capture,apply,read,write,erase,hash,id,readOwner=()=>null,retainOwner=()=>true,notify=()=>{},canApply=()=>true,maxBytes=500*1024}) {
- let checkpoint=null, pending=null, busy=false, stopped=null, generation=0, plan=null;
+function createNotebookAutosync({adapter,capture,apply,read,write,erase,hash,id,readOwner=()=>null,retainOwner=()=>true,notify=()=>{},matchesLegacyStamp=null,canApply=()=>true,maxBytes=500*1024}) {
+ let checkpoint=null, pending=null, rejectedStamp=null, busy=false, stopped=null, generation=0, plan=null;
  const update=(state)=>{stopped=state;notify(state);return state;};
  const valid=x=>x&&scopeForm.test(x.scope)&&version(x.rev)&&stampForm.test(x.stamp);
  const stamp=async text=>{const n=await hash(text);if(!stampForm.test(n))throw Error('invalid_stamp');return n;};
@@ -187,11 +202,11 @@ function createNotebookAutosync({adapter,capture,apply,read,write,erase,hash,id,
  const enabled=()=>Boolean(checkpoint);
  const state=()=>stopped;
  const condition=error=>update([401,403].includes(error?.status)?'login':[409].includes(error?.status)?'conflict':[413].includes(error?.status)?'too-large':'retry');
- const pause=()=>{++generation;checkpoint=null;plan=null;pending=null;};
- function stillConsented(){
-  if(!checkpoint)return false;
-  const bound=read();if(!valid(bound)||bound.scope!==checkpoint.scope){pause();update('off');return false;}
-  if(bound.rev!==checkpoint.rev||bound.stamp!==checkpoint.stamp){update('conflict');return false;}
+ const pause=()=>{++generation;checkpoint=null;plan=null;pending=null;rejectedStamp=null;};
+ function stillConsented(expected=checkpoint){
+  if(!expected)return false;
+  const bound=read();if(!valid(bound)||bound.scope!==expected.scope){pause();update('off');return false;}
+  if(bound.rev!==expected.rev||bound.stamp!==expected.stamp){update('conflict');return false;}
   return true;
  }
  async function open({confirmed=false,acceptCloud=false,imported=null}={}){
@@ -201,25 +216,39 @@ function createNotebookAutosync({adapter,capture,apply,read,write,erase,hash,id,
    const stored=read();
    if(!confirmed&&!valid(stored))return update('off');
    const meta=requireMetadata(await adapter.previewTarget());
-   if(g!==generation)return state();
+   if(g!==generation||(!confirmed&&!stillConsented(stored)))return state();
    const owner=readOwner();
    if((owner!==null&&owner!==meta.syncScope)||(valid(stored)&&stored.scope!==meta.syncScope))return update('different-account');
    if(!retainOwner(meta.syncScope))return update('local-error');
-   const local=await snap(), base=await remote();
-   if(g!==generation)return state();
+   const local=await snap();
+   if(g!==generation||(!confirmed&&!stillConsented(stored)))return state();
+   const base=await remote();
+   if(g!==generation||(!confirmed&&!stillConsented(stored)))return state();
    if(current()!==local.raw)return update('local-changed');
    if(!confirmed){
     checkpoint=stored;
+    if(matchesLegacyStamp&&base.rev===stored.rev&&local.stamp!==stored.stamp){
+     const equivalent=await matchesLegacyStamp({raw:local.raw,stamp:stored.stamp,rev:base.rev,cloudRaw:base.state?normalize(base.state):null});
+     if(g!==generation||!stillConsented(stored))return state();
+     if(current()!==local.raw)return update('local-changed');
+     if(equivalent){
+      save({scope:stored.scope,rev:stored.rev,stamp:local.stamp});
+      return update('ready');
+     }
+    }
     if(base.rev!==stored.rev){
      if(base.state&&await stamp(normalize(base.state))===local.stamp){
       if(g!==generation)return state();
-      if(!stillConsented()||current()!==local.raw)return update('local-changed');
+      if(!stillConsented())return state();
+      if(current()!==local.raw)return update('local-changed');
       save({scope:stored.scope,rev:base.rev,stamp:local.stamp});
      }else if(local.stamp===stored.stamp&&base.state&&canApply()){
-      if(g!==generation||current()!==local.raw)return update('local-changed');
+      if(g!==generation||!stillConsented())return state();
+      if(current()!==local.raw)return update('local-changed');
       if(!apply(base.state))return update('local-error');
-      const applied=await snap();if(g!==generation)return state();
+      const applied=await snap();if(g!==generation||!stillConsented())return state();
       save({scope:stored.scope,rev:base.rev,stamp:applied.stamp});
+      return update(current()===applied.raw?'ready':'pending');
      }else return update('conflict');
     }
     return update(local.stamp===checkpoint.stamp||current()!==local.raw?'ready':'pending');
@@ -249,18 +278,26 @@ function createNotebookAutosync({adapter,capture,apply,read,write,erase,hash,id,
   busy=true;const g=generation;
   try{
    const local=await snap();
-   if(g!==generation)return state();
+   if(g!==generation||!stillConsented())return state();
    if(!pending&&local.stamp===checkpoint.stamp)return update('ready');
-   if(!pending&&new TextEncoder().encode(local.raw).byteLength>maxBytes)return update('too-large');
+   if(!pending&&(local.stamp===rejectedStamp||new TextEncoder().encode(local.raw).byteLength>maxBytes))return update('too-large');
    pending=pending||{stamp:local.stamp,body:{baseRev:checkpoint.rev,writeId:id(),state:JSON.parse(local.raw)}};
    const job=pending;
    update('saving');
+   // Another tab can revoke or replace the persisted consent before dispatch.
+   if(g!==generation||!stillConsented())return state();
    const ack=await adapter.saveState(job.body);
    if(g!==generation||!stillConsented())return state();
    if(ack?.rev!==job.body.baseRev+1||ack?.writeId!==job.body.writeId)return update('retry');
-   save({scope:checkpoint.scope,rev:ack.rev,stamp:job.stamp});pending=null;
+   save({scope:checkpoint.scope,rev:ack.rev,stamp:job.stamp});pending=null;rejectedStamp=null;
    return update(current()===local.raw&&local.stamp===job.stamp?'ready':'pending');
-  }catch(e){return g===generation?condition(e):state();}
+  }catch(e){
+   if(g!==generation)return state();
+   // A definitive size rejection cannot commit; never keep resending the
+   // rejected snapshot. A smaller subsequent local snapshot gets a new write ID.
+   if(e?.status===413&&pending){rejectedStamp=pending.stamp;pending=null;}
+   return condition(e);
+  }
   finally{busy=false;}
  }
  async function pull(){
@@ -268,16 +305,17 @@ function createNotebookAutosync({adapter,capture,apply,read,write,erase,hash,id,
   busy=true;const g=generation;
   try{
    const local=await snap();
-   if(local.stamp!==checkpoint.stamp)return update('pending');
+   if(g!==generation||!stillConsented())return state();
+   if(current()!==local.raw||local.stamp!==checkpoint.stamp)return update('pending');
    const base=await remote();
    if(g!==generation||!stillConsented())return state();
    if(base.rev===checkpoint.rev)return state();
    if(!base.state||base.rev<checkpoint.rev)return update('conflict');
    if(current()!==local.raw||!canApply())return state();
    if(!apply(base.state))return update('local-error');
-   const applied=await snap();if(g!==generation)return state();
+   const applied=await snap();if(g!==generation||!stillConsented())return state();
    save({scope:checkpoint.scope,rev:base.rev,stamp:applied.stamp});
-   return update('ready');
+   return update(current()===applied.raw?'ready':'pending');
   }catch(e){return g===generation?condition(e):state();}
   finally{busy=false;}
  }
@@ -286,9 +324,9 @@ function createNotebookAutosync({adapter,capture,apply,read,write,erase,hash,id,
   busy=true;const g=generation;
   try{
    const local=await snap();
-   if(local.stamp!==checkpoint.stamp)return null;
+   if(g!==generation||!stillConsented()||current()!==local.raw||!canApply()||local.stamp!==checkpoint.stamp)return null;
    const point=await adapter.previewRestore();
-   if(g!==generation||!checkpoint||current()!==local.raw||point?.rev!==checkpoint.rev||!version(point.previousRev)||point.previousRev<1||point.previousRev>=point.rev)return null;
+   if(g!==generation||!stillConsented()||!canApply()||current()!==local.raw||point?.rev!==checkpoint.rev||!version(point.previousRev)||point.previousRev<1||point.previousRev>=point.rev)return null;
    plan={local:local.raw,body:{baseRev:point.rev,restoreRev:point.previousRev,writeId:id()},sent:false};
    return {current:point.rev,previous:point.previousRev};
   }catch(e){if(g===generation)condition(e);return null;}
@@ -299,7 +337,10 @@ function createNotebookAutosync({adapter,capture,apply,read,write,erase,hash,id,
   busy=true;const g=generation;const job=plan;
   try{
    if(current()!==job.local||!canApply()){plan=null;return update('conflict');}
-   job.sent=true;update('restoring');
+   update('restoring');
+   if(g!==generation||!stillConsented()||plan!==job)return state();
+   if(current()!==job.local||!canApply()){plan=null;return update('conflict');}
+   job.sent=true;
    const out=await adapter.restorePrevious(job.body);
    if(g!==generation||!stillConsented())return state();
    if(out?.rev!==job.body.baseRev+1||out?.writeId!==job.body.writeId)return update('retry-restore');
@@ -308,9 +349,9 @@ function createNotebookAutosync({adapter,capture,apply,read,write,erase,hash,id,
    plan=null;
    if(base.rev!==out.rev||!base.state||current()!==job.local||!canApply())return update('conflict');
    if(!apply(base.state))return update('local-error');
-   const applied=await snap();if(g!==generation)return state();
+   const applied=await snap();if(g!==generation||!stillConsented())return state();
    save({scope:checkpoint.scope,rev:base.rev,stamp:applied.stamp});
-   return update('ready');
+   return update(current()===applied.raw?'ready':'pending');
   }catch(e){
    if(g!==generation)return state();
    if(e?.status===409||e?.status===401||e?.status===403){plan=null;return condition(e);}
@@ -321,6 +362,29 @@ function createNotebookAutosync({adapter,capture,apply,read,write,erase,hash,id,
   cancelRestore(){if(busy||plan?.sent)return false;plan=null;return true;},
   pauseForAccountSwitch(){pause();return update('off');},
   disable(){pause();erase();return update('off');}});
+}
+
+// A canary may create exactly its first synthetic record; it must never
+// overwrite an existing notebook revision or accept a live notebook payload.
+const acceptanceMarker='synthetic-main-site-check';
+const markerId=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
+function acceptanceStatus(snapshot){
+ if(snapshot?.rev===0&&snapshot.state===null)return 'empty';
+ if(snapshot?.rev!==1)return 'blocked';
+ const entries=snapshot.state?.entries;
+ if(!entries||typeof entries!=='object'||Array.isArray(entries))return 'blocked';
+ for(const [subject,items] of Object.entries(entries)){
+  if(!['gaodai','shufen','jieji','xijing'].includes(subject)||!Array.isArray(items))return 'blocked';
+  if(subject!=='gaodai'&&items.length!==0)return 'blocked';
+ }
+ const only=entries.gaodai?.length===1?entries.gaodai[0]:null;
+ if(!only||only.summary!==acceptanceMarker||!markerId.test(only.id))return 'blocked';
+ return 'recorded';
+}
+function canSendAcceptanceWrite(body){
+ return body?.baseRev===0&&markerId.test(body.writeId??'')&&acceptanceStatus({rev:1,state:body.state})==='recorded'&&
+  Object.keys(body.state).length===1&&Object.keys(body.state.entries).length===1&&
+  Object.keys(body.state.entries.gaodai[0]).sort().join(',')==='id,summary';
 }
 
 
@@ -340,21 +404,37 @@ async function init(){
  button('enable').hidden=button('read').hidden=button('logout').hidden=false;
  report('测试登录通过；尚未开启同步。');
  controller=createNotebookAutosync({
-  adapter:a,capture:(s=local)=>JSON.stringify(s),apply:s=>(local=s,true),
+  adapter:Object.freeze({...a,saveState:body=>{
+    if(!canSendAcceptanceWrite(body))return Promise.reject(Object.assign(new Error('not a first synthetic write'),{status:409}));
+    return a.saveState(body);
+  }}),capture:(s=local)=>JSON.stringify(s),apply:s=>(local=s,true),
   read:()=>checkpoint,write:c=>(checkpoint=c,true),erase:()=>{checkpoint=null;},id:()=>crypto.randomUUID(),hash:digest
  });
  button('enable').onclick=async()=>{
-   const s=await controller.open({confirmed:true,acceptCloud:true});
-   button('save').hidden=s!=='ready';report(s==='ready'?'测试同步已开启。':'未确认开启：'+s);
+   button('save').hidden=true;
+   try {
+    const current=acceptanceStatus(await a.getState());
+    if(current!=='empty'){report(current==='recorded'?'已有一条合成记录，只读核对即可。':'该账号不是空白验收账号，已禁止写入。');return;}
+    const s=await controller.open({confirmed:true,acceptCloud:false});
+    button('save').hidden=s!=='ready';report(s==='ready'?'测试同步已开启。':'未确认开启：'+s);
+   }catch{report('未能核对空白验收账号，未打开写入。');}
  };
  button('save').onclick=async()=>{
-   const id=crypto.randomUUID();
-   local={entries:{gaodai:[{id,summary:'synthetic-main-site-check'}]}};
-   const s=await controller.flush();report(s==='ready'?'合成记录已同步。':'未同步：'+s);
+   button('save').disabled=true;
+   try{
+    const current=acceptanceStatus(await a.getState());
+    if(current!=='empty'){report(current==='recorded'?'已有一条合成记录，不重复写入。':'验收账号状态已变，未写入。');return;}
+    const id=crypto.randomUUID();
+    local={entries:{gaodai:[{id,summary:acceptanceMarker}]}};
+    const status=await controller.flush();
+    const confirmed=status==='ready'&&acceptanceStatus(await a.getState())==='recorded';
+    report(confirmed?'合成记录已同步。':'未确认本次同步。');
+   }catch{report('未确认本次同步。');}
+   finally{button('save').hidden=true;button('save').disabled=false;}
  };
  button('read').onclick=async()=>{try{
-   const s=await a.getState(),count=(s.state?.entries?.gaodai||[]).filter(x=>x.summary==='synthetic-main-site-check').length;
-   report('已验证本测试账号的云端合成记录：'+count+' 条。');
+   const found=acceptanceStatus(await a.getState());
+   report(found==='recorded'?'已验证本测试账号的云端合成记录：1 条。':found==='empty'?'已验证本测试账号的云端合成记录：0 条。':'该账号的状态不属于这次验收，未显示其内容。');
  }catch{report('无法读取测试快照。');}};
  button('logout').onclick=async()=>{controller.pauseForAccountSwitch();try{await a.logout();}finally{location.reload();}};
 }
