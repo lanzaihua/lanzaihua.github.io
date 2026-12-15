@@ -137,6 +137,26 @@ jobs:
         uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e
         with:
           artifact_name: notebook-pages-test
+      - name: Confirm exact temporary page is public and original homepage is unchanged
+        run: |
+          set -euo pipefail
+          temp="$(mktemp -d)"
+          trap 'rm -rf -- "$temp"' EXIT
+          verify_page() {
+            local url="$1" expected="$2" body="$3" status
+            status="$(curl --silent --show-error --proto '=https' --connect-timeout 5 --max-time 8 -o "$body" -w '%{http_code}' "$url")" || return 1
+            test "$status" = 200 || return 1
+            test "$(sha256sum "$body" | cut -d' ' -f1)" = "$expected"
+          }
+          for attempt in 1 2 3 4 5 6; do
+            if verify_page 'https://lanzaihua.github.io/test/' d274c0da23150108ba227cfb1ad5b58539783d3bb558142cb506d2593ec11318 "$temp/test" &&
+               verify_page 'https://lanzaihua.github.io/' f3813d0cb0d71a73a17e42c9b839eb6f59118a3a359f0316e040114923ee03e9 "$temp/home"; then
+              echo "Temporary route SHA and original homepage SHA verified from production URLs."
+              exit 0
+            fi
+            if (( attempt < 6 )); then sleep 5; fi
+          done
+          exit 1
   close-test:
     if: always() && inputs.publish_test && needs.build.result == 'success'
     needs: [build, open-test]
