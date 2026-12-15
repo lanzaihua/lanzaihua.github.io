@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>四科错题本</title>
-<script>window.__BUILD_ID__="2026.12.09-0da8db36";</script>
+<script>window.__BUILD_ID__="2026.12.09-3f3b55dc";</script>
   <meta name="application-name" content="四科错题本">
 <meta name="description" content="高等代数、数学分析、解析几何、西方经济学四科错题本合一的在线复习台：掌握标记、考研同型题库、AI 智能录入、期末复习、随时编辑。">
 <meta name="theme-color" content="#f4f1e9">
@@ -16554,6 +16554,7 @@ function shareSafeData(value, depth) {
 function shareBaseUrl() {
   // file:// 页面复制出的链接只能在当前这台机器打开，不能冒充跨设备分享。
   if (String(location.protocol || '') === 'file:') return '';
+  if (location.origin === 'https://lanzaihua.github.io') return 'https://lanzaihua.github.io/';
   var base = (location.origin && location.origin !== 'null')
     ? location.origin + location.pathname
     : String(location.href || '').split('#')[0];
@@ -17847,7 +17848,7 @@ function shortlinkDoneHtml(s) {
   var rec = s.record || {};
   return '<div class="shortlink-intro"><p class="shortlink-kicker">短链接已生成</p><h3 class="shortlink-heading">把链接发给同学吧</h3>' +
     '<p class="shortlink-copy">内容已经上传；换设备、换浏览器或未登录都能打开。撤销密钥只保存在这台浏览器，清除浏览数据后将无法撤销。</p></div>' +
-    '<label class="field"><span>短链接</span><input id="shortlinkResultUrl" class="input" type="text" readonly value="' + attr(rec.shortUrl || '') + '"></label>' +
+    '<label class="field"><span>短链接</span><input id="shortlinkResultUrl" class="input" type="text" readonly value="' + attr(shortlinkSafeUrl(rec.shortUrl, rec.code)) + '"></label>' +
     '<p class="shortlink-expiry-hint">' + (rec.expiresAt ? '有效期至 ' + esc(shortlinkPreciseDate(rec.expiresAt)) + '，过期后自动失效。' : '永久有效，直到你主动撤销。') + '</p>' +
     '<div class="shortlink-actions"><button class="btn btn-primary" data-act="shortlink-copy-url" type="button">复制短链接</button>' +
       '<button class="btn" data-act="shortlink-copy-token" type="button">复制撤销密钥</button>' +
@@ -17858,7 +17859,7 @@ function shortlinkDoneHtml(s) {
 
 function shortlinkDownloadRecord(rec) {
   var text = '四科错题本 · 短链接撤销信息\n\n' +
-    '短链接：' + (rec.shortUrl || '') + '\n' +
+    '短链接：' + shortlinkSafeUrl(rec.shortUrl, rec.code) + '\n' +
     '短码：' + (rec.code || '') + '\n' +
     '撤销密钥：' + (rec.ownerToken || '') + '\n' +
     '创建时间：' + shortlinkDate(rec.createdAt) + '\n' +
@@ -18066,8 +18067,10 @@ async function shortlinkCreateCurrent() {
       if (!s.pow) throw firstError;
       data = await shortlinkCreate(s.token, expiry, s.pow);
     }
+    var publicUrl = shortlinkSafeUrl(data.shortUrl, data.code);
+    if (!publicUrl) throw shortlinkError('SERVICE_UNAVAILABLE', '短链接服务未返回有效短码');
     var record = {
-      code: data.code, shortUrl: data.shortUrl, ownerToken: data.ownerToken,
+      code: data.code, shortUrl: publicUrl, ownerToken: data.ownerToken,
       createdAt: data.createdAt, expiresAt: data.expiresAt || null,
       status: 'active', kind: s.kind, title: (s.payload && s.payload.title) || '',
       label: shareKindLabel(s.kind), lastCheckedAt: Date.now()
@@ -18152,17 +18155,22 @@ async function shortlinkRefreshStatuses() {
   if (changed && state.activeView === 'shares' && typeof render === 'function') render();
 }
 
-function shortlinkSafeUrl(url, code) {
-  var u = String(url || '');
-  if (/^https?:\/\//i.test(u)) return u;
-  return '#/s/' + encodeURIComponent(String(code || ''));
+function shortlinkSafeUrl(_url, code) {
+  // Legacy records and API responses can retain a different host. The
+  // short ID is sufficient to open the same record through our own router.
+  var id = String(code || '');
+  return SHORTLINK_CODE_RE.test(id) ? shareBaseUrl() + '#/s/' + id : '';
 }
 function shortlinkStatusClass(status) {
   return status === 'active' ? 'is-active' : (status === 'revoked' ? 'is-revoked' : (status === 'expired' ? 'is-expired' : 'is-missing'));
 }
 function shortlinkLongHref(url) {
   var u = String(url || '');
-  return /^(?:https?:\/\/#?|#\/)/i.test(u) ? u : '';
+  if (!u || u.length > SHARE_MAX_TOKEN + 2048) return '';
+  var hash = u.slice(u.indexOf('#') < 0 ? u.length : u.indexOf('#'));
+  var parts = /^#\/share\/([a-z]+)\/([gu]\.[A-Za-z0-9_-]+)$/.exec(hash);
+  if (!parts || !Object.hasOwn(SHARE_KIND_LABEL, parts[1]) || parts[2].length > SHARE_MAX_TOKEN) return '';
+  return shareBaseUrl() + hash;
 }
 function shortlinkFilterCounts() {
   return { all: (shortlinkManager.items || []).length + (shortlinkManager.longItems || []).length, short: (shortlinkManager.items || []).length, long: (shortlinkManager.longItems || []).length };
@@ -18177,11 +18185,11 @@ function shortlinkManagerFiltersHtml() {
 }
 function shortlinkLongRecordHtml(rec) {
   var href = shortlinkLongHref(rec.url);
-  var url = String(rec.url || '');
+  var url = href || '链接格式不正确';
   var shown = url.length > 150 ? url.slice(0, 150) + '…' : url;
   return '<article class="shortlink-record shortlink-record-is-long"><div class="shortlink-record-main"><div class="shortlink-record-top"><code class="shortlink-code">长链接</code>' +
     '<span class="shortlink-status is-local">仅本机</span></div>' +
-    (href ? '<a class="shortlink-url" href="' + attr(href) + '" target="_blank" rel="noopener">' + esc(shown) + '</a>' : '<span class="shortlink-url">' + esc(shown) + '</span>') +
+    (href ? '<a class="shortlink-url" href="' + attr(href) + '">' + esc(shown) + '</a>' : '<span class="shortlink-url">' + esc(shown) + '</span>') +
     '<p class="shortlink-record-meta">' + esc(rec.label || '分享') + (rec.title ? ' · ' + esc(rec.title) : '') + '<span>创建 ' + esc(shortlinkShortDate(rec.createdAt)) + ' · 本地生成，不上传</span></p></div>' +
     '<div class="shortlink-record-actions">' +
       '<button class="btn btn-xs" data-act="shortlink-copy-long-record" data-id="' + attr(rec.id) + '" type="button">复制链接</button>' +
@@ -18210,10 +18218,11 @@ function shortlinkManagerHtml() {
     list = '<div class="empty-state"><p class="es-title">这个筛选下还没有记录</p><p class="es-text">切换到「全部」查看，或去题库复制一条长链接。</p></div>';
   } else {
     list = shorts.map(function (rec) {
+      var href = shortlinkSafeUrl(rec.shortUrl, rec.code);
       var active = rec.status === 'active';
       return '<article class="shortlink-record"><div class="shortlink-record-main"><div class="shortlink-record-top"><code class="shortlink-code">' + esc(rec.code) + '</code>' +
         '<span class="shortlink-status ' + shortlinkStatusClass(rec.status) + '">' + esc(SHORTLINK_STATUS_LABEL[rec.status] || rec.status || '未知') + '</span></div>' +
-        '<a class="shortlink-url" href="' + attr(shortlinkSafeUrl(rec.shortUrl, rec.code)) + '" target="_blank" rel="noopener">' + esc(shortlinkSafeUrl(rec.shortUrl, rec.code)) + '</a>' +
+        (href ? '<a class="shortlink-url" href="' + attr(href) + '">' + esc(href) + '</a>' : '<span class="shortlink-url">短码无效</span>') +
         '<p class="shortlink-record-meta">' + esc(rec.label || '分享') + (rec.title ? ' · ' + esc(rec.title) : '') + '<span>创建 ' + esc(shortlinkShortDate(rec.createdAt)) + ' · ' + (rec.expiresAt ? '到期 ' + esc(shortlinkShortDate(rec.expiresAt)) : '永久') + '</span></p></div>' +
         '<div class="shortlink-record-actions">' +
           '<button class="btn btn-xs" data-act="shortlink-copy-record" data-code="' + attr(rec.code) + '" type="button">复制链接</button>' +
@@ -18234,23 +18243,29 @@ function shortlinkRecordByCode(code) {
 function shortlinkCopyRecord(code) {
   var rec = shortlinkRecordByCode(code);
   if (!rec) { toast('记录不存在'); return; }
-  copyPlain(rec.shortUrl, function () { toast('短链接已复制'); });
+  var href = shortlinkSafeUrl(rec.shortUrl, rec.code);
+  if (!href) { toast('短码无效'); return; }
+  copyPlain(href, function () { toast('短链接已复制'); });
 }
 function shortlinkOpenRecord(code) {
+  if (!SHORTLINK_CODE_RE.test(String(code || ''))) { toast('短码无效'); return; }
   shareReturnToShares();
   location.hash = '#/s/' + code;
 }
 function shortlinkOpenLongRecord(id) {
   var rec = (shortlinkManager.longItems || []).filter(function (x) { return x.id === id; })[0];
   if (!rec) { toast('记录不存在'); return; }
+  var href = shortlinkLongHref(rec.url);
+  if (!href) { toast('长链接格式不正确'); return; }
   shareReturnToShares();
-  var hash = String(rec.url || '').replace(/^[^#]*/, '');
-  location.hash = hash || '#/share/' + encodeURIComponent(rec.kind || 'entry') + '/' + String(rec.url || '').split('/').pop();
+  location.hash = href.slice(href.indexOf('#'));
 }
 function shortlinkCopyLongRecord(id) {
   var rec = (shortlinkManager.longItems || []).filter(function (x) { return x.id === id; })[0];
   if (!rec) { toast('记录不存在'); return; }
-  copyPlain(rec.url, function () { toast('长链接已复制'); });
+  var href = shortlinkLongHref(rec.url);
+  if (!href) { toast('长链接格式不正确'); return; }
+  copyPlain(href, function () { toast('长链接已复制'); });
 }
 function shortlinkDeleteLongRecord(id) {
   var rec = (shortlinkManager.longItems || []).filter(function (x) { return x.id === id; })[0];

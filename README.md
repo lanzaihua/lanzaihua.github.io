@@ -9,7 +9,7 @@
 <a href="https://github.com/lanzaihua/lanzaihua.github.io"><img src="https://img.shields.io/badge/SOURCE-MIT-C2410C?style=for-the-badge&labelColor=7C2D12" alt="Source MIT"></a>
 <a href="https://lanzaihua.github.io/"><img src="https://img.shields.io/badge/LIVE-online-0F766E?style=for-the-badge&labelColor=134E4A" alt="Site online"></a>
 <a href="https://github.com/lanzaihua/lanzaihua.github.io/releases/tag/v2026.12.09"><img src="https://img.shields.io/badge/RELEASE-v2026.12.09-15803D?style=for-the-badge&labelColor=14532D" alt="Release v2026.12.09"></a>
-<a href="#更新记录"><img src="https://img.shields.io/badge/VERSION-2026.12.09--0da8db36-1D4ED8?style=for-the-badge&labelColor=1E3A8A" alt="Version"></a>
+<a href="#更新记录"><img src="https://img.shields.io/badge/VERSION-2026.12.09--3f3b55dc-1D4ED8?style=for-the-badge&labelColor=1E3A8A" alt="Version"></a>
 <a href="#隐私与限制"><img src="https://img.shields.io/badge/DATA-local%20first-B45309?style=for-the-badge&labelColor=78350F" alt="Local first"></a>
 <a href="#技术说明"><img src="https://img.shields.io/badge/MODE-single%20%2B%20split-6D28D9?style=for-the-badge&labelColor=4C1D95" alt="Single file"></a>
 <a href="https://lanzaihua.github.io/"><img src="https://img.shields.io/badge/HOST-GitHub%20Pages-A21CAF?style=for-the-badge&labelColor=701A75" alt="GitHub Pages"></a>
@@ -30,6 +30,8 @@
 ## 动态错题本候选：GitHub Pages 前端与 Cloudflare 后端
 
 此分支包含动态错题本的全栈候选源码，沿用现有配色、界面和图标。原 GitHub Pages 继续托管前端和公开资源，Cloudflare 承载独立账号服务与私有同步数据。普通 Pages 构建不包含云账号界面；显式启用的试点构建和正式发布候选构建才包含该界面。[生产主站](https://lanzaihua.github.io/) 仍是正式入口；生产账号服务尚未开放，候选状态不等于正式发布。注册开放后，可在主站选择「注册账号」，填写用户名并设置密码；已有账号可以直接登录，也可以继续本机使用。既有浏览器数据只有获得明确同意才上传。不同账号的数据不互通，同一账号可在不同设备登录。公开题库、模板与前端留在 GitHub；私有学习资料、账号和附件只进入 Cloudflare 的受限数据存储，不提交到仓库。
+
+正式发布标准：注册、登录、绑定和切换账号、改密、学习、分享、设置等所有错题本操作都留在主站。Cloudflare 只在后台处理认证与云同步；GitHub Pages 托管界面和公开资源，不托管私有同步数据。没有开启同步时，页面应提示当前工作区仍是本机保存；开启后，要区分本机已保存、等待同步、已同步和服务不可用，不把未同步内容写成已上传。未保存的草稿和本机专用设置仍不会自动上传。
 
 候选源码包括注册、密码登录、多账号绑定与切换、共享账号登录、自动同步与恢复、设置改密。各功能的本地测试、隔离实测和主站验收分别记录，不能互相替代。图片与加密 API 密钥是独立试点，不默认开放。发布前仍须核验旧账号与旧用户名处置，并用正式主站验证注册、登录、账号隔离和云同步。详见 [候选构建与验收](docs/cloudflare-notebook-preview.md)。
 

@@ -28,7 +28,7 @@ test('shortlink frontend keeps local-first data and explicit cloud consent', () 
   assert.match(src, /shortlinkDbPromise\.catch/);
   assert.match(src, /function shortlinkSafeUrl/);
   assert.match(src, /shortlinkSafeUrl\(rec\.shortUrl, rec\.code\)/);
-  assert.ok(src.includes('/^https?:\\/\\//i'), 'shortlinkSafeUrl must allow only http(s)');
+  assert.match(src, /SHORTLINK_CODE_RE.test\(id\) \? shareBaseUrl\(\)/, 'derive the destination from the short code, not a stored origin');
 });
 
 test('share title renders only explicit math and escapes the other text', () => {
@@ -335,4 +335,24 @@ test('malformed entry parameters cannot crash navigation or startup scrolling', 
   context.location.hash = '#/gaodai/entries?e=entry%20id';
   context.scrollToLinkedEntry();
   assert.deepEqual(scrolled, ['entry-entry id']);
+});
+
+test('stored share destinations are reconstructed on the main-site root from valid share identifiers', () => {
+  const short = read('src/js/06-shortlink.js'), share = read('src/js/05-share.js');
+  const vm = require('node:vm');
+  const ctx = {location:{origin:'https://lanzaihua.github.io',pathname:'/test/',protocol:'https:'}};
+  const ids = short.match(/^var SHORTLINK_CODE_RE = .*;$/m)[0];
+  const kinds = share.slice(share.indexOf('var SHARE_KIND_LABEL ='),share.indexOf('function shareKindLabel'));
+  vm.runInNewContext(ids + kinds + 'var SHARE_MAX_TOKEN=1500000;' +
+    share.slice(share.indexOf('function shareBaseUrl'),share.indexOf('function shareNowText')) +
+    short.slice(short.indexOf('function shortlinkSafeUrl'),short.indexOf('function shortlinkFilterCounts')),ctx);
+  assert.equal(ctx.shareUrl('entry','g.U3ludGhldGlj'), 'https://lanzaihua.github.io/#/share/entry/g.U3ludGhldGlj');
+  assert.equal(ctx.shortlinkSafeUrl('https://untrusted.example/path','AaBbCc123'),'https://lanzaihua.github.io/#/s/AaBbCc123');
+  assert.equal(ctx.shortlinkSafeUrl('https://untrusted.example/path','invalid/#'),'');
+  assert.equal(ctx.shortlinkLongHref('https://older-preview.example/test/#/share/entry/g.U3ludGhldGlj'),
+    'https://lanzaihua.github.io/#/share/entry/g.U3ludGhldGlj');
+  assert.equal(ctx.shortlinkLongHref('https://untrusted.example/#/other'),'');
+  assert.equal(ctx.shortlinkLongHref('https://untrusted.example/#/share/unknown/g.abc'),'');
+  ctx.location={origin:'null',pathname:'/index.html',protocol:'file:'};
+  assert.equal(ctx.shareUrl('bank','u.YQ'),'#/share/bank/u.YQ');
 });

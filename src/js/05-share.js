@@ -89,6 +89,7 @@ function shareSafeData(value, depth) {
 function shareBaseUrl() {
   // file:// 页面复制出的链接只能在当前这台机器打开，不能冒充跨设备分享。
   if (String(location.protocol || '') === 'file:') return '';
+  if (location.origin === 'https://lanzaihua.github.io') return 'https://lanzaihua.github.io/';
   var base = (location.origin && location.origin !== 'null')
     ? location.origin + location.pathname
     : String(location.href || '').split('#')[0];

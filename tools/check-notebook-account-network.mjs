@@ -4,6 +4,7 @@ const origin='https://lanzaihua.github.io';
 const targets={
  formal:'https://four-subject-notebook-cloud-release.lanzaihua.workers.dev',
  isolated:'https://notebook-hosted-check-dec11.lanzaihua.workers.dev',
+ inline:'https://four-subject-notebook-human-check.lanzaihua.workers.dev',
 };
 const widget='https://challenges.cloudflare.com/turnstile/v0/api.js';
 const split=s=>(s??'').toLowerCase().split(',').map(x=>x.trim());
@@ -11,8 +12,19 @@ const preflight=(method,headers)=>({Origin:origin,'Access-Control-Request-Method
 export async function checkAccountNetwork({target='formal',fetchImpl=fetch,timeoutMs=10000}={}){
  if(!Object.hasOwn(targets,target))throw Error('choose an exact known account service');
  const back=targets[target];
- const checks=[
-  ['site',origin+(target==='isolated'?'/test/':'/'), 'GET',{}],
+ const entry=origin+(target==='formal'?'/':'/test/');
+ const authProbe=(check,path,method,headers)=>[check,back+path,'OPTIONS',preflight(method,headers)];
+ const checks=target==='inline'?[
+  ['site',entry,'GET',{}],
+  authProbe('accountLogin','/v1/account/login','POST','content-type'),
+  authProbe('accountSignupProof','/v1/account/signup-proof','POST','content-type'),
+  authProbe('accountRegister','/v1/account/register','POST','content-type'),
+  authProbe('accountPassword','/v1/account/change-password','POST','authorization, content-type'),
+  authProbe('accountSession','/v1/notebook/meta','GET','authorization'),
+  authProbe('accountSwitchLogout','/v1/auth/logout','POST','authorization'),
+  ['verificationScript',widget,'GET',{}]
+ ]:[
+  ['site',entry,'GET',{}],
   ['accountLogin',back+'/notebook-account/login','GET',{}],
   ['accountHandshake',back+'/v1/auth/start','OPTIONS',preflight('POST','content-type')],
   ['accountCallback',back+'/v1/auth/exchange','OPTIONS',preflight('POST','content-type')],
@@ -28,7 +40,7 @@ export async function checkAccountNetwork({target='formal',fetchImpl=fetch,timeo
    const r=await fetchImpl(url,{method,headers,redirect:'manual',credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(timeoutMs)});
    let outcome='unexpected-response';
    if(r.status===404&&(method==='OPTIONS'||['accountLogin','accountRegister','accountPassword'].includes(check)))outcome='account-route-not-open';
-   else if(check==='site'&&target==='isolated'&&r.status===404)outcome='acceptance-entry-closed';
+   else if(check==='site'&&target!=='formal'&&r.status===404)outcome='acceptance-entry-closed';
    else if(r.status>=300&&r.status<400)outcome='redirect-not-followed';
    else if(r.status===429)outcome='rate-limited';
    else if(r.status>=500)outcome='service-unavailable';
@@ -36,6 +48,7 @@ export async function checkAccountNetwork({target='formal',fetchImpl=fetch,timeo
     const methods=split(r.headers.get('Access-Control-Allow-Methods'));
     const allowed=split(r.headers.get('Access-Control-Allow-Headers'));
     outcome=r.headers.get('Access-Control-Allow-Origin')===origin&&
+     (target!=='inline'||r.headers.get('Access-Control-Allow-Credentials')?.toLowerCase()!=='true')&&
      methods.includes(headers['Access-Control-Request-Method'].toLowerCase())&&
      split(headers['Access-Control-Request-Headers']).every(h=>allowed.includes(h))?'preflight-ok':'preflight-cors-mismatch';
    }else if(method==='OPTIONS'&&r.status===403)outcome='preflight-rejected';

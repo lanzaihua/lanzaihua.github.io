@@ -51,3 +51,29 @@ test('closed main-site test entry and redirected verification script are not rea
  assert.equal(checks.find(x=>x.check==='site').outcome,'acceptance-entry-closed');
  assert.equal(checks.find(x=>x.check==='verificationScript').outcome,'redirect-not-followed');
 });
+
+test('main-site inline candidate checks only new API preflights, no password or redirect',async()=>{
+ const {checkAccountNetwork}=await import('../tools/check-notebook-account-network.mjs');
+ const paths=[];
+ const checks=await checkAccountNetwork({target:'inline',fetchImpl:async(url,opts)=>{
+  const u=new URL(url);
+  if(u.hostname==='lanzaihua.github.io'){assert.equal(u.pathname,'/test/');return new Response(null,{status:404});}
+  if(u.hostname==='challenges.cloudflare.com')return new Response('',{headers:{'Content-Type':'application/javascript'}});
+  assert.equal(u.hostname,'four-subject-notebook-human-check.lanzaihua.workers.dev');
+  assert.equal(opts.method,'OPTIONS');
+  assert.equal(opts.credentials,'omit');
+  assert.equal(opts.redirect,'manual');
+  assert.equal(opts.body,undefined);
+  paths.push(u.pathname);
+  return new Response(null,{status:204,headers:{
+   'Access-Control-Allow-Origin':'https://lanzaihua.github.io',
+   'Access-Control-Allow-Methods':opts.headers['Access-Control-Request-Method'],
+   'Access-Control-Allow-Headers':u.pathname.endsWith('change-password')?'content-type':
+     opts.headers['Access-Control-Request-Headers'],
+   ...(u.pathname.endsWith('/login')?{'Access-Control-Allow-Credentials':'true'}:{})}});
+ }});
+ assert.deepEqual(paths,['/v1/account/login','/v1/account/signup-proof','/v1/account/register',
+  '/v1/account/change-password','/v1/notebook/meta','/v1/auth/logout']);
+ assert.deepEqual(checks.map(x=>x.outcome),['acceptance-entry-closed','preflight-cors-mismatch','preflight-ok',
+   'preflight-ok','preflight-cors-mismatch','preflight-ok','preflight-ok','script-reached-not-verified']);
+});
