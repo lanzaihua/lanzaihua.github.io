@@ -1,0 +1,39 @@
+name: Notebook limited acceptance build check
+on:
+  push:
+    branches:
+      - review/notebook-limited-build-check
+    paths:
+      - '.github/workflows/notebook-limited-build-check.yml'
+      - 'notebook-limited-acceptance/**'
+permissions:
+  contents: read
+jobs:
+  check-package:
+    if: github.repository == 'lanzaihua/lanzaihua.github.io' && github.ref == 'refs/heads/review/notebook-limited-build-check'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: feda3d00cb8117ad05b1d2da936cb3e5556df54b
+          path: baseline-source
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22
+      - name: Rebuild existing public assets
+        working-directory: baseline-source
+        env:
+          SHORTLINK_API_BASE: https://four-subject-notebook.pages.dev/api
+          SHORTLINK_TURNSTILE_SITE_KEY: 0x4AAAAAAGXCoHTpX5KkMS_z
+        run: |
+          set -euo pipefail
+          npm ci --ignore-scripts
+          npm run build:pages
+          npm run verify:shortlink-build
+      - name: Validate isolated overlay without deploying or uploading artifacts
+        run: bash notebook-limited-acceptance/verify-overlay.sh baseline-source/dist-pages
