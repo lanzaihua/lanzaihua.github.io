@@ -15,3 +15,11 @@ python3 "$kit/apply-delta.py" "$base/index.html" "$kit/full.delta.json.gz" "$sta
 test "$(find "$stage/test" -type f -printf '%P\n')" = index.html
 test "$(find "$stage" -type f | wc -l)" -eq "$(( $(wc -l < "$kit/baseline.sha256") + 1 ))"
 echo "Build-only gate passed: exact test page; original public files and routes preserved."
+cp "$base/index.html" "$stage/changed-baseline.html"
+printf '\n' >> "$stage/changed-baseline.html"
+if python3 "$kit/apply-delta.py" "$stage/changed-baseline.html" "$kit/full.delta.json.gz" "$stage/rejected.html" >/dev/null 2>&1; then
+  echo 'Unexpectedly accepted a changed baseline' >&2
+  exit 1
+fi
+test ! -e "$stage/rejected.html"
+echo 'Changed baseline rejected without generating a page.'
