@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-bxd+U8WkeqfVgf8nbPfdDxHJNMzRQPPry00HHUkXnac=' https://challenges.cloudflare.com; connect-src https://four-subject-notebook-human-check.lanzaihua.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'">
+<title>主站网络诊断</title></head><body><main><h1>主站网络诊断</h1>
+<p>只检查两条网络请求，不需要账号或密码，不会注册、同步、跳转，也不会提交验证码。</p>
+<button type="button" id="go" disabled>检查网络</button><p id="state" aria-live="polite"></p><dl aria-live="polite"><dt>账号接口域名</dt><dd id="api">未检查</dd><dt>人机验证脚本</dt><dd id="sdk">未检查</dd></dl></main><script>const appOrigin='https://lanzaihua.github.io';
+const accountOrigin='https://four-subject-notebook-human-check.lanzaihua.workers.dev';
+const provider='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+const start=Date.parse('2026-12-15T23:00:00+08:00'),end=Date.parse('2026-12-15T23:10:00+08:00');
+async function checkAccount(window){
+ const abort=new AbortController();
+ const timer=window.setTimeout(()=>abort.abort(),12000);
+ try {
+  const response=await window.fetch(accountOrigin+'/v1/qa/availability',{method:'GET',headers:{'Content-Type':'application/json'},signal:abort.signal,mode:'cors',credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer'});
+  if(!response.ok)return '未通过：服务返回 HTTP '+response.status+'。';
+  if((await response.json()).probe!=='notebook-mainland-readonly-2300-v1')return '未通过：返回的不是本轮诊断标记。';
+  return '已连通（仅测试接口域名，不代表注册或登录成功）。';
+ }catch{return '未通过：超时或浏览器无法建立连接。';}
+ finally{window.clearTimeout(timer);}
+}
+function checkScript(window){
+ return new Promise(resolve=>{
+  const script=window.document.createElement('script');
+  script.src=provider;script.async=true;script.referrerPolicy='no-referrer';
+  const done=(label)=>{window.clearTimeout(timer);script.onload=script.onerror=null;script.remove();resolve(label);};
+  const timer=window.setTimeout(()=>done('未通过：加载脚本超时。'),15000);
+  script.onerror=()=>done('未通过：浏览器无法加载验证脚本。');
+  script.onload=()=>done(typeof window.turnstile?.render==='function'?'脚本已加载（尚未渲染或完成人机验证）。':'未通过：脚本已响应，但没有初始化。');
+  window.document.head.append(script);
+ });
+}
+function enable(window,now=Date.now()){
+ if(window.location.origin!==appOrigin||window.location.pathname!=='/test/')return false;
+ const doc=window.document,go=doc.getElementById('go'),api=doc.getElementById('api'),sdk=doc.getElementById('sdk'),msg=doc.getElementById('state');
+ if(now<start||now>=end){msg.textContent='本轮诊断尚未开放或已结束。';return false;}
+ go.disabled=false;
+ go.addEventListener('click',()=>{
+  if(go.disabled||Date.now()<start||Date.now()>=end)return;
+  go.disabled=true;api.textContent=sdk.textContent='正在检查…';
+  void checkAccount(window).then(value=>{api.textContent=value;});
+  void checkScript(window).then(value=>{sdk.textContent=value;});
+ },{once:true});return true;
+}
+
+enable(window);</script></body></html>
