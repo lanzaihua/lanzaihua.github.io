@@ -57,10 +57,10 @@ jobs:
           stage="$RUNNER_TEMP/notebook-pages"
           cp -a -- "$base" "$stage"
           mkdir -- "$stage/test"
-          install -m 0644 notebook-limited-acceptance/network-probe.html "$stage/test/index.html"
+          install -m 0644 notebook-limited-acceptance/network-probe-2300.html "$stage/test/index.html"
           (cd "$stage" && sha256sum -c "$manifest")
           test "$(find "$stage/test" -type f -printf '%f\n' | LC_ALL=C sort | paste -sd,)" = 'index.html'
-          echo "6ab0cffd8c757c7830db1bdde42b135b972ca55554ec71794d34acabb3491fbf  $stage/test/index.html" | sha256sum -c -
+          echo "02e40f0db9b378768eb9066e74a5e2b0bb9c700ef79e7b5c91cf2b6e6c3b2f91  $stage/test/index.html" | sha256sum -c -
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa
         with:
           name: notebook-pages-baseline
@@ -90,7 +90,7 @@ jobs:
           CLOSE_EPOCH: ${{ inputs.close_epoch }}
         run: |
           set -euo pipefail
-          test "$CLOSE_EPOCH" = 1797345480
+          test "$CLOSE_EPOCH" = 1797347280
           remain="$((CLOSE_EPOCH-$(date +%s)))"
           (( remain >= 240 && remain <= 900 ))
           if (( remain > 480 )); then sleep "$((remain-480))"; fi
@@ -145,7 +145,7 @@ jobs:
           CLOSE_EPOCH: ${{ inputs.close_epoch }}
         run: |
           set -euo pipefail
-          test "$CLOSE_EPOCH" = 1797345480
+          test "$CLOSE_EPOCH" = 1797347280
           remain="$((CLOSE_EPOCH-$(date +%s)))"
           (( remain <= 900 ))
           if (( remain > 0 )); then sleep "$remain"; fi
@@ -165,7 +165,7 @@ jobs:
             esac
           done
           test "$own_live" = 1
-          echo "6ab0cffd8c757c7830db1bdde42b135b972ca55554ec71794d34acabb3491fbf  $RUNNER_TEMP/temporary-index" | sha256sum -c -
+          echo "02e40f0db9b378768eb9066e74a5e2b0bb9c700ef79e7b5c91cf2b6e6c3b2f91  $RUNNER_TEMP/temporary-index" | sha256sum -c -
           echo 'rollback=true' >> "$GITHUB_OUTPUT"
       - id: deployment
         if: steps.cleanup.outputs.rollback == 'true'
