@@ -59,11 +59,10 @@ jobs:
           stage="$RUNNER_TEMP/notebook-pages"
           cp -a -- "$base" "$stage"
           mkdir -- "$stage/test"
-          cp -- notebook-main-test/{index.html,acceptance.js} "$stage/test/"
+          python3 notebook-main-test/apply-delta.py "$base/index.html" notebook-main-test/full.delta.json.gz "$stage/test/index.html"
           (cd "$stage" && sha256sum -c "$manifest")
-          test "$(find "$stage/test" -type f -printf '%f\n' | LC_ALL=C sort | paste -sd,)" = 'acceptance.js,index.html'
-          echo "789ff283800ed42e1a8519f6b3b2b9a358a73295f1cd2a68d52ea75dc86ca71e  $stage/test/index.html" | sha256sum -c -
-          echo "a4f562bd878f2e08e23120d38f789f4ec78c491ae3509b095a81024fdfdb520e  $stage/test/acceptance.js" | sha256sum -c -
+          test "$(find "$stage/test" -type f -printf '%f\n' | LC_ALL=C sort | paste -sd,)" = 'index.html'
+          echo "8caa29e88c29dfc1648372d0d3e76e721ae3eda797c49d70b5f18a62025321ae  $stage/test/index.html" | sha256sum -c -
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa
         with:
           name: notebook-pages-baseline
@@ -98,7 +97,7 @@ jobs:
             if [ -n "$current" ]; then break; fi
           done
           case "$current" in
-            "https://github.com/$GITHUB_REPOSITORY/actions/runs/49463821557/job/152267572937") ;;
+            "https://github.com/$GITHUB_REPOSITORY/actions/runs/49466856798/job/152277803187") ;;
             *) exit 1 ;;
           esac
           test "$(curl --fail --silent --show-error --max-time 30 https://lanzaihua.github.io/ | sha256sum | cut -d' ' -f1)" = f3813d0cb0d71a73a17e42c9b839eb6f59118a3a359f0316e040114923ee03e9
@@ -143,7 +142,7 @@ jobs:
             esac
           done
           test "$own_live" = 1
-          echo "789ff283800ed42e1a8519f6b3b2b9a358a73295f1cd2a68d52ea75dc86ca71e  $RUNNER_TEMP/temporary-index" | sha256sum -c -
+          echo "8caa29e88c29dfc1648372d0d3e76e721ae3eda797c49d70b5f18a62025321ae  $RUNNER_TEMP/temporary-index" | sha256sum -c -
           echo 'rollback=true' >> "$GITHUB_OUTPUT"
       - id: deployment
         if: steps.cleanup.outputs.rollback == 'true'
