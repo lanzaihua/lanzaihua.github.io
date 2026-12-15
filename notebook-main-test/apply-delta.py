@@ -18,4 +18,12 @@ for x in cmd:
         result.extend(base64.b64decode(x,validate=True))
     assert len(result)<4000000
 assert hashlib.sha256(result).hexdigest()=='faf206feb8b6e7cbca27349a55a14924e8ee3e374860e9948d2896e1a9f2df6d'
+result = result.replace(b'\r\n', b'\n').replace(b'\r', b'\n')
+ops=((b"var BANK_DATA_URL = 'data/bank.json';", b"var BANK_DATA_URL = '/data/bank.json';"), (b"var BANK_INDEX_URL = 'data/bank-index.json';", b"var BANK_INDEX_URL = '/data/bank-index.json';"), (b"var BANK_SPLIT_PREFIX = 'data/bank-';", b"var BANK_SPLIT_PREFIX = '/data/bank-';"), (b"fetch('./data/skills-pack.json.gz?v='", b"fetch('/data/skills-pack.json.gz?v='"), (b'connect-src https://notebook-hosted-check-dec11.lanzaihua.workers.dev;', b'connect-src https://notebook-hosted-check-dec11.lanzaihua.workers.dev https://lanzaihua.github.io/data/;'))
+for old,new in ops:
+    assert result.count(old)==1
+    result=result.replace(old,new)
+assert result.count(b'fedadc59')==3
+result=result.replace(b'fedadc59', b'414d126f')
+assert hashlib.sha256(result).hexdigest()=='1df1e8d001ae447d3705451c5715390d2ae6549718dc1db4dad995765201cc49'
 with out.open('xb') as stream: stream.write(result)
