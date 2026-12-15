@@ -65,6 +65,7 @@ export function mountPasswordMode(env,config){
  return {start:bridge.start,
   async hosted(request){
    return destinationRoute(request,{config:config.loginConfig,destinationDb:env.NATIVE_AUTH_DB,
+    frontendOrigin:config.frontend.origin,returnPath:config.returnPath,
     registrationEnabled:config.registration,rotationEnabled:config.rotation,enrollmentEnabled:config.enrollment,verificationKey:config.enrollment?await importJWK(config.proofJwk,'ES256'):null,rateLimit,
     ...(config.loginConfig.accountDeletionEnabled?{async accountDelete(request,fields){
       const input={request,fields,authDb:env.NATIVE_AUTH_DB,config:config.loginConfig,rateLimit:key=>rateLimit(key,request)};

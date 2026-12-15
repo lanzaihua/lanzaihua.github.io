@@ -122,3 +122,23 @@ test('signup has one controlled proof field, CSP nonce, and disabled submit unti
  assert.equal((html.match(/name="cf-turnstile-response"/g)||[]).length,1);assert.match(html,/<button id="signup-submit" type="submit" disabled>/);
  const ns=[...html.matchAll(/<script(?: id="[^"]+")? nonce="([^"]+)"/g)].map(m=>m[1]);assert.ok(ns.length>=2);assert.ok(ns.every(n=>n===ns[0]));assert.ok(r.headers.get('Content-Security-Policy').includes("'nonce-"+ns[0]+"'"));
 });
+
+test('weak-network signup preserves verification, never duplicates submission, and treats timeout as unknown',async()=>{
+ const {runInNewContext}=await import('node:vm');
+ const {publicSignupProofClient}=await import('./form.mjs');
+ const nodes={'signup-proof':{value:''},'signup-submit':{disabled:true},'signup-verification-status':{textContent:''}};
+ const events={}, timers=new Map;let n=0;
+ nodes['signup-verified-form']={addEventListener:(key,fn)=>{events[key]=fn;}};
+ const win={navigator:{onLine:false},addEventListener:(k,fn)=>{events[k]=fn;}};
+ runInNewContext(publicSignupProofClient,{window:win,document:{getElementById:id=>nodes[id]},setTimeout:fn=>{timers.set(++n,fn);return n;},clearTimeout:id=>timers.delete(id)});
+ const click=()=>{let blocked=false;events.submit({preventDefault(){blocked=true;}});return !blocked;};
+ assert.equal(click(),false);
+ win.signupAcceptProof('fixture-proof');
+ assert.equal(nodes['signup-verification-status'].textContent,'');
+ assert.equal(click(),false);
+ assert.match(nodes['signup-verification-status'].textContent,/未联网/);
+ win.navigator.onLine=true;assert.equal(click(),true);assert.equal(click(),false);
+ for(const fn of timers.values())fn();
+ assert.match(nodes['signup-verification-status'].textContent,/暂不能确认是否已注册/);
+ events.pageshow({persisted:true});assert.equal(nodes['signup-proof'].value,'');assert.equal(click(),false);
+});

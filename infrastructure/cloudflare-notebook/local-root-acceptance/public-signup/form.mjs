@@ -5,7 +5,21 @@ import {commitPublicRegistration,commitWindowedPublicRegistration} from './commi
 const route='/notebook-account/register', login='/notebook-account/login';
 const csrf='__Host-notebook-public-signup';
 const widgetOrigin='https://challenges.cloudflare.com';
-const proofClient="(()=>{const form=document.getElementById('signup-verified-form'), proof=document.getElementById('signup-proof'), submit=document.getElementById('signup-submit'), status=document.getElementById('signup-verification-status');let locked=false;\nconst clear=message=>{proof.value='';submit.disabled=true;status.textContent=message;};\nwindow.signupAcceptProof=token=>{if(locked)return;if(typeof token!=='string'||!token||token.length>2048||/[^!-~]/.test(token)){clear('尚未收到验证凭证。');return;}proof.value=token;submit.disabled=false;status.textContent='验证凭证已就绪。';};\nwindow.signupClearProof=()=>{if(!locked)clear('验证凭证未就绪或已失效，请等待验证组件重试。');};\nwindow.addEventListener('pageshow',e=>{if(e.persisted){locked=true;clear('请重新打开注册页，再完成验证。');}});\nwindow.addEventListener('error',e=>{if(!locked&&e.target?.id==='signup-turnstile-sdk')clear('验证组件未加载，请重新打开注册页。');},true);\nform.addEventListener('submit',e=>{if(locked||!proof.value){e.preventDefault();return;}locked=true;submit.disabled=true;status.textContent='正在提交，请勿重复操作。';});\n})();";
+export const publicSignupProofClient=String.raw`(()=>{const form=document.getElementById('signup-verified-form'),proof=document.getElementById('signup-proof'),submit=document.getElementById('signup-submit'),status=document.getElementById('signup-verification-status');let locked=false,slowSubmit;
+const pending=setTimeout(()=>{if(!locked&&!proof.value&&!status.textContent)status.textContent='如果验证组件没有显示，请重新打开本页，或先用已有账号登录。';},8000);
+const clear=message=>{clearTimeout(pending);proof.value='';submit.disabled=true;status.textContent=message;};
+window.signupAcceptProof=token=>{if(locked)return;if(typeof token!=='string'||!token||token.length>2048||/[^!-~]/.test(token)){clear('验证未完成，请重试。');return;}clearTimeout(pending);proof.value=token;submit.disabled=false;status.textContent='';};
+window.signupClearProof=()=>{if(!locked)clear('验证已失效，请重新完成验证。');};
+window.addEventListener('pageshow',e=>{if(e.persisted){clearTimeout(slowSubmit);locked=true;clear('请重新打开注册页，再完成验证。');}});
+window.addEventListener('error',e=>{if(!locked&&e.target?.id==='signup-turnstile-sdk')clear('验证组件未加载，请重新打开注册页。');},true);
+form.addEventListener('submit',e=>{
+ if(e.defaultPrevented)return;
+ if(locked||!proof.value){e.preventDefault();return;}
+ if(window.navigator.onLine===false){e.preventDefault();status.textContent='当前设备未联网。连接恢复后再提交。';return;}
+ locked=true;submit.disabled=true;status.textContent='正在提交，请勿重复操作。';
+ slowSubmit=setTimeout(()=>{status.textContent='响应较慢，暂不能确认是否已注册。请勿重复提交；网络恢复后可先尝试登录。';},8000);
+});
+})();`;
 const opaque=/^[A-Za-z0-9_-]{43}$/;
 const keyShape=/^0x[A-Za-z0-9_-]{10,100}$/;
 const esc=v=>String(v).replace(/[&<>"]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
@@ -49,7 +63,7 @@ export function createLocalPublicSignupRoute({incumbent,page,passwordInput,brows
     +'<div class="cf-turnstile" data-sitekey="'+esc(pub.siteKey)+'" data-action="notebook-public-registration" data-cdata="'+publicRegistrationChallengeBinding(nonce)+'" data-response-field="false" data-callback="signupAcceptProof" data-expired-callback="signupClearProof" data-error-callback="signupClearProof" data-timeout-callback="signupClearProof" data-unsupported-callback="signupClearProof"></div>'
     +'<input id="signup-proof" name="cf-turnstile-response" type="hidden" value=""><p id="signup-verification-status" aria-live="polite">等待验证凭证…</p>'
     +'<label><input type="checkbox" name="consent" value="yes" required> 我同意创建新账号</label> <button id="signup-submit" type="submit" disabled>注册</button></form>'
-    +'<script nonce="'+scriptNonce+'">'+proofClient+'</script><script id="signup-turnstile-sdk" nonce="'+scriptNonce+'" src="'+widgetOrigin+'/turnstile/v0/api.js" defer></script>';
+    +'<script nonce="'+scriptNonce+'">'+publicSignupProofClient+'</script><script id="signup-turnstile-sdk" nonce="'+scriptNonce+'" src="'+widgetOrigin+'/turnstile/v0/api.js" defer></script>';
    const response=page('注册错题本',body,200,scriptNonce);
    const csp=response.headers.get('Content-Security-Policy');
    const localScript=/script-src 'nonce-[A-Za-z0-9_-]+';/;
