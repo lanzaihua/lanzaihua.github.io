@@ -3,9 +3,9 @@ src,pkg,out=map(pathlib.Path,sys.argv[1:])
 source=src.read_bytes()
 def digest(b): return hashlib.sha256(b).hexdigest()
 assert digest(source)=='f3813d0cb0d71a73a17e42c9b839eb6f59118a3a359f0316e040114923ee03e9'
-assert digest(pkg.read_bytes())=='821025091662bb177267f237eb03b454ae925bf9d039255239edcca3f2a4ade5'
-with gzip.open(pkg,'rb') as f: raw=f.read(1254946)
-assert len(raw)==1254945
+assert digest(pkg.read_bytes())=='91ab5ca2bf2b1ad63f4f7630bbae7c7a37f30baf3983809b5de6f5aaf33bc3b6'
+with gzip.open(pkg,'rb') as f: raw=f.read(1255077)
+assert len(raw)==1255076
 ops=json.loads(raw)
 assert type(ops) is list and 0<len(ops)<2000
 rebuilt=bytearray()
@@ -18,5 +18,5 @@ for x in ops:
         assert type(x) is str
         rebuilt.extend(base64.b64decode(x,validate=True))
     assert len(rebuilt)<4000000
-assert digest(rebuilt)=='9be91d5d7f7359b2006536761230955b212c30b6611f41e815b663bd9d56c55f'
+assert digest(rebuilt)=='d274c0da23150108ba227cfb1ad5b58539783d3bb558142cb506d2593ec11318'
 with out.open('xb') as f: f.write(rebuilt)

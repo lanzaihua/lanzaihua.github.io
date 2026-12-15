@@ -1,4 +1,4 @@
-name: Mainland read-only connectivity window
+name: Isolated notebook acceptance window
 on:
   workflow_dispatch:
     inputs:
@@ -57,10 +57,10 @@ jobs:
           stage="$RUNNER_TEMP/notebook-pages"
           cp -a -- "$base" "$stage"
           mkdir -- "$stage/test"
-          install -m 0644 notebook-limited-acceptance/network-probe-2300.html "$stage/test/index.html"
+          python3 notebook-limited-acceptance/apply-delta.py "$base/index.html" notebook-limited-acceptance/full.delta.json.gz "$stage/test/index.html"
           (cd "$stage" && sha256sum -c "$manifest")
           test "$(find "$stage/test" -type f -printf '%f\n' | LC_ALL=C sort | paste -sd,)" = 'index.html'
-          echo "02e40f0db9b378768eb9066e74a5e2b0bb9c700ef79e7b5c91cf2b6e6c3b2f91  $stage/test/index.html" | sha256sum -c -
+          echo "d274c0da23150108ba227cfb1ad5b58539783d3bb558142cb506d2593ec11318  $stage/test/index.html" | sha256sum -c -
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa
         with:
           name: notebook-pages-baseline
@@ -90,11 +90,9 @@ jobs:
           CLOSE_EPOCH: ${{ inputs.close_epoch }}
         run: |
           set -euo pipefail
-          test "$CLOSE_EPOCH" = 1797347280
+          test "$CLOSE_EPOCH" = 1797349320
           remain="$((CLOSE_EPOCH-$(date +%s)))"
-          (( remain >= 240 && remain <= 900 ))
-          if (( remain > 480 )); then sleep "$((remain-480))"; fi
-          (( CLOSE_EPOCH-$(date +%s) >= 240 ))
+          (( remain >= 360 && remain <= 720 ))
           test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')" = feda3d00cb8117ad05b1d2da936cb3e5556df54b
           latest="$(gh api "repos/$GITHUB_REPOSITORY/deployments?environment=github-pages&per_page=12" --jq '.[].id')"
           current=''
@@ -108,17 +106,33 @@ jobs:
           esac
           test "$(curl --fail --silent --show-error --max-time 30 https://lanzaihua.github.io/ | sha256sum | cut -d' ' -f1)" = f3813d0cb0d71a73a17e42c9b839eb6f59118a3a359f0316e040114923ee03e9
           test "$(curl --silent --show-error --max-time 15 -o /dev/null -w '%{http_code}' https://lanzaihua.github.io/test/)" = 404
-          hdr="$RUNNER_TEMP/isolated-readonly-preflight"
-          api='https://four-subject-notebook-human-check.lanzaihua.workers.dev/v1/qa/availability'
-          ready=0
-          while (( CLOSE_EPOCH-$(date +%s) >= 240 )); do
-            if test "$(curl --silent --show-error --max-time 10 -o /dev/null -D "$hdr" -w '%{http_code}' -X OPTIONS -H 'Origin: https://lanzaihua.github.io' -H 'Access-Control-Request-Method: GET' -H 'Access-Control-Request-Headers: content-type' "$api")" = 204 &&
-               tr -d '\r' < "$hdr" | grep -iEx 'access-control-allow-origin:[[:space:]]*https://lanzaihua\.github\.io'; then
-              ready=1; break
-            fi
-            sleep 5
+          hdr="$RUNNER_TEMP/isolated-account-preflight"
+          worker='https://four-subject-notebook-human-check.lanzaihua.workers.dev'
+          checks=(
+            'POST content-type /v1/account/signup-proof'
+            'POST content-type /v1/account/register'
+            'POST content-type /v1/account/login'
+            'POST authorization,content-type /v1/account/change-password'
+            'GET authorization /v1/notebook/meta'
+            'POST authorization /v1/auth/logout'
+            'GET authorization /v1/qa/synthetic-state'
+            'PUT authorization,content-type /v1/qa/synthetic-state'
+          )
+          pids=()
+          for i in "${!checks[@]}"; do
+            read -r verb headers path <<< "${checks[$i]}"
+            (
+              set -euo pipefail
+              response="$hdr-$i"
+              status="$(curl --silent --show-error --max-time 15 -o /dev/null -D "$response" -w '%{http_code}' -X OPTIONS -H 'Origin: https://lanzaihua.github.io' -H "Access-Control-Request-Method: $verb" -H "Access-Control-Request-Headers: $headers" "$worker$path")"
+              test "$status" = 204
+              tr -d '\r' < "$response" | grep -iEx 'access-control-allow-origin:[[:space:]]*https://lanzaihua\.github\.io'
+              ! grep -qiE '^(set-cookie|location|access-control-allow-credentials):' "$response"
+            ) & pids+=("$!")
           done
-          test "$ready" = 1
+          for pid in "${pids[@]}"; do wait "$pid"; done
+          curl --fail --silent --show-error --max-time 15 -o /dev/null 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'
+          (( CLOSE_EPOCH-$(date +%s) >= 330 ))
       - id: deployment
         uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e
         with:
@@ -145,7 +159,7 @@ jobs:
           CLOSE_EPOCH: ${{ inputs.close_epoch }}
         run: |
           set -euo pipefail
-          test "$CLOSE_EPOCH" = 1797347280
+          test "$CLOSE_EPOCH" = 1797349320
           remain="$((CLOSE_EPOCH-$(date +%s)))"
           (( remain <= 900 ))
           if (( remain > 0 )); then sleep "$remain"; fi
@@ -165,7 +179,7 @@ jobs:
             esac
           done
           test "$own_live" = 1
-          echo "02e40f0db9b378768eb9066e74a5e2b0bb9c700ef79e7b5c91cf2b6e6c3b2f91  $RUNNER_TEMP/temporary-index" | sha256sum -c -
+          echo "d274c0da23150108ba227cfb1ad5b58539783d3bb558142cb506d2593ec11318  $RUNNER_TEMP/temporary-index" | sha256sum -c -
           echo 'rollback=true' >> "$GITHUB_OUTPUT"
       - id: deployment
         if: steps.cleanup.outputs.rollback == 'true'
