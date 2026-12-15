@@ -93,10 +93,13 @@ jobs:
           latest="$(gh api "repos/$GITHUB_REPOSITORY/deployments?environment=github-pages&per_page=12" --jq '.[].id')"
           current=''
           for dep in $latest; do
-            state="$(gh api "repos/$GITHUB_REPOSITORY/deployments/$dep/statuses?per_page=1" --jq '.[0].state')"
-            if [ "$state" = success ]; then current="$dep"; break; fi
+            current="$(gh api "repos/$GITHUB_REPOSITORY/deployments/$dep/statuses?per_page=1" --jq '.[0] | select(.state=="success") | .log_url')"
+            if [ -n "$current" ]; then break; fi
           done
-          test "$current" = 8541679827
+          case "$current" in
+            "https://github.com/$GITHUB_REPOSITORY/actions/runs/49435645489/job/152172347282") ;;
+            *) exit 1 ;;
+          esac
           test "$(curl --fail --silent --show-error --max-time 30 https://lanzaihua.github.io/ | sha256sum | cut -d' ' -f1)" = f3813d0cb0d71a73a17e42c9b839eb6f59118a3a359f0316e040114923ee03e9
           test "$(curl --silent --show-error --max-time 15 -o /dev/null -w '%{http_code}' https://lanzaihua.github.io/test/)" = 404
       - id: deployment
