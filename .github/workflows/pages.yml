@@ -47,7 +47,7 @@ jobs:
           npm ci --ignore-scripts
           npm run build:pages
           npm run verify:shortlink-build
-      - name: Check every baseline file, then add only two test files to a copy
+      - name: Check every baseline file, then add only the single temporary link to a copy
         run: |
           set -euo pipefail
           manifest="$PWD/tools/notebook-main-test-baseline.sha256"
@@ -59,11 +59,10 @@ jobs:
           stage="$RUNNER_TEMP/notebook-pages"
           cp -a -- "$base" "$stage"
           mkdir -- "$stage/test"
-          cp -- notebook-main-test/{index.html,acceptance.js} "$stage/test/"
+          cp -- notebook-main-test/index.html "$stage/test/"
           (cd "$stage" && sha256sum -c "$manifest")
-          test "$(find "$stage/test" -type f -printf '%f\n' | LC_ALL=C sort | paste -sd,)" = 'acceptance.js,index.html'
-          echo "a4f562bd878f2e08e23120d38f789f4ec78c491ae3509b095a81024fdfdb520e  $stage/test/acceptance.js" | sha256sum -c -
-          echo "789ff283800ed42e1a8519f6b3b2b9a358a73295f1cd2a68d52ea75dc86ca71e  $stage/test/index.html" | sha256sum -c -
+          test "$(find "$stage/test" -type f -printf '%f\n' | LC_ALL=C sort | paste -sd,)" = 'index.html'
+          echo "612605d9f333ac1af8d3d6ead548cbb74aa3116ba2111a78f09d4d75936c5f29  $stage/test/index.html" | sha256sum -c -
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa
         with:
           name: notebook-pages-baseline
@@ -89,7 +88,7 @@ jobs:
           set -euo pipefail
           [[ "$CLOSE_EPOCH" =~ ^[1-9][0-9]{9}$ ]]
           remain="$((CLOSE_EPOCH-$(date +%s)))"
-          (( remain >= 360 && remain <= 1800 ))
+          (( remain >= 360 && remain <= 900 ))
           test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')" = feda3d00cb8117ad05b1d2da936cb3e5556df54b
           latest="$(gh api "repos/$GITHUB_REPOSITORY/deployments?environment=github-pages&per_page=12" --jq '.[].id')"
           current=''
@@ -97,7 +96,7 @@ jobs:
             state="$(gh api "repos/$GITHUB_REPOSITORY/deployments/$dep/statuses?per_page=1" --jq '.[0].state')"
             if [ "$state" = success ]; then current="$dep"; break; fi
           done
-          test "$current" = 8468082260
+          test "$current" = 8541679827
           test "$(curl --fail --silent --show-error --max-time 30 https://lanzaihua.github.io/ | sha256sum | cut -d' ' -f1)" = f3813d0cb0d71a73a17e42c9b839eb6f59118a3a359f0316e040114923ee03e9
           test "$(curl --silent --show-error --max-time 15 -o /dev/null -w '%{http_code}' https://lanzaihua.github.io/test/)" = 404
       - id: deployment
@@ -122,7 +121,7 @@ jobs:
           set -euo pipefail
           [[ "$CLOSE_EPOCH" =~ ^[1-9][0-9]{9}$ ]]
           remain="$((CLOSE_EPOCH-$(date +%s)))"
-          (( remain <= 1800 ))
+          (( remain <= 900 ))
           if (( remain > 0 )); then sleep "$remain"; fi
           u='https://lanzaihua.github.io/test/'
           status="$(curl --silent --show-error --max-time 15 -o "$RUNNER_TEMP/temporary-index" -w '%{http_code}' "$u")"
@@ -140,7 +139,7 @@ jobs:
             esac
           done
           test "$own_live" = 1
-          echo "789ff283800ed42e1a8519f6b3b2b9a358a73295f1cd2a68d52ea75dc86ca71e  $RUNNER_TEMP/temporary-index" | sha256sum -c -
+          echo "612605d9f333ac1af8d3d6ead548cbb74aa3116ba2111a78f09d4d75936c5f29  $RUNNER_TEMP/temporary-index" | sha256sum -c -
           echo 'rollback=true' >> "$GITHUB_OUTPUT"
       - id: deployment
         if: steps.cleanup.outputs.rollback == 'true'
