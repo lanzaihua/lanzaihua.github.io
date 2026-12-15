@@ -7,13 +7,17 @@ const targets={
 };
 const widget='https://challenges.cloudflare.com/turnstile/v0/api.js';
 const split=s=>(s??'').toLowerCase().split(',').map(x=>x.trim());
+const preflight=(method,headers)=>({Origin:origin,'Access-Control-Request-Method':method,'Access-Control-Request-Headers':headers});
 export async function checkAccountNetwork({target='formal',fetchImpl=fetch,timeoutMs=10000}={}){
  if(!Object.hasOwn(targets,target))throw Error('choose an exact known account service');
  const back=targets[target];
  const checks=[
   ['site',origin+(target==='isolated'?'/test/':'/'), 'GET',{}],
   ['accountLogin',back+'/notebook-account/login','GET',{}],
-  ['accountHandshake',back+'/v1/auth/start','OPTIONS',{Origin:origin,'Access-Control-Request-Method':'POST','Access-Control-Request-Headers':'content-type'}],
+  ['accountHandshake',back+'/v1/auth/start','OPTIONS',preflight('POST','content-type')],
+  ['accountCallback',back+'/v1/auth/exchange','OPTIONS',preflight('POST','content-type')],
+  ['accountSession',back+'/v1/notebook/meta','OPTIONS',preflight('GET','authorization')],
+  ['accountSwitchLogout',back+'/v1/auth/logout','OPTIONS',preflight('POST','authorization')],
   ['accountRegister',back+'/notebook-account/register','GET',{}],
   ['accountPassword',back+'/notebook-account/password','GET',{}],
   ['verificationScript',widget,'GET',{}],
@@ -23,11 +27,18 @@ export async function checkAccountNetwork({target='formal',fetchImpl=fetch,timeo
   try{
    const r=await fetchImpl(url,{method,headers,redirect:'manual',credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(timeoutMs)});
    let outcome='unexpected-response';
-   if(r.status===404&&['accountLogin','accountHandshake','accountRegister','accountPassword'].includes(check))outcome='account-route-not-open';
+   if(r.status===404&&(method==='OPTIONS'||['accountLogin','accountRegister','accountPassword'].includes(check)))outcome='account-route-not-open';
+   else if(check==='site'&&target==='isolated'&&r.status===404)outcome='acceptance-entry-closed';
+   else if(r.status>=300&&r.status<400)outcome='redirect-not-followed';
    else if(r.status===429)outcome='rate-limited';
    else if(r.status>=500)outcome='service-unavailable';
-   else if(check==='accountHandshake'&&r.status===204&&r.headers.get('Access-Control-Allow-Origin')===origin&&
-    split(r.headers.get('Access-Control-Allow-Methods')).includes('post')&&split(r.headers.get('Access-Control-Allow-Headers')).includes('content-type'))outcome='preflight-ok';
+   else if(method==='OPTIONS'&&r.status===204){
+    const methods=split(r.headers.get('Access-Control-Allow-Methods'));
+    const allowed=split(r.headers.get('Access-Control-Allow-Headers'));
+    outcome=r.headers.get('Access-Control-Allow-Origin')===origin&&
+     methods.includes(headers['Access-Control-Request-Method'].toLowerCase())&&
+     split(headers['Access-Control-Request-Headers']).every(h=>allowed.includes(h))?'preflight-ok':'preflight-cors-mismatch';
+   }else if(method==='OPTIONS'&&r.status===403)outcome='preflight-rejected';
    else if(check==='accountPassword'&&r.status===401)outcome='reachable-sign-in-required';
    else if(r.ok&&check==='verificationScript'&&/javascript|ecmascript/i.test(r.headers.get('Content-Type')||''))outcome='script-reached-not-verified';
    else if(r.ok&&['site','accountLogin','accountRegister'].includes(check)&&/text\/html/i.test(r.headers.get('Content-Type')||''))outcome='page-reached-not-tested';
