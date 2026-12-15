@@ -1,10 +1,8 @@
-<!doctype html>
-<html lang="zh-CN"><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex,nofollow">
+<!doctype html><html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
-<title>四科错题本 · 临时账号验收</title>
-<body><main><h1>四科错题本 · 临时账号验收</h1>
-<p>这里只验收测试账号的注册、改密和删除。请勿输入真实错题本密码。</p>
-<p><a rel="noreferrer" href="https://four-subject-notebook-human-check.lanzaihua.workers.dev/notebook-account/acceptance">进入隔离账号验收</a></p>
-<p><a href="/">返回错题本首页</a></p></main></body></html>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src https://notebook-hosted-check-dec11.lanzaihua.workers.dev; base-uri 'none'; form-action 'none'">
+<title>错题本临时验收</title><main><h1>错题本临时验收</h1><p>只用专门测试账号。此页不访问常用浏览器工作区，不使用真实学习资料。</p>
+<button id="login">登录测试账号</button><button id="enable" hidden>启用测试同步</button><button id="save" hidden>保存一条合成记录并同步</button>
+<button id="read" hidden>读取测试同步结果</button><button id="logout" hidden>退出测试账号</button>
+<p id="result" role="status"></p></main><script defer src="./acceptance.js"></script></html>
