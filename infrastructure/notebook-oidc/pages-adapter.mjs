@@ -54,10 +54,22 @@ export function createPagesCloudAdapter(config,w=window) {
     if(binary)h.set('Content-Type','application/octet-stream');
     else if(payload)h.set('Content-Type','application/json');
     if(withAuth||handoffBearer)h.set('Authorization','Bearer '+(handoffBearer||token));
-    const r=await w.fetch(new URL(path,host),{method,headers:h,body:binary??(payload?JSON.stringify(payload):undefined),
-      credentials:'omit',mode:'cors',redirect:'error',cache:'no-store',referrerPolicy:'no-referrer'});
-    if(!r.ok)throw Object.assign(Error('Cloud request unsuccessful'),{status:r.status});
-    return arrayBuffer?r.arrayBuffer():r.json();
+    const accountRequest=host===server&&/^\/v1\/auth\/(?:start|exchange|logout)$/.test(path);
+    const controller=accountRequest?new AbortController():null;
+    const timer=controller?setTimeout(()=>controller.abort(),10000):null;
+    try{
+      const r=await w.fetch(new URL(path,host),{method,headers:h,body:binary??(payload?JSON.stringify(payload):undefined),
+        credentials:'omit',mode:'cors',redirect:'error',cache:'no-store',referrerPolicy:'no-referrer',
+        ...(controller?{signal:controller.signal}:{})});
+      if(!r.ok)throw Object.assign(Error('Cloud request unsuccessful'),{status:r.status});
+      return await (arrayBuffer?r.arrayBuffer():r.json());
+    }catch(error){
+      // A browser cannot distinguish DNS, TLS and CORS failures here. Do not
+      // relabel them as a wrong password, retry a POST, or change origins.
+      if(accountRequest&&(controller.signal.aborted||error?.name==='TypeError'))
+        throw Object.assign(Error('notebook_account_unreachable'),{code:'notebook_account_unreachable'});
+      throw error;
+    }finally{if(timer!==null)clearTimeout(timer);}
   }
   const codec=config.mode==='isolated-preview'&&config.attachmentsEnabled===true&&typeof createNotebookAttachmentCodec==='function'?createNotebookAttachmentCodec(request):null;
   async function writeState(path,payload){
@@ -114,18 +126,7 @@ export function createPagesCloudAdapter(config,w=window) {
     }
     return scopeRead;
   }
-  return Object.freeze({
-    enabled:true,frontendOrigin:frontend,rollout:config.rollout,onboardingEnabled:releaseAccounts||config.mode==='isolated-preview'&&config.onboardingEnabled===true,registrationEnabled,attachmentsEnabled:!!codec,autosyncEnabled:releaseAuto||config.mode==='isolated-preview'&&config.autosyncEnabled===true,
-    hasSession,draftScope,resolveDraftScope,
-    ...(releaseAccounts?{isAuthenticatedNow:()=>!!token&&expires>Date.now()}:{}),
-    ...(deletion?{accountDeletionUrl:server.origin+'/notebook-account/delete'}:{}),
-    ...(release?{maxSnapshotBytes:config.maxSnapshotBytes}:{}),
-    ...(bindingsEnabled?{
-      takeBindingReturn:()=>take('bind'),
-      takeAccountReturnError:()=>{const error=accountReturnError;accountReturnError=null;if(error)consumed=true;return error;}
-    }:{}),
-    ...(releaseAccounts||config.mode==='isolated-preview'&&config.rotationEnabled===true?{passwordManagementUrl:server.origin+'/notebook-account/password'}:{}),
-    async beginAuth(input={}){
+  async function beginAuth(input={},switchWorkspace=null){
       const intent=input.intent;
       const register=input.mode==='register', binding=intent==='bind-account', expected=input.expectedScope;
       if(register&&!registrationEnabled) throw Error('native_registration_not_configured');
@@ -147,10 +148,44 @@ export function createPagesCloudAdapter(config,w=window) {
       const url=new URL(reply.authorizationUrl);
       if(url.origin+url.pathname!==(register?server.origin+'/notebook-account/register':login.href)||url.hash||url.username||url.password||
          url.searchParams.size!==1||!opaque.test(url.searchParams.get('cloud_flow')||''))throw Error('unexpected_authorization_destination');
+      if(switchWorkspace){
+        // The new host must return a valid start URL before the old session or
+        // workspace is retired. Transport errors must not clear local state.
+        await redirectWork;
+        if(attempt!==authAttempt||!switchWorkspace.unchanged())return superseded;
+        await switchWorkspace.flush?.();
+        if(attempt!==authAttempt||!switchWorkspace.unchanged())return superseded;
+        const owner=token;
+        if(owner&&expires>Date.now()){
+          try{await request('/v1/auth/logout',{method:'POST',handoffBearer:owner});}
+          catch(error){if(error?.status!==401)throw error;}
+        }
+        if(attempt!==authAttempt||token!==owner||!switchWorkspace.unchanged())return superseded;
+        // A confirmed server-side revocation must not leave a stale local token,
+        // even if the local workspace cannot finish switching afterwards.
+        token=undefined;expires=0;accountDraftScope=null;
+        // Edits made during revocation must be durable under the old scope.
+        await switchWorkspace.flush?.();
+        if(attempt!==authAttempt||!switchWorkspace.unchanged())return superseded;
+        switchWorkspace.retire();
+      }
       w.sessionStorage.setItem(slot,JSON.stringify({verifier,until:Date.now()+300000,
         intent:binding?'bind':intent==='cloud-workspace'?'workspace':'migration',...(expected?{expectedScope:expected}:{})}));
       w.location.assign(url.href);return {authenticated:false};
-    },
+    }
+  return Object.freeze({
+    enabled:true,frontendOrigin:frontend,rollout:config.rollout,onboardingEnabled:releaseAccounts||config.mode==='isolated-preview'&&config.onboardingEnabled===true,registrationEnabled,attachmentsEnabled:!!codec,autosyncEnabled:releaseAuto||config.mode==='isolated-preview'&&config.autosyncEnabled===true,
+    hasSession,draftScope,resolveDraftScope,
+    ...(releaseAccounts?{isAuthenticatedNow:()=>!!token&&expires>Date.now()}:{}),
+    ...(deletion?{accountDeletionUrl:server.origin+'/notebook-account/delete'}:{}),
+    ...(release?{maxSnapshotBytes:config.maxSnapshotBytes}:{}),
+    ...(bindingsEnabled?{
+      takeBindingReturn:()=>take('bind'),
+      takeAccountReturnError:()=>{const error=accountReturnError;accountReturnError=null;if(error)consumed=true;return error;}
+    }:{}),
+    ...(releaseAccounts||config.mode==='isolated-preview'&&config.rotationEnabled===true?{passwordManagementUrl:server.origin+'/notebook-account/password'}:{}),
+    beginAuth:(input)=>beginAuth(input),
+    ...(bindingsEnabled?{switchAuth:(input,workspace)=>beginAuth(input,workspace)}:{}),
     takeAuthenticatedReturn:()=>take('migration'),takeWorkspaceReturn:()=>take('workspace'),
     previewTarget:()=>request('/v1/notebook/meta',{withAuth:true}),
     commitImport:payload=>writeState('/v1/notebook/import',payload),

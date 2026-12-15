@@ -5,10 +5,11 @@ const fs=require('node:fs');
 const vm=require('node:vm');
 const read=f=>fs.readFileSync(f,'utf8');
 const shell=read('src/js/15-shell.js');
-function home(PAGES,adapter){
- const node={textContent:''};
- const scope={PAGES,window:{__NOTEBOOK_CLOUD_MIGRATION__:adapter},qs:id=>id==='#homeFootNote'?node:null,renderHomeClock(){}};
+function home(PAGES,adapter,consent=false){
+ const node={textContent:'',dataset:{}};
+ const scope={PAGES,notebookAutoHasWorkspaceConsent:()=>consent,window:{__NOTEBOOK_CLOUD_MIGRATION__:adapter},qs:id=>id==='#homeFootNote'?node:null,renderHomeClock(){}};
  vm.runInNewContext(shell.slice(shell.indexOf('function notebookAccountModeAvailable()'),shell.indexOf('function renderHome()'))+
+  shell.slice(shell.indexOf('function hidePagesLocalBanner()'),shell.indexOf('function refreshNotebookStorageSurface()'))+
   shell.slice(shell.indexOf('function renderHome()'), shell.indexOf('  var inv =',shell.indexOf('function renderHome()')))+'}',scope);
  scope.renderHome();
  return node.textContent;
@@ -17,7 +18,9 @@ test('homepage describes the actual mode, without promising sync when it is off'
  assert.match(home(true),/只保存在本机/);
  assert.match(home(true,{onboardingEnabled:false}),/只保存在本机/);
  assert.match(home(true,{onboardingEnabled:true}),/登录并确认后可同步/);
+ assert.match(home(false),/本机浏览器，可在设置里导出或连接同步/);
  assert.match(home(false,{onboardingEnabled:true}),/本机浏览器，可在设置里导出或连接同步/);
+ assert.match(home(true,{onboardingEnabled:true},true),/已开启云同步/);
 });
 test('repository documentation distinguishes public frontend, candidate backend and isolated pilots',()=>{
  const docs=read('docs/RELEASE.md'),readme=read('README.md'),history=read('docs/dynamic-site-feasibility.md');

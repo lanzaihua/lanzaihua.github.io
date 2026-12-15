@@ -1330,6 +1330,7 @@ dialog { border-radius: var(--radius-card); }
   border-left: 3px solid color-mix(in srgb, var(--accent) 42%, var(--line));
   background: color-mix(in srgb, var(--surface-2) 44%, var(--surface));
 }
+.pages-banner[hidden] { display: none; }
 .pages-banner-badge {
   flex: 0 0 auto;
   padding: 3px 7px;

@@ -19,7 +19,9 @@ test('visible copy uses the current storage backend and review facts', () => {
   assert.ok(!/D365|D1\/3\/7\/15\/30/.test(library + shell), '当前界面仍残留旧的 D365 / D1-3-7-15-30 节奏');
   assert.ok(/D1…D1800/.test(shell), '复习行没有显示 D1…D1800 的真实跨度');
   assert.ok(!/数据默认保存在浏览器 localStorage/.test(library), '规范页仍把主存储写成 localStorage');
-  assert.ok(/IndexedDB/.test(library) && /IndexedDB/.test(stats), '规范或统计页没有写明 IndexedDB');
+  assert.ok(/IndexedDB/.test(library), '规范页没有写明本机存储使用 IndexedDB');
+  assert.match(stats, /统计范围：当前工作区/, '统计页应写当前工作区，而不是只统计本机数据');
+  assert.doesNotMatch(stats, /统计范围：本机/, '统计页不应排除已同步资料');
   assert.ok(/AES-GCM/.test(editor) && /IndexedDB/.test(editor), '设置页密钥说明没有写明 AES-GCM / IndexedDB');
   assert.ok(!/token 只存本机 localStorage/.test(direct), '直连 AI 注释仍写 localStorage');
   assert.ok(!/内置 8825/.test(library), '题库注释仍是旧的 8825 题');

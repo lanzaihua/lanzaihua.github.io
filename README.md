@@ -9,7 +9,7 @@
 <a href="https://github.com/lanzaihua/lanzaihua.github.io"><img src="https://img.shields.io/badge/SOURCE-MIT-C2410C?style=for-the-badge&labelColor=7C2D12" alt="Source MIT"></a>
 <a href="https://lanzaihua.github.io/"><img src="https://img.shields.io/badge/LIVE-online-0F766E?style=for-the-badge&labelColor=134E4A" alt="Site online"></a>
 <a href="https://github.com/lanzaihua/lanzaihua.github.io/releases/tag/v2026.12.09"><img src="https://img.shields.io/badge/RELEASE-v2026.12.09-15803D?style=for-the-badge&labelColor=14532D" alt="Release v2026.12.09"></a>
-<a href="#更新记录"><img src="https://img.shields.io/badge/VERSION-2026.12.09--f9611741-1D4ED8?style=for-the-badge&labelColor=1E3A8A" alt="Version"></a>
+<a href="#更新记录"><img src="https://img.shields.io/badge/VERSION-2026.12.09--ebb84578-1D4ED8?style=for-the-badge&labelColor=1E3A8A" alt="Version"></a>
 <a href="#隐私与限制"><img src="https://img.shields.io/badge/DATA-local%20first-B45309?style=for-the-badge&labelColor=78350F" alt="Local first"></a>
 <a href="#技术说明"><img src="https://img.shields.io/badge/MODE-single%20%2B%20split-6D28D9?style=for-the-badge&labelColor=4C1D95" alt="Single file"></a>
 <a href="https://lanzaihua.github.io/"><img src="https://img.shields.io/badge/HOST-GitHub%20Pages-A21CAF?style=for-the-badge&labelColor=701A75" alt="GitHub Pages"></a>
@@ -112,7 +112,7 @@
 
 ### 数据、备份与语言
 
-- 数据默认只在本机浏览器；换设备或清缓存前请先导出备份。
+- 数据默认先保存在当前浏览器。动态入口登录并确认开启云同步后，支持的已保存学习资料同步至当前账号的 Cloudflare 存储；未开启同步时，换设备或清缓存前请先导出备份。
 - 动态云同步候选保留原 GitHub Pages 前端，账号与私有同步由独立 Cloudflare Worker / D1 处理，公共题库和模板仍随 GitHub 仓库发布。候选不代表已在主站启用；详见[当前接线、隔离验收与发布门槛](docs/cloudflare-notebook-preview.md)。
 - JSON 备份默认只含用户错题、用户自建模板/题库、笔记和设置；内置 15010 道题库与 118 张模板由页面自带，不写入备份，导入也不会回滚内置题库。支持合并或覆盖导入。
 - 当前语言备份会预翻译内容并输出 gzip 压缩的 <code>.json.gz</code>，文件更小。

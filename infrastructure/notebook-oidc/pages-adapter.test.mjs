@@ -208,3 +208,115 @@ test('a stale auth failure does not affect a newer request that is still waiting
   await latest;
   assert.deepEqual(f.nav,[latestUrl]);
 });
+
+test('unreachable account service is not a credential error and does not retry or move data',async()=>{
+  const f=fixture(),a=create(config,f.w);
+  f.method.reply=(_url,options)=>{
+    assert.equal(typeof options.signal?.addEventListener,'function');
+    throw new TypeError('Failed to fetch');
+  };
+  await assert.rejects(a.beginAuth(),{code:'notebook_account_unreachable'});
+  assert.equal(f.sent.length,1);
+  assert.equal(f.nav.length,0);
+  assert.equal(f.slot.size,0);
+});
+test('registration keeps exact origin and distinguishes a closed endpoint from network failure',async()=>{
+  const f=fixture(), frontendOrigin='https://register.fixture.invalid';
+  f.w.location.origin=frontendOrigin;
+  const a=create({...config,mode:'isolated-preview',frontendOrigin,registrationEnabled:true},f.w);
+  f.method.reply=()=>Response.json({},{status:404});
+  await assert.rejects(a.beginAuth({mode:'register'}),{status:404});
+  assert.equal(f.sent.length,1);
+  assert.equal(f.nav.length,0);
+  assert.equal(f.slot.size,0);
+});
+
+test('a stalled account start aborts and leaves the browser on the existing page',async t=>{
+  t.mock.timers.enable({apis:['setTimeout']});
+  try{
+    const f=fixture(),a=create(config,f.w),started=Promise.withResolvers();
+    f.method.reply=(_url,options)=>new Promise((_resolve,reject)=>{
+      options.signal.addEventListener('abort',()=>reject(options.signal.reason),{once:true});
+      started.resolve();
+    });
+    const seen=assert.rejects(a.beginAuth(),{code:'notebook_account_unreachable'});
+    await started.promise;
+    t.mock.timers.tick(10000);
+    await seen;
+    assert.equal(f.sent.length,1);
+    assert.equal(f.nav.length,0);
+    assert.equal(f.slot.size,0);
+  }finally{t.mock.timers.reset();}
+});
+
+async function switchFixture(){
+  const frontendOrigin='https://switch.fixture.invalid',flow=opaque(),scope=opaque(),token=opaque();
+  const f=fixture({hash:'#cloud_ticket='+opaque(),pending:{verifier:opaque(),until:Date.now()+10000,intent:'workspace'}});
+  f.w.location.origin=frontendOrigin;
+  const events=[];
+  const controls={networkStart:true,networkLogout:true,unchanged:true};
+  f.method.reply=(url,init)=>{
+    const path=url.pathname;events.push(path);
+    if(path==='/v1/auth/exchange')return Response.json({token,expiresIn:600});
+    if(path==='/v1/notebook/meta')return Response.json({syncScope:scope});
+    if(path==='/v1/auth/start'){
+      if(!controls.networkStart)throw new TypeError('offline');
+      return Response.json({authorizationUrl:login+'?cloud_flow='+flow});
+    }
+    if(path==='/v1/auth/logout'){
+      assert.equal(init.headers.get('Authorization'),'Bearer '+token);
+      if(!controls.networkLogout)throw new TypeError('offline');
+      return Response.json({ok:true});
+    }
+    return Response.json({}, {status:404});
+  };
+  const a=create({...config,mode:'isolated-preview',frontendOrigin,autosyncEnabled:true},f.w);
+  assert.equal(await a.hasSession(),true);
+  events.length=0;
+  const work={unchanged:()=>controls.unchanged,retire:()=>events.push('retire')};
+  return {a,f,events,controls,work};
+}
+test('switch cannot retire the current session or workspace unless the next account endpoint responds',async()=>{
+  const {a,f,events,controls,work}=await switchFixture();
+  controls.networkStart=false;
+  await assert.rejects(a.switchAuth({intent:'cloud-workspace'},work),{code:'notebook_account_unreachable'});
+  assert.deepEqual(events,['/v1/auth/start']);
+  assert.equal(await a.hasSession(),true);
+  assert.deepEqual(f.nav,[]);
+  assert.equal(f.slot.size,0);
+});
+test('unconfirmed retirement on a weak network leaves the workspace intact without a retry',async()=>{
+  const {a,f,events,controls,work}=await switchFixture();
+  controls.networkLogout=false;
+  await assert.rejects(a.switchAuth({intent:'cloud-workspace'},work),{code:'notebook_account_unreachable'});
+  assert.deepEqual(events,['/v1/auth/start','/v1/auth/logout']);
+  assert.deepEqual(f.nav,[]);
+  assert.equal(f.slot.size,0);
+});
+test('successful network handoff only clears workspace after start and confirmed retirement',async()=>{
+  const {a,f,events,work}=await switchFixture();
+  await a.switchAuth({intent:'cloud-workspace'},work);
+  assert.deepEqual(events,['/v1/auth/start','/v1/auth/logout','retire']);
+  assert.equal(await a.hasSession(),false);
+  assert.equal(f.nav.length,1);
+  assert.equal(f.slot.size,1);
+});
+test('a workspace that changes while preflighting cannot be retired by the old request',async()=>{
+  const {a,f,events,controls,work}=await switchFixture();
+  controls.unchanged=false;
+  await a.switchAuth({intent:'cloud-workspace'},work);
+  assert.deepEqual(events,['/v1/auth/start']);
+  assert.equal(await a.hasSession(),true);
+  assert.deepEqual(f.nav,[]);
+});
+
+test('edits made during network handoff are confirmed before moving the workspace',async()=>{
+  const {a,f,events,work}=await switchFixture();
+  let checks=0;
+  work.flush=async()=>{events.push('flush');if(++checks===2)throw Error('local save blocked');};
+  await assert.rejects(a.switchAuth({intent:'cloud-workspace'},work),/local save blocked/);
+  assert.deepEqual(events,['/v1/auth/start','flush','/v1/auth/logout','flush']);
+  assert.equal(await a.hasSession(),false);
+  assert.deepEqual(f.nav,[]);
+  assert.equal(f.slot.size,0);
+});

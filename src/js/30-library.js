@@ -651,13 +651,11 @@ function viewGuide(subjectId) {
     '<div class="panel-body"><div class="md">' + conventions + '</div>' +
     '<p class="form-note">本页为四科统一规范；新增或修改只写入网页数据，不改写原始 Markdown 文件。</p></div></section>' +
     (example ? '<section class="panel guide-panel guide-example" id="guide-example"><div class="panel-head"><div class="guide-panel-heading"><span class="guide-section-no">02 / EXAMPLE</span><h2 class="panel-title">格式示范</h2><p class="guide-panel-lead">不必逐字模仿，但字段顺序、公式写法和解答结构照这个来。</p></div><span class="panel-sub">照这个写</span></div><div class="panel-body"><div class="md">' + example + '</div></div></section>' : '') +
-    '<section class="panel guide-panel guide-data" id="guide-data"><div class="panel-head"><div class="guide-panel-heading"><span class="guide-section-no">03 / DATA</span><h2 class="panel-title">数据与维护</h2><p class="guide-panel-lead">数据默认留在本机；换设备或清缓存前，先导出 JSON 备份。</p></div></div><div class="panel-body"><div class="md">' +
+    '<section class="panel guide-panel guide-data" id="guide-data"><div class="panel-head"><div class="guide-panel-heading"><span class="guide-section-no">03 / DATA</span><h2 class="panel-title">数据与维护</h2><p class="guide-panel-lead" data-notebook-storage-hint="guide-lead">' + esc(notebookStorageHint('guide-lead')) + '</p></div></div><div class="panel-body"><div class="md">' +
       '<ul>' +
       '<li>网页数据默认保存在浏览器 IndexedDB；用同一台设备打开即可继续编辑。</li>' +
-      '<li>换设备时：在「设置与同步」里导出 JSON，再到另一台设备导入。</li>' +
-      (typeof notebookAutoAvailable === 'function' && notebookAutoAvailable()
-        ? '<li>登录后可选择开启云同步。已有资料须确认后才上传；另一设备登录同一账号可同步已保存的资料。</li>'
-        : '<li>当前入口未启用账号云同步；已有资料不会自动上传。</li>') +
+      '<li data-notebook-storage-hint="guide-device">' + esc(notebookStorageHint('guide-device')) + '</li>' +
+      '<li data-notebook-storage-hint="guide-sync">' + esc(notebookStorageHint('guide-sync')) + '</li>' +
       '<li>条目里的 LaTeX 用 <code>$...$</code>（行内）或 <code>$$...$$</code>（独立公式）；网页统一用 Temml 渲染。</li>' +
       '</ul>' +
     '</div></div></section>';

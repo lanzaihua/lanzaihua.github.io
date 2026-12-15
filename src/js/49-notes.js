@@ -399,7 +399,7 @@ function noteEmptyHtml(subjectId) {
       '<button class="btn" data-act="note-scan-a4" type="button">智能扫描</button>' +
       '<button class="btn" data-act="note-import" type="button">导入</button>' +
     '</div>' +
-    '<p class="note-hint">PDF 首次导入需要联网加载解析器；导入的页面只保存在本机。</p>' +
+    '<p class="note-hint">PDF 首次导入需要联网加载解析器。<span data-notebook-storage-hint="notes">' + esc(notebookStorageHint('notes')) + '</span></p>' +
   '</div>';
 }
 
@@ -760,7 +760,8 @@ function viewNotes() {
           '<span class="note-title-text">' + esc(book.title || '笔记') + '</span><span class="note-title-edit" aria-hidden="true">重命名</span>' +
         '</button></h1>'
       : '<h1 class="page-title">笔记</h1>') +
-      '<p class="page-sub">' + (book ? (pages.length + ' 页 · 每页可独立书写；整本保存在本机，会随 JSON 备份一起导出。') : '手写、贴图、导入 PDF 都放在同一本里；笔记只保存在本机，会随 JSON 备份一起导出。') + '</p>' +
+      '<p class="page-sub">' + (book ? (pages.length + ' 页 · 每页可独立书写。') : '手写、贴图、导入 PDF 都放在同一本里。') +
+        '<span data-notebook-storage-hint="notes">' + esc(notebookStorageHint('notes')) + '</span></p>' +
     '</div>' +
     (pages.length ? '<div class="page-actions">' +
       '<button class="btn" data-act="note-library" type="button">笔记库</button>' +

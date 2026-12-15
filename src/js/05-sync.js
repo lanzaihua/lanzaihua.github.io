@@ -267,9 +267,22 @@ function renderSyncStatus() {
   var text = sync.available
     ? (sync.online ? '云端同步 · ' + (sync.lastSync ? timeAgo(sync.lastSync) : '已连接') : (sync.mode === 'locked' ? '需要口令' : '未连接'))
     : '本机保存';
+  var dot = sync.busy ? '' : sync.online ? ' ok' : sync.available ? ' err' : '';
   if (sync.busy) text = '同步中…';
-  qsa('[data-sync-text]').forEach(function (el) { el.textContent = text; });
+  if (typeof notebookAutoHasWorkspaceConsent === 'function' && notebookAutoHasWorkspaceConsent()) {
+    var auto = notebookAutoStatus;
+    text = ({
+      ready: '云同步已开启', saving: '正在同步…', pending: '等待同步',
+      offline: '离线 · 改动保留在本机', login: '云同步 · 需重新登录',
+      retry: '云同步 · 等待重试', conflict: '云同步已暂停',
+      'different-account': '云同步已暂停', 'local-error': '云同步已暂停',
+      'too-large': '云同步已暂停', restoring: '正在恢复云端版本…',
+      'retry-restore': '等待恢复确认'
+    })[auto] || '云同步 · 正在检查';
+    dot = auto === 'ready' ? ' ok' : ['login', 'conflict', 'local-error', 'too-large', 'different-account'].includes(auto) ? ' err' : '';
+  }
+  qsa('[data-sync-text]').forEach(function (el) { if (el.textContent !== text) el.textContent = text; });
   qsa('[data-sync-dot]').forEach(function (d) {
-    d.className = 'sync-dot' + (sync.busy ? '' : sync.online ? ' ok' : sync.available ? ' err' : '');
+    d.className = 'sync-dot' + dot;
   });
 }

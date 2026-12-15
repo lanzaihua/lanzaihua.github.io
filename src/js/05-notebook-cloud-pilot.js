@@ -49,6 +49,13 @@ function notebookPilotDialog(kind,title,html) {
   d.querySelector('h2').focus();
   return d;
 }
+function notebookAccountRequestHint(error,fallback){
+  if(error?.code==='notebook_account_unreachable'||error?.message==='account changes require a connection')
+    return '当前网络连不上账号服务。可继续使用本机，网络恢复后再试。本机资料未移动。';
+  if(error?.status===404||error?.status===503||error?.message==='native_registration_not_configured')
+    return '账号入口暂不可用。本机资料未移动。';
+  return fallback;
+}
 async function bootNotebookCloudPilot() {
   // Public recipient routes never prompt for a notebook account or read its workspace.
   if (state.activeView==='share') return;
@@ -103,7 +110,11 @@ async function bootNotebookCloudPilot() {
       try{
         var result=await a.beginAuth({mode:mode,intent:old?'legacy-import-preview':'cloud-workspace'});
         if(result&&result.authenticated){d.close();if(old)await notebookCloudPilotPreview(a);else notebookCloudPilotOpen(true);}
-      }catch{d.querySelector('[data-error]').hidden=false;}
+      }catch(error){
+        var notice=d.querySelector('[data-error]');
+        notice.textContent=notebookAccountRequestHint(error,mode==='register'?'暂时无法打开注册，本机资料没有变化。':'暂时无法登录，本机资料没有变化。');
+        notice.hidden=false;
+      }
       finally{busy=false;}
     };
   });
@@ -609,6 +620,17 @@ function notebookAutoValidScope(value){return typeof value==='string'&&/^[a-zA-Z
 function notebookAutoAvailable(){var a=notebookCloudPilotAvailable();return !!(a&&a.autosyncEnabled&&window.createNotebookAutosync&&!sync.available);}
 function notebookAutoKey(a){return notebookStorageName('sanke-notebook-autosync-v1:'+a.rollout);}
 function notebookAutoRead(a){return safeStorage.getJSON(notebookAutoKey(a),null);}
+function notebookAutoHasWorkspaceConsent(){
+  if(!notebookAutoAvailable())return false;
+  var a=notebookCloudPilotAvailable(), saved=notebookAutoRead(a);
+  var workspace=window.__NOTEBOOK_LOCAL_WORKSPACE__;
+  var scope=workspace ? workspace.scope : notebookAutoEngine?.enabled() ? notebookAutoOwner(a) : null;
+  // A reload may keep the account's local workspace but require a fresh login.
+  // In that case don't advertise first-time opt-in; Settings reports the real connection status.
+  return notebookAutoValidScope(scope)&&saved?.scope===scope&&
+    Number.isSafeInteger(saved.rev)&&saved.rev>=0&&/^[a-f0-9]{64}$/.test(saved.stamp||'');
+}
+
 // This marker is independent of consent and excluded from exports/snapshots.
 // It remains in place until a confirmed successful local reset.
 function notebookAutoOwnerKey(a){return 'notebook-local-owner-v1:'+a.rollout;}
@@ -661,7 +683,7 @@ async function notebookCloudBindings(notice){
     busy=true;
     try{
       await notebookCloudSwitchAccount({mode:mode,intent:expected?'cloud-workspace':'bind-account',...(expected?{expectedScope:expected}:{})},true);
-    }catch{status('暂时无法打开登录，本机资料没有移动。');busy=false;}
+    }catch(error){status(notebookAccountRequestHint(error,'暂时无法打开登录，本机资料没有移动。'));busy=false;}
   }
   function write(next){
     if(!safeStorage.set(notebookCloudBindingsKey(a),JSON.stringify(next),{silent:true})){status('无法保存此浏览器的账号列表。');return false;}
@@ -698,7 +720,7 @@ async function notebookCloudBindings(notice){
     var next=rows.filter(function(x){return x.scope!==scope;});
     if(next.length>=12){status('此浏览器最多记住 12 个账号。请先移除不用的快捷入口。');return;}
     next.push({scope:scope,label:label});
-    if(write(next))status('已记住此账号。只保存在本机浏览器。');
+    if(write(next))status('已为这个浏览器记住账号快捷入口；账号里的学习资料仍按你的云同步设置处理。');
   };
   draw();
   try{scope=await a.resolveDraftScope();}catch{}
@@ -744,20 +766,34 @@ async function notebookCloudSwitchAccount(input,propagate){
   try{
     // Refuse a stale or unconfigured registration action before changing local/login state.
     if(input?.mode==='register'&&a.registrationEnabled!==true)throw Error('native_registration_not_configured');
-    var localWorkspace=window.__NOTEBOOK_LOCAL_WORKSPACE__;
+    var localWorkspace=window.__NOTEBOOK_LOCAL_WORKSPACE__,startingScope=localWorkspace?.scope;
+    function unchanged(){return window.__NOTEBOOK_LOCAL_WORKSPACE__===localWorkspace&&localWorkspace?.scope===startingScope;}
     if(localWorkspace){
       if(!navigator.onLine)throw Error('account changes require a connection');
       await notebookFlushForWorkspaceChange();
+      if(!unchanged())throw Error('local scope changed during account switch');
     }
     var owner=notebookAutoOwner(a);
     if(owner!==null&&!notebookAutoPinOwner(a,owner))throw Error('unconfirmed local owner');
+    var requested=input||{mode:'login',intent:'cloud-workspace'};
     // Save any legacy owner marker before stopping automatic sync.
-    if(localWorkspace&&localWorkspace.scope&&!localWorkspace.clear())throw Error('local scope cannot be cleared');
-    notebookPauseForWorkspaceChange();
-    await a.logout();
-    await a.beginAuth(input||{mode:'login',intent:'cloud-workspace'});
-    notebookInvalidateDraftForWorkspaceChange();
-  }catch(error){if(propagate)throw error;toast('暂时无法切换账号，本机资料未移动。');}
+    function retire(){
+      if(!unchanged())throw Error('local scope changed during account switch');
+      if(localWorkspace&&localWorkspace.scope&&!localWorkspace.clear())throw Error('local scope cannot be cleared');
+      notebookPauseForWorkspaceChange();
+      notebookInvalidateDraftForWorkspaceChange();
+    }
+    if(typeof a.switchAuth==='function'){
+      await a.switchAuth(requested,{unchanged:unchanged,flush:localWorkspace?notebookFlushForWorkspaceChange:null,retire:retire});
+    }else{
+      // Keep the existing isolated/legacy adapter contract.
+      if(localWorkspace&&localWorkspace.scope&&!localWorkspace.clear())throw Error('local scope cannot be cleared');
+      notebookPauseForWorkspaceChange();
+      await a.logout();
+      await a.beginAuth(requested);
+      notebookInvalidateDraftForWorkspaceChange();
+    }
+  }catch(error){if(propagate)throw error;toast(notebookAccountRequestHint(error,'暂时无法切换账号，本机资料未移动。'));}
 }
 function notebookAutoCopy(value){
   // Use exactly the same allowlist as manual import. Device-only data remains local.
@@ -861,6 +897,7 @@ function notebookAutoText(s){
 }
 function notebookAutoNotify(s){
   var last=notebookAutoStatus;notebookAutoStatus=s;
+  if(typeof refreshNotebookStorageSurface==='function')refreshNotebookStorageSurface();
   document.querySelectorAll('[data-cloud-autosync-status]').forEach(function(p){p.textContent=notebookAutoText(s);});
   document.querySelectorAll('dialog[data-notebook-pilot=autosync] [data-auto-backup]').forEach(function(b){b.hidden=s!=='conflict'&&s!=='too-large';});
   if((s==='conflict'||s==='local-error'||s==='too-large'||s==='login')&&last!==s)toast(notebookAutoText(s));

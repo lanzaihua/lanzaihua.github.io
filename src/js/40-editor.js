@@ -176,7 +176,7 @@ function openEditor(subjectId, entryId, prefill) {
     '<div class="form-section"><h4>变式（自测）</h4><div id="variantEditors">' + variantsHtml + '</div>' +
       '<button class="btn btn-xs" data-act="add-variant" type="button" style="margin-top:8px">添加变式</button>' +
     '</div>' +
-    '<p class="form-note">保存后立即写入本机浏览器；若已启动 server.js，会自动同步到 data/state.json。原文文件不会被修改。</p>';
+    '<p class="form-note" data-notebook-storage-hint="editor">' + esc(notebookStorageHint('editor')) + '</p>';
 
   qs('#editorTitle').textContent = (entryId ? '编辑' : '新增') + ' · ' + s.name;
   qs('#editorBody').innerHTML = form;
@@ -420,7 +420,7 @@ function openSettings() {
   var compactNote = window.innerWidth < 560;
   var accountCloud = typeof notebookCloudPilotAvailable === 'function' && notebookCloudPilotAvailable();
   var storageNote = typeof notebookAutoAvailable === 'function' && notebookAutoAvailable()
-    ? '<div class="restore-banner"><span>本机优先保存。只有确认开启自动云同步后，支持的学习资料才会同步至你的账号。</span></div>'
+    ? '<div class="restore-banner"><span data-notebook-storage-hint="settings">' + esc(notebookStorageHint('settings')) + '</span></div>'
     : accountCloud
     ? '<div class="restore-banner"><span>本机资料与云端工作区分开；只有登录后明确执行导入或保存，才写入云端。</span></div>'
     : PAGES

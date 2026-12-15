@@ -273,13 +273,7 @@ function notebookAccountModeAvailable() {
 function renderHome() {
   renderHomeClock();
   if (typeof renderHomeWorkbench === 'function') renderHomeWorkbench();
-  var footNote = qs('#homeFootNote');
-  if (footNote) {
-    footNote.textContent = notebookAccountModeAvailable()
-      ? '默认本机保存；登录并确认后可同步，可在设置里导出备份'
-      : PAGES ? '数据只保存在本机浏览器，可在设置里导出/导入备份'
-      : '数据保存在本机浏览器，可在设置里导出或连接同步';
-  }
+  setNotebookStorageHint(qs('#homeFootNote'), 'home');
   var wrap = qs('#homeSubjects');
   if (!wrap) return;
   var inv = typeof libraryInventory === 'function' ? libraryInventory() : null;
@@ -371,9 +365,7 @@ function renderRail() {
   if (note) {
     note.innerHTML = PAGES
       ? '<span class="sync-pill"><span class="sync-dot" data-sync-dot></span><span data-sync-text>本机保存</span></span>' +
-        '<br>' + (notebookAccountModeAvailable()
-          ? '默认本机保存；登录并确认开启后可跨设备同步，未保存的草稿不上传。'
-          : '数据只保存在本机浏览器；换设备请用设置里的导出/导入备份。')
+        '<br><span data-notebook-storage-hint="rail">' + esc(notebookStorageHint('rail')) + '</span>'
       : '<span class="sync-pill"><span class="sync-dot" data-sync-dot></span><span data-sync-text>本机优先</span></span>' +
         '<br>数据保存在本机浏览器；可导出备份，换设备再导入；本机运行 server.js 时可选同步。';
   }
@@ -508,12 +500,64 @@ function renderFoot() {
     var fs = footSubject();
     right.innerHTML = state.activeView === 'notes'
       ? '笔记 ｜ 多页 · 手写 · 智能扫描 · 导出'
-      : '数据默认保存在本机 · 可在设置导出备份';
+      : '<span data-notebook-storage-hint="footer">' + esc(notebookStorageHint('footer')) + '</span>';
   }
 }
 
 var pagesBannerDismissed = false;
 pagesBannerDismissed = safeStorage.get('sanke-pages-banner-dismissed') === '1';
+
+function hidePagesLocalBanner() {
+  return typeof notebookAutoHasWorkspaceConsent === 'function' && notebookAutoHasWorkspaceConsent();
+}
+
+// Shared, state-aware guidance without rebuilding an open editor or dialog.
+function notebookStorageHint(place, hasConsent) {
+  if (hasConsent === undefined) hasConsent = hidePagesLocalBanner();
+  var cloud = typeof notebookAutoAvailable === 'function' && notebookAutoAvailable();
+  var account = notebookAccountModeAvailable();
+  switch (place) {
+    case 'home': return hasConsent ? '已开启云同步；可在设置查看同步状态或导出备份。'
+      : account ? '默认本机保存；登录并确认后可同步，可在设置里导出备份'
+      : PAGES ? '数据只保存在本机浏览器，可在设置里导出/导入备份'
+      : '数据保存在本机浏览器，可在设置里导出或连接同步';
+    case 'rail': return hasConsent ? '同账号可跨设备同步已保存的资料；未保存的草稿不上传。'
+      : account ? '默认本机保存；登录并确认开启后可跨设备同步，未保存的草稿不上传。'
+      : '数据只保存在本机浏览器；换设备请用设置里的导出/导入备份。';
+    case 'footer': return hasConsent ? '可在设置查看同步状态或导出备份' : '数据默认保存在本机 · 可在设置导出备份';
+    case 'settings': return hasConsent ? '已为当前工作区开启云同步。下方显示连接状态，也可随时导出备份。'
+      : '本机优先保存。只有确认开启自动云同步后，支持的学习资料才会同步至你的账号。';
+    case 'editor': return hasConsent ? '保存后先写入本机；连接可用时，同步已保存的内容。未保存的草稿不上传。'
+      : cloud ? '保存后写入本机；未开启云同步时不会自动上传。原文文件不会被修改。'
+      : PAGES ? '保存后写入本机浏览器。原文文件不会被修改。'
+      : '保存后立即写入本机浏览器；若已启动 server.js，会自动同步到 data/state.json。原文文件不会被修改。';
+    case 'notes': return hasConsent ? '保存的笔记先留在本机，符合大小限制时同步到当前账号；也可导出 JSON 备份。'
+      : account ? '笔记默认保存在本机；确认开启云同步后，支持的笔记可同步到当前账号，也可导出 JSON 备份。'
+      : '笔记保存在本机，可随 JSON 备份一起导出。';
+    case 'guide-lead': return hasConsent ? '同一账号可跨设备同步已保存的资料；清理浏览器前仍建议导出备份。'
+      : '数据默认留在本机；换设备或清缓存前，先导出 JSON 备份。';
+    case 'guide-device': return hasConsent ? '换设备时登录同一个账号并开启同步；也可以在设置里导出或导入 JSON 备份。'
+      : '换设备时：在「设置与同步」里导出 JSON，再到另一台设备导入。';
+    case 'guide-sync': return hasConsent ? '已有资料仅在确认导入后才上传；未保存草稿不会上传。'
+      : cloud ? '登录后可选择开启云同步。已有资料须确认后才上传；另一设备登录同一账号可同步已保存的资料。'
+      : '当前入口未启用账号云同步；已有资料不会自动上传。';
+  }
+  return '';
+}
+function setNotebookStorageHint(el, place, hasConsent) {
+  if (!el) return;
+  el.dataset.notebookStorageHint = place;
+  var copy = notebookStorageHint(place, hasConsent);
+  if (el.textContent !== copy) el.textContent = copy;
+}
+function refreshNotebookStorageSurface() {
+  var hasConsent = hidePagesLocalBanner(), banner = qs('#main .pages-banner');
+  if (banner) banner.hidden = hasConsent;
+  qsa('[data-notebook-storage-hint]').forEach(function(el) {
+    setNotebookStorageHint(el, el.dataset.notebookStorageHint, hasConsent);
+  });
+  renderSyncStatus();
+}
 
 function subjectJumpHtml(context) {
   var current = (context === 'final' && typeof finalSubject === 'function') ? finalSubject() : state.activeSubject;
@@ -533,7 +577,7 @@ function renderMain() {
   var bannerText = typeof notebookAutoAvailable === 'function' && notebookAutoAvailable()
     ? '数据默认保存在本机浏览器。登录后可选择开启云同步，已有资料须确认后才上传；也可导出备份。'
     : '数据默认保存在本机浏览器；可导出备份，并在另一设备导入。';
-  var pagesBanner = (PAGES && !pagesBannerDismissed) ? '<div class="restore-banner pages-banner"><span class="pages-banner-badge">' + 'LOCAL FIRST' + '</span><span class="pages-banner-copy">' + bannerText + '</span><button class="btn btn-xs" data-act="export-state" type="button">导出备份</button><button class="banner-close" data-act="dismiss-pages-banner" type="button" aria-label="关闭本机保存提示" title="关闭提示">×</button></div>' : '';
+  var pagesBanner = (PAGES && !pagesBannerDismissed) ? '<div class="restore-banner pages-banner"' + (hidePagesLocalBanner() ? ' hidden' : '') + '><span class="pages-banner-badge">' + 'LOCAL FIRST' + '</span><span class="pages-banner-copy">' + bannerText + '</span><button class="btn btn-xs" data-act="export-state" type="button">导出备份</button><button class="banner-close" data-act="dismiss-pages-banner" type="button" aria-label="关闭本机保存提示" title="关闭提示">×</button></div>' : '';
   var lockBanner = sync.mode === 'locked'
     ? '<div class="restore-banner" style="border-style:solid;border-color:var(--line-strong)"><span>云端同步需要访问口令。页面本身可以离线使用，填写口令后才会读写云端数据。</span><button class="btn btn-xs" data-act="open-settings" type="button">填写口令</button></div>'
     : '';
