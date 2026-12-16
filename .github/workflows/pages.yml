@@ -22,7 +22,7 @@ jobs:
   build:
     if: github.repository == 'lanzaihua/lanzaihua.github.io' && github.ref == 'refs/heads/review/notebook-main-acceptance'
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -58,7 +58,7 @@ jobs:
           cp -a -- "$base" "$stage"
           mkdir -- "$stage/test"
           python3 notebook-limited-acceptance/apply-delta.py "$base/index.html" notebook-limited-acceptance/full.delta.json.gz "$RUNNER_TEMP/base-account.html"
-          python3 - "$RUNNER_TEMP/base-account.html" "$stage/test/index.html" --start-ms 1797390000000 --end-ms 1797390900000 --run 14a4d6771100 <<'NOTEBOOK_BUILDER'
+          python3 - "$RUNNER_TEMP/base-account.html" "$RUNNER_TEMP/raw-qa.html" --start-ms 1797393600000 --end-ms 1797394500000 --run 14a4d6771200 <<'NOTEBOOK_BUILDER'
           """Generate an undeployed, disposable QA-page variant from the reviewed acceptance page."""
           import argparse
           import hashlib
@@ -130,9 +130,395 @@ jobs:
               out.write(s.encode("utf-8"))
           print(hashlib.sha256(s.encode("utf-8")).hexdigest())
           NOTEBOOK_BUILDER
+          python3 - "$RUNNER_TEMP/raw-qa.html" "$RUNNER_TEMP/qa-panel.html" <<'PANEL_BUILDER'
+          """Build a local, more discoverable QA page. Never use this in the formal package."""
+          import argparse
+          from pathlib import Path
+          p = argparse.ArgumentParser()
+          p.add_argument("source", type=Path)
+          p.add_argument("destination", type=Path)
+          a = p.parse_args()
+          s = a.source.read_text(encoding="utf-8")
+          assert a.source != a.destination
+          assert "main-pages-qa-" in s and "const qaOpen =" in s
+          assert "saveSyntheticDemo" in s and "'/v1/qa/synthetic-state'" in s
+          start = '<section id="notebook-qa-receipt"'
+          status = '<p id="notebook-qa-result" role="status" aria-live="polite"></p>\n</section>'
+          assert s.count(start) == s.count(status) == 1
+          i = s.index(start)
+          j = s.index(status, i) + len(status)
+          panel = s[i:j]
+          s = s[:i] + s[j:]
+          panel = panel.replace('<p><strong>验收用：</strong>按钮只写入系统生成的合成错题，不读取或上传你的本机资料。</p>', '<h2>本轮验收 · 云端同步</h2>\n<p>先登录 A。原窗口只保存一次；第二个窗口或设备登录同一个账号后，只点「从云端读回」。不会读取或上传你的本机资料。</p>')
+          assert '本轮验收 · 云端同步' in panel
+          notice = '本轮不写入云端笔记。</p>'
+          assert s.count(notice) == 1
+          s = s.replace(notice, '只会写入合成错题，不接触正式笔记。</p>\n'+panel)
+          hook = 'function notebookCloudPilotOpen(returning) {'
+          assert s.count(hook) == 1
+          s = s.replace(hook, hook+"""
+            // This temporary build cannot use the formal workspace editor API.
+            var panel = document.getElementById('notebook-qa-receipt');
+            if (panel) {
+              panel.scrollIntoView({block:'start'});
+              panel.querySelector('#notebook-qa-read').focus({preventScroll:true});
+              return;
+            }""")
+          assert s.index(start)<s.index('<main')
+          assert s.count('id="notebook-qa-save"') == s.count('id="notebook-qa-read"') == 1
+          with a.destination.open("x", encoding="utf-8") as out:
+              out.write(s)
+          PANEL_BUILDER
+          cat > "$RUNNER_TEMP/workspace.mjs" <<'WORKSPACE_MODULE'
+          // Mount once per document, before even the first localStorage read for learning data.
+          export async function selectNotebookLocalWorkspace(w, adapter, {authReturn=false,strictIsolation=false}={}) {
+            const valid=x=>typeof x==='string'&&/^[a-zA-Z0-9_-]{43}$/.test(x);
+            const rollout=adapter.rollout;
+            if(!/^[a-z0-9-]{1,40}$/.test(rollout))throw Error('invalid offline rollout');
+            const tabKey='notebook-offline-tab-v1:'+rollout;
+            const ownerKey='notebook-local-owner-v1:'+rollout;
+            const syncKey='sanke-notebook-autosync-v1:'+rollout;
+            const read=(storage,key)=>{try{return w[storage].getItem(key);}catch{return null;}};
+            function clear(){try{w.sessionStorage.removeItem(tabKey);return w.sessionStorage.getItem(tabKey)===null;}catch{return false;}}
+            const owner=read('localStorage',ownerKey);
+            let checkpoint=null;
+            try{checkpoint=JSON.parse(read('localStorage',syncKey));}catch{}
+            const legacyOwner=valid(owner)?owner:valid(checkpoint?.scope)?checkpoint.scope:null;
+            // If storage is unreadable or the historical marker is corrupt, never default to its notebook.
+            let directoryReadable=true;
+            try{w.localStorage.getItem(ownerKey);w.localStorage.getItem(syncKey);}
+            catch{directoryReadable=false;}
+            let scope=null;
+            if(authReturn)clear();
+            try{
+              if(await adapter.hasSession()){
+                const observed=await adapter.resolveDraftScope();
+                if(valid(observed)){
+                  scope=observed;
+                  if(owner===null&&checkpoint?.scope===scope){
+                    try{w.localStorage.setItem(ownerKey,scope);}catch{}
+                  }
+                  try{w.sessionStorage.setItem(tabKey,scope);}catch{}
+                }else clear();
+              }else if(!authReturn){
+                const local=read('sessionStorage',tabKey);if(valid(local))scope=local;
+              }
+            }catch{clear();}
+            const useLegacy=!strictIsolation&&directoryReadable&&(scope?scope===legacyOwner:!legacyOwner&&owner===null);
+            const suffix=useLegacy?'':':offline-v1:'+rollout+':'+(scope||'guest');
+            async function stageVerifiedScopeForReload(){
+              if(adapter.formalSamePageAccounts!==true||!await adapter.hasSession())return false;
+              const checked=await adapter.resolveDraftScope();
+              if(!valid(checked)||!await adapter.hasSession()||adapter.draftScope()!==checked)return false;
+              try{w.sessionStorage.setItem(tabKey,checked);return w.sessionStorage.getItem(tabKey)===checked;}catch{return false;}
+            }
+            return Object.freeze({scope, mounted:true, legacy:useLegacy, clear,stageVerifiedScopeForReload,
+              name(base){return base+suffix;},
+              guestName(base){
+                if(strictIsolation)return null; // Never expose the formal/legacy guest store in an isolated test.
+                if(!scope||!directoryReadable||(owner!==null&&!valid(owner)))return null;
+                const currentOwner=read('localStorage',ownerKey), currentCheckpoint=read('localStorage',syncKey);
+                let consent=null;
+                try{consent=JSON.parse(currentCheckpoint);}catch{return null;}
+                if(currentOwner!==null&&!valid(currentOwner))return null;
+                if(consent!==null&&!valid(consent?.scope))return null;
+                // Never read a historical workspace that was mapped to an existing account.
+                const owned=legacyOwner||currentOwner||consent?.scope;
+                const candidate=base+(owned?':offline-v1:'+rollout+':guest':'');
+                return candidate===base+suffix?null:candidate;
+              }
+            });
+          }
+          WORKSPACE_MODULE
+          cat > "$RUNNER_TEMP/pilot.js" <<'PILOT_EXACT'
+          function notebookBeginAccountInWorkspace(a,input){
+            return a?.formalSamePageAccounts===true&&window.__NOTEBOOK_LOCAL_WORKSPACE__
+              ? notebookCloudSwitchAccount(input,true) : a.beginAuth(input);
+          }
+          async function notebookCloudSwitchAccount(input,propagate){
+            var a=notebookCloudPilotAvailable();if(!a)return;
+            try{
+              // Refuse a stale or unconfigured registration action before changing local/login state.
+              if(input?.mode==='register'&&a.registrationEnabled!==true)throw Error('native_registration_not_configured');
+              var localWorkspace=window.__NOTEBOOK_LOCAL_WORKSPACE__,startingScope=localWorkspace?.scope;
+              function unchanged(){return window.__NOTEBOOK_LOCAL_WORKSPACE__===localWorkspace&&localWorkspace?.scope===startingScope;}
+              if(localWorkspace){
+                if(!navigator.onLine)throw Error('account changes require a connection');
+                await notebookFlushForWorkspaceChange();
+                if(!unchanged())throw Error('local scope changed during account switch');
+              }
+              var owner=notebookAutoOwner(a);
+              if(owner!==null&&!notebookAutoPinOwner(a,owner))throw Error('unconfirmed local owner');
+              var requested=input||{mode:'login',intent:'cloud-workspace'};
+              // Save any legacy owner marker before stopping automatic sync.
+              function retire(nextScope){
+                if(!unchanged())throw Error('local scope changed during account switch');
+                if(a.formalSamePageAccounts===true&&notebookAutoValidScope(nextScope)&&nextScope===startingScope)return;
+                if(localWorkspace&&localWorkspace.scope&&!localWorkspace.clear())throw Error('local scope cannot be cleared');
+                notebookPauseForWorkspaceChange();
+                notebookInvalidateDraftForWorkspaceChange();
+              }
+              if(typeof a.switchAuth==='function'){
+                var switched=await a.switchAuth(requested,{unchanged:unchanged,flush:localWorkspace?notebookFlushForWorkspaceChange:null,retire:retire});
+                if(a.formalSamePageAccounts===true&&switched?.authenticated===true){
+                  // Same-account reauthentication must not force an infinite reload.
+                  if(localWorkspace?.scope&&a.draftScope()===localWorkspace.scope)return switched;
+                  // The live document is bound to its original namespace. Never use the
+                  // new bearer against this document's data; remount on the same URL.
+                  var ready=false;
+                  try{ready=await localWorkspace?.stageVerifiedScopeForReload?.();}catch{}
+                  if(!ready){await a.logout().catch(function(){});throw Error('暂时无法打开目标本机工作区，旧资料未移动。');}
+                  document.body.inert=true;
+                  location.reload();
+                  return {reloading:true};
+                }
+                return switched;
+              }else{
+                // Keep the existing isolated/legacy adapter contract.
+                if(localWorkspace&&localWorkspace.scope&&!localWorkspace.clear())throw Error('local scope cannot be cleared');
+                notebookPauseForWorkspaceChange();
+                await a.logout();
+                await a.beginAuth(requested);
+                notebookInvalidateDraftForWorkspaceChange();
+              }
+            }catch(error){if(propagate)throw error;toast(notebookAccountRequestHint(error,'暂时无法切换账号，本机资料未移动。'));}
+          }
+          function notebookAutoCopy(
+          PILOT_EXACT
+          python3 - "$RUNNER_TEMP/qa-panel.html" "$stage/test/index.html" "$RUNNER_TEMP/workspace.mjs" "$RUNNER_TEMP/pilot.js" <<'QA_SCOPE_BUILDER'
+          """Generate the QA-only isolated workspace UI without changing network privileges."""
+          import argparse
+          import hashlib
+          from pathlib import Path
+          p=argparse.ArgumentParser()
+          for x in ('source','destination','workspace_module','pilot_module'):
+           p.add_argument(x,type=Path)
+          a=p.parse_args()
+          s=a.source.read_text(encoding='utf-8')
+          assert 'config.offlineWorkspaces!==false' in s and 'config.autosyncEnabled!==false' in s
+          assert "w.location.pathname!=='/test/'" in s and 'const qaOpen =' in s
+          assert '本轮验收 · 云端同步' in s
+          def change(old,new):
+           global s
+           assert s.count(old)==1,old[:120]
+           s=s.replace(old,new)
+          # Persist the verified device namespace only; the account token is in memory
+          # and user reauthenticates to reconnect cloud following a document reload.
+          module=a.workspace_module.read_text().replace('export async function selectNotebookLocalWorkspace','async function selectNotebookLocalWorkspace')
+          change('})();\n/* NOTEBOOK_FORMAL_BOOT_END */\nPromise.resolve(null).then(function(workspace){window.__NOTEBOOK_LOCAL_WORKSPACE__=workspace;',
+           module+'''
+          window.__NOTEBOOK_WORKSPACE_READY__=window.__NOTEBOOK_CLOUD_MIGRATION__
+           ? selectNotebookLocalWorkspace(window,window.__NOTEBOOK_CLOUD_MIGRATION__,{authReturn,strictIsolation:true})
+           : Promise.reject(Error('notebook_qa_unavailable'));
+          })();
+          /* NOTEBOOK_FORMAL_BOOT_END */
+          window.__NOTEBOOK_WORKSPACE_READY__.then(function(workspace){window.__NOTEBOOK_LOCAL_WORKSPACE__=workspace;''')
+          change('    changeInlinePassword,\n    saveSyntheticDemo:', '    changeInlinePassword,formalSamePageAccounts:true,\n    saveSyntheticDemo:')
+          change('      switchWorkspace.retire();','      switchWorkspace.retire(meta.syncScope);')
+          pilot=a.pilot_module.read_text()
+          left='async function notebookCloudSwitchAccount(input,propagate){'
+          right='function notebookAutoCopy(value){'
+          begin=s.index(left)
+          end=s.index(right,begin)
+          cut=pilot[pilot.index('function notebookBeginAccountInWorkspace('):pilot.index(right)]
+          s=s[:begin]+cut+s[end:]
+          assert s.count('a.beginAuth(')==6 # includes deliberate two safe fallback references
+          for old in [
+           "a.beginAuth({mode:mode,intent:old?'legacy-import-preview':'cloud-workspace'})",
+           "a.beginAuth({mode:'login',intent:'legacy-import-preview'})",
+           "a.beginAuth({mode:'login',intent:'cloud-workspace'})"]:
+           found=s.count(old)
+           assert found in (1,2)
+           s=s.replace(old,old.replace('a.beginAuth(', 'notebookBeginAccountInWorkspace(a,'))
+          change("async function bootNotebookCloudPilot() {","async function bootNotebookCloudPilot() {\n  if(document.getElementById('notebook-qa-receipt'))return; // QA uses its dedicated first-screen controls.")
+          change('<h2>本轮验收 · 云端同步</h2>', '''<h2>本轮验收 · 账号与云端同步</h2>
+          <p id="notebook-qa-account-status" role="status">正在读取本机工作区状态…</p>
+          <button type="button" class="btn btn-xs" id="notebook-qa-register">注册测试账号</button>
+          <button type="button" class="btn btn-xs" id="notebook-qa-login">登录或切换测试账号</button>
+          <button type="button" class="btn btn-xs" id="notebook-qa-change">修改当前账号密码</button>
+          <p>高代等科目列表只显示当前账号的本机工作区，不会自动传到云端；云端验收只同步系统生成的合成错题。</p>''')
+          change(" let busy=false;\n async function run(persist){", """ let busy=false;
+           const status=document.getElementById('notebook-qa-account-status');
+           const a=()=>window.__NOTEBOOK_CLOUD_MIGRATION__;
+           let pageScope;
+           function announce(){
+             const ws=window.__NOTEBOOK_LOCAL_WORKSPACE__,ad=a();
+             if(!ws||!ad){status.textContent='验收窗口未开或已关闭。';return;}
+             const signed=ad.isAuthenticatedNow()&&ad.draftScope()===ws.scope;
+             status.textContent=signed?'已登录当前测试账号。手动错题属于这个账号的本机工作区。':
+               ws.scope?'已打开所选账号的本机工作区，请再登录该账号一次以连接云端。':'当前是验收访客工作区。请先注册或登录测试账号。';
+           }
+           const ready=window.__NOTEBOOK_WORKSPACE_READY__;
+           ready?.then(ws=>{pageScope=ws.scope;announce();}).catch(()=>announce());
+           async function auth(mode){
+             if(busy||!window.__NOTEBOOK_LOCAL_WORKSPACE__?.mounted)return;
+             busy=true;
+             try{
+               const result=await notebookCloudSwitchAccount({mode,intent:'cloud-workspace'},true);
+               if(!result?.reloading)announce();
+             }catch(error){status.textContent=notebookAccountRequestHint(error,'未完成账号切换，原来的本机资料没有移动。');}
+             finally{busy=false;}
+           }
+           document.getElementById('notebook-qa-register').onclick=()=>auth('register');
+           document.getElementById('notebook-qa-login').onclick=()=>auth('login');
+           document.getElementById('notebook-qa-change').onclick=async()=>{
+             if(busy)return;
+             busy=true;
+             try{
+               if(await a()?.changeInlinePassword()){announce();out.textContent='密码已更新，请用新密码重新连接这个账号。';}
+             }catch{out.textContent='密码修改未确认，请先核对登录。';}
+             finally{busy=false;}
+           };
+           async function run(persist){""")
+          # The main application functions are inside the workspace-ready closure. Expose
+          # only the one QA control dispatcher, not the live workspace object or bearer.
+          change("function notebookBeginAccountInWorkspace(a,input){","window.__NOTEBOOK_QA_SWITCH__=(input)=>notebookCloudSwitchAccount(input,true);\nfunction notebookBeginAccountInWorkspace(a,input){")
+          change("const result=await notebookCloudSwitchAccount({mode,intent:'cloud-workspace'},true);","const result=await window.__NOTEBOOK_QA_SWITCH__?.({mode,intent:'cloud-workspace'});")
+          change("   if(!await a?.hasSession()){out.textContent='请先登录本轮测试账号。';return;}",
+          """   if(!await a?.hasSession()||!pageScope||a.draftScope()!==pageScope){out.textContent='请先登录当前工作区对应的测试账号。';return;}""")
+          assert s.count('id="notebook-qa-receipt"')==1
+          with a.destination.open("x",encoding="utf-8") as f:f.write(s)
+          print(hashlib.sha256(s.encode()).hexdigest())
+          QA_SCOPE_BUILDER
           (cd "$stage" && sha256sum -c "$manifest")
           test "$(find "$stage/test" -type f -printf '%f\n' | LC_ALL=C sort | paste -sd,)" = 'index.html'
-          echo "aebaa35ed4a03ed98b4cb9e6840d460cf8efa6ba893fc050f58734af285bec83  $stage/test/index.html" | sha256sum -c -
+          echo "bdbe739fa40e889f94f24c270e6f628ab8114d88764a5ced71e88ceeaf396946  $stage/test/index.html" | sha256sum -c -
+      - name: Browser gate for same-device account isolation
+        run: |
+          set -euo pipefail
+          export NOTEBOOK_PLAYWRIGHT_PATH="$PWD/baseline-source/node_modules/playwright-core/index.mjs"
+          export NOTEBOOK_BROWSER_BIN="$(command -v google-chrome)"
+          export NOTEBOOK_QA_PAGE="$RUNNER_TEMP/notebook-pages/test/index.html"
+          export NOTEBOOK_QA_ASSETS="$RUNNER_TEMP/notebook-pages"
+          test -r "$NOTEBOOK_PLAYWRIGHT_PATH"
+          cat > "$RUNNER_TEMP/scoped-browser-test.mjs" <<'SCOPED_BROWSER'
+          const {chromium}=await import(process.env.NOTEBOOK_PLAYWRIGHT_PATH||'playwright-core');
+          import assert from 'node:assert/strict';
+          import {readFile} from 'node:fs/promises';
+          import {resolve,join} from 'node:path';
+          const browser=await chromium.launch({headless:true,executablePath:process.env.NOTEBOOK_BROWSER_BIN,
+           args:['--no-sandbox','--disable-dev-shm-usage']});
+          const pageHtml=await readFile(process.env.NOTEBOOK_QA_PAGE||new URL('./scoped.html',import.meta.url));
+          const main='https://lanzaihua.github.io', back='https://four-subject-notebook-accounts-qa.pages.dev';
+          const widget='https://challenges.cloudflare.com';
+          try{
+           for(const width of [390,1440]){
+           const context=await browser.newContext({viewport:{width,height:900},serviceWorkers:'block'});
+           const page=await context.newPage();
+           await page.clock.setFixedTime(new Date('2026-12-16T04:02:00Z'));
+           const top=[],api=[],pwd={alpha:'TempPass9Qa'},state=new Map(),results=[],errors=[];
+           const tokens=new Map();let serial=0;const headers={'access-control-allow-origin':main,'access-control-allow-headers':'content-type, authorization',
+            'access-control-allow-methods':'GET, POST, PUT','cache-control':'no-store'};
+           page.on('pageerror',e=>errors.push(e.message));page.on('framenavigated',f=>{if(f===page.mainFrame())top.push(f.url());});
+           await page.route('**/*',async route=>{
+            const request=route.request(),u=new URL(request.url()),p=u.pathname;
+            if(u.origin===main&&p==='/test/')return route.fulfill({body:pageHtml,contentType:'text/html; charset=utf-8'});
+            if(u.origin===main&&p.startsWith('/data/')){
+              const file=process.env.NOTEBOOK_QA_ASSETS ? join(resolve(process.env.NOTEBOOK_QA_ASSETS),p) : new URL('../dist-pages'+p,import.meta.url);
+              try{return route.fulfill({body:await readFile(file),contentType:p.endsWith('.json')?'application/json':'application/octet-stream'});}catch{return route.fulfill({status:404});}
+            }
+            if(u.origin===widget&&p==='/turnstile/v0/api.js'){
+              return route.fulfill({contentType:'text/javascript',body:`window.turnstile={render(el,opt){const button=document.createElement('button');button.type='button';button.textContent='模拟验证';button.onclick=()=>opt.callback('synthetic-only-proof');el.append(button);return 'fixture';},remove(){}};`});
+            }
+            if(u.origin!==back||!p.startsWith('/v1/'))return route.abort('blockedbyclient');
+            if(request.method()==='OPTIONS')return route.fulfill({status:204,headers});
+            api.push(p);
+            assert.equal(request.headers()['origin'],main);
+            const data=request.postDataJSON()??{},bearer=request.headers().authorization?.split(' ')[1],owner=tokens.get(bearer);
+            let response={error:'unexpected'},status=404;
+            if(p==='/v1/account/signup-proof'){response={siteKey:'0x-synthetic-only',nonce:'N'.repeat(43),until:9999999999,signature:'S'.repeat(43),cdata:'fixture-cdata'};status=200;}
+            if(p==='/v1/account/register'&&data.token==='synthetic-only-proof'&&data.consent==='yes'){
+              pwd[data.username]=data.password;response={ok:true};status=201;
+            }
+            if(p==='/v1/account/login'){
+              status=401;response={error:'not_verified'};
+              if(pwd[data.username]===data.password){const tok=(data.username==='alpha'?'A':'B').repeat(37)+String(++serial).padStart(6,'0');tokens.set(tok,data.username);status=200;response={token:tok,expiresIn:600};}
+            }
+            if(p==='/v1/notebook/meta'&&owner){response={syncScope:(owner==='alpha'?'X':'Y').repeat(43),rev:0,hasCloudState:false,accountLabel:owner};status=200;}
+            if(p==='/v1/notebook/state'&&owner){response={state:null,rev:0};status=200;}
+            if(p==='/v1/auth/logout'&&owner){tokens.delete(bearer);response={ok:true};status=200;}
+            if(p==='/v1/account/change-password'&&owner&&pwd[owner]===data.currentPassword){
+              pwd[owner]=data.password;tokens.delete(bearer);status=200;response={ok:true};
+            }
+            if(p==='/v1/qa/synthetic-state'&&owner){
+              status=200;
+              if(request.method()==='PUT'){
+                assert.deepEqual(Object.keys(data).sort(),['action','writeId']);
+                assert.equal(data.action,'save_one_demo');
+                state.set(owner,{rev:1,writeId:data.writeId,state:{entries:{gaodai:[{id:'synthetic-main-site-acceptance',title:'验收专用：合成错题'}]}}});
+                response={rev:1,writeId:data.writeId};
+              }else response=state.get(owner)??{rev:0,state:null};
+            }
+            return route.fulfill({status,headers,contentType:'application/json',body:JSON.stringify(response)});
+           });
+           await page.goto(main+'/test/',{waitUntil:'domcontentloaded',timeout:20000});
+           const dialog=page.locator('dialog[aria-labelledby="notebook-inline-title"]');
+           const fill=async (fields,button)=>{
+            for(const [key,value] of Object.entries(fields))await dialog.locator('input[name="'+key+'"]').fill(value);
+            await dialog.getByRole('button',{name:button,exact:true}).click();
+           };
+           const landing=async()=>assert.equal(page.url().split('#')[0],main+'/test/');
+           const clicks=(id)=>page.locator('#notebook-qa-'+id).click();
+           const user=page.locator('#notebook-qa-account-status');
+           const title='QA-A-LOCAL-题目只归 A';
+           const waitReady=()=>user.getByText(/已登录当前测试账号/).waitFor();
+           async function login(name,pw,{remount=false,fail=false}={}){
+             await clicks('login');
+             const action=()=>fill({username:name,password:pw},'登录');
+             if(remount){
+               await Promise.all([page.waitForEvent('domcontentloaded'),action()]);
+               await user.getByText(/请再登录该账号一次/).waitFor();
+               assert.doesNotMatch(await page.evaluate(()=>JSON.stringify(sessionStorage)),/[AB]{30}/,'never persist a session token');
+             } else {await action();if(fail)await dialog.getByText(/未能验证账号或当前密码/).waitFor();else await waitReady();}
+             await landing();
+           }
+           const hold=async()=>user.getByText(/当前是验收访客工作区/).waitFor();
+           await hold();
+           await clicks('register');
+           await dialog.getByRole('button',{name:'模拟验证'}).click();
+           await dialog.locator('input[type="checkbox"]').check();
+           await fill({username:'beta',password:'SecondPass9',confirmPassword:'SecondPass9'},'注册账号');
+           await dialog.getByRole('heading',{name:'登录错题本'}).waitFor();
+           await Promise.all([page.waitForEvent('domcontentloaded'),fill({username:'beta',password:'SecondPass9'},'登录')]);
+           await user.getByText(/请再登录该账号一次/).waitFor();
+           await login('beta','SecondPass9');
+           await page.evaluate(()=>{location.hash='#/gaodai/entries';});
+           await page.locator('[data-act="add-entry"]:visible').first().click();
+           await page.locator('#editor[open] #f-code').fill('QA-LOCAL-01');
+           await page.locator('#editor[open] #blockEditors .b-md').first().fill(title);
+           await page.locator('#editor[open] [data-act="save-entry"]').click();
+           await page.locator('#main .entry-title').filter({hasText:title}).first().waitFor();
+           await clicks('save');
+           await page.locator('#notebook-qa-result').getByText('云端写入并回读成功',{exact:false}).waitFor();
+           await login('alpha','TempPass9Qa',{remount:true});
+           await login('alpha','TempPass9Qa');
+           await page.evaluate(()=>{location.hash='#/gaodai/entries';});
+           await page.locator('#main h1').filter({hasText:'错题'}).waitFor();
+           assert.equal(await page.locator('#main .entry-title').filter({hasText:title}).count(),0,'A local entry must not appear under B');
+           await clicks('read');
+           await page.locator('#notebook-qa-result').getByText('当前测试账号的云端没有合成错题。',{exact:true}).waitFor();
+           await clicks('change');
+           await fill({currentPassword:'TempPass9Qa',password:'ChangedPass7',confirmPassword:'ChangedPass7'},'保存新密码');
+           await page.locator('#notebook-qa-result').getByText(/密码已更新/).waitFor();
+           await login('alpha','TempPass9Qa',{fail:true});
+           await dialog.getByRole('button',{name:'取消',exact:true}).click();
+           await login('alpha','ChangedPass7');
+           await login('beta','SecondPass9',{remount:true});
+           await login('beta','SecondPass9');
+           await page.evaluate(()=>{location.hash='#/gaodai/entries';});
+           await page.locator('#main .entry-title').filter({hasText:title}).first().waitFor();
+           await clicks('read');
+           await page.locator('#notebook-qa-result').getByText('已从云端读回',{exact:false}).waitFor();
+           assert.ok(top.every(x=>x.split('#')[0]===main+'/test/'));
+           assert.ok(api.includes('/v1/account/register')&&api.includes('/v1/auth/logout')&&api.includes('/v1/account/change-password'));
+           assert.ok(!api.some(p=>p==='/v1/auth/start'||p==='/v1/auth/exchange'||p==='/v1/notebook/state'));
+           assert.deepEqual(errors,[]);
+           console.log(JSON.stringify({viewport:width,sameSite:true,manualItemIsolated:true,returnToOriginalWorks:true,readback:true,passwordChange:true,backend:'isolated browser fixture'}));
+           await context.close();
+           }
+          }finally{await browser.close();}
+          SCOPED_BROWSER
+          node "$RUNNER_TEMP/scoped-browser-test.mjs"
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa
         with:
           name: notebook-pages-baseline
@@ -145,7 +531,7 @@ jobs:
     if: inputs.publish_test
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 29
+    timeout-minutes: 43
     permissions:
       actions: read
       contents: read
@@ -162,9 +548,9 @@ jobs:
           CLOSE_EPOCH: ${{ inputs.close_epoch }}
         run: |
           set -euo pipefail
-          test "$CLOSE_EPOCH" = 1797390900
+          test "$CLOSE_EPOCH" = 1797394500
           remain="$((CLOSE_EPOCH-$(date +%s)))"
-          (( remain >= 480 && remain <= 2220 ))
+          (( remain >= 480 && remain <= 3120 ))
           test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')" = feda3d00cb8117ad05b1d2da936cb3e5556df54b
           latest="$(gh api "repos/$GITHUB_REPOSITORY/deployments?environment=github-pages&per_page=12" --jq '.[].id')"
           current=''
@@ -173,16 +559,16 @@ jobs:
             if [ -n "$current" ]; then break; fi
           done
           case "$current" in
-            "https://github.com/$GITHUB_REPOSITORY/actions/runs/49690591358/job/153063540814") ;;
+            "https://github.com/$GITHUB_REPOSITORY/actions/runs/49704100698/job/153115521595") ;;
             *) exit 1 ;;
           esac
           test "$(curl --fail --silent --show-error --max-time 30 https://lanzaihua.github.io/ | sha256sum | cut -d' ' -f1)" = f3813d0cb0d71a73a17e42c9b839eb6f59118a3a359f0316e040114923ee03e9
           test "$(curl --silent --show-error --max-time 15 -o /dev/null -w '%{http_code}' https://lanzaihua.github.io/test/)" = 404
           hdr="$RUNNER_TEMP/isolated-account-preflight"
           worker='https://four-subject-notebook-accounts-qa.pages.dev'
-          start=1797390000
+          start=1797393600
           until_open="$((start-$(date +%s)))"
-          (( until_open <= 1320 ))
+          (( until_open <= 2220 ))
           if (( until_open > 0 )); then sleep "$until_open"; fi
           checks=(
             'POST content-type /v1/account/signup-proof'
@@ -233,7 +619,7 @@ jobs:
             test "$(sha256sum "$body" | cut -d' ' -f1)" = "$expected"
           }
           for attempt in 1 2 3 4 5 6; do
-            if verify_page 'https://lanzaihua.github.io/test/' aebaa35ed4a03ed98b4cb9e6840d460cf8efa6ba893fc050f58734af285bec83 "$temp/test" &&
+            if verify_page 'https://lanzaihua.github.io/test/' bdbe739fa40e889f94f24c270e6f628ab8114d88764a5ced71e88ceeaf396946 "$temp/test" &&
                verify_page 'https://lanzaihua.github.io/' f3813d0cb0d71a73a17e42c9b839eb6f59118a3a359f0316e040114923ee03e9 "$temp/home"; then
               echo "Temporary route SHA and original homepage SHA verified from production URLs."
               exit 0
@@ -263,7 +649,7 @@ jobs:
           CLOSE_EPOCH: ${{ inputs.close_epoch }}
         run: |
           set -euo pipefail
-          test "$CLOSE_EPOCH" = 1797390900
+          test "$CLOSE_EPOCH" = 1797394500
           remain="$((CLOSE_EPOCH-$(date +%s)))"
           (( remain <= 900 ))
           if (( remain > 0 )); then sleep "$remain"; fi
@@ -283,7 +669,7 @@ jobs:
             esac
           done
           test "$own_live" = 1
-          echo "aebaa35ed4a03ed98b4cb9e6840d460cf8efa6ba893fc050f58734af285bec83  $RUNNER_TEMP/temporary-index" | sha256sum -c -
+          echo "bdbe739fa40e889f94f24c270e6f628ab8114d88764a5ced71e88ceeaf396946  $RUNNER_TEMP/temporary-index" | sha256sum -c -
           echo 'rollback=true' >> "$GITHUB_OUTPUT"
       - id: deployment
         if: steps.cleanup.outputs.rollback == 'true'
