@@ -1101,7 +1101,14 @@ jobs:
            await fresh.locator('#main h1').filter({hasText:'知识笔记'}).waitFor();
            await fresh.locator('.kb-list-item').filter({hasText:kbTitle}).click();
            assert.equal(await fresh.locator('#kbTitle').inputValue(),kbTitle);
-           assert.equal(await fresh.locator('#kbBody').inputValue(),kbBody);
+           const freshBody=fresh.locator('#kbBody');
+           const preview=fresh.locator('.kb-preview');
+           await freshBody.or(preview).waitFor();
+           if(await preview.isVisible()){
+            assert.ok((await preview.textContent()).includes('仅本轮隔离测试的数据'));
+            await fresh.locator('.kb-editor-head [data-act="kb-mode"]').click();
+           }
+           assert.equal(await freshBody.inputValue(),kbBody);
            await fresh.evaluate(()=>{location.hash='#/final/plan';});
            await fresh.locator('[data-section="plan"][aria-selected="true"]').waitFor();
            assert.equal(await fresh.locator('input[data-final-field="date"]').first().inputValue(),planDate);
