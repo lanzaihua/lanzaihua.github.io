@@ -1,9 +1,9 @@
-name: Isolated notebook network diagnostic
+name: Isolated notebook acceptance window
 on:
   workflow_dispatch:
     inputs:
       publish_test:
-        description: Open no-account diagnostic only; remove it at the authorised cutoff
+        description: Open temporary test route and automatically remove it at the authorised cutoff
         type: boolean
         default: false
         required: true
@@ -45,7 +45,7 @@ jobs:
           npm ci --ignore-scripts
           npm run build:pages
           npm run verify:shortlink-build
-      - name: Check every baseline file, then add only the no-account diagnostic to a copy
+      - name: Check every baseline file, then add only the single temporary link to a copy
         run: |
           set -euo pipefail
           manifest="$PWD/notebook-limited-acceptance/baseline.sha256"
@@ -57,10 +57,82 @@ jobs:
           stage="$RUNNER_TEMP/notebook-pages"
           cp -a -- "$base" "$stage"
           mkdir -- "$stage/test"
-          install -m 0644 notebook-limited-acceptance/mainland-network-probe.html "$stage/test/index.html"
+          python3 notebook-limited-acceptance/apply-delta.py "$base/index.html" notebook-limited-acceptance/full.delta.json.gz "$RUNNER_TEMP/base-account.html"
+          python3 - "$RUNNER_TEMP/base-account.html" "$stage/test/index.html" --start-ms 1797390000000 --end-ms 1797390900000 --run 14a4d6771100 <<'NOTEBOOK_BUILDER'
+          """Generate an undeployed, disposable QA-page variant from the reviewed acceptance page."""
+          import argparse
+          import hashlib
+          import re
+          from pathlib import Path
+
+          args = argparse.ArgumentParser()
+          args.add_argument("source", type=Path)
+          args.add_argument("dest", type=Path)
+          args.add_argument("--start-ms", required=True, type=int)
+          args.add_argument("--end-ms", required=True, type=int)
+          args.add_argument("--run", required=True)
+          a = args.parse_args()
+          assert 0 < a.start_ms < a.end_ms and a.end_ms-a.start_ms <= 900000
+          assert re.fullmatch(r"[a-f0-9]{12}", a.run), "Choose a new unique isolated run label."
+          src = a.source.read_bytes()
+          assert hashlib.sha256(src).hexdigest() == "d274c0da23150108ba227cfb1ad5b58539783d3bb558142cb506d2593ec11318"
+          s = src.decode("utf-8")
+          old = "https://four-subject-notebook-human-check.lanzaihua.workers.dev"
+          edge = "https://four-subject-notebook-accounts-qa.pages.dev"
+          main = "https://lanzaihua.github.io"
+          rollout = "main-pages-qa-" + a.run
+
+          def replace(before, after):
+              global s
+              assert s.count(before) == 1, before[:140]
+              s = s.replace(before, after)
+
+          replace('"authorizationUrl":"' + old + '/notebook-account/login"', '"authorizationUrl":"' + main + '/test/"')
+          assert s.count(old) == 3
+          s = s.replace(old, edge)
+          assert s.count("main-lifecycle-8e47ab19") == 2
+          s = s.replace("main-lifecycle-8e47ab19", rollout)
+          replace("  const formal=false, mainQa=config?.mode==='main-lifecycle-acceptance';",
+                  f"  const formal=false, mainQa=config?.mode==='main-lifecycle-acceptance';\n"
+                  f"  const qaUntil = {a.end_ms};\n"
+                  f"  const qaOpen = () => Date.now() >= {a.start_ms} && Date.now() < qaUntil;")
+          replace('if(!mainQa||w.location.origin', 'if(!mainQa||!qaOpen()||w.location.origin')
+          replace(r"""!/^https:\/\/[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.workers\.dev$/.test(config.backendOrigin)||
+                /(?:^|[.\/-])(?:pilot|preview|test|staging|shortlink)(?:[.-]|$)/.test(config.backendOrigin)""",
+                  f'config.backendOrigin!=="{edge}"')
+          replace("login.origin!==server.origin||login.pathname!=='/notebook-account/login'",
+                  "login.origin!==production||login.pathname!=='/test/'")
+          replace("  async function request(path,{method='GET',payload,binary,arrayBuffer=false,withAuth=false,host=server,handoffBearer}={}) {",
+                  """  async function request(path,{method='GET',payload,binary,arrayBuffer=false,withAuth=false,host=server,handoffBearer}={}) {
+              const key=method+' '+path;
+              if(!qaOpen()||host!==server||binary||arrayBuffer||![
+                'POST /v1/account/signup-proof','POST /v1/account/register','POST /v1/account/login',
+                'POST /v1/account/change-password','POST /v1/auth/logout','GET /v1/notebook/meta',
+                'GET /v1/qa/synthetic-state','PUT /v1/qa/synthetic-state'
+              ].includes(key)) throw Error('notebook_qa_unavailable');""")
+          replace("""    const accountRequest=host===server&&(/^\\/v1\\/account\\//.test(path)||path==='/v1/auth/logout');
+              const controller=accountRequest?new AbortController():null;
+              const timer=controller?setTimeout(()=>controller.abort(),10000):null;""",
+                  """    if(!qaOpen()) throw Error('notebook_qa_unavailable');
+              const accountRequest=true;
+              const controller=new AbortController();
+              const timer=setTimeout(()=>controller.abort(),Math.min(10000,Math.max(0,qaUntil-Date.now())));""")
+          replace("      return await (arrayBuffer?r.arrayBuffer():r.json());",
+                  "      const data=await r.json();\n      if(!qaOpen())throw Error('notebook_qa_unavailable');\n      return data;")
+          replace("    if(attempt!==authAttempt||token!==owner)return {authenticated:false};\n    if(switchWorkspace){",
+                  "    if(attempt!==authAttempt||token!==owner||!qaOpen()||deadline<=Date.now())return {authenticated:false};\n    if(switchWorkspace){")
+          before="if(attempt!==authAttempt||token!==owner||!switchWorkspace.unchanged())return {authenticated:false};"
+          assert s.count(before)==2
+          s=s.replace(before,"if(attempt!==authAttempt||token!==owner||!switchWorkspace.unchanged()||!qaOpen()||deadline<=Date.now())return {authenticated:false};")
+          assert old not in s and 'config.backendOrigin!=="'+edge+'"' in s
+          a.dest.parent.mkdir(parents=True, exist_ok=True)
+          with a.dest.open("xb") as out:
+              out.write(s.encode("utf-8"))
+          print(hashlib.sha256(s.encode("utf-8")).hexdigest())
+          NOTEBOOK_BUILDER
           (cd "$stage" && sha256sum -c "$manifest")
           test "$(find "$stage/test" -type f -printf '%f\n' | LC_ALL=C sort | paste -sd,)" = 'index.html'
-          echo "7d309d04e5c042eb6c3850b3b84192a0dd3b2ad96d18dc5b276730803c424e20  $stage/test/index.html" | sha256sum -c -
+          echo "aebaa35ed4a03ed98b4cb9e6840d460cf8efa6ba893fc050f58734af285bec83  $stage/test/index.html" | sha256sum -c -
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa
         with:
           name: notebook-pages-baseline
@@ -73,7 +145,7 @@ jobs:
     if: inputs.publish_test
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 12
     permissions:
       actions: read
       contents: read
@@ -90,9 +162,9 @@ jobs:
           CLOSE_EPOCH: ${{ inputs.close_epoch }}
         run: |
           set -euo pipefail
-          test "$CLOSE_EPOCH" = 1797380880
+          test "$CLOSE_EPOCH" = 1797390900
           remain="$((CLOSE_EPOCH-$(date +%s)))"
-          (( $(date +%s) >= 1797379080 && remain >= 600 && remain <= 1800 ))
+          (( remain >= 480 && remain <= 1260 ))
           test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')" = feda3d00cb8117ad05b1d2da936cb3e5556df54b
           latest="$(gh api "repos/$GITHUB_REPOSITORY/deployments?environment=github-pages&per_page=12" --jq '.[].id')"
           current=''
@@ -106,15 +178,45 @@ jobs:
           esac
           test "$(curl --fail --silent --show-error --max-time 30 https://lanzaihua.github.io/ | sha256sum | cut -d' ' -f1)" = f3813d0cb0d71a73a17e42c9b839eb6f59118a3a359f0316e040114923ee03e9
           test "$(curl --silent --show-error --max-time 15 -o /dev/null -w '%{http_code}' https://lanzaihua.github.io/test/)" = 404
-          u='https://four-subject-notebook-network-check.pages.dev'
-          h="$RUNNER_TEMP/isolated-pages-cors"
-          code="$(curl --silent --show-error --max-time 12 -o /dev/null -D "$h" -w '%{http_code}' -X OPTIONS -H 'Origin: https://lanzaihua.github.io' -H 'Access-Control-Request-Method: POST' -H 'Access-Control-Request-Headers: content-type' "$u/api/read-only-probe")"
-          test "$code" = 204
-          tr -d '\r' < "$h" | grep -iEx 'access-control-allow-origin:[[:space:]]*https://lanzaihua\.github\.io'
-          ! grep -qiE '^(set-cookie|location|access-control-allow-credentials):' "$h"
-          curl --silent --show-error --fail --max-time 12 -H 'Origin: https://lanzaihua.github.io' -H 'Content-Type: application/json' --data-binary '{"probe":"pages-mainland-20261216"}' "$u/api/read-only-probe" | jq -e '. == {"probe":"pages-mainland-20261216","accountRoutes":false}'
-          test "$(curl --silent --show-error --max-time 12 -o /dev/null -w '%{http_code}' "$u/v1/account/login")" = 404
-          (( CLOSE_EPOCH-$(date +%s) >= 570 ))
+          hdr="$RUNNER_TEMP/isolated-account-preflight"
+          worker='https://four-subject-notebook-accounts-qa.pages.dev'
+          start=1797390000
+          until_open="$((start-$(date +%s)))"
+          (( until_open <= 360 ))
+          if (( until_open > 0 )); then sleep "$until_open"; fi
+          checks=(
+            'POST content-type /v1/account/signup-proof'
+            'POST content-type /v1/account/register'
+            'POST content-type /v1/account/login'
+            'POST authorization,content-type /v1/account/change-password'
+            'GET authorization /v1/notebook/meta'
+            'POST authorization /v1/auth/logout'
+            'GET authorization /v1/qa/synthetic-state'
+            'PUT authorization,content-type /v1/qa/synthetic-state'
+          )
+          pids=()
+          for i in "${!checks[@]}"; do
+            read -r verb headers path <<< "${checks[$i]}"
+            (
+              set -euo pipefail
+              response="$hdr-$i"
+              status="$(curl --silent --show-error --max-time 15 -o /dev/null -D "$response" -w '%{http_code}' -X OPTIONS -H 'Origin: https://lanzaihua.github.io' -H "Access-Control-Request-Method: $verb" -H "Access-Control-Request-Headers: $headers" "$worker$path")"
+              test "$status" = 204
+              tr -d '\r' < "$response" | grep -iEx 'access-control-allow-origin:[[:space:]]*https://lanzaihua\.github\.io'
+              ! grep -qiE '^(set-cookie|location|access-control-allow-credentials):' "$response"
+            ) & pids+=("$!")
+          done
+          for pid in "${pids[@]}"; do wait "$pid"; done
+          # Deliberately invalid JSON shape: the route reaches private backend
+          # and checks both test attestations before verifying the shape.
+          # No username, password, token, challenge issuance, or write.
+          status="$(curl --silent --show-error --max-time 12 -D "$hdr-receipt" -o "$hdr-body" -w '%{http_code}' -H 'Origin: https://lanzaihua.github.io' -H 'Content-Type: application/json' --data-binary '{"preflight":true}' "$worker/v1/account/signup-proof")"
+          test "$status" = 400
+          jq -e '. == {"error":"invalid_request"}' "$hdr-body" >/dev/null
+          tr -d '\r' < "$hdr-receipt" | grep -iEx 'access-control-allow-origin:[[:space:]]*https://lanzaihua\.github\.io'
+          ! grep -qiE '^(set-cookie|location|access-control-allow-credentials):' "$hdr-receipt"
+          curl --fail --silent --show-error --max-time 15 -o /dev/null 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'
+          (( CLOSE_EPOCH-$(date +%s) >= 330 ))
       - id: deployment
         uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e
         with:
@@ -131,7 +233,7 @@ jobs:
             test "$(sha256sum "$body" | cut -d' ' -f1)" = "$expected"
           }
           for attempt in 1 2 3 4 5 6; do
-            if verify_page 'https://lanzaihua.github.io/test/' 7d309d04e5c042eb6c3850b3b84192a0dd3b2ad96d18dc5b276730803c424e20 "$temp/test" &&
+            if verify_page 'https://lanzaihua.github.io/test/' aebaa35ed4a03ed98b4cb9e6840d460cf8efa6ba893fc050f58734af285bec83 "$temp/test" &&
                verify_page 'https://lanzaihua.github.io/' f3813d0cb0d71a73a17e42c9b839eb6f59118a3a359f0316e040114923ee03e9 "$temp/home"; then
               echo "Temporary route SHA and original homepage SHA verified from production URLs."
               exit 0
@@ -161,9 +263,9 @@ jobs:
           CLOSE_EPOCH: ${{ inputs.close_epoch }}
         run: |
           set -euo pipefail
-          test "$CLOSE_EPOCH" = 1797380880
+          test "$CLOSE_EPOCH" = 1797390900
           remain="$((CLOSE_EPOCH-$(date +%s)))"
-          (( remain <= 1800 ))
+          (( remain <= 900 ))
           if (( remain > 0 )); then sleep "$remain"; fi
           u='https://lanzaihua.github.io/test/'
           status="$(curl --silent --show-error --max-time 15 -o "$RUNNER_TEMP/temporary-index" -w '%{http_code}' "$u")"
@@ -181,7 +283,7 @@ jobs:
             esac
           done
           test "$own_live" = 1
-          echo "7d309d04e5c042eb6c3850b3b84192a0dd3b2ad96d18dc5b276730803c424e20  $RUNNER_TEMP/temporary-index" | sha256sum -c -
+          echo "aebaa35ed4a03ed98b4cb9e6840d460cf8efa6ba893fc050f58734af285bec83  $RUNNER_TEMP/temporary-index" | sha256sum -c -
           echo 'rollback=true' >> "$GITHUB_OUTPUT"
       - id: deployment
         if: steps.cleanup.outputs.rollback == 'true'
