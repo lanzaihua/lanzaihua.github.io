@@ -1,31 +1,55 @@
-<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; connect-src https://four-subject-notebook-network-check.pages.dev; base-uri 'none'; form-action 'none'"><title>主站连通性检查</title><main><h1>主站连通性检查</h1><p>只发送一条固定测试文字，不收集账号、密码或错题，不改变数据。</p><button type="button" id="check" disabled>检查一次</button><p id="status" role="status" aria-live="polite">请等待页面就绪。</p></main><script>
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; connect-src https://four-subject-notebook-network-check.pages.dev https://four-subject-notebook-accounts-qa.pages.dev; base-uri 'none'; form-action 'none'">
+<title>错题本｜大陆网络诊断</title>
+<main><h1>错题本｜大陆网络诊断</h1><p>不登录，不提交账号或密码。此检查不代表账号与同步功能已经通过。</p>
+<button type="button" id="check">检查一次</button>
+<p id="ordinary" role="status">普通诊断入口：未检查</p><p id="account" role="status">账号验收域名：未检查</p>
+<a href="/">返回错题本</a></main>
+<script>
 'use strict';
-const begin=1797379080000, end=1797380880000;
-const button=document.getElementById('check'), status=document.getElementById('status');
-const ready=()=>location.origin==='https://lanzaihua.github.io' && Date.now()>=begin && Date.now()<end;
-let used=false;
-function update(){if(!ready()){button.disabled=true;status.textContent='诊断窗口未开放或已结束。';}else if(!used){button.disabled=false;status.textContent='请点击「检查一次」。';}}
-button.onclick=async()=>{
-  if(used || !ready())return update();
-  used=true;button.disabled=true;status.textContent='正在等待新入口回应…';
-  const controller=new AbortController();
-  const timer=setTimeout(()=>controller.abort(), Math.min(10000,end-Date.now()));
-  try{
-    const response=await fetch('https://four-subject-notebook-network-check.pages.dev/api/read-only-probe',{
-      method:'POST',mode:'cors',credentials:'omit',redirect:'error',cache:'no-store',referrerPolicy:'no-referrer',
-      headers:{'Content-Type':'application/json'},body:'{"probe":"pages-mainland-20261216"}',signal:controller.signal
-    });
-    if(!ready())return update();
-    if(!response.ok){status.textContent='新入口已回应，但返回异常（HTTP '+response.status+'）。';return;}
-    const result=await response.json();
-    if(!ready())return update();
-    status.textContent=result?.probe==='pages-mainland-20261216' && result?.accountRoutes===false
-      ?'主站到新入口：通过。账号功能尚未测试。'
-      :'新入口已回应，但回执不匹配。';
-  }catch(e){if(!ready())return update();status.textContent=controller.signal.aborted
-    ?'等待新入口超时。'
-    :'请求未收到浏览器可读取的回应。';}
-  finally{clearTimeout(timer);}
-};
-update();setInterval(update,1000);
+const button = document.getElementById('check');
+const routes = [
+  ['ordinary', '普通诊断入口', 'https://four-subject-notebook-network-check.pages.dev/api/read-only-probe', 'pages-mainland-20261216'],
+  ['account', '账号验收域名', 'https://four-subject-notebook-accounts-qa.pages.dev/v1/qa/reachability', 'notebook-accounts-qa-reachability-v1']
+];
+const active = () => location.origin === 'https://lanzaihua.github.io' && location.pathname === '/test/' && Date.now() >= 1797383400000 && Date.now() < 1797384300000;
+const say = (id, label, message) => { document.getElementById(id).textContent = label + '：' + message; };
+let started = false;
+function stop() {
+  button.disabled = true;
+  for (const [id, label] of routes) say(id, label, '未开放或已结束');
+}
+async function probe([id, label, url, marker]) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), Math.min(8000, Math.max(1, 1797384300000 - Date.now())));
+  try {
+    const response = await fetch(url, {method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({probe:marker}),credentials:'omit',redirect:'error',cache:'no-store',
+      referrerPolicy:'no-referrer',signal:controller.signal});
+    if (!active()) return stop();
+    if (response.status !== 200 || !(response.headers.get('content-type') || '').startsWith('application/json')) {
+      return say(id,label,'收到非预期响应（HTTP ' + response.status + '）');
+    }
+    const result = await response.json();
+    if (!active()) return stop();
+    if (!result || Object.keys(result).length !== 2 || result.probe !== marker || result.accountRoutes !== false) {
+      return say(id,label,'已连接，回执不匹配');
+    }
+    say(id,label,'通过（仅无账号连通性）');
+  } catch {
+    if (!active()) return stop();
+    say(id,label,controller.signal.aborted ? '请求超时' : '未取得可读取的回执');
+  } finally { clearTimeout(timeout); }
+}
+if (!active()) stop();
+button.addEventListener('click', async () => {
+  if (!active()) return stop();
+  if (started) return;
+  started = true;
+  button.disabled = true;
+  for (const [id,label] of routes) say(id,label,'检查中');
+  await Promise.all(routes.map(probe));
+});
 </script></html>
