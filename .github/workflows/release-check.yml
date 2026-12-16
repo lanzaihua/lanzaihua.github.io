@@ -785,7 +785,11 @@ jobs:
           first=src.index(b"function openEditor(")
           last=src.index(b"function field(",first)
           assert src.count(b"function openEditor(")==1
-          page.write_bytes(src[:first]+focus.read_bytes()+b"\x0a"+src[last:])
+          src=src[:first]+focus.read_bytes()+b"\x0a"+src[last:]
+          key=b"function finalExamMock() {"
+          assert src.count(key)==1
+          fixture=b"window.addEventListener('notebook-isolated-fixture-paper',function(e){if(e.detail?.id==='qa-exam-offline')finalData().mock=e.detail;});\x0a"
+          page.write_bytes(src.replace(key,fixture+key,1))
           print("Durable-save change layered on the verified isolated browser fixture only.")
           PY_EDIT
           cat > "$RUNNER_TEMP/site-smoke.mjs" <<'SMOKE'
@@ -1079,9 +1083,10 @@ jobs:
             const d=new Date(Date.now()).toISOString();
             const q=[{id:'qa-fill',type:'fill',title:'验收填空',question:'填写合成练习指定数字',answer,score:60},
               {id:'qa-draw',type:'subjective',title:'验收手写',question:'用笔画出一条线',answer:'任意线条',score:40}];
-            finalData().mock={id:examId,title:examTitle,createdAt:d,startedAt:new Date(Date.now()-31*60000).toISOString(),
+            const paper={id:examId,title:examTitle,createdAt:d,startedAt:new Date(Date.now()-31*60000).toISOString(),
               endsAt:new Date(Date.now()+89*60000).toISOString(),duration:120,subject:'gaodai',status:'active',examSource:'standard',
               answers:{},questions:q.map(v=>({...v,subject:'gaodai',subjectName:'高等代数',chapter:'验收',points:[],pitfalls:[]}))};
+            window.dispatchEvent(new CustomEvent('notebook-isolated-fixture-paper',{detail:paper}));
             location.hash='#/final/exam';
            },{examTitle,examId,answer});
            await page.locator('button[data-act="final-exam-resume"]').click();
