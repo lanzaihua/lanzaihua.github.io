@@ -1,4 +1,4 @@
-name: Notebook editor save event trace (no deploy)
+name: Notebook durable editor fix browser check (no deploy)
 on:
   workflow_dispatch:
 permissions:
@@ -546,6 +546,121 @@ jobs:
           export NOTEBOOK_QA_PAGE="$RUNNER_TEMP/notebook-pages/test/index.html"
           export NOTEBOOK_QA_ASSETS="$RUNNER_TEMP/notebook-pages"
           test -r "$NOTEBOOK_PLAYWRIGHT_PATH"
+          cat > "$RUNNER_TEMP/editor-fix.js" <<'EDITOR_FIX'
+          function editorSnapshotContains(raw, subjectId, entry) {
+            if (typeof raw !== 'string') return false;
+            try {
+              var list = JSON.parse(raw)?.entries?.[subjectId];
+              if (!Array.isArray(list)) return false;
+              var expected = JSON.stringify(entry);
+              return list.some(function (e) { return e && e.id === entry.id && JSON.stringify(e) === expected; });
+            } catch (_) { return false; }
+          }
+          
+          async function saveEditor() {
+            var dlg = qs('#editor');
+            if (!dlg || dlg._localSaveInFlight) return;
+            var draft = dlg._draft;
+            var recovery = dlg._recoveryDraft;
+            var beforeStorageKey = STORAGE_KEY;
+            var subjectId = dlg.dataset.subject;
+            var mode = dlg.dataset.mode;
+            if (dlg._recoveryDraft && !dlg._recoveryDraft.mayCommit()) {
+              toast(dlg._recoveryDraft.scopeChanged?.()
+                ? '账号已切换过。草稿仍在本机，请在原账号下重新打开编辑器。'
+                : '原题已更新。草稿仍在本机，请重新打开后核对，不会覆盖现有内容。');
+              return;
+            }
+            var e;
+            try { e = collectEditor(); } catch (err) { toast('保存失败：' + err.message); return; }
+            if (!e.code) { toast('编号不能为空'); return; }
+            var list = entriesOf(subjectId);
+            var dup = list.filter(function (x) { return x.code === e.code && x.id !== e.id; });
+            if (dup.length) { toast('编号 ' + e.code + ' 已存在'); return; }
+          
+            var previous = null;
+            var inserted = false;
+            var libTplBefore = 0, libBankBefore = 0;
+            if (mode === 'edit') {
+              var idx = list.findIndex(function (x) { return x.id === e.id; });
+              if (idx >= 0) { previous = list[idx]; list[idx] = e; }
+            } else {
+              if (list.some(function (x) { return x.id === e.id; })) e.id = subjectId + '-' + e.code + '-' + Date.now();
+              list.push(e);
+              inserted = true;
+              libTplBefore = ((state.userTemplates && state.userTemplates[subjectId]) || []).length;
+              libBankBefore = ((state.userBank && state.userBank[subjectId]) || []).length;
+              syncEntryToLibraries(e);
+            }
+            state.activeSubject = subjectId;
+            var saved = markDirty(null, true);
+            if (!saved) {
+              // 保存失败：回滚内存中的半成品，保留编辑器里的草稿，绝不提示“已保存”。
+              if (inserted) {
+                state.entries[subjectId] = entriesOf(subjectId).filter(function (x) { return x.id !== e.id; });
+                if (state.userTemplates && state.userTemplates[subjectId]) state.userTemplates[subjectId].length = Math.min(state.userTemplates[subjectId].length, libTplBefore);
+                if (state.userBank && state.userBank[subjectId]) state.userBank[subjectId].length = Math.min(state.userBank[subjectId].length, libBankBefore);
+              } else if (previous) {
+                var rollback = entriesOf(subjectId).findIndex(function (x) { return x.id === e.id; });
+                if (rollback >= 0) state.entries[subjectId][rollback] = previous;
+              }
+              toast('保存失败：本机存储不可用，内容还在编辑器里，请先修复存储或导出备份', { title: '未保存' });
+              return;
+            }
+            // A queued write is not yet durable. Verify the exact row was included in
+            // the serialized snapshot, and don't let sync race ahead of that check.
+            var raw = lastWrittenRaw;
+            var initial = lastLocalSaveConfirmed;
+            var guard = Promise.resolve(initial).then(function (ok) {
+              return ok === true && STORAGE_KEY === beforeStorageKey &&
+                !recovery?.scopeChanged?.() && editorSnapshotContains(raw, subjectId, e);
+            }, function () { return false; });
+            lastLocalSaveConfirmed = guard;
+            dlg._localSaveInFlight = guard;
+            var ok = await guard;
+            if (dlg._localSaveInFlight === guard) dlg._localSaveInFlight = null;
+            if (dlg._draft !== draft || dlg._recoveryDraft !== recovery || STORAGE_KEY !== beforeStorageKey || recovery?.scopeChanged?.()) return;
+            if (!ok || !editorSnapshotContains(lastWrittenRaw, subjectId, e) ||
+                !entriesOf(subjectId).some(function (entry) { return JSON.stringify(entry) === JSON.stringify(e); })) {
+              // If the selected snapshot itself omitted this tentative row, remove
+              // only that same in-memory object; leave a concurrent or newer row alone.
+              if (!editorSnapshotContains(raw, subjectId, e) && !editorSnapshotContains(lastWrittenRaw, subjectId, e)) {
+                var current = entriesOf(subjectId);
+                var tentative = current.indexOf(e);
+                if (tentative >= 0) {
+                  if (inserted) current.splice(tentative, 1);
+                  else if (previous) current[tentative] = previous;
+                }
+              }
+              toast('没有收到本机保存确认，编辑器没有关闭。请保留草稿，核对当前账号或先导出备份。', { title: '未确认保存' });
+              return;
+            }
+            if (!dlg.open) return;
+            if (recovery) recovery.saved(guard);
+            toast(mode === 'edit' ? '已保存 · ' + e.code : '已新增 · ' + e.code);
+            if (typeof queueAutoAi === 'function') queueAutoAi(e);
+            dlg.close();
+            state.activeView = 'entries';
+            ui.open[e.id] = true;
+            location.hash = '#/' + subjectRouteId(subjectId) + '/entries';
+            render();
+            var el = document.getElementById('entry-' + e.id);
+            if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' });
+          }
+          
+          EDITOR_FIX
+          python3 - "$NOTEBOOK_QA_PAGE" "$RUNNER_TEMP/editor-fix.js" <<'PY_EDIT'
+          import hashlib,sys
+          from pathlib import Path
+          page,patch=map(Path,sys.argv[1:])
+          src=page.read_bytes()
+          assert hashlib.sha256(src).hexdigest() == "f6e60659e45358dcf6ef54d7f295f88d262543bf7cce85026aae0e82593e4a37"
+          first=src.index(b"function saveEditor() {")
+          last=src.index(b"function deleteEntry(",first)
+          assert src.count(b"function saveEditor() {")==1
+          page.write_bytes(src[:first]+patch.read_bytes()+b"\x0a"+src[last:])
+          print("Durable-save change layered on the verified isolated browser fixture only.")
+          PY_EDIT
           cat > "$RUNNER_TEMP/site-smoke.mjs" <<'SMOKE'
           import assert from 'node:assert/strict';
           import {readFile} from 'node:fs/promises';
