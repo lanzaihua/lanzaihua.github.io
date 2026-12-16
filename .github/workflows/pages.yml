@@ -283,7 +283,7 @@ jobs:
               }
             }catch(error){if(propagate)throw error;toast(notebookAccountRequestHint(error,'暂时无法切换账号，本机资料未移动。'));}
           }
-          function notebookAutoCopy(
+          function notebookAutoCopy(value){
           PILOT_EXACT
           python3 - "$RUNNER_TEMP/qa-panel.html" "$stage/test/index.html" "$RUNNER_TEMP/workspace.mjs" "$RUNNER_TEMP/pilot.js" <<'QA_SCOPE_BUILDER'
           """Generate the QA-only isolated workspace UI without changing network privileges."""
