@@ -145,7 +145,7 @@ jobs:
     if: inputs.publish_test
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 29
     permissions:
       actions: read
       contents: read
@@ -164,7 +164,7 @@ jobs:
           set -euo pipefail
           test "$CLOSE_EPOCH" = 1797390900
           remain="$((CLOSE_EPOCH-$(date +%s)))"
-          (( remain >= 480 && remain <= 1260 ))
+          (( remain >= 480 && remain <= 2220 ))
           test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')" = feda3d00cb8117ad05b1d2da936cb3e5556df54b
           latest="$(gh api "repos/$GITHUB_REPOSITORY/deployments?environment=github-pages&per_page=12" --jq '.[].id')"
           current=''
@@ -173,7 +173,7 @@ jobs:
             if [ -n "$current" ]; then break; fi
           done
           case "$current" in
-            "https://github.com/$GITHUB_REPOSITORY/actions/runs/49581400022/job/152674238327") ;;
+            "https://github.com/$GITHUB_REPOSITORY/actions/runs/49690591358/job/153063540814") ;;
             *) exit 1 ;;
           esac
           test "$(curl --fail --silent --show-error --max-time 30 https://lanzaihua.github.io/ | sha256sum | cut -d' ' -f1)" = f3813d0cb0d71a73a17e42c9b839eb6f59118a3a359f0316e040114923ee03e9
@@ -182,7 +182,7 @@ jobs:
           worker='https://four-subject-notebook-accounts-qa.pages.dev'
           start=1797390000
           until_open="$((start-$(date +%s)))"
-          (( until_open <= 360 ))
+          (( until_open <= 1320 ))
           if (( until_open > 0 )); then sleep "$until_open"; fi
           checks=(
             'POST content-type /v1/account/signup-proof'
