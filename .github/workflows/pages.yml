@@ -597,11 +597,21 @@ jobs:
           # Deliberately invalid JSON shape: the route reaches private backend
           # and checks both test attestations before verifying the shape.
           # No username, password, token, challenge issuance, or write.
-          status="$(curl --silent --show-error --max-time 12 -D "$hdr-receipt" -o "$hdr-body" -w '%{http_code}' -H 'Origin: https://lanzaihua.github.io' -H 'Content-Type: application/json' --data-binary '{"preflight":true}' "$worker/v1/account/signup-proof")"
-          test "$status" = 400
-          jq -e '. == {"error":"invalid_request"}' "$hdr-body" >/dev/null
-          tr -d '\r' < "$hdr-receipt" | grep -iEx 'access-control-allow-origin:[[:space:]]*https://lanzaihua\.github\.io'
-          ! grep -qiE '^(set-cookie|location|access-control-allow-credentials):' "$hdr-receipt"
+
+          verified=0
+          for attempt in $(seq 1 25); do
+            (( $(date +%s) <= 1797393840 )) || break
+            status="$(curl --silent --show-error --max-time 12 -D "$hdr-receipt" -o "$hdr-body" -w '%{http_code}' -H 'Origin: https://lanzaihua.github.io' -H 'Content-Type: application/json' --data-binary '{"preflight":true}' "$worker/v1/account/signup-proof")" || status=000
+            if [ "$status" = 400 ]; then
+              jq -e '. == {"error":"invalid_request"}' "$hdr-body" >/dev/null
+              tr -d '\r' < "$hdr-receipt" | grep -iEx 'access-control-allow-origin:[[:space:]]*https://lanzaihua\.github\.io'
+              ! grep -qiE '^(set-cookie|location|access-control-allow-credentials):' "$hdr-receipt" || exit 1
+              verified=1
+              break
+            fi
+            case "$status" in 000|404|503) sleep 10 ;; *) exit 1 ;; esac
+          done
+          test "$verified" = 1
           curl --fail --silent --show-error --max-time 15 -o /dev/null 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'
           (( CLOSE_EPOCH-$(date +%s) >= 330 ))
       - id: deployment
