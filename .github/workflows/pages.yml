@@ -485,6 +485,7 @@ jobs:
            await page.evaluate(()=>{location.hash='#/gaodai/entries';});
            await page.locator('[data-act="add-entry"]:visible').first().click();
            await page.locator('#editor[open] #f-code').fill('QA-LOCAL-01');
+           await page.locator('#editor[open] #f-summary').fill(title);
            await page.locator('#editor[open] #blockEditors .b-md').first().fill(title);
            await page.locator('#editor[open] [data-act="save-entry"]').click();
            await page.locator('#main .entry-title').filter({hasText:title}).first().waitFor();
