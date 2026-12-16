@@ -1,4 +1,4 @@
-name: Notebook full site browser preflight (no deploy)
+name: Notebook editor save event trace (no deploy)
 on:
   workflow_dispatch:
 permissions:
@@ -724,7 +724,38 @@ jobs:
            await page.locator('#editor[open][data-subject="gaodai"][data-mode="new"] #f-code').fill('QA-LOCAL-01');
            await page.locator('#editor[open] #f-summary').fill(title);
            await page.locator('#editor[open] #blockEditors .b-md').first().fill(title);
+           await page.evaluate(()=>{
+            const evidence=[];
+            const hit=e=>{
+              const el=e.target instanceof Element?e.target.closest('[data-act]'):null;
+              const k=el?.getAttribute('data-act');
+              if(!['save-entry','close-dialog'].includes(k)&&e.target?.id!=='editor')return;
+              evidence.push([e.type,k||e.target.id]);
+            };
+            const scan=()=>{
+              const msg=document.querySelector('#toastWrap')?.textContent||'';
+              const flags=['已新增','保存失败','重新打开编辑器','原题已更新','编号不能为空','已存在']
+                .filter(x=>msg.includes(x));
+              if(flags.length)evidence.push(['toast',...flags]);
+            };
+            for(const e of ['pointerdown','click','close','cancel'])document.addEventListener(e,hit,true);
+            const toast=document.querySelector('#toastWrap');
+            if(toast)new MutationObserver(scan).observe(toast,{subtree:true,childList:true,characterData:true});
+            window.__ordinarySaveTrace=()=>evidence.slice(-16);
+           });
            await page.locator('#editor[open] [data-act="save-entry"]').click();
+           const immediate=await page.evaluate(()=>{
+            const scopes=window.__NOTEBOOK_LOCAL_WORKSPACE__;
+            const key=scopes?.name('sanke-cuotiben-v1');
+            let bySubject=[];
+            let stateReadable=false;
+            try{
+              const current=JSON.parse(localStorage.getItem(key)||'null');stateReadable=!!current;
+              bySubject=Object.keys(current?.entries||{}).filter(s=>current.entries[s]?.some(x=>x.code==='QA-LOCAL-01'));
+            }catch{}
+            return {editorOpen:!!document.querySelector('#editor[open]'),stateReadable,bySubject,
+              events:window.__ordinarySaveTrace?.()||[]};
+           });
            try { await page.locator('#main .entry-title').filter({hasText:title}).first().waitFor(); }
            catch (error) {
              const ui=await page.evaluate(({title})=>{
@@ -739,7 +770,7 @@ jobs:
                  quotaWarning:/本机数据已达|需要恢复/.test(document.body.innerText)};
              },{title});
              console.log(JSON.stringify({checkpoint:'ordinary_list_failed',width,firstImport,ui,
-               writes:[...state.values()].filter(x=>x.rev>0).length,routes:api.slice(-8),jsErrors:errors.length}));
+               writes:[...state.values()].filter(x=>x.rev>0).length,routes:api.slice(-8),jsErrors:errors.length,immediate,events:await page.evaluate(()=>window.__ordinarySaveTrace?.()||[])}));
              throw error;
            }
            await page.waitForFunction((title)=>{
