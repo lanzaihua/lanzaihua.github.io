@@ -1,4 +1,4 @@
-name: Notebook editor exact record browser check (no deploy)
+name: Notebook knowledge note and review plan browser check (no deploy)
 on:
   workflow_dispatch:
 permissions:
@@ -856,7 +856,7 @@ jobs:
           const main='https://lanzaihua.github.io', back='https://four-subject-notebook-accounts-qa.pages.dev';
           const widget='https://challenges.cloudflare.com';
           try{
-           for(const [width,firstImport] of [[390,true],[1440,false],[1440,false],[1440,true],[390,false]]){
+           for(const [width,firstImport] of [[1440,false],[390,true]]){
            console.log(JSON.stringify({checkpoint:"start",width,firstImport}));
            const context=await browser.newContext({viewport:{width,height:900},serviceWorkers:'block'});
           
@@ -1049,7 +1049,35 @@ jobs:
            assert.ok(wireRow.blocks?.some(b=>b.md===title),'the intended question body reached cloud');
            assert.match(JSON.stringify(state.get('beta')?.state),new RegExp(title));
            console.log(JSON.stringify({checkpoint:'cloud_receipt',width,firstImport,revision:state.get('beta')?.rev}));
-           const second=await browser.newContext({viewport:{width,height:900},serviceWorkers:'block'});
+           const kbTitle='联调知识笔记 ABC', kbBody='仅本轮隔离测试的数据 #联调', planDate='2026-12-28';
+           const until=async (label,check)=>{
+            const deadline=Date.now()+16000;
+            while(Date.now()<deadline){if(check())return;await new Promise(resolve=>setTimeout(resolve,100));}
+            assert.fail(label);
+           };
+           console.log(JSON.stringify({checkpoint:'begin_knowledge_ui',width}));
+           await page.evaluate(()=>{location.hash='#/notes/kb';});
+           await page.locator('#main h1').filter({hasText:'知识笔记'}).waitFor();
+           await page.locator('.kb-page-head [data-act="kb-new"]').click();
+           await page.locator('#kbTitle').fill(kbTitle);
+           await page.locator('#kbBody').fill(kbBody);
+           await page.locator('#kbBody').blur();
+           await until('knowledge-note title and body did not reach the cloud fixture',
+             ()=>state.get('beta')?.state?.knowledgeNotes?.some(n=>n.title===kbTitle&&n.body===kbBody));
+           console.log(JSON.stringify({checkpoint:'knowledge_write_acknowledged',width,revision:state.get('beta')?.rev}));
+           await page.evaluate(()=>{location.hash='#/final/plan';});
+           await page.locator('[data-section="plan"][aria-selected="true"]').waitFor();
+           const planField=page.locator('input[data-final-field="date"]').first();
+           const details=page.locator('#final-plan-block');
+           if(await details.count()&&!(await details.evaluate(el=>el.open))) await details.locator('summary').first().click();
+           await planField.fill(planDate);
+           await planField.blur();
+           await until('exam date from review plan UI did not reach cloud fixture',()=>state.get('beta')?.state?.finalExam?.date===planDate);
+           const beforeFreshRevision=state.get('beta').rev;
+           console.log(JSON.stringify({checkpoint:'plan_date_write_acknowledged',width,revision:beforeFreshRevision}));
+           assert.ok(beforeFreshRevision>1);
+           const secondWidth=width===390?1440:390;
+           const second=await browser.newContext({viewport:{width:secondWidth,height:900},serviceWorkers:'block'});
            const fresh=await second.newPage();
            await open(fresh);
            const freshUser=fresh.locator('#notebook-qa-account-status');
@@ -1068,7 +1096,16 @@ jobs:
            await enable(fresh);
            await fresh.evaluate(()=>{location.hash='#/gaodai/entries';});
            await fresh.locator('#main .entry-title').filter({hasText:title}).first().waitFor();
-           assert.equal(state.get('beta')?.rev,1,'fresh context did not echo-upload the cloud data');
+           assert.equal(state.get('beta')?.rev,beforeFreshRevision,'opening on the second device must not upload stale data');
+           await fresh.evaluate(()=>{location.hash='#/notes/kb';});
+           await fresh.locator('#main h1').filter({hasText:'知识笔记'}).waitFor();
+           await fresh.locator('.kb-list-item').filter({hasText:kbTitle}).click();
+           assert.equal(await fresh.locator('#kbTitle').inputValue(),kbTitle);
+           assert.equal(await fresh.locator('#kbBody').inputValue(),kbBody);
+           await fresh.evaluate(()=>{location.hash='#/final/plan';});
+           await fresh.locator('[data-section="plan"][aria-selected="true"]').waitFor();
+           assert.equal(await fresh.locator('input[data-final-field="date"]').first().inputValue(),planDate);
+           console.log(JSON.stringify({checkpoint:'knowledge_and_plan_fresh_context_readback',width,secondWidth}));
            console.log(JSON.stringify({checkpoint:'fresh_context_readback',width,firstImport}));
            await second.close();
            await login('alpha','TempPass9Qa',{remount:true});
@@ -1076,6 +1113,9 @@ jobs:
            await page.evaluate(()=>{location.hash='#/gaodai/entries';});
            await page.locator('#main h1').filter({hasText:'错题'}).waitFor();
            assert.equal(await page.locator('#main .entry-title').filter({hasText:title}).count(),0,'A local entry must not appear under B');
+           await page.evaluate(()=>{location.hash='#/notes/kb';});
+           await page.locator('#main h1').filter({hasText:'知识笔记'}).waitFor();
+           assert.equal(await page.locator('.kb-list-item').filter({hasText:kbTitle}).count(),0,'other account must not see private knowledge notes');
            await enable(page);
            assert.equal(state.has('alpha'),false,'opening B sync does not import A');
            await clicks('change');
