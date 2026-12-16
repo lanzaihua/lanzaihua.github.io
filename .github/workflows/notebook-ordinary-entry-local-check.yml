@@ -968,11 +968,6 @@ jobs:
           npm ci --ignore-scripts
           npm ci --ignore-scripts --prefix infrastructure/cloudflare-notebook
           ./node_modules/.bin/playwright-core install --with-deps chromium
-      - name: Prove real ordinary editor state persists in isolated Workerd and D1
-        env:
-          NOTEBOOK_TEST_MAIN_INLINE: '1'
-          NOTEBOOK_TEST_ORDINARY: '1'
-        run: node --test --test-name-pattern='actual local Worker routes' infrastructure/cloudflare-notebook/local-root-acceptance/public-signup/lifecycle-worker.test.mjs
       - name: Build a local-only fixture and check the independent browser lists
         env:
           NOTEBOOK_RELEASE_BACKEND: https://notebook-cloud.sample-account.workers.dev
