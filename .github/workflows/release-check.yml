@@ -874,7 +874,8 @@ jobs:
            }
           }finally{await browser.close();}
           SMOKE
-          node "$RUNNER_TEMP/site-smoke.mjs"
+          smoke_status=0
+          node "$RUNNER_TEMP/site-smoke.mjs" || smoke_status=$?
           cat > "$RUNNER_TEMP/scoped-browser-test.mjs" <<'SCOPED_BROWSER'
           const {chromium}=await import(process.env.NOTEBOOK_PLAYWRIGHT_PATH||'playwright-core');
           import assert from 'node:assert/strict';
@@ -1274,4 +1275,7 @@ jobs:
            assert.deepEqual(failures,[]);
           }finally{await browser.close();}
           SCOPED_BROWSER
-          node "$RUNNER_TEMP/scoped-browser-test.mjs"
+          regression_status=0
+          node "$RUNNER_TEMP/scoped-browser-test.mjs" || regression_status=$?
+          printf "Smoke status: %s; interaction status: %s\n" "$smoke_status" "$regression_status"
+          test "$smoke_status" -eq 0 && test "$regression_status" -eq 0
