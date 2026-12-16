@@ -440,7 +440,6 @@ jobs:
             if(notebookAutoStatus==='ready')notebookAutoNotify('pending');
             notebookAutoSchedule();
           }
-
           function notebookAutoBeforeLocalReset(){
           ORDINARY_PILOT
           python3 - "$RUNNER_TEMP/qa-scoped.html" "$stage/test/index.html" "$RUNNER_TEMP/ordinary-pilot.js" --start 2026-12-16T13:00:00+08:00 --rollout main-pages-qa-a17d62e91300 <<'ORDINARY_QA_BUILDER'
