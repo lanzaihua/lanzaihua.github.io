@@ -472,10 +472,11 @@ jobs:
               s=s.replace(before,after)
 
           change("config.autosyncEnabled!==false||config.offlineWorkspaces!==false",
-                 "config.autosyncEnabled!==true||config.offlineWorkspaces!==false")
-          change('"autosyncEnabled":false,"offlineWorkspaces":false','"autosyncEnabled":true,"offlineWorkspaces":false')
+                 "config.autosyncEnabled!==true||config.offlineWorkspaces!==true")
+          change('"autosyncEnabled":false,"offlineWorkspaces":false','"autosyncEnabled":true,"offlineWorkspaces":true')
           change("'GET /v1/qa/synthetic-state','PUT /v1/qa/synthetic-state'","'GET /v1/notebook/state','PUT /v1/notebook/state'")
           change('"maxSnapshotBytes":6291328','"maxSnapshotBytes":520192')
+          change('config.maxSnapshotBytes!==6*1024*1024-128','config.maxSnapshotBytes!==520192')
           change('    saveSyntheticDemo:writeId=>request(\'/v1/qa/synthetic-state\',{method:\'PUT\',withAuth:true,payload:{action:\'save_one_demo\',writeId}}),\n'
                  "    readSyntheticDemo:()=>request('/v1/qa/synthetic-state',{withAuth:true}),", '')
           start=s.index('<p>高代等科目列表只显示当前账号')
@@ -549,7 +550,7 @@ jobs:
           ORDINARY_QA_BUILDER
           (cd "$stage" && sha256sum -c "$manifest")
           test "$(find "$stage/test" -type f -printf '%f\n' | LC_ALL=C sort | paste -sd,)" = 'index.html'
-          echo "5688578fc829fe39d893ff6123d54df9e1170572956f7de19796b2263e96728d  $stage/test/index.html" | sha256sum -c -
+          echo "4e24ba0289e95c41d5e5c9aa7d97dde9379abce206d6d25791b5b20f30d0b47b  $stage/test/index.html" | sha256sum -c -
       - name: Browser gate for ordinary entries on two independent sessions
         run: |
           set -euo pipefail
@@ -833,7 +834,7 @@ jobs:
             test "$(sha256sum "$body" | cut -d' ' -f1)" = "$expected"
           }
           for attempt in 1 2 3 4 5 6; do
-            if verify_page 'https://lanzaihua.github.io/test/' 5688578fc829fe39d893ff6123d54df9e1170572956f7de19796b2263e96728d "$temp/test" &&
+            if verify_page 'https://lanzaihua.github.io/test/' 4e24ba0289e95c41d5e5c9aa7d97dde9379abce206d6d25791b5b20f30d0b47b "$temp/test" &&
                verify_page 'https://lanzaihua.github.io/' f3813d0cb0d71a73a17e42c9b839eb6f59118a3a359f0316e040114923ee03e9 "$temp/home"; then
               echo "Temporary route SHA and original homepage SHA verified from production URLs."
               exit 0
@@ -883,7 +884,7 @@ jobs:
             esac
           done
           test "$own_live" = 1
-          echo "5688578fc829fe39d893ff6123d54df9e1170572956f7de19796b2263e96728d  $RUNNER_TEMP/temporary-index" | sha256sum -c -
+          echo "4e24ba0289e95c41d5e5c9aa7d97dde9379abce206d6d25791b5b20f30d0b47b  $RUNNER_TEMP/temporary-index" | sha256sum -c -
           echo 'rollback=true' >> "$GITHUB_OUTPUT"
       - id: deployment
         if: steps.cleanup.outputs.rollback == 'true'
