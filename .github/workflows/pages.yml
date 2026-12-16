@@ -1,4 +1,4 @@
-name: Notebook durable editor fix browser check (no deploy)
+name: Notebook editor exact record browser check (no deploy)
 on:
   workflow_dispatch:
 permissions:
@@ -574,7 +574,16 @@ jobs:
             var e;
             try { e = collectEditor(); } catch (err) { toast('保存失败：' + err.message); return; }
             if (!e.code) { toast('编号不能为空'); return; }
-            var list = entriesOf(subjectId);
+            // entriesOf() is a read helper: its empty fallback is not persisted.
+            // A sparse workspace needs a real collection before any new row is added.
+            if (!Object.hasOwn(SUBJ_BY_ID, subjectId) || !state.entries ||
+                typeof state.entries !== 'object' || Array.isArray(state.entries) ||
+                (state.entries[subjectId] != null && !Array.isArray(state.entries[subjectId]))) {
+              toast('无法打开当前科目错题，草稿仍在。请重新进入该科目后再保存。', { title: '未保存' });
+              return;
+            }
+            if (state.entries[subjectId] == null) state.entries[subjectId] = [];
+            var list = state.entries[subjectId];
             var dup = list.filter(function (x) { return x.code === e.code && x.id !== e.id; });
             if (dup.length) { toast('编号 ' + e.code + ' 已存在'); return; }
           
@@ -583,7 +592,8 @@ jobs:
             var libTplBefore = 0, libBankBefore = 0;
             if (mode === 'edit') {
               var idx = list.findIndex(function (x) { return x.id === e.id; });
-              if (idx >= 0) { previous = list[idx]; list[idx] = e; }
+              if (idx < 0) { toast('原题已不在当前列表，草稿保留，请核对账号或重新打开编辑器。'); return; }
+              previous = list[idx]; list[idx] = e;
             } else {
               if (list.some(function (x) { return x.id === e.id; })) e.id = subjectId + '-' + e.code + '-' + Date.now();
               list.push(e);
@@ -649,16 +659,133 @@ jobs:
           }
           
           EDITOR_FIX
-          python3 - "$NOTEBOOK_QA_PAGE" "$RUNNER_TEMP/editor-fix.js" <<'PY_EDIT'
+          cat > "$RUNNER_TEMP/editor-focus.js" <<'EDITOR_FOCUS'
+          function openEditor(subjectId, entryId, prefill) {
+            var dlg = qs('#editor');
+            if (!dlg) return;
+            var entry;
+            if (entryId) {
+              entry = deepClone(findEntry(subjectId, entryId));
+              if (!entry) return;
+              dlg.dataset.mode = 'edit';
+            } else {
+              entry = prefill || blankEntry(subjectId);
+              dlg.dataset.mode = 'new';
+            }
+            dlg.dataset.subject = subjectId;
+            dlg.dataset.entry = entryId || '';
+            dlg._draft = entry;
+            dlg._newFigures = [];
+            var tpls = templatesOf(subjectId);
+            var chapters = uniq(entriesOf(subjectId).map(function (e) { return e.chapter; }).concat(tpls.map(function (t) { return t.chapter; }))).filter(Boolean);
+            var currentTypes = entryErrorTypes(entry);
+            var types = uniq(errorTypesFor(subjectId).concat(currentTypes));
+            var isGaodai = subjectId === 'gaodai';
+            var s = subjectOf(subjectId);
+          
+            var statusOptions = ['unmastered', 'mastered'].map(function (v) {
+              return '<option value="' + v + '"' + (entry.status === v ? ' selected' : '') + '>' + STATUS_LABEL[v] + '</option>';
+            }).join('');
+          
+            var tplOptions = '<option value="">（不挂模板）</option>' + tpls.map(function (t) {
+              return '<option value="' + attr(t.id) + '"' + (entry.templateId === t.id ? ' selected' : '') + '>' + esc(t.id + ' · ' + t.title) + '</option>';
+            }).join('');
+          
+            var blocksHtml = (entry.blocks || []).map(blockEditorHtml).join('');
+            var variantsHtml = (entry.variants || []).map(variantEditorHtml).join('');
+            var entryAttachments = Array.isArray(entry.attachments) ? entry.attachments : [];
+            var attachmentsHtml = entryAttachments.length
+              ? '<div class="form-section"><h4>附件 <span class="faint" style="font-size:11px;font-weight:400">图片单独保存，不混入正文</span></h4><div class="editor-attachments">' +
+                entryAttachments.map(function (a, i) {
+                  return '<figure class="editor-attachment"><button class="entry-attachment-thumb" data-act="open-attachment" type="button" aria-label="放大查看' + attr(a.label || ('附件 ' + (i + 1))) + '"><img src="' + attr(a.data) + '" alt="' + attr(a.label || ('附件 ' + (i + 1))) + '"></button><figcaption>' + esc(a.label || ('附件 ' + (i + 1))) + '</figcaption></figure>';
+                }).join('') + '</div></div>'
+              : '';
+            var attachmentsField = '<input type="hidden" id="f-attachments" value="' + attr(JSON.stringify(entryAttachments)) + '">';
+            var figureAttachments = entryAttachments.filter(function (a) { return a && a.figure; });
+            var figuresHtml = '<div class="form-section"><h4>图形 <span class="faint" style="font-size:11px;font-weight:400">题目、解答或解析里都可以配图</span></h4>' +
+              '<div class="editor-figures" id="f-figures-list">' + (typeof figureEditorListHtml === 'function' ? figureEditorListHtml(figureAttachments) : '') + '</div>' +
+              '<div class="mini-actions" style="margin-top:10px;align-items:center;gap:8px">' +
+                '<select class="select" id="f-figure-block"><option value="original">题目 / 原题</option><option value="standard">考试标准解答</option><option value="analysis">详细解析</option><option value="answer">答案</option></select>' +
+                '<button class="btn btn-xs" data-act="insert-entry-figure" type="button">插入图形</button>' +
+                '<span class="faint" style="font-size:11px">在图形板里画完点保存，会插入所选内容块</span>' +
+              '</div></div>';
+          
+            var form = '' +
+              '<div class="field-grid">' +
+                field('编号 / CODE', '<input id="f-code" value="' + attr(entry.code) + '">', '条目编号，保持册内唯一') +
+                field('日期 / DATE', '<input id="f-date" value="' + attr(entry.date) + '" placeholder="2026-10-21 22:20 星期三">', '保存时自动补全为「日期 时间 星期」') +
+                field('章节 / CHAPTER', '<input id="f-chapter" list="chapterList" value="' + attr(entry.chapter) + '">' +
+                  '<datalist id="chapterList">' + chapters.map(function (c) { return '<option value="' + attr(c) + '"></option>'; }).join('') + '</datalist>') +
+                field('模板 / TEMPLATE', '<select id="f-template">' + tplOptions + '</select>') +
+                field('知识要点 / POINTS', '<input id="f-points" value="' + attr((entry.points || []).join('；')) + '" placeholder="用；或、分隔">', '用于检索与同类题匹配') +
+                field('来源 / SOURCE', '<input id="f-source" value="' + attr(entry.source || '') + '" placeholder="教材 第 X 页 习题；或课堂例题">') +
+                field('难度 / STARS', '<select id="f-stars">' + [1, 2, 3, 4, 5].map(function (n) { return '<option value="' + n + '"' + (normalizeStars(entry.stars) === n ? ' selected' : '') + '>' + stars(n) + '</option>'; }).join('') + '</select>') +
+                field('掌握状态 / STATUS', '<select id="f-status">' + statusOptions + '</select>') +
+                field('一句话概括 / SUMMARY', '<input id="f-summary" value="' + attr(entry.summary || '') + '" placeholder="数分条目必填；其他可留空">', '', 'full') +
+              '</div>' +
+              '<div class="form-section"><h4>错因标签</h4><div class="check-row" id="f-errtypes">' +
+                types.map(function (t) {
+                  return '<label><input type="checkbox" value="' + attr(t) + '"' + (currentTypes.indexOf(t) >= 0 ? ' checked' : '') + '> ' + esc(t) + '</label>';
+                }).join('') + '</div>' +
+                '<div class="field" style="margin-top:12px"><label>错因说明 / 易错点</label><textarea id="f-errornote" placeholder="具体一句：当时卡在哪">' + esc(entry.errorNote || '') + '</textarea></div>' +
+              '</div>' +
+              attachmentsField +
+              attachmentsHtml +
+              figuresHtml +
+              '<div class="form-section"><h4>内容块 <span class="faint" style="font-size:11px;font-weight:400">支持 Markdown + LaTeX</span></h4>' +
+                '<div id="blockEditors">' + blocksHtml + '</div>' +
+                '<div class="mini-actions" style="margin-top:10px;align-items:center;gap:8px">' +
+                  '<select class="select" id="newBlockKey">' +
+                    '<option value="extra">自定义段落</option>' +
+                    '<option value="original">题目 / 原题</option>' +
+                    '<option value="standard">考试标准解答</option>' +
+                    '<option value="analysis">详细解析</option>' +
+                    '<option value="answer">答案</option>' +
+                    '<option value="pitfalls">易错点 / 卡点</option>' +
+                    '<option value="verification">验证</option>' +
+                    '<option value="reviewlog">复习记录</option>' +
+                  '</select>' +
+                  '<button class="btn btn-xs" data-act="add-block" type="button">添加内容块</button>' +
+                '</div>' +
+              '</div>' +
+              (isGaodai ? '<div class="form-section"><h4>模板要点（挂在条目里的四段） <span class="faint" style="font-size:11px;font-weight:400">支持 Markdown + LaTeX</span></h4><div class="field-grid">' +
+                field('识别特征', '<textarea id="tn-features" placeholder="支持 Markdown 和 $...$ 公式">' + esc(entry.templateNotes && entry.templateNotes.features || '') + '</textarea>', '', 'full') +
+                field('首选方法', '<textarea id="tn-method" placeholder="支持 Markdown 和 $...$ 公式">' + esc(entry.templateNotes && entry.templateNotes.method || '') + '</textarea>', '', 'full') +
+                field('步骤骨架', '<textarea id="tn-skeleton" placeholder="支持 Markdown 和 $...$ 公式">' + esc(entry.templateNotes && entry.templateNotes.skeleton || '') + '</textarea>', '', 'full') +
+                field('易错点', '<textarea id="tn-pitfalls" placeholder="支持 Markdown 和 $...$ 公式">' + esc(entry.templateNotes && entry.templateNotes.pitfalls || '') + '</textarea>', '', 'full') +
+              '</div></div>' : '') +
+              '<div class="form-section"><h4>变式（自测）</h4><div id="variantEditors">' + variantsHtml + '</div>' +
+                '<button class="btn btn-xs" data-act="add-variant" type="button" style="margin-top:8px">添加变式</button>' +
+              '</div>' +
+              '<p class="form-note" data-notebook-storage-hint="editor">' + esc(notebookStorageHint('editor')) + '</p>';
+          
+            qs('#editorTitle').textContent = (entryId ? '编辑' : '新增') + ' · ' + s.name;
+            qs('#editorBody').innerHTML = form;
+            if (typeof entryDraftBind === 'function') entryDraftBind(dlg);
+            // Set the first field's focus now. A delayed callback can steal focus
+            // while the person has already moved to the summary or question body.
+            dlg.showModal();
+            var first = qs('#f-code', dlg);
+            if (first) {
+              try { first.focus({ preventScroll: true }); } catch (_) { first.focus(); }
+            }
+          }
+          
+          EDITOR_FOCUS
+          python3 - "$NOTEBOOK_QA_PAGE" "$RUNNER_TEMP/editor-fix.js" "$RUNNER_TEMP/editor-focus.js" <<'PY_EDIT'
           import hashlib,sys
           from pathlib import Path
-          page,patch=map(Path,sys.argv[1:])
+          page,patch,focus=map(Path,sys.argv[1:])
           src=page.read_bytes()
           assert hashlib.sha256(src).hexdigest() == "f6e60659e45358dcf6ef54d7f295f88d262543bf7cce85026aae0e82593e4a37"
           first=src.index(b"function saveEditor() {")
           last=src.index(b"function deleteEntry(",first)
           assert src.count(b"function saveEditor() {")==1
-          page.write_bytes(src[:first]+patch.read_bytes()+b"\x0a"+src[last:])
+          src=src[:first]+patch.read_bytes()+b"\x0a"+src[last:]
+          first=src.index(b"function openEditor(")
+          last=src.index(b"function field(",first)
+          assert src.count(b"function openEditor(")==1
+          page.write_bytes(src[:first]+focus.read_bytes()+b"\x0a"+src[last:])
           print("Durable-save change layered on the verified isolated browser fixture only.")
           PY_EDIT
           cat > "$RUNNER_TEMP/site-smoke.mjs" <<'SMOKE'
@@ -839,6 +966,13 @@ jobs:
            await page.locator('#editor[open][data-subject="gaodai"][data-mode="new"] #f-code').fill('QA-LOCAL-01');
            await page.locator('#editor[open] #f-summary').fill(title);
            await page.locator('#editor[open] #blockEditors .b-md').first().fill(title);
+           const fields = await page.evaluate(expected=>({
+             code:document.querySelector('#editor[open] #f-code')?.value==='QA-LOCAL-01',
+             summary:document.querySelector('#editor[open] #f-summary')?.value===expected,
+             firstBlock:document.querySelector('#editor[open] #blockEditors .b-md')?.value===expected
+           }),title);
+           if(!Object.values(fields).every(Boolean))console.log(JSON.stringify({checkpoint:'form_value_mismatch',width,firstImport,fields}));
+           assert.deepEqual(fields,{code:true,summary:true,firstBlock:true},'the intended form data must exist before Save');
            await page.evaluate(()=>{
             const evidence=[];
             const hit=e=>{
@@ -909,6 +1043,10 @@ jobs:
             assert.ok(api.includes('/v1/notebook/import'));
            }
            await page.waitForFunction(()=>document.querySelector('#notebook-qa-receipt [data-cloud-autosync-status]')?.textContent==='自动云同步已开启。');
+           const wireRow=state.get('beta')?.state?.entries?.gaodai?.find(row=>row.code==='QA-LOCAL-01');
+           assert.ok(wireRow,'cloud acknowledgement must refer to the intended record');
+           assert.equal(wireRow.summary,title);
+           assert.ok(wireRow.blocks?.some(b=>b.md===title),'the intended question body reached cloud');
            assert.match(JSON.stringify(state.get('beta')?.state),new RegExp(title));
            console.log(JSON.stringify({checkpoint:'cloud_receipt',width,firstImport,revision:state.get('beta')?.rev}));
            const second=await browser.newContext({viewport:{width,height:900},serviceWorkers:'block'});
