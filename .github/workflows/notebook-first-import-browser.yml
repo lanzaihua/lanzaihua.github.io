@@ -558,9 +558,10 @@ jobs:
           const main='https://lanzaihua.github.io', back='https://four-subject-notebook-accounts-qa.pages.dev';
           const widget='https://challenges.cloudflare.com';
           try{
-           for(const width of [390,1440]){
+           for(const [width,firstImport] of [[390,true],[1440,false],[1440,false],[1440,true],[390,false]]){
+           console.log(JSON.stringify({checkpoint:"start",width,firstImport}));
            const context=await browser.newContext({viewport:{width,height:900},serviceWorkers:'block'});
-
+          
            const top=[],api=[],pwd={alpha:'TempPass9Qa'},state=new Map(),results=[],errors=[];
            const tokens=new Map();let serial=0;const headers={'access-control-allow-origin':main,'access-control-allow-headers':'content-type, authorization',
             'access-control-allow-methods':'GET, POST, PUT','cache-control':'no-store'};
@@ -623,7 +624,7 @@ jobs:
              await d.getByText('自动云同步已开启。',{exact:true}).waitFor();
              await d.getByRole('button',{name:'关闭',exact:true}).click();
            }
-
+          
            const dialog=page.locator('dialog[aria-labelledby="notebook-inline-title"]');
            const fill=async (fields,button)=>{
             for(const [key,value] of Object.entries(fields))await dialog.locator('input[name="'+key+'"]').fill(value);
@@ -654,15 +655,32 @@ jobs:
            await Promise.all([page.waitForEvent('domcontentloaded'),fill({username:'beta',password:'SecondPass9'},'登录')]);
            await user.getByText(/请再登录该账号一次/).waitFor();
            await login('beta','SecondPass9');
-           if(width===1440)await enable(page);
+           if(!firstImport)await enable(page);
            await page.evaluate(()=>{location.hash='#/gaodai/entries';});
            await page.locator('[data-act="add-entry"]:visible').first().click();
            await page.locator('#editor[open] #f-code').fill('QA-LOCAL-01');
            await page.locator('#editor[open] #f-summary').fill(title);
            await page.locator('#editor[open] #blockEditors .b-md').first().fill(title);
            await page.locator('#editor[open] [data-act="save-entry"]').click();
-           await page.locator('#main .entry-title').filter({hasText:title}).first().waitFor();
-           if(width===390){
+           try { await page.locator('#main .entry-title').filter({hasText:title}).first().waitFor(); }
+           catch (error) {
+             const ui=await page.evaluate(({title})=>{
+               const key=window.__NOTEBOOK_LOCAL_WORKSPACE__?.name('sanke-cuotiben-v1');
+               let local=false,localReadable=false;
+               try { const current=JSON.parse(localStorage.getItem(key) || 'null'); localReadable=!!current;
+                 local=!!current?.entries?.gaodai?.some(e=>e.summary===title||e.code==='QA-LOCAL-01'); } catch {}
+               return {hash:location.hash,editorOpen:!!document.querySelector('#editor[open]'),
+                 ordinaryView:!!document.querySelector('#main h1') && /错题/.test(document.querySelector('#main h1').textContent),
+                 localReadable,local,
+                 localSaveError:/保存失败|编号不能为空|已存在|账号已切换过|原题已更新/.test(document.body.innerText),
+                 quotaWarning:/本机数据已达|需要恢复/.test(document.body.innerText)};
+             },{title});
+             console.log(JSON.stringify({checkpoint:'ordinary_list_failed',width,firstImport,ui,
+               writes:[...state.values()].filter(x=>x.rev>0).length,routes:api.slice(-8),jsErrors:errors.length}));
+             throw error;
+           }
+           console.log(JSON.stringify({checkpoint:'ordinary_list_visible',width,firstImport}));
+           if(firstImport){
             assert.equal(state.has('beta'),false,'saving before consent never writes cloud state');
             await clicks('autosync');
             const manage=page.locator('dialog[data-notebook-pilot="autosync"][open]');
@@ -675,6 +693,7 @@ jobs:
            }
            await page.waitForFunction(()=>document.querySelector('#notebook-qa-receipt [data-cloud-autosync-status]')?.textContent==='自动云同步已开启。');
            assert.match(JSON.stringify(state.get('beta')?.state),new RegExp(title));
+           console.log(JSON.stringify({checkpoint:'cloud_receipt',width,firstImport,revision:state.get('beta')?.rev}));
            const second=await browser.newContext({viewport:{width,height:900},serviceWorkers:'block'});
            const fresh=await second.newPage();
            await open(fresh);
@@ -695,6 +714,7 @@ jobs:
            await fresh.evaluate(()=>{location.hash='#/gaodai/entries';});
            await fresh.locator('#main .entry-title').filter({hasText:title}).first().waitFor();
            assert.equal(state.get('beta')?.rev,1,'fresh context did not echo-upload the cloud data');
+           console.log(JSON.stringify({checkpoint:'fresh_context_readback',width,firstImport}));
            await second.close();
            await login('alpha','TempPass9Qa',{remount:true});
            await login('alpha','TempPass9Qa');
