@@ -1,4 +1,4 @@
-name: Notebook isolated cross-device browser preflight
+name: Notebook cross-device exam browser preflight (no deploy)
 on:
   workflow_dispatch:
 permissions:
@@ -1073,8 +1073,40 @@ jobs:
            await planField.fill(planDate);
            await planField.blur();
            await until('exam date from review plan UI did not reach cloud fixture',()=>state.get('beta')?.state?.finalExam?.date===planDate);
+           console.log(JSON.stringify({checkpoint:'plan_date_write_acknowledged',width,revision:state.get('beta').rev}));
+           const examTitle='模拟考同步验收：合成卷', examId='qa-exam-offline', answer='314159';
+           await page.evaluate(({examTitle,examId,answer})=>{
+            const d=new Date(Date.now()).toISOString();
+            const q=[{id:'qa-fill',type:'fill',title:'验收填空',question:'填写合成练习指定数字',answer,score:60},
+              {id:'qa-draw',type:'subjective',title:'验收手写',question:'用笔画出一条线',answer:'任意线条',score:40}];
+            finalData().mock={id:examId,title:examTitle,createdAt:d,startedAt:new Date(Date.now()-31*60000).toISOString(),
+              endsAt:new Date(Date.now()+89*60000).toISOString(),duration:120,subject:'gaodai',status:'active',examSource:'standard',
+              answers:{},questions:q.map(v=>({...v,subject:'gaodai',subjectName:'高等代数',chapter:'验收',points:[],pitfalls:[]}))};
+            location.hash='#/final/exam';
+           },{examTitle,examId,answer});
+           await page.locator('button[data-act="final-exam-resume"]').click();
+           await page.locator('textarea[data-final-exam-text="qa-fill"]').fill(answer);
+           await page.locator('button[data-act="final-exam-answer-mode"][data-qid="qa-draw"][data-mode="draw"]').click();
+           const canvas=page.locator('canvas[data-draw-canvas="qa-draw"]');
+           await canvas.scrollIntoViewIfNeeded();
+           const bounds=await canvas.boundingBox();
+           assert.ok(bounds&&bounds.width>60&&bounds.height>60);
+           await page.mouse.move(bounds.x+20,bounds.y+20);await page.mouse.down();
+           await page.mouse.move(bounds.x+55,bounds.y+52,{steps:8});await page.mouse.up();
+           const submit=page.locator('#finalExamSubmitBtn');
+           assert.equal(await submit.isEnabled(),true);
+           await submit.click();
+           await page.getByRole('heading',{name:'模拟考结果',exact:true}).waitFor();
+           const findExam=()=>state.get('beta')?.state?.finalExam?.examHistory?.find(e=>e.historyId===examId);
+           await until('submitted exam and both answer types did not reach isolated cloud',()=>{
+            const e=findExam();
+            return e?.status==='submitted'&&e.answers?.['qa-fill']?.text===answer&&e.answers?.['qa-draw']?.draw?.startsWith('data:image/png;base64,');
+           });
+           const archived=findExam();
+           assert.equal(archived.result.questions.find(q=>q.id==='qa-fill')?.score,60);
+           const writtenDrawing=archived.answers['qa-draw'].draw;
            const beforeFreshRevision=state.get('beta').rev;
-           console.log(JSON.stringify({checkpoint:'plan_date_write_acknowledged',width,revision:beforeFreshRevision}));
+           console.log(JSON.stringify({checkpoint:'exam_submission_and_drawing_acknowledged',width,revision:beforeFreshRevision}));
            assert.ok(beforeFreshRevision>1);
            const secondWidth=width===390?1440:390;
            const second=await browser.newContext({viewport:{width:secondWidth,height:900},serviceWorkers:'block'});
@@ -1113,6 +1145,15 @@ jobs:
            await fresh.locator('[data-section="plan"][aria-selected="true"]').waitFor();
            assert.equal(await fresh.locator('input[data-final-field="date"]').first().inputValue(),planDate);
            console.log(JSON.stringify({checkpoint:'knowledge_and_plan_fresh_context_readback',width,secondWidth}));
+           await fresh.evaluate(()=>{location.hash='#/final/exam';});
+           const history=fresh.locator('.exam-history-item').filter({hasText:examTitle});
+           await history.getByRole('button',{name:'查看结果',exact:true}).click();
+           await fresh.getByRole('heading',{name:'模拟考结果',exact:true}).waitFor();
+           const submitted=fresh.locator('.exam-result-q');
+           await submitted.filter({hasText:'验收填空'}).locator('.exam-user-answer').getByText(answer,{exact:true}).waitFor();
+           const image=submitted.filter({hasText:'验收手写'}).getByRole('img',{name:'手写作答'});
+           assert.equal(await image.getAttribute('src'),writtenDrawing);
+           console.log(JSON.stringify({checkpoint:'exam_text_and_drawing_fresh_context_readback',width,secondWidth}));
            console.log(JSON.stringify({checkpoint:'fresh_context_readback',width,firstImport}));
            await second.close();
            await login('alpha','TempPass9Qa',{remount:true});
@@ -1123,6 +1164,9 @@ jobs:
            await page.evaluate(()=>{location.hash='#/notes/kb';});
            await page.locator('#main h1').filter({hasText:'知识笔记'}).waitFor();
            assert.equal(await page.locator('.kb-list-item').filter({hasText:kbTitle}).count(),0,'other account must not see private knowledge notes');
+           await page.evaluate(()=>{location.hash='#/final/exam';});
+           await page.locator('[data-section="exam"][aria-selected="true"]').waitFor();
+           assert.equal(await page.locator('.exam-history-item').filter({hasText:examTitle}).count(),0,'other account must not see submitted exam');
            await enable(page);
            assert.equal(state.has('alpha'),false,'opening B sync does not import A');
            await clicks('change');
