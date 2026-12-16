@@ -442,7 +442,7 @@ jobs:
           }
           function notebookAutoBeforeLocalReset(){
           ORDINARY_PILOT
-          python3 - "$RUNNER_TEMP/qa-scoped.html" "$stage/test/index.html" "$RUNNER_TEMP/ordinary-pilot.js" --start 2026-12-16T13:00:00+08:00 --rollout main-pages-qa-a17d62e91300 <<'ORDINARY_QA_BUILDER'
+          python3 - "$RUNNER_TEMP/qa-scoped.html" "$stage/test/index.html" "$RUNNER_TEMP/ordinary-pilot.js" --start 2026-12-16T16:30:00+08:00 --rollout main-pages-qa-c6e4029b1630 <<'ORDINARY_QA_BUILDER'
           """Build a separate ordinary-entry candidate from a scoped QA artifact.
           No network, secrets, or deployment; final time/window must be separately approved.
           """
@@ -474,7 +474,7 @@ jobs:
           change("config.autosyncEnabled!==false||config.offlineWorkspaces!==false",
                  "config.autosyncEnabled!==true||config.offlineWorkspaces!==true")
           change('"autosyncEnabled":false,"offlineWorkspaces":false','"autosyncEnabled":true,"offlineWorkspaces":true')
-          change("'GET /v1/qa/synthetic-state','PUT /v1/qa/synthetic-state'","'GET /v1/notebook/state','PUT /v1/notebook/state'")
+          change("'GET /v1/qa/synthetic-state','PUT /v1/qa/synthetic-state'","'GET /v1/notebook/state','PUT /v1/notebook/state','PUT /v1/notebook/import'")
           change('"maxSnapshotBytes":6291328','"maxSnapshotBytes":520192')
           change('config.maxSnapshotBytes!==6*1024*1024-128','config.maxSnapshotBytes!==520192')
           change('    saveSyntheticDemo:writeId=>request(\'/v1/qa/synthetic-state\',{method:\'PUT\',withAuth:true,payload:{action:\'save_one_demo\',writeId}}),\n'
@@ -544,14 +544,16 @@ jobs:
               change('Date.now() >= 1797393600000',f'Date.now() >= {start_ms}')
               assert s.count('main-pages-qa-14a4d6771200')==2
               s=s.replace('main-pages-qa-14a4d6771200',a.rollout)
+          change("        else{status.textContent='未收到成功确认，本机原件仍保留，可用同一次提交重试。';button.disabled=false;}",
+                 "        else if(e?.status===404||e?.message==='notebook_qa_unavailable'){button.disabled=true;status.textContent='当前入口不提供首次云端导入；本机原件仍保留。请关闭此窗口，不用重复提交。';}\n        else{status.textContent='未收到成功确认，本机原件仍保留，可用同一次提交重试。';button.disabled=false;}")
           assert '/v1/qa/synthetic-state' not in s
           with a.destination.open('x',encoding='utf-8') as f:
               f.write(s)
           ORDINARY_QA_BUILDER
           (cd "$stage" && sha256sum -c "$manifest")
           test "$(find "$stage/test" -type f -printf '%f\n' | LC_ALL=C sort | paste -sd,)" = 'index.html'
-          echo "4e24ba0289e95c41d5e5c9aa7d97dde9379abce206d6d25791b5b20f30d0b47b  $stage/test/index.html" | sha256sum -c -
-      - name: Browser gate for ordinary entries on two independent sessions
+          echo "f6e60659e45358dcf6ef54d7f295f88d262543bf7cce85026aae0e82593e4a37  $stage/test/index.html" | sha256sum -c -
+      - name: Browser gate for both ordinary entry and first import paths
         run: |
           set -euo pipefail
           export NOTEBOOK_PLAYWRIGHT_PATH="$PWD/baseline-source/node_modules/playwright-core/index.mjs"
@@ -601,9 +603,10 @@ jobs:
               if(pwd[data.username]===data.password){const tok=(data.username==='alpha'?'A':'B').repeat(37)+String(++serial).padStart(6,'0');tokens.set(tok,data.username);status=200;response={token:tok,expiresIn:600};}
             }
             if(p==='/v1/notebook/meta'&&owner){const rev=state.get(owner)?.rev??0;response={syncScope:(owner==='alpha'?'X':'Y').repeat(43),rev,hasCloudState:rev>0,accountLabel:owner};status=200;}
-            if(p==='/v1/notebook/state'&&owner){
+            if((p==='/v1/notebook/state'||p==='/v1/notebook/import')&&owner){
               const previous=state.get(owner)??{rev:0,state:null};
               if(request.method()==='PUT'){
+                if(p==='/v1/notebook/import')assert.equal(previous.rev,0,'only an empty account features initial import');
                 assert.equal(data.baseRev,previous.rev);
                 assert.equal(typeof data.writeId,'string');
                 assert.equal(data.state?.entries?.gaodai?.length,1);
@@ -619,7 +622,7 @@ jobs:
             return route.fulfill({status,headers,contentType:'application/json',body:JSON.stringify(response)});
            };
            async function open(p){
-             await p.clock.setFixedTime(new Date('2026-12-16T05:02:00Z'));
+             await p.clock.setFixedTime(new Date('2026-12-16T08:32:00Z'));
              p.on('pageerror',e=>errors.push(e.message));
              p.on('framenavigated',f=>{if(f===p.mainFrame())top.push(f.url());});
              await p.route('**/*',intercept);
@@ -665,7 +668,7 @@ jobs:
            await Promise.all([page.waitForEvent('domcontentloaded'),fill({username:'beta',password:'SecondPass9'},'登录')]);
            await user.getByText(/请再登录该账号一次/).waitFor();
            await login('beta','SecondPass9');
-           await enable(page);
+           if(width===1440)await enable(page);
            await page.evaluate(()=>{location.hash='#/gaodai/entries';});
            await page.locator('[data-act="add-entry"]:visible').first().click();
            await page.locator('#editor[open] #f-code').fill('QA-LOCAL-01');
@@ -673,6 +676,17 @@ jobs:
            await page.locator('#editor[open] #blockEditors .b-md').first().fill(title);
            await page.locator('#editor[open] [data-act="save-entry"]').click();
            await page.locator('#main .entry-title').filter({hasText:title}).first().waitFor();
+           if(width===390){
+            assert.equal(state.has('beta'),false,'saving before consent never writes cloud state');
+            await clicks('autosync');
+            const manage=page.locator('dialog[data-notebook-pilot="autosync"][open]');
+            await manage.getByRole('button',{name:'确认开启自动同步',exact:true}).click();
+            const imp=page.locator('dialog[data-notebook-pilot="import"][open]');
+            await imp.getByRole('button',{name:'确认导入并开启自动同步',exact:true}).click();
+            await imp.getByText(/云端已确认导入.*自动同步已开启/).waitFor();
+            await imp.getByRole('button',{name:'保留本机并关闭',exact:true}).click();
+            assert.ok(api.includes('/v1/notebook/import'));
+           }
            await page.waitForFunction(()=>document.querySelector('#notebook-qa-receipt [data-cloud-autosync-status]')?.textContent==='自动云同步已开启。');
            assert.match(JSON.stringify(state.get('beta')?.state),new RegExp(title));
            const second=await browser.newContext({viewport:{width,height:900},serviceWorkers:'block'});
@@ -753,7 +767,7 @@ jobs:
           CLOSE_EPOCH: ${{ inputs.close_epoch }}
         run: |
           set -euo pipefail
-          test "$CLOSE_EPOCH" = 1797398100
+          test "$CLOSE_EPOCH" = 1797410700
           remain="$((CLOSE_EPOCH-$(date +%s)))"
           (( remain >= 480 && remain <= 3120 ))
           test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')" = feda3d00cb8117ad05b1d2da936cb3e5556df54b
@@ -764,14 +778,14 @@ jobs:
             if [ -n "$current" ]; then break; fi
           done
           case "$current" in
-            "https://github.com/$GITHUB_REPOSITORY/actions/runs/49710664636/job/153143877812") ;;
+            "https://github.com/$GITHUB_REPOSITORY/actions/runs/49720359870/job/153170916863") ;;
             *) exit 1 ;;
           esac
           test "$(curl --fail --silent --show-error --max-time 30 https://lanzaihua.github.io/ | sha256sum | cut -d' ' -f1)" = f3813d0cb0d71a73a17e42c9b839eb6f59118a3a359f0316e040114923ee03e9
           test "$(curl --silent --show-error --max-time 15 -o /dev/null -w '%{http_code}' https://lanzaihua.github.io/test/)" = 404
           hdr="$RUNNER_TEMP/isolated-account-preflight"
           worker='https://four-subject-notebook-accounts-qa.pages.dev'
-          start=1797397200
+          start=1797409800
           until_open="$((start-$(date +%s)))"
           (( until_open <= 2220 ))
           if (( until_open > 0 )); then sleep "$until_open"; fi
@@ -784,6 +798,7 @@ jobs:
             'POST authorization /v1/auth/logout'
             'GET authorization /v1/notebook/state'
             'PUT authorization,content-type /v1/notebook/state'
+             'PUT authorization,content-type /v1/notebook/import'
           )
           pids=()
           for i in "${!checks[@]}"; do
@@ -804,7 +819,7 @@ jobs:
 
           verified=0
           for attempt in $(seq 1 25); do
-            (( $(date +%s) <= 1797397440 )) || break
+            (( $(date +%s) <= 1797410040 )) || break
             status="$(curl --silent --show-error --max-time 12 -D "$hdr-receipt" -o "$hdr-body" -w '%{http_code}' -H 'Origin: https://lanzaihua.github.io' -H 'Content-Type: application/json' --data-binary '{"preflight":true}' "$worker/v1/account/signup-proof")" || status=000
             if [ "$status" = 400 ]; then
               jq -e '. == {"error":"invalid_request"}' "$hdr-body" >/dev/null
@@ -834,7 +849,7 @@ jobs:
             test "$(sha256sum "$body" | cut -d' ' -f1)" = "$expected"
           }
           for attempt in 1 2 3 4 5 6; do
-            if verify_page 'https://lanzaihua.github.io/test/' 4e24ba0289e95c41d5e5c9aa7d97dde9379abce206d6d25791b5b20f30d0b47b "$temp/test" &&
+            if verify_page 'https://lanzaihua.github.io/test/' f6e60659e45358dcf6ef54d7f295f88d262543bf7cce85026aae0e82593e4a37 "$temp/test" &&
                verify_page 'https://lanzaihua.github.io/' f3813d0cb0d71a73a17e42c9b839eb6f59118a3a359f0316e040114923ee03e9 "$temp/home"; then
               echo "Temporary route SHA and original homepage SHA verified from production URLs."
               exit 0
@@ -864,7 +879,7 @@ jobs:
           CLOSE_EPOCH: ${{ inputs.close_epoch }}
         run: |
           set -euo pipefail
-          test "$CLOSE_EPOCH" = 1797398100
+          test "$CLOSE_EPOCH" = 1797410700
           remain="$((CLOSE_EPOCH-$(date +%s)))"
           (( remain <= 900 ))
           if (( remain > 0 )); then sleep "$remain"; fi
@@ -884,7 +899,7 @@ jobs:
             esac
           done
           test "$own_live" = 1
-          echo "4e24ba0289e95c41d5e5c9aa7d97dde9379abce206d6d25791b5b20f30d0b47b  $RUNNER_TEMP/temporary-index" | sha256sum -c -
+          echo "f6e60659e45358dcf6ef54d7f295f88d262543bf7cce85026aae0e82593e4a37  $RUNNER_TEMP/temporary-index" | sha256sum -c -
           echo 'rollback=true' >> "$GITHUB_OUTPUT"
       - id: deployment
         if: steps.cleanup.outputs.rollback == 'true'
