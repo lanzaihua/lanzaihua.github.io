@@ -1,10 +1,19 @@
-# Review draft: CI reads an exact temporary-branch batch; it cannot deploy.
-name: Notebook fresh acceptance artifacts (no deploy)
+# LOCAL REVIEW DRAFT. Do not install without scoped approval and a live independent recovery owner.
+name: Notebook closed-only Pages rehearsal
 on:
   workflow_dispatch:
+    inputs:
+      operation:
+        type: choice
+        required: true
+        default: package
+        options: [package, publish, restore]
+      publish_run:
+        type: string
+        required: false
 permissions: {}
 concurrency:
-  group: notebook-qa-fresh-artifacts
+  group: pages
   cancel-in-progress: false
 jobs:
   package:
@@ -18,17 +27,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Verify and rehydrate both same-run packages
-        run: |
-          set -euo pipefail
-          python3 - <<'CHECK'
-          import json, time
-          from pathlib import Path
-          batch = json.loads(Path('.github/workflows/batch.json').read_text())
-          now = int(time.time())
-          if not now < batch['start'] <= now + 7200 or batch['batch'] == 'a800b0ac':
-              raise SystemExit('not a fresh acceptance batch')
-          CHECK
-          python3 .github/workflows/verify-timed-pages-package.py .github/workflows "$RUNNER_TEMP/notebook-pages"
+        run: python3 .github/workflows/verify-closed-pages-package.py .github/workflows "$RUNNER_TEMP/notebook-pages"
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa
         with:
           name: scoped-notebook-preview
@@ -39,3 +38,47 @@ jobs:
           name: scoped-notebook-restore
           path: ${{ runner.temp }}/notebook-pages/baseline
           retention-days: 1
+  verify-protected-release:
+    if: inputs.operation == 'publish' || inputs.operation == 'restore'
+    needs: package
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    environment:
+      name: github-pages
+    env:
+      VERIFIED_BASELINE_DIR: ${{ runner.temp }}/notebook-live-readback/baseline
+    permissions:
+      contents: read
+      actions: read
+      deployments: read
+      pages: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Reconstruct verified baseline for exact public readback
+        run: python3 .github/workflows/verify-closed-pages-package.py .github/workflows "$RUNNER_TEMP/notebook-live-readback"
+      - name: Match the active deployment, exact window, and independent recovery
+        id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OPERATION: ${{ inputs.operation }}
+          ORIGINAL_PUBLISH_RUN: ${{ inputs.publish_run }}
+          APPROVED_PUBLISH_LEASE: ${{ inputs.operation == 'publish' && secrets.NOTEBOOK_CLOSED_PUBLISH_LEASE || '' }}
+          APPROVED_RESTORE_LEASE: ${{ inputs.operation == 'restore' && secrets.NOTEBOOK_CLOSED_RESTORE_LEASE || '' }}
+        run: python3 .github/workflows/authorize-closed-pages-operation.py
+      - uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e
+        if: steps.gate.outputs.action == 'publish'
+        with:
+          artifact_name: scoped-notebook-preview
+      - uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e
+        if: steps.gate.outputs.action == 'restore'
+        with:
+          artifact_name: scoped-notebook-restore
+      - name: Verify published test route and unchanged homepage
+        if: steps.gate.outputs.action == 'publish'
+        run: python3 .github/workflows/authorize-closed-pages-operation.py post-publish
+      - name: Verify restored homepage and removed test route
+        if: steps.gate.outputs.action == 'restore'
+        run: python3 .github/workflows/authorize-closed-pages-operation.py post-restore

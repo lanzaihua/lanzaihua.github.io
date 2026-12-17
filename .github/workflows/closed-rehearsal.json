@@ -1,0 +1,26 @@
+{
+  "site": "https://lanzaihua.github.io/",
+  "repo": "lanzaihua/lanzaihua.github.io",
+  "mainCommit": "feda3d00cb8117ad05b1d2da936cb3e5556df54b",
+  "temporaryRef": "review/notebook-main-acceptance",
+  "strictlyClosed": true,
+  "noBackendOrAccountAccess": true,
+  "testOnly": [
+    "test/index.html"
+  ],
+  "baselineManifest": "59d59f4df2338be4e2788f37e684eaab30422b46b740379de68d831bb62a7577",
+  "candidateManifest": "39cdb30194fdfe14c80b61f41203cc154983ace142a8ccd65e0e7bcfd42f14e2",
+  "testIndexSha256": "73ff41fa0654dff4aa22c395fc6e81d3c63aaedc7174efffa85658de6028fcbf",
+  "files": {
+    "rollback-pages.tar.gz": {
+      "sha256": "2a4ec7d06c42955bed123ef0ba6d22c0f11fd6d8f31eef97918866c33d0ce243",
+      "bytes": 11857725
+    },
+    "closed-test-only.tar.gz": {
+      "bytes": 393,
+      "sha256": "3ee2dd98ef2d86b2a6385ecaad0d978490fc083bfa3f689948ade13b5902be47"
+    }
+  },
+  "published": false,
+  "approvalTransferred": false
+}
