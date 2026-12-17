@@ -49,16 +49,28 @@ def authorize(env, batch, lease, active, observer, publisher, now):
          'provider does not attest the independently armed watcher')
     return 'restore'
 
+def finalized_recovery_receipt(run, commit, read, *, clock=time.monotonic, pause=time.sleep, timeout=60):
+    deadline=clock()+timeout
+    while clock()<deadline:
+        live=read()
+        if live.get('pending')==[] and live.get('releaseRun')==run and live.get('sha')==commit:
+            gate.need(type(live.get('id')) is int and live['id']>0,'the provider deployment ID is missing')
+            return live
+        pause(4)
+    raise ValueError('the independent restore run has no live provider receipt')
+
 def main():
     env=os.environ
     batch=json.loads(Path(__file__).with_name('batch.json').read_text())
     roots=gate.baseline_urls(Path(env['VERIFIED_BASELINE_DIR']),batch)
     if sys.argv[1:]==['verify-restored']:
         gate.verify_live('restore',batch,expected_root=roots)
+        return
+    if sys.argv[1:]==['verify-provider-receipt']:
+        # The protected job itself creates the environment deployment status.
+        # Reading it while that same job is still running is circular.
         run=int(env['GITHUB_RUN_ID'])
-        live=gate.deployments(run,env['GITHUB_SHA'])
-        gate.need(live['pending']==[] and live['releaseRun']==run and live['sha']==env['GITHUB_SHA'],
-                  'the independent restore run has no live provider receipt')
+        live=finalized_recovery_receipt(run,env['GITHUB_SHA'],gate.deployments)
         print(json.dumps({'restoredByIndependentRun':run,'live':live},sort_keys=True))
         return
     lease=json.loads(env['APPROVED_TIMED_RESTORE_LEASE'])

@@ -1,171 +1,82 @@
-name: Notebook closed baseline split readback
+name: Reassert frozen closed Pages baseline
 on:
   workflow_dispatch:
     inputs:
       operation:
         type: choice
-        options: [inspect-split-baseline]
-        default: inspect-split-baseline
+        options: [package, reassert-original]
+        default: package
         required: true
 permissions: {}
 jobs:
-  inspect-split-baseline:
-    if: github.event_name == 'workflow_dispatch' && github.repository == 'lanzaihua/lanzaihua.github.io' && github.ref == 'refs/heads/review/notebook-main-acceptance' && github.run_attempt == 1 && inputs.operation == 'inspect-split-baseline'
+  package:
+    if: github.repository == 'lanzaihua/lanzaihua.github.io' && github.ref == 'refs/heads/review/notebook-main-acceptance' && github.event_name == 'workflow_dispatch' && github.run_attempt == 1
     runs-on: ubuntu-latest
-    timeout-minutes: 6
+    timeout-minutes: 12
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - run: python3 .github/workflows/prepare-closed-baseline-reassert.py .github/workflows "$RUNNER_TEMP/notebook-baseline-staged"
+      - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa
+        with:
+          name: exact-original-pages-only
+          path: ${{ runner.temp }}/notebook-baseline-staged/site
+          retention-days: 1
+      - name: Allow the owner to install the exact run-bound environment lease
+        if: inputs.operation == 'reassert-original'
+        run: sleep 240
+  reassert-original:
+    if: inputs.operation == 'reassert-original' && github.actor == 'lanzaihua' && github.triggering_actor == 'lanzaihua'
+    needs: package
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+    permissions:
+      contents: read
+      actions: read
+      deployments: read
+      pages: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - run: python3 .github/workflows/prepare-closed-baseline-reassert.py .github/workflows "$RUNNER_TEMP/notebook-original"
+      - name: Confirm the exact approval, no competing run, original bytes and two closed paths
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APPROVED_CLOSED_REASSERT_LEASE: ${{ secrets.NOTEBOOK_CLOSED_REASSERT_LEASE }}
+          VERIFIED_BASELINE_DIR: ${{ runner.temp }}/notebook-original/site
+        run: python3 .github/workflows/authorize-closed-baseline-reassert.py before
+      - uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e
+        with:
+          artifact_name: exact-original-pages-only
+      - name: Measure public files and closure again
+        env:
+          VERIFIED_BASELINE_DIR: ${{ runner.temp }}/notebook-original/site
+        run: python3 .github/workflows/authorize-closed-baseline-reassert.py public-readback
+  record-closed-baseline-receipt:
+    if: ${{ !cancelled() && needs.reassert-original.result == 'success' }}
+    needs: reassert-original
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
     permissions:
       contents: read
       deployments: read
-      actions: read
     steps:
-      - name: Independently check closed baseline and original bytes
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - run: python3 .github/workflows/prepare-closed-baseline-reassert.py .github/workflows "$RUNNER_TEMP/notebook-closed-receipt"
+      - name: Record the finalized protected deployment, not an earlier workflow
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          python3 - <<'VERIFY'
-          import hashlib,json,re,subprocess,os,time
-          from concurrent.futures import ThreadPoolExecutor
-          from urllib.parse import quote
-
-
-          REPO='lanzaihua/lanzaihua.github.io'
-          BASE='https://lanzaihua.github.io'
-          MAIN_COMMIT='feda3d00cb8117ad05b1d2da936cb3e5556df54b'
-
-          def need(v, why):
-              if not v: raise ValueError(why)
-
-          def api(path):
-              return json.loads(subprocess.check_output(['gh','api','repos/'+REPO+'/'+path],timeout=14))
-
-          def deployment_status_run(status):
-              # deploy-pages can emit the same Pages ID for separate artifacts built
-              # from the same commit. Only the GitHub Actions run link distinguishes them.
-              url=status.get('log_url','')
-              match=re.fullmatch(r'https://github\.com/'+re.escape(REPO)+r'/actions/runs/([1-9][0-9]*)(?:/job/[1-9][0-9]*)?/?',url)
-              return int(match[1]) if match else None
-
-          REF='refs/heads/review/notebook-main-acceptance'
-          EXPECTED_OLD=('failure',8633805501,50063365926)
-
-
-          def req(path):
-              r=subprocess.run(['curl','--silent','--show-error','--connect-timeout','8','--max-time','30',
-                  '--proto','=https','--header','Cache-Control: no-cache, max-age=0','--header','Pragma: no-cache',
-                  '--max-filesize','67108864','--write-out','%{http_code}',BASE+path],check=True,capture_output=True,timeout=32)
-              return int(r.stdout[-3:]),hashlib.sha256(r.stdout[:-3]).hexdigest()
-
-
-
-
-          RECENT_DEPLOYMENTS='deployments?environment=github-pages&per_page=30'
-          ACTIVE={'queued','pending','in_progress','waiting','requested'}
-          STATUS_QUERY='actions/workflows/{workflow}/runs?status={state}&per_page=20'
-          BUILT_IN_PAGES='pages/pages-build-deployment'
-          PUBLISHERS={'pages.yml':393135586,BUILT_IN_PAGES:None}
-
-          def publishing_workflow_ids(read):
-              # The Actions UI path for Github's built-in Pages workflow is not a
-              # filename usable by every API endpoint. Resolve the immutable numeric ID.
-              view=read('actions/workflows?per_page=100')
-              rows=view.get('workflows') if isinstance(view,dict) else None
-              need(isinstance(rows,list) and len(rows)==view.get('total_count')<=100,
-                        'workflow inventory is incomplete')
-              relevant=[]
-              for row in rows:
-                  path=row.get('path','').removeprefix('.github/workflows/')
-                  ident=row.get('id')
-                  if path in PUBLISHERS:
-                      need(type(ident) is int and ident>0 and PUBLISHERS[path] in (None,ident),
-                                'unexpected Pages workflow identity')
-                      relevant.append(ident)
-              need(len(relevant)==2 and len(set(relevant))==2,
-                        'cannot establish both Pages workflow identities')
-              return sorted(relevant)
-
-          def workflow_is_clear(read, workflows, own=None):
-              # Query current state from Actions rather than inferring it from an
-              # arbitrary number of historical data pages. A queue can predate a
-              # deployment record entirely.
-              for workflow in workflows:
-                  for state in sorted(ACTIVE):
-                      answer=read(STATUS_QUERY.format(workflow=workflow,state=state))
-                      rows=answer.get('workflow_runs') if isinstance(answer,dict) else None
-                      need(isinstance(rows,list) and len(rows)==answer.get('total_count')<=20,
-                                f'Workflow {workflow} has an incomplete {state} view')
-                      for run in rows:
-                          ours=(own is not None and run.get('id')==own['id'] and
-                              run.get('head_sha')==own['head_sha'] and run.get('workflow_id')==own['workflow_id'] and
-                              run.get('head_branch')==REF.removeprefix('refs/heads/') and
-                              run.get('event')=='workflow_dispatch' and run.get('run_attempt')==1)
-                          need(ours,f'Workflow {workflow} has another {state} run')
-
-          def deployment_window(read):
-              # Reuse the recent-receipt window proven to work in the earlier batch;
-              # a full response is normal and is not a statement about older history.
-              recent=read(RECENT_DEPLOYMENTS)
-              need(isinstance(recent,list) and 0<len(recent)<=30,'recent deployment receipt unavailable')
-              need(all(type(x.get('id')) is int and x.get('environment')=='github-pages' for x in recent),
-                        'unexpected deployment in the Pages receipt window')
-              def confirm(row):
-                  items=read(f"deployments/{row['id']}/statuses?per_page=1")
-                  need(isinstance(items,list) and len(items)<=1,'invalid status read')
-                  status=items[0] if items else {}
-                  phase=status.get('state')
-                  need(phase in {'success','failure','inactive','error'},'a recent deployment is not terminal')
-                  return (phase,row['id'],deployment_status_run(status))
-              with ThreadPoolExecutor(max_workers=5) as worker:
-                  head=tuple(worker.map(confirm,recent))
-              need(head[0]==EXPECTED_OLD,'latest receipt is not the known failed baseline')
-              return head
-
-          def file_probe(files, request):
-              expected={**{path:(200,digest) for path,digest in files.items()},
-                        '/test/':(404,None),'/test/index.html':(404,None)}
-              def observe(pair):
-                  path,(wanted,digest)=pair
-                  try:
-                      status,sha=request(path)
-                  except (TimeoutError,OSError,subprocess.SubprocessError):
-                      return path,False,'transport-error'
-                  return path,(status==wanted and (digest is None or sha==digest)),str(status)
-              with ThreadPoolExecutor(max_workers=5) as pool:
-                  return list(pool.map(observe,expected.items()))
-
-          def diagnostics(files, request, read, workflows, own=None):
-              # Run verified read-only measurements independently. A provider error does
-              # not hide the live result, but neither observation can authorize a write.
-              def control():
-                  before=deployment_window(read)
-                  workflow_is_clear(read,workflows or publishing_workflow_ids(read),own)
-                  need(read('git/ref/heads/main')['object']['sha']==MAIN_COMMIT,'main moved')
-                  return before
-              before=None
-              try:
-                  before=control()
-                  provider={'before':True,'after':False}
-              except (ValueError,TimeoutError,OSError,subprocess.SubprocessError) as error:
-                  provider={'before':False,'after':False,'reason':type(error).__name__}
-                  if isinstance(error,ValueError):provider['detail']=str(error)
-              observed=file_probe(files,request)
-              if before is not None:
-                  try:
-                      need(control()==before,'deployment changed between the two reads')
-                      provider['after']=True
-                  except (ValueError,TimeoutError,OSError,subprocess.SubprocessError) as error:
-                      provider['reason']=type(error).__name__
-                      if isinstance(error,ValueError):provider['detail']=str(error)
-              return {'provider':provider,'passed':sum(ok for _,ok,_ in observed),
-                      'checked':len(observed),'unverified':[(path,status) for path,ok,status in observed if not ok],
-                      'ok':provider['before'] and provider['after'] and all(ok for _,ok,_ in observed),
-                      'writeAuthorizedByThisCheck':False}
-
-          files={"/": "f3813d0cb0d71a73a17e42c9b839eb6f59118a3a359f0316e040114923ee03e9", "/404.html": "bf82af0ef4e22ba33d186e2f7673e2a5e6b93b2fc1bb0a5159a86e6b60c87e7d", "/_headers": "5cd8eeb1ddecbec9f5bb7df46811b8e18f731a8d783e39ce57a5b63c99dc9865", "/data/bank-gaodai.json": "07296badd83365b89e0aa8a107b64640578f39660af1a58824e606af6ab77712", "/data/bank-index.json": "4a84a3a24193a3d01326c40b42f841618396f7f850fe5444766c6cce3efd67a5", "/data/bank-jieji.json": "c7169473268a7917ed216c269deae740ed05d2ac673da1d9970b73a2bfd2b43d", "/data/bank-shufen.json": "0258fecfda316ac3a94d03c0c9e7a065f449ec31fbdd01814a0a307626470429", "/data/bank-xijing.json": "6affe67181db81034a98e5f72aaacd3e5cc04469dd481d9b64a18a43e1de8e93", "/data/bank.json": "cb02a5ee34c1273ba3e0bb49a1f9524150a6178338df52097a1be88c37313ff2", "/data/skills-pack.json.gz": "8fdda052f3bf071083c9d6c1817bdf7a68b0bd018621488a1976777962c86b27", "/favicon.svg": "cb17e2c0cad47c5e79d56a21385b142e2c8d2d2a72179e2dcc67ca647777b754", "/manifest.webmanifest": "864d39dfd89721b37c067f773a0ff0ef4d76c3ed7fd4802f4efbb59f445bbb13", "/robots.txt": "d64e08d12032cb7c332892484caf60a89b840a2120354e04656c2b812d64d1b4", "/sitemap.xml": "57369bd701688d8580f7270925ba84a0656fe9e93350f850eee275d219aef593", "/sw.js": "1a13670a440f0e9e13afbcbf3e6de96c93af5b36957956471cae32c1f1524555"}
-
-          need(1797523182 <= time.time() < 1797525000,'approved read-only window expired')
-          own={'id':int(os.environ['GITHUB_RUN_ID']),'head_sha':os.environ['GITHUB_SHA'],'workflow_id':393135586}
-          out=diagnostics(files,req,api,None,own)
-          print('CLOSED_BASELINE_SPLIT_RESULT='+json.dumps(out,sort_keys=True),flush=True)
-          need(out['ok'],'closed baseline evidence incomplete; not a deploy authorization')
-          VERIFY
+          VERIFIED_BASELINE_DIR: ${{ runner.temp }}/notebook-closed-receipt/site
+        run: python3 .github/workflows/authorize-closed-baseline-reassert.py finalized-receipt
