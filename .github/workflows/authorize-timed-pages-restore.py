@@ -84,7 +84,10 @@ def main():
     pub=gate.api('actions/runs/'+str(int(env['ORIGINAL_PUBLISH_RUN'])))
     after=gate.deployments(*owner)
     gate.need(before==after,'Pages changed during provider observation')
-    authorize(env,batch,lease,after,here,pub,int(time.time()))
+    watch=importlib.import_module('watch-timed-pages-overlay')
+    active=watch.resolve_cancelled_overlay(after,pub,batch,restore_owner=owner)
+    gate.need(gate.deployments(*owner)==after,'Pages changed during cancelled-overlay verification')
+    authorize(env,batch,lease,active,here,pub,int(time.time()))
     # This recovery cannot depend on a healthy Cloudflare endpoint: a backend
     # outage must not leave the frontend overlay published. Its separate
     # absolute expiry is a prerequisite to publishing, not to restoring.

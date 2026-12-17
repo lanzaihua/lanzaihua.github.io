@@ -28,6 +28,60 @@ def find_publisher(response, sha, ref, number, actor):
               row.get('actor',{}).get('login')==actor,'pinned publisher does not match')
     return row
 
+def resolve_cancelled_overlay(active,publisher,batch,read=None,request=None,restore_owner=None):
+    # GitHub can mark a cancelled environment job failed even after deploy-pages
+    # switched the public version. A previous successful deployment is not proof
+    # that the overlay was closed. Bind recovery to the latest exact provider
+    # record, successful deployment step, and both currently served overlay hashes.
+    if (not publisher or publisher.get('status')!='completed' or
+        publisher.get('conclusion')!='cancelled' or active.get('pending')):
+        return active
+    read=read or gate.api
+    request=request or gate.public
+    rid=publisher['id']
+    sha=publisher['head_sha']
+    query='deployments?environment=github-pages&per_page=5'
+    rows=read(query)
+    gate.need(isinstance(rows,list) and rows,'no GitHub Pages deployment records')
+    branch=gate.REF.removeprefix('refs/heads/')
+    def current():
+        for row in read(query):
+            if restore_owner and row.get('sha')==restore_owner[1] and row.get('ref') in (branch,gate.REF):
+                states=read(f"deployments/{row['id']}/statuses?per_page=1")
+                if (len(states)==1 and states[0].get('state') in ('queued','pending','in_progress') and
+                    gate.deployment_status_run(states[0])==restore_owner[0]):
+                    continue
+            return row
+        raise ValueError('no terminal provider deployment evidence')
+    row=current()
+    ident=row.get('id')
+    gate.need(type(ident) is int and ident>0,'invalid deployment record')
+    status_path=f'deployments/{ident}/statuses?per_page=1'
+    states=read(status_path)
+    gate.need(isinstance(states,list) and len(states)==1,'missing latest deployment status')
+    state=states[0]
+    if not (row.get('environment')=='github-pages' and row.get('sha')==sha and
+            row.get('ref') in (branch,gate.REF) and state.get('state')=='failure' and
+            gate.deployment_status_run(state)==rid):
+        gate.need(row.get('id')==active.get('id') and state.get('state')=='success' and
+                  gate.deployment_status_run(state)==active.get('releaseRun'),
+                  'latest deployment is not the known baseline or the cancelled publisher')
+        return active
+    listing=read(f'actions/runs/{rid}/jobs?per_page=30')
+    jobs=listing.get('jobs')
+    gate.need(isinstance(jobs,list) and len(jobs)==listing.get('total_count')<=30,
+              'incomplete publisher jobs')
+    owned=[job for job in jobs if job.get('name')=='publish-timed-overlay' and job.get('run_id')==rid]
+    gate.need(len(owned)==1 and owned[0].get('status')=='completed' and
+              owned[0].get('conclusion')=='cancelled' and
+              any(s.get('name','').startswith('Run actions/deploy-pages@') and s.get('conclusion')=='success'
+                  for s in owned[0].get('steps',[])), 'cancelled publication never confirmed a Pages deploy')
+    expected=(200,batch['testIndexSha256'])
+    gate.need(all(request(path)==expected for path in ('/test/','/test/index.html')),
+              'cannot show the cancelled run owns both public aliases')
+    gate.need(current()==row and read(status_path)==states,'new deployment during ownership verification')
+    return {'id':ident,'sha':sha,'releaseRun':rid,'pending':[]}
+
 def decision(active, original, pub):
     if active.get('pending') or (pub and pub.get('status')!='completed'):
         return 'wait'
@@ -45,6 +99,22 @@ def validate_window(batch, now, cutoff, *, arming):
         gate.need(30<=start-now<=300, 'watcher must arm before the opening')
     else:
         gate.need(start-300<=now<=end+380, 'watch must start in the bounded recovery window')
+
+def require_latest_baseline_receipt(expected_id, original, read=None):
+    # A newer failed environment job can still have changed the public bytes.
+    # Do not treat the most recent SUCCESS found by a scan as the latest receipt.
+    read=read or gate.api
+    query='deployments?environment=github-pages&per_page=1'
+    rows=read(query)
+    gate.need(isinstance(rows,list) and len(rows)==1 and rows[0].get('id')==expected_id,
+              'a newer Pages receipt exists; verify a new closed baseline before arming')
+    record=rows[0]
+    gate.need(record.get('sha')==original.get('sha'), 'baseline receipt commit changed')
+    states=read('deployments/'+str(expected_id)+'/statuses?per_page=1')
+    gate.need(isinstance(states,list) and len(states)==1 and states[0].get('state')=='success' and
+              gate.deployment_status_run(states[0])==original.get('releaseRun'),
+              'baseline receipt is not the exact finalized GitHub success')
+    gate.need(read(query)==rows,'baseline receipt changed during the read')
 
 def validate_baseline(active, expected_id):
     gate.need(type(expected_id) is int and expected_id>0 and
@@ -77,6 +147,7 @@ def main():
         gate.verify_root_files(roots)
         validate_window(b,int(time.time()),end,arming=True)
         gate.need(gate.deployments()==original,'baseline moved before arming')
+        require_latest_baseline_receipt(baseline_id,original)
         with receipt.open('x') as f:
             json.dump({'deployment':original,'batch':b['batch'],'cutoff':end,'sha':e['GITHUB_SHA']},f)
         print('Armed against the closed baseline; no write token present in this job.',flush=True)
@@ -96,6 +167,7 @@ def main():
         pub=find_publisher(gate.api(query),e['GITHUB_SHA'],branch,number,actor)
         if pub or time.time()>=missing_after:
             live=gate.deployments()
+            live=resolve_cancelled_overlay(live,pub,b)
             d=decision(live,original,pub)
             if d=='restore':
                 with open(e['GITHUB_OUTPUT'],'a') as f:
