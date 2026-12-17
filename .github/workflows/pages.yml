@@ -1,36 +1,41 @@
-# REVIEW ONLY: package the exact candidate and rollback; never deploy or change Pages settings.
-name: Notebook QA artifact rehearsal (no deploy)
+# Review draft: CI reads an exact temporary-branch batch; it cannot deploy.
+name: Notebook fresh acceptance artifacts (no deploy)
 on:
   workflow_dispatch:
-permissions:
-  contents: read
+permissions: {}
 concurrency:
-  group: notebook-qa-package-rehearsal
+  group: notebook-qa-fresh-artifacts
   cancel-in-progress: false
 jobs:
   package:
-    if: github.repository == 'lanzaihua/lanzaihua.github.io' && github.ref == 'refs/heads/review/notebook-main-acceptance'
+    if: github.repository == 'lanzaihua/lanzaihua.github.io' && github.ref == 'refs/heads/review/notebook-main-acceptance' && github.run_attempt == 1
+    permissions:
+      contents: read
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
-      - name: Verify reviewed archives and produce isolated Pages packages
-        shell: bash
+      - name: Verify and rehydrate both same-run packages
         run: |
           set -euo pipefail
-          test "$GITHUB_REPOSITORY" = 'lanzaihua/lanzaihua.github.io'
-          test "$GITHUB_REF" = 'refs/heads/review/notebook-main-acceptance'
-          python3 .github/workflows/verify-notebook-a800b0ac.py \
-            .github/workflows "$RUNNER_TEMP/notebook-pages-review"
+          python3 - <<'CHECK'
+          import json, time
+          from pathlib import Path
+          batch = json.loads(Path('.github/workflows/batch.json').read_text())
+          now = int(time.time())
+          if not now < batch['start'] <= now + 7200 or batch['batch'] == 'a800b0ac':
+              raise SystemExit('not a fresh acceptance batch')
+          CHECK
+          python3 .github/workflows/verify-timed-pages-package.py .github/workflows "$RUNNER_TEMP/notebook-pages"
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa
         with:
-          name: notebook-review-a800b0ac-rollback
-          path: ${{ runner.temp }}/notebook-pages-review/baseline
+          name: scoped-notebook-preview
+          path: ${{ runner.temp }}/notebook-pages/candidate
           retention-days: 1
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa
         with:
-          name: notebook-review-a800b0ac-candidate
-          path: ${{ runner.temp }}/notebook-pages-review/candidate
+          name: scoped-notebook-restore
+          path: ${{ runner.temp }}/notebook-pages/baseline
           retention-days: 1
