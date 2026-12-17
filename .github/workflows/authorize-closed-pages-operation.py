@@ -36,7 +36,51 @@ def pinned_publication_matches(provider, lease, env, original):
             provider.get('event')=='workflow_dispatch' and provider.get('run_attempt')==1 and
             provider.get('actor',{}).get('login')==actor)
 
-def validate(env, b, lease, now, active, root, test, alias, read_publisher=None):
+def provider_watch_matches(env,recovery,publish_lease,batch,api):
+    run=recovery.get('watchRun')
+    number=recovery.get('watchRunNumber')
+    pub_number=int(env['GITHUB_RUN_NUMBER'])
+    if not (type(run) is int and run>0 and run!=int(env['GITHUB_RUN_ID']) and
+            type(number) is int and number+1==pub_number):
+        return False
+    try:
+        restore=json.loads(env.get('APPROVED_RESTORE_LEASE') or '{}')
+    except (TypeError, ValueError):
+        return False
+    cutoff=publish_lease['window']['end']
+    observed_at=restore.get('observedAt')
+    ticket=restore.get('publicDispatchTicket')
+    if not (restore.get('window')==publish_lease['window'] and
+            restore.get('operation')=='restore' and restore.get('mode')=='static-closed-only' and
+            restore.get('commit')==env.get('GITHUB_SHA')==restore.get('ownedPublishCommit') and
+            restore.get('reservedRunNumber')==number and restore.get('run') in (None,run) and
+            restore.get('ownedPublishRunNumber')==pub_number and
+            restore.get('ownedPublishRun') in (None,int(env['GITHUB_RUN_ID'])) and
+            restore.get('expectedActor')==env.get('GITHUB_ACTOR') and
+            type(observed_at) is int and publish_lease['window']['start']-300<=observed_at<=publish_lease['observedAt'] and
+            restore.get('observedDeploymentId') is None and
+            isinstance(ticket,str) and re.fullmatch('[a-f0-9]{32}',ticket) and
+            ticket!=env.get('CLOSED_DISPATCH_TICKET') and
+            all(restore.get(k)==batch[k] for k in ('baselineManifest','candidateManifest','testIndexSha256'))):
+        return False
+    row=api('actions/runs/'+str(run))
+    if not (row.get('id')==run and row.get('run_number')==number and
+            row.get('workflow_id')==393135586 and row.get('head_sha')==env.get('GITHUB_SHA') and
+            row.get('head_branch')==gate.REF.removeprefix('refs/heads/') and
+            row.get('event')=='workflow_dispatch' and row.get('run_attempt')==1 and
+            row.get('actor',{}).get('login')==env.get('GITHUB_ACTOR') and row.get('status')=='in_progress'):
+        return False
+    jobs=api('actions/runs/'+str(run)+'/jobs?per_page=30')
+    if not (type(jobs.get('total_count')) is int and 0<jobs['total_count']<=30):
+        return False
+    watch=[j for j in jobs.get('jobs',[]) if j.get('name')=='rollback-watch']
+    if len(watch)!=1 or watch[0].get('status')!='in_progress' or watch[0].get('run_id')!=run:
+        return False
+    steps={s.get('name'):s for s in watch[0].get('steps',[])}
+    return (steps.get('Arm independent rollback against verified closed site',{}).get('conclusion')=='success' and
+            steps.get(f'Watch closed Pages through cutoff {cutoff} for publish {pub_number} ticket {ticket}',{}).get('status')=='in_progress')
+
+def validate(env, b, lease, now, active, root, test, alias, read_publisher=None, provider_api=None):
     need(env.get('GITHUB_REPOSITORY')==gate.REPO and env.get('GITHUB_REF')==gate.REF and env.get('GITHUB_RUN_ATTEMPT')=='1','wrong workflow scope')
     need(b.get('strictlyClosed') is True and b.get('noBackendOrAccountAccess') is True and b.get('testOnly')==['test/index.html'],'not static closed-only')
     op=env.get('OPERATION')
@@ -56,9 +100,9 @@ def validate(env, b, lease, now, active, root, test, alias, read_publisher=None)
         need(start<=now<end and end-now>=90,'opening has no safe time left')
         need(root==(200,gate.HOME) and test[0]==404 and alias[0]==404,'current public baseline not confirmed')
         recovery=lease.get('independentRecovery',{})
-        need(recovery.get('verified') is True and recovery.get('survivesPublishingRunner') is True and
-            recovery.get('baselineManifest')==b['baselineManifest'] and recovery.get('owner') and recovery.get('owner')!=str(run),
-            'independent rollback is not demonstrably available')
+        need(recovery.get('baselineManifest')==b['baselineManifest'] and callable(provider_api) and
+             provider_watch_matches(env,recovery,lease,b,provider_api),
+             'independent rollback has no live provider-verified watcher')
         return op
     need(op=='restore' and start<=now<=end+600 and observed_at>=start-300 and
          (now>=end or lease.get('earlyRestore') is True),'restore is outside its bounded authorization')
@@ -110,7 +154,7 @@ def main():
         gate.verify_root_files(roots)
     after=gate.deployments(*owner)
     need(before==after,'deployment changed during read')
-    approved=validate(env,b,lease,int(time.time()),after,*public,read_publisher=lambda n:gate.api("actions/runs/"+str(n)))
+    approved=validate(env,b,lease,int(time.time()),after,*public,read_publisher=lambda n:gate.api("actions/runs/"+str(n)),provider_api=gate.api)
     with open(env['GITHUB_OUTPUT'],'a') as out:
         out.write('action='+approved+'\n')
 
