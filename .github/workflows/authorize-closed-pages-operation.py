@@ -8,22 +8,51 @@ gate=module_from_spec(spec)
 spec.loader.exec_module(gate)
 need=gate.need
 
-def validate(env, b, lease, now, active, root, test, alias):
+def valid_approval_target(env, lease):
+    # An already-issued authorization can use a known provider run ID.
+    # To authorize BEFORE dispatch, bind the exact workflow sequence, actor,
+    # and a distinct non-secret ticket. This never replaces the protected lease.
+    op=env.get('OPERATION')
+    if lease.get('operation')!=op or lease.get('commit')!=env.get('GITHUB_SHA') or lease.get('mode')!='static-closed-only':
+        return False
+    if lease.get('run') is not None:
+        return type(lease.get('run')) is int and str(lease['run'])==env.get('GITHUB_RUN_ID')
+    expected=lease.get('reservedRunNumber')
+    ticket=lease.get('publicDispatchTicket','')
+    actor=lease.get('expectedActor','')
+    return (type(expected) is int and expected>0 and str(expected)==env.get('GITHUB_RUN_NUMBER') and
+            re.fullmatch('[a-f0-9]{32}',ticket) is not None and ticket==env.get('CLOSED_DISPATCH_TICKET') and
+            re.fullmatch('[a-zA-Z0-9][a-zA-Z0-9-]{0,38}',actor) is not None and
+            actor==env.get('GITHUB_ACTOR')==env.get('GITHUB_TRIGGERING_ACTOR') and
+            env.get('GITHUB_EVENT_NAME')=='workflow_dispatch')
+
+def pinned_publication_matches(provider, lease, env, original):
+    actor=lease.get('expectedActor')
+    return (type(lease.get('ownedPublishRunNumber')) is int and lease['ownedPublishRunNumber']>0 and
+            isinstance(actor,str) and actor and provider.get('id')==original and
+            provider.get('run_number')==lease['ownedPublishRunNumber'] and
+            provider.get('workflow_id')==393135586 and provider.get('head_sha')==env.get('GITHUB_SHA') and
+            provider.get('head_branch')==gate.REF.removeprefix('refs/heads/') and
+            provider.get('event')=='workflow_dispatch' and provider.get('run_attempt')==1 and
+            provider.get('actor',{}).get('login')==actor)
+
+def validate(env, b, lease, now, active, root, test, alias, read_publisher=None):
     need(env.get('GITHUB_REPOSITORY')==gate.REPO and env.get('GITHUB_REF')==gate.REF and env.get('GITHUB_RUN_ATTEMPT')=='1','wrong workflow scope')
     need(b.get('strictlyClosed') is True and b.get('noBackendOrAccountAccess') is True and b.get('testOnly')==['test/index.html'],'not static closed-only')
     op=env.get('OPERATION')
     run=int(env['GITHUB_RUN_ID'])
-    need(lease.get('operation')==op and lease.get('run')==run and lease.get('commit')==env.get('GITHUB_SHA') and
-         lease.get('mode')=='static-closed-only','wrong ephemeral approval')
+    need(valid_approval_target(env,lease),'wrong ephemeral approval')
     need(all(re.fullmatch('[a-f0-9]{64}',b.get(k,'')) and lease.get(k)==b[k] for k in ('baselineManifest','candidateManifest','testIndexSha256')),
          'scope does not match frozen archive')
     window=lease.get('window',{}); start,end=window.get('start'),window.get('end')
     observed_at=lease.get('observedAt')
     need(type(start) is int and type(end) is int and 0<end-start<=900 and
-         type(observed_at) is int and now-180<=observed_at<=now,'stale or unbounded approval')
-    need(type(active.get('id')) is int and active.get('id')==lease.get('observedDeploymentId') and active.get('pending')==[],
+         type(observed_at) is int and observed_at<=now,'stale or unbounded approval')
+    need(type(active.get('id')) is int and active.get('id')>0 and active.get('pending')==[],
          'active or pending deployment changed')
     if op=='publish':
+        need(now-180<=observed_at and active['id']==lease.get('observedDeploymentId'),
+             'publish baseline receipt no longer matches')
         need(start<=now<end and end-now>=90,'opening has no safe time left')
         need(root==(200,gate.HOME) and test[0]==404 and alias[0]==404,'current public baseline not confirmed')
         recovery=lease.get('independentRecovery',{})
@@ -31,11 +60,21 @@ def validate(env, b, lease, now, active, root, test, alias):
             recovery.get('baselineManifest')==b['baselineManifest'] and recovery.get('owner') and recovery.get('owner')!=str(run),
             'independent rollback is not demonstrably available')
         return op
-    need(op=='restore' and start<=now and (now>=end or lease.get('earlyRestore') is True),'restore is not yet authorized')
+    need(op=='restore' and start<=now<=end+600 and observed_at>=start-300 and
+         (now>=end or lease.get('earlyRestore') is True),'restore is outside its bounded authorization')
+    # A prearmed independent recovery cannot know its future deployment row ID.
+    # With no fixed ID, the provider-verified active publish run below is required.
+    if lease.get('observedDeploymentId') is not None:
+        need(active['id']==lease['observedDeploymentId'],'active deployment changed')
     original=env.get('ORIGINAL_PUBLISH_RUN','')
-    need(re.fullmatch('[1-9][0-9]*',original) and int(original)!=run and int(original)==lease.get('ownedPublishRun')==active.get('releaseRun') and
+    need(re.fullmatch('[1-9][0-9]*',original) and int(original)!=run and int(original)==active.get('releaseRun') and
          active.get('sha')==lease.get('ownedPublishCommit')==env.get('GITHUB_SHA'),
          'not our exact prior publishing run')
+    if lease.get('ownedPublishRun') is None:
+        need(callable(read_publisher) and pinned_publication_matches(read_publisher(int(original)),lease,env,int(original)),
+             'creator or reserved publishing run did not match')
+    else:
+        need(int(original)==lease['ownedPublishRun'],'publisher run ID did not match')
     expected=(200,b['testIndexSha256'])
     need(test==expected and alias==expected,'unable to confirm our test page')
     return op
@@ -59,7 +98,7 @@ def main():
         gate.verify_root_files(roots)
     after=gate.deployments(*owner)
     need(before==after,'deployment changed during read')
-    approved=validate(env,b,lease,int(time.time()),after,*public)
+    approved=validate(env,b,lease,int(time.time()),after,*public,read_publisher=lambda n:gate.api("actions/runs/"+str(n)))
     with open(env['GITHUB_OUTPUT'],'a') as out:
         out.write('action='+approved+'\n')
 

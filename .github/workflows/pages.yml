@@ -8,6 +8,10 @@ on:
         required: true
         default: package
         options: [package, publish, restore]
+      dispatch_ticket:
+        description: Public identifier from the separately approved closed rehearsal
+        type: string
+        required: false
       publish_run:
         type: string
         required: false
@@ -62,6 +66,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           OPERATION: ${{ inputs.operation }}
+          CLOSED_DISPATCH_TICKET: ${{ inputs.dispatch_ticket }}
           ORIGINAL_PUBLISH_RUN: ${{ inputs.publish_run }}
           APPROVED_PUBLISH_LEASE: ${{ inputs.operation == 'publish' && secrets.NOTEBOOK_CLOSED_PUBLISH_LEASE || '' }}
           APPROVED_RESTORE_LEASE: ${{ inputs.operation == 'restore' && secrets.NOTEBOOK_CLOSED_RESTORE_LEASE || '' }}
