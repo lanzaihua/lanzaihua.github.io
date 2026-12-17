@@ -158,7 +158,7 @@ jobs:
         if: steps.gate.outputs.action == 'restore'
         run: VERIFIED_BASELINE_DIR="$RUNNER_TEMP/notebook-live-readback/baseline" python3 .github/workflows/authorize-closed-pages-operation.py post-restore
   record-rollback-receipt:
-    if: inputs.operation == 'restore' || inputs.operation == 'restore-watch'
+    if: always() && !cancelled() && needs.verify-protected-release.result == 'success' && (inputs.operation == 'restore' || inputs.operation == 'restore-watch')
     needs: verify-protected-release
     permissions:
       contents: read
@@ -184,7 +184,7 @@ jobs:
   publisher-cancellation-point:
     # Keep the publishing workflow cancellable after the protected job has
     # finished: cancelling this read-only job does not tear down Pages status.
-    if: inputs.operation == 'publish'
+    if: always() && !cancelled() && needs.verify-protected-release.result == 'success' && inputs.operation == 'publish'
     needs: verify-protected-release
     permissions: {}
     runs-on: ubuntu-latest
