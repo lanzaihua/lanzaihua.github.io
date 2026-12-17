@@ -1,139 +1,69 @@
-name: Notebook isolated timed acceptance with independent recovery
+name: Restore only the original Pages files after the cancelled batch
 on:
   workflow_dispatch:
     inputs:
       operation:
         type: choice
+        options: [package, emergency-close-cancelled]
         default: package
         required: true
-        options: [package, restore-watch, publish]
-      publish_number:
-        type: string
-        required: false
-      baseline_deployment:
-        type: string
-        required: false
-      cutoff:
-        type: string
-        required: false
 permissions: {}
-concurrency:
-  group: notebook-timed-qa-${{ github.run_id }}
-  cancel-in-progress: false
 jobs:
   package:
-    if: github.event_name == 'workflow_dispatch' && github.repository == 'lanzaihua/lanzaihua.github.io' && github.ref == 'refs/heads/review/notebook-main-acceptance' && github.run_attempt == 1
-    permissions:
-      contents: read
+    if: github.ref == 'refs/heads/review/notebook-main-acceptance' && github.repository == 'lanzaihua/lanzaihua.github.io' && github.event_name == 'workflow_dispatch' && github.run_attempt == 1
     runs-on: ubuntu-latest
     timeout-minutes: 8
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
-          persist-credentials: false
-      - name: Verify and rehydrate both same-run packages
-        run: |
-          set -euo pipefail
-          python3 - <<'CHECK'
-          import json, time
-          from pathlib import Path
-          batch = json.loads(Path('.github/workflows/batch.json').read_text())
-          now = int(time.time())
-          if not batch['start'] - 7200 <= now < batch['end'] or batch['batch'] == 'a800b0ac':
-              raise SystemExit('not a fresh acceptance batch')
-          CHECK
-          python3 .github/workflows/verify-timed-pages-package.py .github/workflows "$RUNNER_TEMP/notebook-pages"
-      - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa
-        with:
-          name: scoped-notebook-preview
-          path: ${{ runner.temp }}/notebook-pages/candidate
-          retention-days: 1
-      - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa
-        with:
-          name: scoped-notebook-restore
-          path: ${{ runner.temp }}/notebook-pages/baseline
-          retention-days: 1
-
-  # Review fragment only. Integrate alongside the exact package and publisher jobs.
-  # This fragment has no publisher and must not be installed as a workflow.
-  rollback-watch:
-    if: inputs.operation == 'restore-watch' && github.event_name == 'workflow_dispatch' && github.repository == 'lanzaihua/lanzaihua.github.io' && github.ref == 'refs/heads/review/notebook-main-acceptance' && github.run_attempt == 1
-    needs: package
-    outputs:
-      publish_run: ${{ steps.watch.outputs.publish_run }}
     permissions:
-      actions: read
       contents: read
-      deployments: read
-    runs-on: ubuntu-latest
-    timeout-minutes: 28
-    env:
-      EXPECTED_PUBLISH_NUMBER: ${{ inputs.publish_number }}
-      EXPECTED_BASELINE_DEPLOYMENT: ${{ inputs.baseline_deployment }}
-      CUTOFF: ${{ inputs.cutoff }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
-      - name: Verify same-run baseline archive
-        run: python3 .github/workflows/verify-timed-pages-package.py .github/workflows "$RUNNER_TEMP/notebook-recovery"
-      - name: Arm exact timed overlay recovery for Pages ${{ inputs.baseline_deployment }} and cutoff ${{ inputs.cutoff }}
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: VERIFIED_BASELINE_DIR="$RUNNER_TEMP/notebook-recovery/baseline" python3 .github/workflows/watch-timed-pages-overlay.py arm
-      - name: Wait for owned release to reach terminal state
-        id: watch
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: VERIFIED_BASELINE_DIR="$RUNNER_TEMP/notebook-recovery/baseline" python3 .github/workflows/watch-timed-pages-overlay.py
-  restore-timed-overlay:
-    if: always() && !cancelled() && inputs.operation == 'restore-watch' && needs.package.result == 'success' && needs.rollback-watch.result == 'success' && needs.rollback-watch.outputs.publish_run != ''
-    needs: [package, rollback-watch]
-    outputs:
-      restored: ${{ steps.verify.outputs.restored }}
+      - run: python3 .github/workflows/prepare-closed-baseline-reassert.py .github/workflows "$RUNNER_TEMP/rollback-fallback"
+      - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa
+        with:
+          name: exact-original-pages-only
+          path: ${{ runner.temp }}/rollback-fallback/site
+          retention-days: 1
+      - if: inputs.operation == 'emergency-close-cancelled'
+        run: sleep 75
+  emergency-restore:
+    if: inputs.operation == 'emergency-close-cancelled' && github.actor == 'lanzaihua' && github.triggering_actor == 'lanzaihua'
+    needs: package
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
     concurrency:
       group: pages
       cancel-in-progress: false
-    runs-on: ubuntu-latest
-    timeout-minutes: 8
     environment:
       name: github-pages
     permissions:
-      actions: read
       contents: read
       deployments: read
-      id-token: write
+      actions: read
       pages: write
+      id-token: write
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
-      - name: Recheck rollback bytes
-        run: python3 .github/workflows/verify-timed-pages-package.py .github/workflows "$RUNNER_TEMP/notebook-recovery"
-      - name: Verify lease, independent watcher and exact current deployment
-        id: gate
+      - run: python3 .github/workflows/prepare-closed-baseline-reassert.py .github/workflows "$RUNNER_TEMP/rollback-fallback"
+      - name: Confirm both timed runs are terminal and this overlay still belongs to this one batch
         env:
           GH_TOKEN: ${{ github.token }}
-          ORIGINAL_PUBLISH_RUN: ${{ needs.rollback-watch.outputs.publish_run }}
-          APPROVED_TIMED_RESTORE_LEASE: ${{ secrets.NOTEBOOK_QA_RESTORE_LEASE }}
-        run: VERIFIED_BASELINE_DIR="$RUNNER_TEMP/notebook-recovery/baseline" python3 .github/workflows/authorize-timed-pages-restore.py
+          EMERGENCY_RESTORE_LEASE: ${{ secrets.NOTEBOOK_QA_EMERGENCY_RESTORE_LEASE }}
+          VERIFIED_BASELINE_DIR: ${{ runner.temp }}/rollback-fallback/site
+        run: python3 .github/workflows/secure-fallback-close.py before
       - uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e
-        if: steps.gate.outputs.action == 'restore'
         with:
-          artifact_name: scoped-notebook-restore
-      - name: Verify restored public files
-        id: verify
-        if: steps.gate.outputs.action == 'restore'
+          artifact_name: exact-original-pages-only
+      - name: Verify original files and both closed aliases
         env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          VERIFIED_BASELINE_DIR="$RUNNER_TEMP/notebook-recovery/baseline" python3 .github/workflows/authorize-timed-pages-restore.py verify-restored
-          echo 'restored=true' >> "$GITHUB_OUTPUT"
-
-  record-timed-overlay-restore:
-    if: always() && !cancelled() && needs.restore-timed-overlay.result == 'success' && needs.restore-timed-overlay.outputs.restored == 'true'
-    needs: restore-timed-overlay
+          VERIFIED_BASELINE_DIR: ${{ runner.temp }}/rollback-fallback/site
+        run: python3 .github/workflows/secure-fallback-close.py after
+  finalize-provider:
+    if: ${{ !cancelled() && needs.emergency-restore.result == 'success' }}
+    needs: emergency-restore
     runs-on: ubuntu-latest
     timeout-minutes: 4
     permissions:
@@ -143,55 +73,8 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
-      - name: Recheck independent restore package without publishing
-        run: python3 .github/workflows/verify-timed-pages-package.py .github/workflows "$RUNNER_TEMP/notebook-receipt"
-      - name: Read finalized provider receipt for restored deployment
-        env:
+      - run: python3 .github/workflows/prepare-closed-baseline-reassert.py .github/workflows "$RUNNER_TEMP/rollback-fallback"
+      - env:
           GH_TOKEN: ${{ github.token }}
-        run: VERIFIED_BASELINE_DIR="$RUNNER_TEMP/notebook-receipt/baseline" python3 .github/workflows/authorize-timed-pages-restore.py verify-provider-receipt
-
-  publish-timed-overlay:
-    if: inputs.operation == 'publish' && github.event_name == 'workflow_dispatch' && github.repository == 'lanzaihua/lanzaihua.github.io' && github.ref == 'refs/heads/review/notebook-main-acceptance' && github.run_attempt == 1
-    needs: package
-    concurrency:
-      group: pages
-      cancel-in-progress: false
-    runs-on: ubuntu-latest
-    timeout-minutes: 8
-    environment:
-      name: github-pages
-    permissions:
-      actions: read
-      contents: read
-      deployments: read
-      id-token: write
-      pages: write
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
-          persist-credentials: false
-      - name: Verify same-run candidate and restore Bytes
-        run: python3 .github/workflows/verify-timed-pages-package.py .github/workflows "$RUNNER_TEMP/notebook-publish"
-      - name: Verify both protected leases, current watcher, and all isolated preflights
-        id: gate
-        env:
-          GH_TOKEN: ${{ github.token }}
-          APPROVED_TIMED_PUBLISH_LEASE: ${{ secrets.NOTEBOOK_QA_PUBLISH_LEASE }}
-          APPROVED_TIMED_RESTORE_LEASE: ${{ secrets.NOTEBOOK_QA_RESTORE_LEASE }}
-        run: VERIFIED_BASELINE_DIR="$RUNNER_TEMP/notebook-publish/baseline" python3 .github/workflows/authorize-timed-pages-publish.py
-      - uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e
-        if: steps.gate.outputs.action == 'publish'
-        with:
-          artifact_name: scoped-notebook-preview
-      - name: Verify only test aliases were added
-        if: steps.gate.outputs.action == 'publish'
-        run: VERIFIED_BASELINE_DIR="$RUNNER_TEMP/notebook-publish/baseline" python3 .github/workflows/authorize-timed-pages-publish.py verify-published
-      - name: Bounded cancellation rehearsal pause
-        if: steps.gate.outputs.action == 'publish'
-        run: |
-          python3 - <<'PY'
-          import json,time
-          from pathlib import Path
-          expiry=json.loads(Path('.github/workflows/batch.json').read_text())['end']
-          time.sleep(min(120,max(0,expiry-45-int(time.time()))))
-          PY
+          VERIFIED_BASELINE_DIR: ${{ runner.temp }}/rollback-fallback/site
+        run: python3 .github/workflows/secure-fallback-close.py receipt
