@@ -1,64 +1,14 @@
-# LOCAL REVIEW DRAFT. Do not install without scoped approval and a live independent recovery owner.
-name: Notebook closed-only Pages rehearsal
+# Review draft: CI reads an exact temporary-branch batch; it cannot deploy.
+name: Notebook fresh acceptance artifacts (no deploy)
 on:
   workflow_dispatch:
-    inputs:
-      operation:
-        type: choice
-        required: true
-        default: package
-        options: [package, inspect, publish, restore, restore-watch]
-      dispatch_ticket:
-        description: Public identifier from the separately approved closed rehearsal
-        type: string
-        required: false
-      publish_run:
-        type: string
-        required: false
-      publish_number:
-        type: string
-        required: false
-      cutoff:
-        type: string
-        required: false
 permissions: {}
 concurrency:
-  group: ${{ inputs.operation == 'inspect' && 'notebook-closed-inspect' || format('notebook-closed-{0}', github.run_id) }}
+  group: notebook-qa-fresh-artifacts
   cancel-in-progress: false
 jobs:
-  inspect:
-    if: github.event_name == 'workflow_dispatch' && github.repository == 'lanzaihua/lanzaihua.github.io' && github.ref == 'refs/heads/review/notebook-main-acceptance' && github.run_attempt == 1 && inputs.operation == 'inspect'
-    permissions:
-      contents: read
-      deployments: read
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
-          persist-credentials: false
-      - name: Inspect current deployment and public state without publishing
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          python3 - <<'VERIFY'
-          import json, runpy
-          g=runpy.run_path('.github/workflows/authorize-pages-operation.py')
-          b=json.load(open('.github/workflows/closed-rehearsal.json'))
-          h=g['api']('git/ref/heads/main')['object']['sha']
-          first=g['deployments']()
-          root,test,alias=[g['public'](p) for p in ('/','/test/','/test/index.html')]
-          last=g['deployments']()
-          result={'mainMatches':h==b['mainCommit'],'stableDeployment':first==last,
-            'deployment':last,'rootMatches':root==(200,g['HOME']),
-            'testStatus':test[0],'testAliasStatus':alias[0],'deploymentAuthorized':False}
-          print(json.dumps(result,sort_keys=True))
-          if not (result['mainMatches'] and result['stableDeployment'] and last['pending']==[] and
-                  result['rootMatches'] and test[0]==alias[0]==404):
-              raise SystemExit('live baseline or closure is not verified')
-          VERIFY
   package:
-    if: github.event_name == 'workflow_dispatch' && github.repository == 'lanzaihua/lanzaihua.github.io' && github.ref == 'refs/heads/review/notebook-main-acceptance' && github.run_attempt == 1 && inputs.operation != 'inspect'
+    if: github.repository == 'lanzaihua/lanzaihua.github.io' && github.ref == 'refs/heads/review/notebook-main-acceptance' && github.run_attempt == 1
     permissions:
       contents: read
     runs-on: ubuntu-latest
@@ -68,7 +18,17 @@ jobs:
         with:
           persist-credentials: false
       - name: Verify and rehydrate both same-run packages
-        run: python3 .github/workflows/verify-closed-pages-package.py .github/workflows "$RUNNER_TEMP/notebook-pages"
+        run: |
+          set -euo pipefail
+          python3 - <<'CHECK'
+          import json, time
+          from pathlib import Path
+          batch = json.loads(Path('.github/workflows/batch.json').read_text())
+          now = int(time.time())
+          if not now < batch['start'] <= now + 7200 or batch['batch'] == 'a800b0ac':
+              raise SystemExit('not a fresh acceptance batch')
+          CHECK
+          python3 .github/workflows/verify-timed-pages-package.py .github/workflows "$RUNNER_TEMP/notebook-pages"
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa
         with:
           name: scoped-notebook-preview
@@ -79,116 +39,3 @@ jobs:
           name: scoped-notebook-restore
           path: ${{ runner.temp }}/notebook-pages/baseline
           retention-days: 1
-  rollback-watch:
-    if: inputs.operation == 'restore-watch'
-    needs: package
-    outputs:
-      publish_run: ${{ steps.watch.outputs.publish_run }}
-    permissions:
-      actions: read
-      contents: read
-      deployments: read
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
-          persist-credentials: false
-      - name: Verify immutable restore payload
-        run: python3 .github/workflows/verify-closed-pages-package.py .github/workflows "$RUNNER_TEMP/notebook-live-readback"
-      - name: Arm independent rollback against verified closed site
-        env:
-          GH_TOKEN: ${{ github.token }}
-          EXPECTED_PUBLISH_NUMBER: ${{ inputs.publish_number }}
-          CUTOFF: ${{ inputs.cutoff }}
-          VERIFIED_BASELINE_DIR: ${{ runner.temp }}/notebook-live-readback/baseline
-        run: python3 .github/workflows/watch-closed-pages-release.py arm
-      - name: Watch closed Pages through cutoff ${{ inputs.cutoff }} for publish ${{ inputs.publish_number }} ticket ${{ inputs.dispatch_ticket }}
-        id: watch
-        env:
-          GH_TOKEN: ${{ github.token }}
-          EXPECTED_PUBLISH_NUMBER: ${{ inputs.publish_number }}
-          CUTOFF: ${{ inputs.cutoff }}
-          VERIFIED_BASELINE_DIR: ${{ runner.temp }}/notebook-live-readback/baseline
-        run: python3 .github/workflows/watch-closed-pages-release.py
-  verify-protected-release:
-    if: always() && needs.package.result == 'success' && (inputs.operation == 'publish' || inputs.operation == 'restore' || (inputs.operation == 'restore-watch' && needs.rollback-watch.result == 'success' && needs.rollback-watch.outputs.publish_run != ''))
-    needs: [package, rollback-watch]
-    concurrency:
-      group: pages
-      cancel-in-progress: false
-    runs-on: ubuntu-latest
-    timeout-minutes: 7
-    environment:
-      name: github-pages
-    permissions:
-      contents: read
-      actions: read
-      deployments: read
-      pages: write
-      id-token: write
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
-          persist-credentials: false
-      - name: Reconstruct verified baseline for exact public readback
-        run: python3 .github/workflows/verify-closed-pages-package.py .github/workflows "$RUNNER_TEMP/notebook-live-readback"
-      - name: Match the active deployment, exact window, and independent recovery
-        id: gate
-        env:
-          GH_TOKEN: ${{ github.token }}
-          OPERATION: ${{ inputs.operation == 'restore-watch' && 'restore' || inputs.operation }}
-          CLOSED_DISPATCH_TICKET: ${{ inputs.dispatch_ticket }}
-          ORIGINAL_PUBLISH_RUN: ${{ inputs.operation == 'restore-watch' && needs.rollback-watch.outputs.publish_run || inputs.publish_run }}
-          APPROVED_PUBLISH_LEASE: ${{ inputs.operation == 'publish' && secrets.NOTEBOOK_CLOSED_PUBLISH_LEASE || '' }}
-          APPROVED_RESTORE_LEASE: ${{ secrets.NOTEBOOK_CLOSED_RESTORE_LEASE }}
-        run: VERIFIED_BASELINE_DIR="$RUNNER_TEMP/notebook-live-readback/baseline" python3 .github/workflows/authorize-closed-pages-operation.py
-      - uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e
-        if: steps.gate.outputs.action == 'publish'
-        with:
-          artifact_name: scoped-notebook-preview
-      - uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e
-        if: steps.gate.outputs.action == 'restore'
-        with:
-          artifact_name: scoped-notebook-restore
-      - name: Verify published test route and unchanged homepage
-        if: steps.gate.outputs.action == 'publish'
-        run: VERIFIED_BASELINE_DIR="$RUNNER_TEMP/notebook-live-readback/baseline" python3 .github/workflows/authorize-closed-pages-operation.py post-publish
-      - name: Verify restored homepage and removed test route
-        if: steps.gate.outputs.action == 'restore'
-        run: VERIFIED_BASELINE_DIR="$RUNNER_TEMP/notebook-live-readback/baseline" python3 .github/workflows/authorize-closed-pages-operation.py post-restore
-  record-rollback-receipt:
-    if: always() && !cancelled() && needs.verify-protected-release.result == 'success' && (inputs.operation == 'restore' || inputs.operation == 'restore-watch')
-    needs: verify-protected-release
-    permissions:
-      contents: read
-      deployments: read
-    runs-on: ubuntu-latest
-    timeout-minutes: 4
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
-          persist-credentials: false
-      - name: Match restored deployment to this independent GitHub run
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          python3 - <<'VERIFY'
-          import json, os, runpy
-          g=runpy.run_path('.github/workflows/authorize-pages-operation.py')
-          d=g['deployments']()
-          g['need'](d['pending']==[] and d['releaseRun']==int(os.environ['GITHUB_RUN_ID']) and
-                    d['sha']==os.environ['GITHUB_SHA'],'GitHub did not confirm this independent restored deployment')
-          print(json.dumps({'independentRestoreDeployment':d,'restoredRun':int(os.environ['GITHUB_RUN_ID'])},sort_keys=True))
-          VERIFY
-  publisher-cancellation-point:
-    # Keep the publishing workflow cancellable after the protected job has
-    # finished: cancelling this read-only job does not tear down Pages status.
-    if: always() && !cancelled() && needs.verify-protected-release.result == 'success' && inputs.operation == 'publish'
-    needs: verify-protected-release
-    permissions: {}
-    runs-on: ubuntu-latest
-    timeout-minutes: 3
-    steps:
-      - name: Safe cancellation point after verified publication
-        run: sleep 120
