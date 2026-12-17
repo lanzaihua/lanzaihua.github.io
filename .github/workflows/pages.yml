@@ -100,7 +100,6 @@ jobs:
       deployments: read
       id-token: write
       pages: write
-    env:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -140,7 +139,6 @@ jobs:
       deployments: read
       id-token: write
       pages: write
-    env:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
