@@ -1,34 +1,36 @@
-# Review draft for the acceptance-only branch. Not installed in .github/workflows.
-name: Notebook closed acceptance preflight
+# REVIEW ONLY: package the exact candidate and rollback; never deploy or change Pages settings.
+name: Notebook QA artifact rehearsal (no deploy)
 on:
   workflow_dispatch:
-permissions: {}
+permissions:
+  contents: read
 concurrency:
-  group: notebook-closed-acceptance-preflight
+  group: notebook-qa-package-rehearsal
   cancel-in-progress: false
 jobs:
-  check:
+  package:
     if: github.repository == 'lanzaihua/lanzaihua.github.io' && github.ref == 'refs/heads/review/notebook-main-acceptance'
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    timeout-minutes: 10
     steps:
-      - name: Check closed public surfaces without credentials
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Verify reviewed archives and produce isolated Pages packages
         shell: bash
         run: |
           set -euo pipefail
           test "$GITHUB_REPOSITORY" = 'lanzaihua/lanzaihua.github.io'
           test "$GITHUB_REF" = 'refs/heads/review/notebook-main-acceptance'
-          temp="$(mktemp -d)"
-          trap 'rm -rf "$temp"' EXIT
-          front='https://lanzaihua.github.io'
-          edge='https://qa-main-site-acceptance.four-subject-notebook-accounts.pages.dev'
-          request() {
-            curl -sS --proto '=https' --max-time 15 --max-filesize 16777216 --output "$1" --write-out '%{http_code}' "${@:2}"
-          }
-          test "$(request "$temp/home" "$front/")" = 200
-          printf '%s  %s\n' f3813d0cb0d71a73a17e42c9b839eb6f59118a3a359f0316e040114923ee03e9 "$temp/home" | sha256sum -c
-          test "$(request "$temp/signup" -X OPTIONS -H "Origin: $front" -H 'Access-Control-Request-Method: POST' -H 'Access-Control-Request-Headers: content-type' "$edge/v1/account/signup-proof")" = 404
-          test ! -s "$temp/signup"
-          test "$(request "$temp/sync" -H "Origin: $front" "$edge/v1/notebook/state")" = 404
-          test ! -s "$temp/sync"
-          echo 'Closed alias and pinned homepage verified; no deployment or permission changes.'
+          python3 .github/workflows/verify-notebook-a800b0ac.py \
+            .github/workflows "$RUNNER_TEMP/notebook-pages-review"
+      - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa
+        with:
+          name: notebook-review-a800b0ac-rollback
+          path: ${{ runner.temp }}/notebook-pages-review/baseline
+          retention-days: 1
+      - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa
+        with:
+          name: notebook-review-a800b0ac-candidate
+          path: ${{ runner.temp }}/notebook-pages-review/candidate
+          retention-days: 1
