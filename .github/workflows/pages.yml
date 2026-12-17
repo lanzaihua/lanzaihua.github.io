@@ -7,7 +7,7 @@ on:
         type: choice
         required: true
         default: package
-        options: [package, publish, restore]
+        options: [package, inspect, publish, restore]
       dispatch_ticket:
         description: Public identifier from the separately approved closed rehearsal
         type: string
@@ -17,11 +17,42 @@ on:
         required: false
 permissions: {}
 concurrency:
-  group: pages
+  group: ${{ inputs.operation == 'inspect' && 'notebook-closed-inspect' || 'pages' }}
   cancel-in-progress: false
 jobs:
+  inspect:
+    if: github.event_name == 'workflow_dispatch' && github.repository == 'lanzaihua/lanzaihua.github.io' && github.ref == 'refs/heads/review/notebook-main-acceptance' && github.run_attempt == 1 && inputs.operation == 'inspect'
+    permissions:
+      contents: read
+      deployments: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Inspect current deployment and public state without publishing
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'VERIFY'
+          import json, runpy
+          g=runpy.run_path('.github/workflows/authorize-pages-operation.py')
+          b=json.load(open('.github/workflows/closed-rehearsal.json'))
+          h=g['api']('git/ref/heads/main')['object']['sha']
+          first=g['deployments']()
+          root,test,alias=[g['public'](p) for p in ('/','/test/','/test/index.html')]
+          last=g['deployments']()
+          result={'mainMatches':h==b['mainCommit'],'stableDeployment':first==last,
+            'deployment':last,'rootMatches':root==(200,g['HOME']),
+            'testStatus':test[0],'testAliasStatus':alias[0],'deploymentAuthorized':False}
+          print(json.dumps(result,sort_keys=True))
+          if not (result['mainMatches'] and result['stableDeployment'] and last['pending']==[] and
+                  result['rootMatches'] and test[0]==alias[0]==404):
+              raise SystemExit('live baseline or closure is not verified')
+          VERIFY
   package:
-    if: github.event_name == 'workflow_dispatch' && github.repository == 'lanzaihua/lanzaihua.github.io' && github.ref == 'refs/heads/review/notebook-main-acceptance' && github.run_attempt == 1
+    if: github.event_name == 'workflow_dispatch' && github.repository == 'lanzaihua/lanzaihua.github.io' && github.ref == 'refs/heads/review/notebook-main-acceptance' && github.run_attempt == 1 && inputs.operation != 'inspect'
     permissions:
       contents: read
     runs-on: ubuntu-latest
