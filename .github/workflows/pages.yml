@@ -1,4 +1,4 @@
-name: Notebook closed baseline preflight only
+name: Notebook closed baseline paginated preflight
 on:
   workflow_dispatch:
     inputs:
@@ -33,7 +33,21 @@ jobs:
               if not v: raise ValueError(why)
 
           def api(path):
-              return json.loads(subprocess.check_output(['gh','api','repos/'+REPO+'/'+path],timeout=14))
+              args=['gh','api','repos/'+REPO+'/'+path]
+              if path==QUERY:
+                  pages=json.loads(subprocess.check_output(args+['--paginate','--slurp'],timeout=45))
+                  return unpack_pages(pages)
+              return json.loads(subprocess.check_output(args,timeout=14))
+
+          def unpack_pages(pages):
+              need(isinstance(pages,list) and 0<len(pages)<=5 and
+                   all(isinstance(page,list) and len(page)<=100 for page in pages),
+                   'invalid or very large Pages deployment history')
+              records=[row for page in pages for row in page]
+              print(f"Read {len(pages)} Pages history page(s) with {len(records)} records.",flush=True)
+              ids=[row.get('id') for row in records]
+              need(records and len(ids)==len(set(ids)),'empty or duplicate Pages deployment history')
+              return records
 
           def deployment_status_run(status):
               # deploy-pages can emit the same Pages ID for separate artifacts built
@@ -48,7 +62,7 @@ jobs:
 
           def details(read):
               records=read(QUERY)
-              need(isinstance(records,list) and 0<len(records)<100,'deployment history is incomplete')
+              need(isinstance(records,list) and 0<len(records)<=500,'deployment history is incomplete')
               def status_of(record):
                   ident=record.get('id')
                   need(type(ident) is int and ident>0 and record.get('environment')=='github-pages','unexpected Pages deployment')
@@ -82,7 +96,7 @@ jobs:
               return int(r.stdout[-3:]),hashlib.sha256(r.stdout[:-3]).hexdigest()
 
 
-          need(1797521940 < time.time() < 1797524700,'approved preflight window expired')
+          need(1797522399 <= time.time() < 1797524400,'approved preflight window expired')
           files={"/": "f3813d0cb0d71a73a17e42c9b839eb6f59118a3a359f0316e040114923ee03e9", "/404.html": "bf82af0ef4e22ba33d186e2f7673e2a5e6b93b2fc1bb0a5159a86e6b60c87e7d", "/_headers": "5cd8eeb1ddecbec9f5bb7df46811b8e18f731a8d783e39ce57a5b63c99dc9865", "/data/bank-gaodai.json": "07296badd83365b89e0aa8a107b64640578f39660af1a58824e606af6ab77712", "/data/bank-index.json": "4a84a3a24193a3d01326c40b42f841618396f7f850fe5444766c6cce3efd67a5", "/data/bank-jieji.json": "c7169473268a7917ed216c269deae740ed05d2ac673da1d9970b73a2bfd2b43d", "/data/bank-shufen.json": "0258fecfda316ac3a94d03c0c9e7a065f449ec31fbdd01814a0a307626470429", "/data/bank-xijing.json": "6affe67181db81034a98e5f72aaacd3e5cc04469dd481d9b64a18a43e1de8e93", "/data/bank.json": "cb02a5ee34c1273ba3e0bb49a1f9524150a6178338df52097a1be88c37313ff2", "/data/skills-pack.json.gz": "8fdda052f3bf071083c9d6c1817bdf7a68b0bd018621488a1976777962c86b27", "/favicon.svg": "cb17e2c0cad47c5e79d56a21385b142e2c8d2d2a72179e2dcc67ca647777b754", "/manifest.webmanifest": "864d39dfd89721b37c067f773a0ff0ef4d76c3ed7fd4802f4efbb59f445bbb13", "/robots.txt": "d64e08d12032cb7c332892484caf60a89b840a2120354e04656c2b812d64d1b4", "/sitemap.xml": "57369bd701688d8580f7270925ba84a0656fe9e93350f850eee275d219aef593", "/sw.js": "1a13670a440f0e9e13afbcbf3e6de96c93af5b36957956471cae32c1f1524555"}
-          print(json.dumps(checked(files,req,api),sort_keys=True))
+          print("CLOSED_BASELINE_RESULT="+json.dumps(checked(files,req,api),sort_keys=True))
           VERIFY
