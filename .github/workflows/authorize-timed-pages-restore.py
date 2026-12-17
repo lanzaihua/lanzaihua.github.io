@@ -1,0 +1,81 @@
+"""Local review only: verify independent recovery of the exact owned test overlay."""
+import importlib
+import json
+import os
+import re
+import sys
+import time
+from pathlib import Path
+
+gate=importlib.import_module('authorize-pages-operation')
+WORKFLOW=393135586
+
+def authorize(env, batch, lease, active, observer, publisher, now):
+    need=gate.need
+    start,end=batch['start'],batch['end']
+    run=int(env['GITHUB_RUN_ID'])
+    number=int(env['GITHUB_RUN_NUMBER'])
+    owner=int(env['ORIGINAL_PUBLISH_RUN'])
+    need(0<end-start<=900 and end<=now<=end+600, 'outside the bounded restore period')
+    need(env['GITHUB_REPOSITORY']==gate.REPO and env['GITHUB_REF']==gate.REF and
+         env['GITHUB_RUN_ATTEMPT']=='1' and env['GITHUB_EVENT_NAME']=='workflow_dispatch',
+         'not the exact workflow context')
+    need(lease.get('mode')=='timed-dynamic-restore-only' and
+         lease.get('commit')==env['GITHUB_SHA'] and lease.get('watchNumber')==number and
+         lease.get('publishNumber')==number+1 and lease.get('actor')==env['GITHUB_ACTOR']==env['GITHUB_TRIGGERING_ACTOR'] and
+         type(lease.get('baselineDeployment')) is int and lease['baselineDeployment']>0 and
+         lease.get('batch')==batch['batch'] and re.fullmatch(r'[a-f0-9]{8}',batch['batch']) and
+         (lease.get('start'),lease.get('end'))==(start,end) and
+         all(re.fullmatch(r'[a-f0-9]{64}',batch[k]) and lease.get(k)==batch[k]
+             for k in ('candidateManifest','baselineManifest','testIndexSha256')),
+         'restore lease does not match this frozen batch')
+    branch=gate.REF.removeprefix('refs/heads/')
+    def same(row,rid,n):
+        return (row.get('id')==rid and row.get('run_number')==n and row.get('workflow_id')==WORKFLOW and
+                row.get('head_sha')==env['GITHUB_SHA'] and row.get('head_branch')==branch and
+                row.get('event')=='workflow_dispatch' and row.get('run_attempt')==1 and
+                row.get('actor',{}).get('login')==lease['actor'])
+    need(owner!=run and same(observer,run,number) and observer.get('status')=='in_progress' and
+         same(publisher,owner,number+1) and publisher.get('status')=='completed',
+         'provider does not attest separate watcher and terminal publisher')
+    need(type(active.get('id')) is int and active.get('pending')==[] and
+         active.get('releaseRun')==owner and active.get('sha')==env['GITHUB_SHA'],
+         'the owned overlay is no longer the active deployment')
+    jobs=observer.get('watchJobs',[])
+    need(len(jobs)==1 and jobs[0].get('run_id')==run and jobs[0].get('conclusion')=='success' and
+         all(any(s.get('name')==name and s.get('conclusion')=='success' for s in jobs[0].get('steps',[]))
+             for name in (f"Arm exact timed overlay recovery for Pages {lease['baselineDeployment']} and cutoff {end}",
+                          'Wait for owned release to reach terminal state')),
+         'provider does not attest the independently armed watcher')
+    return 'restore'
+
+def main():
+    env=os.environ
+    batch=json.loads(Path(__file__).with_name('batch.json').read_text())
+    roots=gate.baseline_urls(Path(env['VERIFIED_BASELINE_DIR']),batch)
+    if sys.argv[1:]==['verify-restored']:
+        gate.verify_live('restore',batch,expected_root=roots)
+        run=int(env['GITHUB_RUN_ID'])
+        live=gate.deployments(run,env['GITHUB_SHA'])
+        gate.need(live['pending']==[] and live['releaseRun']==run and live['sha']==env['GITHUB_SHA'],
+                  'the independent restore run has no live provider receipt')
+        print(json.dumps({'restoredByIndependentRun':run,'live':live},sort_keys=True))
+        return
+    lease=json.loads(env['APPROVED_TIMED_RESTORE_LEASE'])
+    owner=(int(env['GITHUB_RUN_ID']),env['GITHUB_SHA'])
+    gate.need(gate.api('git/ref/heads/main')['object']['sha']==batch['mainCommit'],'main moved')
+    before=gate.deployments(*owner)
+    here=gate.api('actions/runs/'+str(owner[0]))
+    tasks=gate.api('actions/runs/'+str(owner[0])+'/jobs?per_page=30')
+    gate.need(type(tasks.get('total_count')) is int and 0<tasks['total_count']<=30,'incomplete provider job observation')
+    here['watchJobs']=[j for j in tasks['jobs'] if j['name']=='rollback-watch']
+    pub=gate.api('actions/runs/'+str(int(env['ORIGINAL_PUBLISH_RUN'])))
+    after=gate.deployments(*owner)
+    gate.need(before==after,'Pages changed during provider observation')
+    authorize(env,batch,lease,after,here,pub,int(time.time()))
+    # This recovery cannot depend on a healthy Cloudflare endpoint: a backend
+    # outage must not leave the frontend overlay published. Its separate
+    # absolute expiry is a prerequisite to publishing, not to restoring.
+    with open(env['GITHUB_OUTPUT'],'a') as f: f.write('action=restore\n')
+
+if __name__=='__main__': main()
