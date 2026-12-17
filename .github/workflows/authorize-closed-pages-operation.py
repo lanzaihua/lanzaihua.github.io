@@ -1,5 +1,5 @@
 """Fail-closed dispatcher for one static page. No account setting or backend access."""
-import json, os, sys, time, re
+import json, os, sys, time, re, subprocess
 from pathlib import Path
 from importlib.util import spec_from_file_location,module_from_spec
 here=Path(__file__).resolve().parent
@@ -76,7 +76,12 @@ def validate(env, b, lease, now, active, root, test, alias, read_publisher=None)
     else:
         need(int(original)==lease['ownedPublishRun'],'publisher run ID did not match')
     expected=(200,b['testIndexSha256'])
-    need(test==expected and alias==expected,'unable to confirm our test page')
+    # Recovery must still work if the owned release is active but its routes
+    # are broken or an edge is serving a cached 404. A different live 200,
+    # redirect, or other unexpected response is conflicting evidence.
+    def compatible(view):
+        return view==expected or view[0] in (None,404,500,502,503,504)
+    need(compatible(test) and compatible(alias),'public response conflicts with owned test page')
     return op
 
 def main():
@@ -93,7 +98,14 @@ def main():
     need(re.fullmatch('[a-f0-9]{40}',expected_main) and gate.api('git/ref/heads/main').get('object',{}).get('sha')==expected_main,'main moved')
     owner=(int(env['GITHUB_RUN_ID']),env['GITHUB_SHA'])
     before=gate.deployments(*owner)
-    public=(gate.public('/'),gate.public('/test/'),gate.public('/test/index.html'))
+    def observe_public(path):
+        try:
+            return gate.public(path)
+        except subprocess.CalledProcessError as error:
+            if env['OPERATION']=='restore' and error.returncode==28:
+                return None, None  # Not evidence of success; verify after restore.
+            raise
+    public=tuple(observe_public(p) for p in ('/','/test/','/test/index.html'))
     if env['OPERATION']=='publish':
         gate.verify_root_files(roots)
     after=gate.deployments(*owner)

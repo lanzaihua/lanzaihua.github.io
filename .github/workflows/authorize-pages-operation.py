@@ -96,8 +96,18 @@ def baseline_urls(baseline, batch):
             for name, digest in files.items()}
 
 def verify_root_files(expected, request=public):
+    def read_with_timeout_retry(path):
+        # The hosted outbound network can time out one request while subsequent
+        # requests succeed. Retry only that transport failure, never bad bytes
+        # or an HTTP response (including redirects). A second timeout fails closed.
+        try:
+            return request(path)
+        except subprocess.CalledProcessError as error:
+            if error.returncode != 28:  # curl operation timeout
+                raise
+        return request(path)
     with ThreadPoolExecutor(max_workers=6) as pool:
-        responses = pool.map(request, expected)
+        responses = pool.map(read_with_timeout_retry, expected)
         for (path, digest), (code, read_digest) in zip(expected.items(), responses, strict=True):
             need(code!=200 or digest==read_digest, 'public baseline digest changed: '+path)
             if code!=200:
