@@ -95,7 +95,7 @@ jobs:
 
   rollback-watch:
     if: inputs.operation == 'restore-watch' && github.event_name == 'workflow_dispatch' && github.repository == 'lanzaihua/lanzaihua.github.io' && github.ref == 'refs/heads/review/notebook-main-acceptance' && github.run_attempt == 1
-    needs: package
+    # The watcher verifies the same frozen archive independently. Start it alongside packaging.
     outputs:
       publish_run: ${{ steps.watch.outputs.publish_run }}
     permissions:
@@ -103,7 +103,7 @@ jobs:
       contents: read
       deployments: read
     runs-on: ubuntu-latest
-    timeout-minutes: 28
+    timeout-minutes: 45
     env:
       EXPECTED_PUBLISH_NUMBER: ${{ inputs.publish_number }}
       EXPECTED_BASELINE_DEPLOYMENT: ${{ inputs.baseline_deployment }}

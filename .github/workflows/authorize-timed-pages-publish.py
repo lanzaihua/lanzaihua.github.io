@@ -63,6 +63,9 @@ def watch_is_armed(env, run, jobs, lease, rollback, batch, now):
             run.get('head_branch')==gate.REF.removeprefix('refs/heads/') and run.get('head_sha')==commit and
             run.get('actor',{}).get('login')==actor and run.get('status')=='in_progress'):
         return False
+    package=[x for x in jobs if x.get('name')=='package']
+    if len(package)!=1 or package[0].get('run_id')!=rid or package[0].get('status')!='completed' or package[0].get('conclusion')!='success':
+        return False
     watch=[x for x in jobs if x.get('name')=='rollback-watch']
     if len(watch)!=1 or watch[0].get('run_id')!=rid or watch[0].get('status')!='in_progress': return False
     steps={s.get('name'):s for s in watch[0].get('steps',[])}

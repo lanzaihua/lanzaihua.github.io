@@ -100,6 +100,19 @@ def validate_window(batch, now, cutoff, *, arming):
     else:
         gate.need(start-300<=now<=end+380, 'watch must start in the bounded recovery window')
 
+def await_arming_slot(batch, cutoff, clock=time.time, sleep=time.sleep):
+    # Reserve a runner early without reading or writing the live deployment.
+    # The existing arm deadline and checks stay in force.
+    start, end = batch.get('start'), batch.get('end')
+    gate.need(type(start) is int and type(end) is int and 0 < end-start <= 900 and cutoff == end,
+              'cutoff is not the immutable batch end')
+    now = clock()
+    gate.need(30 <= start-now <= 900, 'watch runner arrived outside the bounded preparation window')
+    while now < start-300:
+        sleep(min(5, start-300-now))
+        now = clock()
+    validate_window(batch, now, cutoff, arming=True)
+
 def require_latest_baseline_receipt(expected_id, original, read=None):
     # A newer failed environment job can still have changed the public bytes.
     # Do not treat the most recent SUCCESS found by a scan as the latest receipt.
@@ -147,7 +160,10 @@ def main():
     actor=e['GITHUB_ACTOR']
     b=json.loads((Path(__file__).parent/'batch.json').read_text())
     arming=sys.argv[1:]==['arm']
-    validate_window(b,int(time.time()),end,arming=arming)
+    if arming:
+        await_arming_slot(b,end)
+    else:
+        validate_window(b,int(time.time()),end,arming=False)
     receipt=Path(e['RUNNER_TEMP'])/'notebook-watcher-baseline.json'
     if arming:
         original=gate.deployments()
@@ -162,6 +178,7 @@ def main():
         validate_window(b,int(time.time()),end,arming=True)
         gate.need(gate.deployments()==original,'baseline moved before arming')
         require_latest_baseline_receipt(baseline_id,original)
+        validate_window(b,time.time(),end,arming=True)
         with receipt.open('x') as f:
             json.dump({'deployment':original,'batch':b['batch'],'cutoff':end,'sha':e['GITHUB_SHA']},f)
         print('Armed against the closed baseline; no write token present in this job.',flush=True)
