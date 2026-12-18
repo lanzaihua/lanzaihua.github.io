@@ -1,6 +1,11 @@
 {
   "baselineArchiveSha256": "2a4ec7d06c42955bed123ef0ba6d22c0f11fd6d8f31eef97918866c33d0ce243",
   "baselineManifest": "59d59f4df2338be4e2788f37e684eaab30422b46b740379de68d831bb62a7577",
+  "baselineReceipt": {
+    "id": 8651289174,
+    "sha": "c64e2ddc40fbc8de668b8a07b0fd9e0f27c56471",
+    "releaseRun": 50202059143
+  },
   "batch": "2b536cd1",
   "candidateManifest": "a074a6f0e5f408874b1d8f1765bf8cb32d33391931fd17d5d2e5fabbed17395d",
   "end": 1797579900,
