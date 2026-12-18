@@ -51,7 +51,7 @@ jobs:
       - name: Confirm both timed runs are terminal and this overlay still belongs to this one batch
         env:
           GH_TOKEN: ${{ github.token }}
-          EMERGENCY_RESTORE_LEASE: ${{ secrets.NOTEBOOK_QA_EMERGENCY_RESTORE_LEASE }}
+          EMERGENCY_RESTORE_LEASE: ${{ secrets.NOTEBOOK_EXPIRED_OVERLAY_CLOSE_ONCE }}
           VERIFIED_BASELINE_DIR: ${{ runner.temp }}/rollback-fallback/site
         run: python3 .github/workflows/secure-fallback-close.py before
       - uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e

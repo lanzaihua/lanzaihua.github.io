@@ -1,6 +1,7 @@
 """Read-only draft: focus on current Pages operations rather than historic pages."""
 from concurrent.futures import ThreadPoolExecutor
 import importlib
+import time
 
 old=importlib.import_module('preflight-closed-baseline-readonly')
 gate=old.gate
@@ -106,18 +107,29 @@ def diagnostics(files, request, read, workflows, own=None):
             'ok':provider['before'] and provider['after'] and all(ok for _,ok,_ in observed),
             'writeAuthorizedByThisCheck':False}
 
-def no_other_active_actions(read, own):
-    # Refuse publication while any other repo action is queued/running; do
-    # not depend on a provider-private workflow path or display name.
+def no_other_active_actions(read, own, *, pause=time.sleep, sizes=(25,50,100)):
+    # Fresh bounded reads are permitted when GitHub reports an inconsistent
+    # count. A foreign run, ambiguous row, or persistent incompleteness blocks
+    # immediately; never turn several partial responses into one authorization.
     gate.need(type(own.get('id')) is int and own['id']>0,'missing exact current inspection ID')
+    def exact(run):
+        return isinstance(run,dict) and run.get('id')==own['id'] and run.get('head_sha')==own.get('head_sha') and (
+            run.get('workflow_id')==own.get('workflow_id') and
+            run.get('head_branch')==gate.REF.removeprefix('refs/heads/') and run.get('event')=='workflow_dispatch' and
+            run.get('run_attempt')==1)
     for status in sorted(ACTIVE):
-        data=read(f'actions/runs?status={status}&per_page=25')
-        runs=data.get('workflow_runs') if isinstance(data,dict) else None
-        gate.need(isinstance(runs,list) and len(runs)==data.get('total_count')<=25,
-                  f'incomplete current {status} view')
-        for run in runs:
-            gate.need(run.get('id')==own['id'] and run.get('head_sha')==own.get('head_sha') and
-                      run.get('workflow_id')==own.get('workflow_id') and
-                      run.get('head_branch')==gate.REF.removeprefix('refs/heads/') and
-                      run.get('event')=='workflow_dispatch' and run.get('run_attempt')==1,
-                      f'another repository workflow is {status}; do not publish')
+        complete=False
+        for i,size in enumerate(sizes):
+            data=read(f'actions/runs?status={status}&per_page={size}')
+            runs=data.get('workflow_runs') if isinstance(data,dict) else None
+            count=data.get('total_count') if isinstance(data,dict) else None
+            gate.need(runs is None or isinstance(runs,list),'malformed activity rows')
+            if runs is not None:
+                for row in runs:
+                    gate.need(exact(row),f'another repository workflow is {status}; do not publish')
+                if type(count) is int and 0<=count<=size and len(runs)==count and len(runs)<=1:
+                    complete=True
+                    break
+            if i+1<len(sizes):
+                pause(i+1)
+        gate.need(complete,f'incomplete current {status} view after fresh bounded reads')
