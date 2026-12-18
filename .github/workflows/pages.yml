@@ -6,7 +6,7 @@ on:
         type: choice
         default: package
         required: true
-        options: [package, restore-watch, publish]
+        options: [package, restore-watch, publish, transport-only]
       publish_number:
         type: string
         required: false
@@ -21,8 +21,21 @@ concurrency:
   group: notebook-timed-qa-${{ github.run_id }}
   cancel-in-progress: false
 jobs:
+  observe-public-transport:
+    if: inputs.operation == 'transport-only' && github.event_name == 'workflow_dispatch' && github.repository == 'lanzaihua/lanzaihua.github.io' && github.ref == 'refs/heads/review/notebook-main-acceptance' && github.run_attempt == 1
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Check unauthenticated public connectivity from GitHub Actions
+        run: python3 .github/workflows/check_public_transport.py
+
   package:
-    if: github.event_name == 'workflow_dispatch' && github.repository == 'lanzaihua/lanzaihua.github.io' && github.ref == 'refs/heads/review/notebook-main-acceptance' && github.run_attempt == 1
+    if: inputs.operation != 'transport-only' && github.event_name == 'workflow_dispatch' && github.repository == 'lanzaihua/lanzaihua.github.io' && github.ref == 'refs/heads/review/notebook-main-acceptance' && github.run_attempt == 1
     permissions:
       contents: read
     runs-on: ubuntu-latest
