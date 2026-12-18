@@ -106,6 +106,19 @@ jobs:
           print(json.dumps({'batch':b['batch'],'liveBaseline':first,'originalFiles':len(roots),'aliasesClosed':True,'opensNothing':True}))
           CHECK
 
+  observe-isolated-account-window:
+    if: inputs.operation == 'restore-watch' && github.event_name == 'workflow_dispatch' && github.repository == 'lanzaihua/lanzaihua.github.io' && github.ref == 'refs/heads/review/notebook-main-acceptance' && github.run_attempt == 1
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Observe all nine public proxy routes without account credentials
+        run: python3 .github/workflows/observe_isolated_window.py
+
   rollback-watch:
     if: inputs.operation == 'restore-watch' && github.event_name == 'workflow_dispatch' && github.repository == 'lanzaihua/lanzaihua.github.io' && github.ref == 'refs/heads/review/notebook-main-acceptance' && github.run_attempt == 1
     # The watcher verifies the same frozen archive independently. Start it alongside packaging.

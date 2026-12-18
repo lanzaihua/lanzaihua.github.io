@@ -8,38 +8,43 @@ import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from datetime import datetime
 
 gate=importlib.import_module('authorize-pages-operation')
 restore=importlib.import_module('authorize-timed-pages-restore')
-PROXY='https://qa-main-site-acceptance.four-subject-notebook-accounts.pages.dev'
-ROUTES=(
- ('account/signup-proof','POST','content-type'),('account/register','POST','content-type'),
- ('account/login','POST','content-type'),('account/change-password','POST','authorization,content-type'),
- ('auth/logout','POST','authorization'),('notebook/meta','GET','authorization'),
- ('notebook/state','GET','authorization'),('notebook/state','PUT','authorization,content-type'),
- ('notebook/import','PUT','authorization,content-type'))
-
-def verify_options_probe(response, method, headers):
-    rows=response.decode('latin1').replace('\r\n','\n').split('\n',1)
-    if not re.fullmatch(r'HTTP/\d(?:\.\d)? 204(?: .*)?',rows[0]): return False
-    fields={}
-    for line in rows[1].split('\n'):
-        if not line: break
-        key,sep,val=line.partition(':')
-        if not sep: return False
-        fields.setdefault(key.strip().lower(),[]).append(val.strip())
-    return (fields.get('access-control-allow-origin')==[gate.BASE] and
-            fields.get('access-control-allow-methods')==[method] and
-            [','.join(sorted(item.strip().lower() for item in row.split(',')))
-             for row in fields.get('access-control-allow-headers',[])]==[headers] and
-            not set(fields)&{'location','set-cookie','access-control-allow-credentials','x-notebook-qa-batch'})
+from isolated_route_contract import (PROXY, ROUTES, verify_options_probe,
+                                     CURL_TIMEOUT_SECONDS, PROCESS_TIMEOUT_SECONDS)
 
 def probe(route):
     path,method,headers=route
-    raw=subprocess.check_output(['curl','--silent','--show-error','--suppress-connect-headers','--max-time','9',
+    raw=subprocess.check_output(['curl','--silent','--show-error','--suppress-connect-headers','--max-time',str(CURL_TIMEOUT_SECONDS),
         '--proto','=https','--header','Cache-Control: no-cache','-X','OPTIONS','-D','-','-o','/dev/null','-H','Origin: '+gate.BASE,
-        '-H','Access-Control-Request-Method: '+method,'-H','Access-Control-Request-Headers: '+headers,PROXY+'/v1/'+path],timeout=11)
+        '-H','Access-Control-Request-Method: '+method,'-H','Access-Control-Request-Headers: '+headers,PROXY+'/v1/'+path],timeout=PROCESS_TIMEOUT_SECONDS)
     return verify_options_probe(raw,method,headers)
+
+def exact_observer_receipt(jobs, watch_id, batch, now):
+    """Count only the expected job from the exact live watch in this batch."""
+    rows=[j for j in jobs if j.get('name')=='observe-isolated-account-window']
+    if len(rows)!=1:
+        return False
+    job=rows[0]
+    if (job.get('run_id')!=watch_id or job.get('status')!='completed' or
+            job.get('conclusion')!='success'):
+        return False
+    steps=[s for s in job.get('steps',[]) if s.get('name')=='Observe all nine public proxy routes without account credentials']
+    if len(steps)!=1 or steps[0].get('status')!='completed' or steps[0].get('conclusion')!='success':
+        return False
+    completed=steps[0].get('completed_at')
+    if not isinstance(completed,str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})",completed):
+        return False
+    try:
+        finished=datetime.fromisoformat(completed.replace('Z','+00:00')).timestamp()
+    except (ValueError,OverflowError):
+        return False
+    # The observer itself stops under 115 seconds. Allow for provider clocks
+    # and recording overhead without accepting a pre-window or expired proof.
+    return batch['start'] <= finished <= min(now,batch['start']+150,batch['end']-180)
+
 
 def watch_is_armed(env, run, jobs, lease, rollback, batch, now):
     number=int(env['GITHUB_RUN_NUMBER'])
@@ -90,7 +95,10 @@ def main():
     def watch_ready():
         run=gate.api('actions/runs/'+str(watch_id))
         jobs=gate.api('actions/runs/'+str(watch_id)+'/jobs?per_page=30')
-        return jobs.get('total_count')==len(jobs.get('jobs',[])) and watch_is_armed(env,run,jobs['jobs'],lease,rollback,b,int(time.time()))
+        ts=int(time.time())
+        return (jobs.get('total_count')==len(jobs.get('jobs',[])) and
+                watch_is_armed(env,run,jobs['jobs'],lease,rollback,b,ts) and
+                exact_observer_receipt(jobs['jobs'],watch_id,b,ts))
     need(watch_ready(),'protected independent recovery is not currently armed')
     baseline=gate.deployments(*owner)
     need(type(lease.get('baselineDeployment')) is int and baseline['id']==lease['baselineDeployment'] and
