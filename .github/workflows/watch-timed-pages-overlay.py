@@ -61,7 +61,7 @@ def resolve_cancelled_overlay(active,publisher,batch,read=None,request=None,rest
     gate.need(isinstance(states,list) and len(states)==1,'missing latest deployment status')
     state=states[0]
     if not (row.get('environment')=='github-pages' and row.get('sha')==sha and
-            row.get('ref') in (branch,gate.REF) and state.get('state')=='failure' and
+            row.get('ref') in (branch,gate.REF) and state.get('state') in ('failure','error') and
             gate.deployment_status_run(state)==rid):
         gate.need(row.get('id')==active.get('id') and state.get('state')=='success' and
                   gate.deployment_status_run(state)==active.get('releaseRun'),
@@ -116,6 +116,19 @@ def require_latest_baseline_receipt(expected_id, original, read=None):
               'baseline receipt is not the exact finalized GitHub success')
     gate.need(read(query)==rows,'baseline receipt changed during the read')
 
+def verify_batch_baseline(batch, deployment):
+    # The fresh batch must name an independently confirmed provider receipt.
+    # An identical build is not evidence that the deployment itself is the same.
+    pin=batch.get('baselineReceipt')
+    gate.need(isinstance(pin,dict) and set(pin)=={'id','sha','releaseRun'} and
+              all(type(pin[k]) is int and pin[k]>0 for k in ('id','releaseRun')) and
+              isinstance(pin['sha'],str) and re.fullmatch(r'[a-f0-9]{40}',pin['sha']),
+              'missing immutable recovered baseline receipt')
+    gate.need(deployment.get('pending')==[] and
+              all(deployment.get(k)==value for k,value in pin.items()),
+              'live Pages differs from the pinned baseline receipt')
+
+
 def validate_baseline(active, expected_id):
     gate.need(type(expected_id) is int and expected_id>0 and
               active.get('id')==expected_id and active.get('pending')==[],
@@ -139,6 +152,7 @@ def main():
     if arming:
         original=gate.deployments()
         validate_baseline(original,baseline_id)
+        verify_batch_baseline(b,original)
         gate.need(gate.api('git/ref/heads/main')['object']['sha']==b['mainCommit'],'main moved')
         gate.need(gate.public('/')==(200,gate.HOME) and gate.public('/test/')[0]==404 and
                   gate.public('/test/index.html')[0]==404 and gate.deployments()==original,
@@ -157,6 +171,7 @@ def main():
               'arming receipt does not belong to this watch')
     original=saved['deployment']
     validate_baseline(original,baseline_id)
+    verify_batch_baseline(b,original)
     while time.time()<end:
         time.sleep(min(5,max(0,end-time.time())))
     deadline=end+380

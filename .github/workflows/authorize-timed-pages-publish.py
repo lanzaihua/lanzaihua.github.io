@@ -93,6 +93,8 @@ def main():
     need(type(lease.get('baselineDeployment')) is int and baseline['id']==lease['baselineDeployment'] and
          baseline['pending']==[] and gate.api('git/ref/heads/main')['object']['sha']==b['mainCommit'],
          'unexpected main, active Pages, or pending deploy')
+    watch=importlib.import_module('watch-timed-pages-overlay')
+    watch.verify_batch_baseline(b,baseline)
     need(gate.public('/test/')[0]==404 and gate.public('/test/index.html')[0]==404,'public test overlay already exists')
     gate.verify_root_files(roots)
     with ThreadPoolExecutor(max_workers=6) as pool:

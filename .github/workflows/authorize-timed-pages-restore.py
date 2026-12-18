@@ -8,6 +8,7 @@ import time
 from pathlib import Path
 
 gate=importlib.import_module('authorize-pages-operation')
+operations=importlib.import_module('active-pages-operations')
 WORKFLOW=393135586
 
 def authorize(env, batch, lease, active, observer, publisher, now):
@@ -59,6 +60,20 @@ def finalized_recovery_receipt(run, commit, read, *, clock=time.monotonic, pause
         pause(4)
     raise ValueError('the independent restore run has no live provider receipt')
 
+def recheck_restore_surface(batch, roots, observer, owner, before, *, read=gate.api,
+                            deployments=gate.deployments, request=gate.public, pause=time.sleep):
+    # Recheck the actual site and the whole live queue at the point of write.
+    # Only this independently armed run is allowed to be active. The cancelled
+    # publisher is explicitly not an exception: it must remain terminal.
+    operations.no_other_active_actions(read,observer,pause=pause)
+    gate.verify_root_files(roots,request)
+    expected=(200,batch['testIndexSha256'])
+    gate.need(all(request(path)==expected for path in ('/test/','/test/index.html')),
+              'live overlay changed after root verification')
+    operations.no_other_active_actions(read,observer,pause=pause)
+    gate.need(read('git/ref/heads/main')['object']['sha']==batch['mainCommit'],'main moved before restore')
+    gate.need(deployments(*owner)==before,'Pages changed at the point of restore')
+
 def main():
     env=os.environ
     batch=json.loads(Path(__file__).with_name('batch.json').read_text())
@@ -79,14 +94,19 @@ def main():
     before=gate.deployments(*owner)
     here=gate.api('actions/runs/'+str(owner[0]))
     tasks=gate.api('actions/runs/'+str(owner[0])+'/jobs?per_page=30')
-    gate.need(type(tasks.get('total_count')) is int and 0<tasks['total_count']<=30,'incomplete provider job observation')
+    gate.need(type(tasks.get('total_count')) is int and isinstance(tasks.get('jobs'),list) and
+              0<len(tasks['jobs'])==tasks['total_count']<=30,'incomplete provider job observation')
     here['watchJobs']=[j for j in tasks['jobs'] if j['name']=='rollback-watch']
     pub=gate.api('actions/runs/'+str(int(env['ORIGINAL_PUBLISH_RUN'])))
     after=gate.deployments(*owner)
     gate.need(before==after,'Pages changed during provider observation')
     watch=importlib.import_module('watch-timed-pages-overlay')
+    gate.need(lease.get('baselineDeployment')==batch.get('baselineReceipt',{}).get('id'),
+              'restore lease does not identify the frozen baseline receipt')
     active=watch.resolve_cancelled_overlay(after,pub,batch,restore_owner=owner)
     gate.need(gate.deployments(*owner)==after,'Pages changed during cancelled-overlay verification')
+    authorize(env,batch,lease,active,here,pub,int(time.time()))
+    recheck_restore_surface(batch,roots,here,owner,after)
     authorize(env,batch,lease,active,here,pub,int(time.time()))
     # This recovery cannot depend on a healthy Cloudflare endpoint: a backend
     # outage must not leave the frontend overlay published. Its separate
