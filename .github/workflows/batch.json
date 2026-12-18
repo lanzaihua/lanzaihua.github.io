@@ -11,5 +11,10 @@
   "rollout": "main-pages-qa-4a3946c184b1",
   "start": 1797607800,
   "testArchiveSha256": "078004e7985d03ecf6924171336f48af97aac1a890b44223fb4093cf2c5c8ca8",
-  "testIndexSha256": "67124411cee5a4404b6a1a9a0ac0375348c05f25b36e3146bdbf4c8875a38734"
+  "testIndexSha256": "67124411cee5a4404b6a1a9a0ac0375348c05f25b36e3146bdbf4c8875a38734",
+  "baselineReceipt": {
+    "id": 8651289174,
+    "sha": "c64e2ddc40fbc8de668b8a07b0fd9e0f27c56471",
+    "releaseRun": 50202059143
+  }
 }
