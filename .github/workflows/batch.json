@@ -6,17 +6,17 @@
     "releaseRun": 50457657026,
     "sha": "65528e9ba16eed22610002e09a4238ab4445e349"
   },
-  "batch": "20211183",
-  "candidateManifest": "04d31f86f8ecd28ed7f8e070f7ba035f8bf361cedc6d3fc41896168d13ad2c9a",
-  "end": 1797691800,
+  "batch": "1153551b",
+  "candidateManifest": "e4a3f9b909b52b3fa3383b381ccad99721077b27a2c151057230e251093ff31f",
+  "end": 1797695400,
   "mainCommit": "feda3d00cb8117ad05b1d2da936cb3e5556df54b",
   "mainOrigin": "https://lanzaihua.github.io",
   "proxyOrigin": "https://qa-main-site-acceptance.four-subject-notebook-accounts.pages.dev",
   "qaPath": "/test/",
   "qaShareContract": "account-share-history-v1",
-  "rollout": "main-pages-qa-c7074c292538",
-  "start": 1797687900,
-  "testArchiveSha256": "1a0918995ae92702ef9c9e7c92aef9bcad7cd00b44dcb28d3beff9528d2eb261",
-  "testIndexSha256": "b7ade821ceedbd951bd0ecde3029feeab696ccc73a871d49c6aad1c4c843d254",
-  "wiringContract": "98a96c9fc85c8afbfce126b874fee04e2492a4450fa3c8864fdd1954c7dc1d64"
+  "rollout": "main-pages-qa-65b862eb07ee",
+  "start": 1797691500,
+  "testArchiveSha256": "1fa07f89bedb0a94d243cfa698430120e00a7cd4c11b0d90de555fb797e29a47",
+  "testIndexSha256": "fed3a774c35a5b83ae2bcc576398d9efd7f22f908d210b57df5ca7407b96638b",
+  "wiringContract": "aba501e64de26eb9d3ebfe4bf515a724f4d84af459c7893b349d6e937941e1f4"
 }
