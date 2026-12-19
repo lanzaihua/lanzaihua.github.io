@@ -24,6 +24,7 @@ test('actual browser downloads PDF and Word from the formal candidate without le
  t.after(()=>rm(output,{recursive:true,force:true}));
  const browser = await chromium.launch({executablePath:process.env.NOTEBOOK_BROWSER_BIN,args:['--disable-dev-shm-usage']});
  t.after(()=>browser.close());
+ const failed=[];
  for(const width of [1440,390]){
   const context = await browser.newContext({viewport:{width,height:900},acceptDownloads:true,serviceWorkers:'block'});
   await context.route('**/*',async route=>{
@@ -48,7 +49,8 @@ test('actual browser downloads PDF and Word from the formal candidate without le
   await act('final-generate-paper').click();
   await p.locator('.final-paper-item').first().waitFor();
 
-  if (width===1440) {
+  let mixed=false;
+  if (width===1440) try {
    const item=p.locator('.final-paper-item').first();
    await item.locator('[data-paper-image]').setInputFiles({name:'fixture.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAADAAAAAZCAIAAAD4wzouAAAAmUlEQVR4nM3XQQ6AIAxE0WK4/5VxMUQRJ4jQUv6K5UsmXRBSSrJThzegbhdQCPkRXRkiBQW5gSrHlQPoTSnvaimootD7XgTqoSBbUHsdmhVogIL0Qf3r0DRBkxSkABpehzYF0qWgQZDKOrTfIDsK6gVZrEP7Bi2joBbIeh0aB7lQ0AO0eB1a3IeC6snc/yA3yJ2C8q9jE42InF+FK1mzJ1m9AAAAAElFTkSuQmCC','base64')});
    await item.locator('img[alt="插入图片"][src^="data:image/jpeg"]').waitFor();
@@ -61,9 +63,15 @@ test('actual browser downloads PDF and Word from the formal candidate without le
    await p.mouse.down();
    await p.mouse.move(pos.x+45,pos.y+20,{steps:5});
    await p.mouse.up();
-   await item.locator('img[alt="手写批注"][src^="data:image/png"]').waitFor();
+   await item.locator('[data-paper-draw-preview] img[src^="data:image/png"]').waitFor();
+   mixed=true;
+   console.log(JSON.stringify({width,phase:'jpg and drawn png preview verified'}));
+  } catch(e) {
+   console.log(JSON.stringify({width,phase:'mixed-image setup failed',error:String(e).split('\n')[0]}));
+   failed.push(width+' mixed-image: '+String(e).split('\n')[0]);
   }
 
+  try {
   await act('final-export-pdf').click();
   const dialog=p.locator('#paperPrintDialog[open]');
   const frame=dialog.frameLocator('iframe');
@@ -81,7 +89,16 @@ test('actual browser downloads PDF and Word from the formal candidate without le
   assert.ok(pages>=3,'PDF should include separate exam, answer and rubric pages');
   execFileSync('pdftoppm',['-f','1','-l',String(pages),'-r','36','-png',pdfFile,join(output,width+'-render')],{timeout:30000});
   assert.equal((await readdir(output)).filter(x=>x.startsWith(width+'-render-') && x.endsWith('.png')).length,pages);
-  await dialog.locator('[data-paper-print-close]').click();
+  console.log(JSON.stringify({width,format:'PDF',bytes:(await stat(pdfFile)).size,pages}));
+  } catch(e) {
+   const status=await p.locator('[data-paper-print-status]').textContent({timeout:1500}).catch(()=>null);
+   console.log(JSON.stringify({width,format:'PDF',stage:'failed',status,error:String(e).split('\n')[0]}));
+   failed.push(width+' PDF: '+String(e).split('\n')[0]);
+  } finally {
+   const close=p.locator('#paperPrintDialog[open] [data-paper-print-close]');
+   if(await close.isVisible()) await close.click();
+  }
+  try {
   const [word]=await Promise.all([p.waitForEvent('download'),act('final-export-docx').click()]);
   assert.match(word.suggestedFilename(),/\.docx$/i);
   const doc=join(output,width+'.docx');
@@ -90,7 +107,7 @@ test('actual browser downloads PDF and Word from the formal candidate without le
   const xml=execFileSync('unzip',['-p',doc,'word/document.xml'],{encoding:'utf8',maxBuffer:20*1024*1024});
   assert.match(xml,/参考答案与解析/);
   assert.match(xml,/评分标准/);
-  if(width===1440){
+  if(mixed){
    const contents=execFileSync('unzip',['-p',doc,'[[]Content_Types].xml'],{encoding:'utf8'});
    const members=execFileSync('unzip',['-Z1',doc],{encoding:'utf8'});
    assert.match(contents,/<Default Extension="jpg" ContentType="image\/jpeg"\/>/);
@@ -101,7 +118,12 @@ test('actual browser downloads PDF and Word from the formal candidate without le
   assert.equal(context.pages().length,1);
   assert.equal(p.url(),origin+'/#/final/paper');
   assert.deepEqual(errors,[]);
-  console.log(JSON.stringify({width,pdfBytes:(await stat(pdfFile)).size,pages,docxBytes:(await stat(doc)).size}));
+  console.log(JSON.stringify({width,format:'DOCX',bytes:(await stat(doc)).size,mixedImages:mixed}));
+  } catch(e) {
+   console.log(JSON.stringify({width,format:'DOCX',stage:'failed',error:String(e).split('\n')[0]}));
+   failed.push(width+' DOCX: '+String(e).split('\n')[0]);
+  }
   await context.close();
  }
+ assert.deepEqual(failed,[]);
 });
