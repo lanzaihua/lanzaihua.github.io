@@ -1,0 +1,50 @@
+# Local review draft only: no upload, dispatch or deployment permission.
+name: Notebook closed-state inspection only
+on:
+  push:
+    branches: [review/notebook-closed-inspection]
+    paths: [.github/workflows/batch.json]
+permissions: {}
+jobs:
+  inspect-closed-baseline:
+    if: github.event_name == 'push' && github.repository == 'lanzaihua/lanzaihua.github.io' && github.ref == 'refs/heads/review/notebook-closed-inspection' && github.run_attempt == 1
+    permissions:
+      actions: read
+      contents: read
+      deployments: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Verify frozen rollback archive and present live baseline
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python3 .github/workflows/verify-timed-pages-package.py .github/workflows "$RUNNER_TEMP/notebook-inspect"
+          PYTHONPATH=.github/workflows VERIFIED_BASELINE_DIR="$RUNNER_TEMP/notebook-inspect/baseline" python3 - <<'CHECK'
+          import importlib, json, os, time
+          from pathlib import Path
+          gate=importlib.import_module('authorize-pages-operation')
+          watcher=importlib.import_module('watch-timed-pages-overlay')
+          queue=importlib.import_module('active-pages-operations')
+          b=json.loads(Path('.github/workflows/batch.json').read_text())
+          # This separate flow is for new future batches only.
+          now=int(time.time())
+          gate.need(b['batch'] not in {'a800b0ac','6eb3e5da','fbbcba31','20211183'} and b['start'] - 7200 <= now < b['start'],
+                    'not a fresh future closed-state batch')
+          first=gate.deployments()
+          watcher.verify_batch_baseline(b,first)
+          watcher.require_latest_baseline_receipt(first['id'],first)
+          publishers=queue.publishing_workflow_ids(gate.api)
+          queue.workflow_is_clear(gate.api,publishers)
+          roots=gate.baseline_urls(Path(os.environ['VERIFIED_BASELINE_DIR']),b)
+          gate.verify_live('restore',b,expected_root=roots)
+          queue.workflow_is_clear(gate.api,publishers)
+          gate.need(gate.api('git/ref/heads/main')['object']['sha']==b['mainCommit'],'main moved during inspection')
+          gate.need(gate.deployments()==first,'Pages moved during inspection')
+          print(json.dumps({'batch':b['batch'],'liveBaseline':first,'originalFiles':len(roots),'aliasesClosed':True,'opensNothing':True,'authorizesDeployment':False}))
+          CHECK
+
