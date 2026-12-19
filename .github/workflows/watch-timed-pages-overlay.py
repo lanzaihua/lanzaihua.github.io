@@ -12,10 +12,23 @@ import importlib
 gate=importlib.import_module('authorize-pages-operation')
 WORKFLOW=393135586
 
+def publisher_query(batch, branch):
+    start, end = batch['start'], batch['end']
+    gate.need(type(start) is int and type(end) is int and (0 < end-start <= 900 or end-start == 3900),
+              'invalid publisher lookup window')
+    # A 65-minute run is already older than 30 minutes at cutoff. Anchor to
+    # the opening and allow only the existing 15-minute preparation margin.
+    after=datetime.fromtimestamp(start-900,tz=timezone.utc).isoformat(timespec='seconds')
+    return ('actions/workflows/'+str(WORKFLOW)+'/runs?event=workflow_dispatch&per_page=100&branch='+
+            gate.quote(branch,safe='')+'&created='+gate.quote('>='+after,safe=''))
+
 def find_publisher(response, sha, ref, number, actor):
-    if type(response.get('total_count')) is not int or response['total_count']>100:
+    rows = response.get('workflow_runs')
+    total = response.get('total_count')
+    if (type(total) is not int or not isinstance(rows,list) or len(rows)!=total or not 0<=total<=100
+            or any(not isinstance(row,dict) for row in rows)):
         raise ValueError('publisher listing is not exhaustive')
-    matched=[row for row in response.get('workflow_runs',[]) if row.get('run_number')==number]
+    matched=[row for row in rows if row.get('run_number')==number]
     if not matched:
         return None
     if len(matched)!=1:
@@ -192,8 +205,7 @@ def main():
     while time.time()<end:
         time.sleep(min(5,max(0,end-time.time())))
     deadline=end+380
-    after=datetime.fromtimestamp(end-1800,tz=timezone.utc).isoformat(timespec='seconds')
-    query='actions/workflows/'+str(WORKFLOW)+'/runs?event=workflow_dispatch&per_page=100&branch='+gate.quote(branch,safe='')+'&created='+gate.quote('>='+after,safe='')
+    query=publisher_query(b, branch)
     missing_after=end+75
     while time.time()<deadline:
         pub=find_publisher(gate.api(query),e['GITHUB_SHA'],branch,number,actor)
