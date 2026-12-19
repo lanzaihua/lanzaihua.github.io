@@ -25,24 +25,66 @@ jobs:
           set -euo pipefail
           python3 .github/workflows/verify-timed-pages-package.py .github/workflows "$RUNNER_TEMP/notebook-inspect"
           PYTHONPATH=.github/workflows VERIFIED_BASELINE_DIR="$RUNNER_TEMP/notebook-inspect/baseline" python3 - <<'CHECK'
-          import importlib, json, os, time
+          import importlib, json, os, time, subprocess
           from pathlib import Path
           gate=importlib.import_module('authorize-pages-operation')
           watcher=importlib.import_module('watch-timed-pages-overlay')
-          queue=importlib.import_module('active-pages-operations')
+          # For the independent read-only inspection ONLY; never import this into a writer.
+          # A closed-state reader does not need provider inventory to list hidden defaults.
+          # Instead it accounts for the complete repo-wide queue. Only its exact read-only
+          # run and this commit's frozen test-only Quality workflow can coexist.
+          INSPECT_ID=460384402
+          QUALITY_ID=412276684
+          BRANCH='review/notebook-closed-inspection'
+          QUALITY_BLOB='bdb0b43727285bb2c77f49524cb58c72d33d952e'
+          ACTIVE=('in_progress','pending','queued','requested','waiting')
+          def verify_queue_readonly(read, own, head, quality_blob):
+              if quality_blob!=QUALITY_BLOB:
+                  raise ValueError('simultaneous Quality workflow no longer matches verified immutable bytes')
+              if not (type(own.get('id')) is int and own['id']>0 and own.get('workflow_id')==INSPECT_ID and
+                  own.get('head_sha')==head and own.get('head_branch')==BRANCH and
+                  own.get('path')=='.github/workflows/notebook-closed-inspection.yml' and
+                  own.get('event')=='push' and own.get('run_attempt')==1):
+                  raise ValueError('different current read-only inspection run')
+              quality=set()
+              for phase in ACTIVE:
+                  data=read(f'actions/runs?status={phase}&per_page=100')
+                  rows=data.get('workflow_runs') if isinstance(data,dict) else None
+                  total=data.get('total_count') if isinstance(data,dict) else None
+                  if not (isinstance(rows,list) and type(total) is int and total==len(rows)<=100):
+                      raise ValueError(f'incomplete repository queue: {phase}')
+                  ids=set()
+                  for row in rows:
+                      rid=row.get('id') if isinstance(row,dict) else None
+                      if type(rid) is not int or rid<=0 or rid in ids:
+                          raise ValueError(f'malformed repository queue: {phase}')
+                      ids.add(rid)
+                      same=(row.get('head_sha')==head and row.get('head_branch')==BRANCH and
+                            row.get('event')=='push' and row.get('run_attempt')==1)
+                      if (same and rid==own['id'] and row.get('workflow_id')==INSPECT_ID and row.get('path')==own['path']):
+                          continue
+                      if (same and rid!=own['id'] and row.get('workflow_id')==QUALITY_ID and
+                          row.get('path')=='.github/workflows/quality.yml'):
+                          quality.add(rid)
+                          if len(quality)==1:
+                              continue
+                      raise ValueError(f'another repository action is {phase}; cannot confirm closed-state baseline')
+              return True
           b=json.loads(Path('.github/workflows/batch.json').read_text())
           # This separate flow is for new future batches only.
           now=int(time.time())
-          gate.need(b['batch'] not in {'a800b0ac','6eb3e5da','fbbcba31','20211183'} and b['start'] - 7200 <= now < b['start'],
+          gate.need(b['batch'] not in {'a800b0ac','6eb3e5da','fbbcba31','20211183','1153551b'} and b['start'] - 7200 <= now < b['start'],
                     'not a fresh future closed-state batch')
           first=gate.deployments()
           watcher.verify_batch_baseline(b,first)
           watcher.require_latest_baseline_receipt(first['id'],first)
-          publishers=queue.publishing_workflow_ids(gate.api)
-          queue.workflow_is_clear(gate.api,publishers)
+          head=os.environ['GITHUB_SHA']
+          qblob=subprocess.check_output(['git','rev-parse',head+':.github/workflows/quality.yml'],text=True).strip()
+          own=gate.api('actions/runs/'+os.environ['GITHUB_RUN_ID'])
+          verify_queue_readonly(gate.api,own,head,qblob)
           roots=gate.baseline_urls(Path(os.environ['VERIFIED_BASELINE_DIR']),b)
           gate.verify_live('restore',b,expected_root=roots)
-          queue.workflow_is_clear(gate.api,publishers)
+          verify_queue_readonly(gate.api,own,head,qblob)
           gate.need(gate.api('git/ref/heads/main')['object']['sha']==b['mainCommit'],'main moved during inspection')
           gate.need(gate.deployments()==first,'Pages moved during inspection')
           print(json.dumps({'batch':b['batch'],'liveBaseline':first,'originalFiles':len(roots),'aliasesClosed':True,'opensNothing':True,'authorizesDeployment':False}))
