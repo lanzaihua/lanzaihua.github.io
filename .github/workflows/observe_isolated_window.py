@@ -27,13 +27,13 @@ def inspect(route):
 
 def observe(batch, routes, examine, now=time.time, sleep=time.sleep):
     start,end=batch['start'],batch['end']
-    if type(start) is not int or type(end) is not int or end-start != 900:
-        raise ValueError('only a bounded 15-minute test window is supported')
+    if type(start) is not int or type(end) is not int or end-start not in (900,3900):
+        raise ValueError('only exact 15-minute technical or 65-minute full test windows are supported')
     if not re.fullmatch(r'[0-9a-f]{8}',batch.get('batch','')) or not start-900 <= now() < start+115:
         raise ValueError('observer not attached to the intended window')
-    if len(routes)!=9 or len(set(routes))!=9:
-        raise ValueError('observer requires nine distinct route/method checks')
-    deadline=min(start+115,end-240)
+    if tuple(routes)!=ROUTES:
+        raise ValueError('observer requires the exact nine route/method/header checks')
+    deadline=min(start+115,end-240)  # Same early cutoff for both modes.
     # Start near the cutoff, not during the pre-window closed state.
     while now()<start:
         sleep(min(4,max(0,start-now())))
@@ -43,8 +43,12 @@ def observe(batch, routes, examine, now=time.time, sleep=time.sleep):
         with ThreadPoolExecutor(max_workers=9) as pool:
             rows=list(pool.map(examine,routes))
         rounds.append(rows)
-        if now()<deadline and len(rows)==9 and all(row['verified'] and row['status']==204 for row in rows):
-            return {'batch':batch['batch'],'checkedAt':int(now()),'verified':True,'rounds':rounds,'authorizesDeployment':False}
+        checked_at=now()
+        if start<=checked_at<deadline and all(
+                row.get('path')==path and row.get('method')==method and
+                row.get('status')==204 and row.get('verified') is True
+                for row,(path,method,_) in zip(rows,routes,strict=True)):
+            return {'batch':batch['batch'],'checkedAt':int(checked_at),'verified':True,'rounds':rounds,'authorizesDeployment':False}
         # Never retry a redirect, denial, rate limit, or malformed apparent success.
         if any(row['status'] not in (None,404,204) or
                (row['status']==204 and not row['verified']) for row in rows):
