@@ -4,8 +4,11 @@
     "favicon.svg": "cb17e2c0cad47c5e79d56a21385b142e2c8d2d2a72179e2dcc67ca647777b754",
     "manifest.webmanifest": "864d39dfd89721b37c067f773a0ff0ef4d76c3ed7fd4802f4efbb59f445bbb13",
     "data/bank-index.json": "dbd825339014b9d1f5ab8320138ecec5f9716ab43d2e519663a47cf6d4d23a5d",
-    "data/bank-gaodai.json": "07296badd83365b89e0aa8a107b64640578f39660af1a58824e606af6ab77712"
+    "data/bank-gaodai.json": "07296badd83365b89e0aa8a107b64640578f39660af1a58824e606af6ab77712",
+    "data/bank-shufen.json": "0258fecfda316ac3a94d03c0c9e7a065f449ec31fbdd01814a0a307626470429",
+    "data/bank-jieji.json": "c7169473268a7917ed216c269deae740ed05d2ac673da1d9970b73a2bfd2b43d",
+    "data/bank-xijing.json": "6affe67181db81034a98e5f72aaacd3e5cc04469dd481d9b64a18a43e1de8e93"
   },
-  "archive": "945cc2d7c172c77ebe22bd720c4d89b446edf76decb32e1c21947bc900622142",
+  "archive": "66bac4979fa829c353bf118824db0db862dee959274f726f482cda37ae90f7e5",
   "publish": false
 }

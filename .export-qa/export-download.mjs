@@ -42,7 +42,11 @@ test('actual browser downloads PDF and Word from the formal candidate without le
   if(await welcome.first().waitFor({timeout:1500}).then(()=>true,()=>false)) await welcome.first().click();
   await p.goto(origin+'/#/final/paper');
   const act=name=>p.locator('[data-act="'+name+'"]:visible').first();
+  await p.waitForFunction(() => ['gaodai','shufen','jieji','xijing'].every(
+    id => Array.isArray(window.__BANKS__?.[id]?.items) && window.__BANKS__[id].items.length
+  ), undefined, {timeout:30000});
   await act('final-generate-paper').click();
+  await p.locator('.final-paper-item').first().waitFor();
 
   if (width===1440) {
    const item=p.locator('.final-paper-item').first();
