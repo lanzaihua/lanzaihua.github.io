@@ -19,7 +19,7 @@ def validate_batch(b, check):
     check(re.fullmatch(r'[0-9a-f]{40}',b.get('mainCommit','')) is not None and
           re.fullmatch(r'[0-9a-f]{8}',b.get('batch','')) is not None,'invalid pinned batch')
     check(isinstance(b.get('start'),int) and isinstance(b.get('end'),int) and
-          0<b['end']-b['start']<=900,'invalid batch clock')
+          (0<b['end']-b['start']<=900 or b['end']-b['start']==3900),'invalid batch clock')
     check(b.get('mainOrigin')=='https://lanzaihua.github.io' and b.get('qaPath')=='/test/',
           'unexpected account origin')
     check(b.get('proxyOrigin')=='https://qa-main-site-acceptance.four-subject-notebook-accounts.pages.dev',

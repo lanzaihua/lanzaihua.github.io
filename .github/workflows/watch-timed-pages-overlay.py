@@ -93,7 +93,7 @@ def decision(active, original, pub):
 
 def validate_window(batch, now, cutoff, *, arming):
     start,end=batch.get('start'),batch.get('end')
-    gate.need(type(start) is int and type(end) is int and 0<end-start<=900 and cutoff==end,
+    gate.need(type(start) is int and type(end) is int and (0<end-start<=900 or end-start==3900) and cutoff==end,
               'cutoff is not the immutable batch end')
     if arming:
         gate.need(30<=start-now<=300, 'watcher must arm before the opening')
@@ -104,7 +104,7 @@ def await_arming_slot(batch, cutoff, clock=time.time, sleep=time.sleep):
     # Reserve a runner early without reading or writing the live deployment.
     # The existing arm deadline and checks stay in force.
     start, end = batch.get('start'), batch.get('end')
-    gate.need(type(start) is int and type(end) is int and 0 < end-start <= 900 and cutoff == end,
+    gate.need(type(start) is int and type(end) is int and (0<end-start<=900 or end-start==3900) and cutoff == end,
               'cutoff is not the immutable batch end')
     now = clock()
     gate.need(30 <= start-now <= 900, 'watch runner arrived outside the bounded preparation window')

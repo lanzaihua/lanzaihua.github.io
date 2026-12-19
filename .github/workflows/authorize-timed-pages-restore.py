@@ -17,7 +17,7 @@ def authorize(env, batch, lease, active, observer, publisher, now):
     run=int(env['GITHUB_RUN_ID'])
     number=int(env['GITHUB_RUN_NUMBER'])
     owner=int(env['ORIGINAL_PUBLISH_RUN'])
-    need(0<end-start<=900 and end<=now<=end+600, 'outside the bounded restore period')
+    need((0<end-start<=900 or end-start==3900) and end<=now<=end+600, 'outside the bounded restore period')
     need(env['GITHUB_REPOSITORY']==gate.REPO and env['GITHUB_REF']==gate.REF and
          env['GITHUB_RUN_ATTEMPT']=='1' and env['GITHUB_EVENT_NAME']=='workflow_dispatch',
          'not the exact workflow context')

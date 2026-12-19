@@ -52,7 +52,11 @@ def watch_is_armed(env, run, jobs, lease, rollback, batch, now):
     commit=env['GITHUB_SHA']
     windowFields=('start','end','batch','baselineManifest','candidateManifest','testIndexSha256')
     def match(x): return all(x.get(k)==batch[k] for k in windowFields)
-    if not (batch['start']<=now<=batch['end']-180 and
+    start, end = batch['start'], batch['end']
+    latest_publish = start + 150 if end - start == 3900 else end - 180
+    # Reserve the remainder of the setup buffer for verified public readback
+    # and participant notice. The operator must not invite after end - 3600.
+    if not (start <= now <= latest_publish and
             lease.get('mode')=='timed-dynamic-publish-only' and
             lease.get('publishNumber')==number and lease.get('watchNumber')==number-1 and
             rollback.get('mode')=='timed-dynamic-restore-only' and
