@@ -164,10 +164,38 @@ test('shortlink build config is injected without hardcoding a worker URL', () =>
 });
 
 test('GitHub Pages workflow publishes a shortlink-capable artifact', () => {
+  const workflowDir = path.join(ROOT, '.github/workflows');
   const wf = read('.github/workflows/pages.yml');
-  assert.match(wf, /SHORTLINK_API_BASE: https:\/\/[^\s]+/);
-  assert.doesNotMatch(wf, /workers.dev/, 'GitHub Pages must not point at an unreachable workers.dev API');
-  assert.match(wf, /verify:shortlink-build/);
+  if (!/^name: Notebook isolated timed acceptance with independent recovery\r?$/m.test(wf)) {
+    assert.match(wf, /SHORTLINK_API_BASE: https:\/\/[^\s]+/);
+    assert.doesNotMatch(wf, /workers.dev/, 'GitHub Pages must not point at an unreachable workers.dev API');
+    assert.match(wf, /verify:shortlink-build/);
+    return;
+  }
+  // This scoped workflow rehydrates pinned bytes; it never builds Pages
+  // with environment variables. Validate both actual inputs, not just YAML.
+  assert.match(wf, /python3 \.github\/workflows\/verify-timed-pages-package\.py \.github\/workflows "\$RUNNER_TEMP\/notebook-pages"/);
+  assert.match(wf, /name: scoped-notebook-preview\s+path: \$\{\{ runner\.temp \}\}\/notebook-pages\/candidate/);
+  assert.match(wf, /name: scoped-notebook-restore\s+path: \$\{\{ runner\.temp \}\}\/notebook-pages\/baseline/);
+  const {spawnSync} = require('node:child_process');
+  const tmp = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'shortlink-timed-pages-'));
+  const output = path.join(tmp, 'verified');
+  try {
+    const unpack = spawnSync('python3', [path.join(workflowDir, 'verify-timed-pages-package.py'), workflowDir, output],
+      {encoding: 'utf8', timeout: 30000});
+    assert.equal(unpack.status, 0, unpack.error?.message || unpack.stderr);
+    for (const rel of ['baseline/index.html', 'candidate/index.html', 'candidate/test/index.html']) {
+      const index = path.join(output, rel);
+      const check = spawnSync(process.execPath, [path.join(ROOT, 'tools/verify-shortlink-build.js')], {
+        env: {...process.env, PAGES_INDEX: index}, encoding: 'utf8', timeout: 10000
+      });
+      assert.equal(check.status, 0, rel + ': ' + (check.error?.message || check.stderr));
+      assert.doesNotMatch(fs.readFileSync(index, 'utf8'), /__SHORTLINK_API_BASE__[^\n]*workers\.dev/,
+        rel + ': shortlink API must not point at workers.dev');
+    }
+  } finally {
+    fs.rmSync(tmp, {recursive: true, force: true});
+  }
 });
 
 test('artifact guard rejects a Pages build with empty shortlink config', () => {
