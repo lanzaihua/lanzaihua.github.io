@@ -1,0 +1,38 @@
+name: Notebook switch browser regression (no deployment)
+on:
+  push:
+    branches: ['review/notebook-remount-browser']
+permissions:
+  contents: read
+jobs:
+  browser:
+    if: github.repository == 'lanzaihua/lanzaihua.github.io' && github.ref == 'refs/heads/review/notebook-remount-browser' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Extract one reviewed offline fixture
+        run: |
+          echo '84b95eb308b3c1e559db953e1c4ddc4b4249e52a36c41314522821d24f860684  .browser-qa/notebook-browser-fixture.tar.gz' | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/notebook-switch-check"
+          tar --extract --gzip --file .browser-qa/notebook-browser-fixture.tar.gz --directory "$RUNNER_TEMP/notebook-switch-check" --no-same-owner --no-same-permissions
+          cd "$RUNNER_TEMP/notebook-switch-check"
+          echo '00d1cb38948af1fb23056e948f016dd2d1c129d279a71761fd65709723198a9d  dist-notebook-formal/index.html' | sha256sum -c -
+      - name: Install locked test dependencies
+        run: |
+          cd "$RUNNER_TEMP/notebook-switch-check"
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm ci --prefix infrastructure/cloudflare-notebook --ignore-scripts --no-audit --no-fund
+          npx --no-install playwright-core install --with-deps chromium
+      - name: One real Chromium run with synthetic accounts only
+        env:
+          NOTEBOOK_RELEASE_INLINE_REMOUNT: '1'
+          NOTEBOOK_RELEASE_SHARE_HISTORY: '1'
+        run: |
+          cd "$RUNNER_TEMP/notebook-switch-check"
+          node --test infrastructure/cloudflare-notebook/formal-browser.mjs
