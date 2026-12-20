@@ -18,56 +18,11 @@ jobs:
           node-version: '24'
       - name: Extract one reviewed offline fixture
         run: |
-          echo '84b95eb308b3c1e559db953e1c4ddc4b4249e52a36c41314522821d24f860684  .browser-qa/notebook-browser-fixture.tar.gz' | sha256sum -c -
+          echo '5fd5ceedf416768df5142989f5d5672ef0f21d5c1bd8b168dce2e8b27a5a42bd  .browser-qa/notebook-browser-fixture.tar.gz' | sha256sum -c -
           mkdir -p "$RUNNER_TEMP/notebook-switch-check"
           tar --extract --gzip --file .browser-qa/notebook-browser-fixture.tar.gz --directory "$RUNNER_TEMP/notebook-switch-check" --no-same-owner --no-same-permissions
           cd "$RUNNER_TEMP/notebook-switch-check"
-          echo '00d1cb38948af1fb23056e948f016dd2d1c129d279a71761fd65709723198a9d  dist-notebook-formal/index.html' | sha256sum -c -
-      - name: Verify and apply the reviewed browser-driving correction
-        run: |
-          cd "$RUNNER_TEMP/notebook-switch-check"
-          echo '9d5c199defe58625d3c5c6c1d9bc12086b8d33811194fa7da814ffcc833560d7  infrastructure/cloudflare-notebook/formal-browser.mjs' | sha256sum -c -
-          patch --batch --fuzz=0 -p0 <<'REVIEWED_NOTEBOOK_BROWSER_PATCH'
-          --- infrastructure/cloudflare-notebook/formal-browser.mjs
-          +++ infrastructure/cloudflare-notebook/formal-browser.mjs
-          @@ -58,13 +58,20 @@
-             await login(p,'a',true);
-             const welcome=p.locator('#apiWelcomeDialog[open] [data-act=dismiss-api-welcome]').first();
-             if(await welcome.waitFor({timeout:1800}).then(()=>true,()=>false))await welcome.click();
-          -  await click(p,'open-settings');
-          -  if(!remount){await click(p,'switch-cloud-account');await login(p,'a',false);}
-          -  else {
-          +  const sync=p.locator('dialog[open][data-notebook-pilot=autosync]');
-          +  if(!remount){
-          +   await click(p,'open-settings');await click(p,'switch-cloud-account');await login(p,'a',false);
-          +   await click(p,'open-cloud-autosync');
-          +  }else{
-              await p.waitForFunction(()=>window.__NOTEBOOK_CLOUD_MIGRATION__.hasSession());
-              assert.deepEqual(callsByPage.get(p),{logins:1,exchanges:1});
-          +   // A fresh workspace may open the explicit-consent dialog automatically.
-          +   // It is a real modal; use its own approved button instead of clicking behind it.
-          +   if(!await sync.waitFor({state:'visible',timeout:1500}).then(()=>true,()=>false)){
-          +    await click(p,'open-settings');await click(p,'open-cloud-autosync');
-          +   }
-             }
-          -  await click(p,'open-cloud-autosync');await p.locator('[data-auto-enable]').click();
-          +  await sync.locator('[data-auto-enable]').click();
-             await p.locator('[data-notebook-pilot=autosync] [data-cloud-autosync-status]').filter({hasText:/自动云同步已开启|云端已确认/}).waitFor();
-             console.log(await p.locator('[data-cloud-autosync-status]').allTextContents());
-             await p.locator('[data-auto-close]').click();await p.keyboard.press('Escape');
-          @@ -92,6 +99,9 @@
-              assert.equal(status.authenticated,true);
-              assert.equal(await q.locator('dialog[open]:has(input[name=password])').count(),0);
-              assert.equal(new URL(q.url()).origin,main);
-          +   const prompt=q.locator('dialog[open][data-notebook-pilot=autosync]');
-          +   if(await prompt.waitFor({state:'visible',timeout:1500}).then(()=>true,()=>false))
-          +    await prompt.locator('[data-auto-close]').click();
-              return status.current;
-             };
-             const b=await change('b');
-          REVIEWED_NOTEBOOK_BROWSER_PATCH
-          echo '50d207eccfc5d4fcc7c2d60dfa1a495aa253e211b4d73f470a1ab9e01bfe8879  infrastructure/cloudflare-notebook/formal-browser.mjs' | sha256sum -c -
-          node --check infrastructure/cloudflare-notebook/formal-browser.mjs
+          echo 'a4dcb4b3682eb9e4107e3a60d7137aede3688af8c12faf338d0bff19152e86ea  dist-notebook-formal/index.html' | sha256sum -c -
       - name: Install locked test dependencies
         run: |
           cd "$RUNNER_TEMP/notebook-switch-check"
@@ -77,6 +32,7 @@ jobs:
       - name: One real Chromium run with synthetic accounts only
         env:
           NOTEBOOK_RELEASE_INLINE_REMOUNT: '1'
+          NOTEBOOK_BROWSER_SYNC_OFFER: '1'
           NOTEBOOK_RELEASE_SHARE_HISTORY: '1'
         run: |
           cd "$RUNNER_TEMP/notebook-switch-check"
