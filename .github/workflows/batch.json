@@ -1,29 +1,29 @@
 {
   "technicalSmokeOnly": true,
   "mainCommit": "feda3d00cb8117ad05b1d2da936cb3e5556df54b",
-  "batch": "43baf6cf",
-  "start": 1797791400,
-  "end": 1797795300,
+  "batch": "d4079eef",
+  "start": 1797795600,
+  "end": 1797799500,
   "mainOrigin": "https://lanzaihua.github.io",
   "qaPath": "/test/",
   "proxyOrigin": "https://qa-main-site-acceptance.four-subject-notebook-accounts.pages.dev",
-  "rollout": "main-pages-qa-91614a80b715",
+  "rollout": "main-pages-qa-ed6e790cb9a4",
   "qaFullScope": "account-share-restore-v2",
-  "wiringContract": "deffcd0f206cbd853cdb3815a73499fb58dbdae6d828cfca495a55943897fd55",
+  "wiringContract": "03794dd9d3046fd9ab80910e9d478c5ec005ebecb6d52c93d2306eb8c114ea03",
   "baselineReceipt": {
     "id": 8707212561,
     "releaseRun": 50638299376,
     "sha": "17554a34bec71ad96b9e300a32f4da5512c8feac"
   },
-  "frontSourceSha256": "646d8d47d01dbc126a677411bc3cab6cfa06ca0b72858b2a5e37a883193590f3",
+  "frontSourceSha256": "dc8fc9e5f41efdc43fd233b1bc4c9642b101fe5feeba222cd3e12c6365b1a2d8",
   "baselineArchiveSha256": "2a4ec7d06c42955bed123ef0ba6d22c0f11fd6d8f31eef97918866c33d0ce243",
-  "testArchiveSha256": "a6863dafdb22f7c3bb5a7edce8f3dfafdd8da0c21e9cd677708d017ee4dcf6c0",
+  "testArchiveSha256": "8f53fa4538e25ff9fd120383a3bd790df5a5921c4e502069f426e2e65d5e721b",
   "baselineManifest": "59d59f4df2338be4e2788f37e684eaab30422b46b740379de68d831bb62a7577",
-  "candidateManifest": "97f0f4e8be5732bba0b7cfcf2cef907ecc922b60b4af2a3c3ad48117103f9e0a",
-  "testIndexSha256": "8605143492844434a23005a182eea0e8c9c3e0bc3be030b86b869177e9a588ca",
+  "candidateManifest": "93bffd7c7714178995c325c0105dbd9eaa530179e9b71f6d12925be8000a0dda",
+  "testIndexSha256": "a2a838e979ef042f27d2a73d2f8d8731edf033bd331401b82de7e8d62f430376",
   "accountNameDigests": [
-    "1456fae7b98ac45c3db69a2505d04f0e68e1e7edef2c7f7e31ddec47038054de",
-    "4996f22e6b18a99f7c3c39d4766888c4ae62b0712c0f4f23c99541b9542bd50b"
+    "255091d62016e66ecbd7550acf711dce1454b840ff36a507bd62491df7830be7",
+    "6481a8c3296f296ce48ca53bb0c461a41372e134005e8bbd515e11deb303c536"
   ],
   "trashEnabled": true
 }
