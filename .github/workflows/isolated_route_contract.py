@@ -14,6 +14,21 @@ ROUTES=(
  ('notebook/state','GET','authorization'),('notebook/state','PUT','authorization,content-type'),
  ('notebook/import','PUT','authorization,content-type'))
 
+
+REMOUNT=('auth/exchange','POST','content-type')
+OBSERVER_STEP='Observe exact public proxy routes without account credentials'
+
+def routes_for(batch):
+    if 'qaRemountScope' not in batch:
+        return ROUTES
+    if not (batch.get('qaRemountScope')=='inline-remount-v1' and
+            batch.get('qaShareContract')=='account-share-history-v1' and
+            re.fullmatch(r'[0-9a-f]{64}',batch.get('wiringContract','')) and
+            type(batch.get('start')) is int and type(batch.get('end')) is int and
+            batch['end']-batch['start']==3900):
+        raise ValueError('invalid remote observer scope for remount route')
+    return ROUTES+(REMOUNT,)
+
 def verify_options_probe(response, method, headers):
     rows=response.decode('latin1').replace('\r\n','\n').split('\n',1)
     if not re.fullmatch(r'HTTP/\d(?:\.\d)? 204(?: .*)?',rows[0]): return False

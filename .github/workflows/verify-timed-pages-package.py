@@ -1,4 +1,5 @@
 """Bind the archive bytes, extracted tree, and frontend clock to one explicit candidate."""
+import argparse
 import hashlib
 import json
 from pathlib import Path
@@ -12,6 +13,13 @@ def helper(path):
     mod=module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
+
+def validate_baseline_receipt(pin, check):
+    check(isinstance(pin, dict) and set(pin)=={'id','sha','releaseRun'} and
+          all(type(pin[k]) is int and pin[k]>0 for k in ('id','releaseRun')) and
+          isinstance(pin['sha'],str) and re.fullmatch(r'[a-f0-9]{40}',pin['sha']) is not None,
+          'missing or invalid immutable recovered baseline receipt')
+    return pin
 
 def validate_batch(b, check):
     for k in ('baselineArchiveSha256','testArchiveSha256','testIndexSha256','baselineManifest','candidateManifest'):
@@ -29,11 +37,20 @@ def validate_batch(b, check):
         check(b.get('qaShareContract')=='account-share-history-v1' and
               re.fullmatch(r'[0-9a-f]{64}', b.get('wiringContract','')) is not None,
               'unbound share-history window')
+    if 'qaRemountScope' in b:
+        check(b['qaRemountScope']=='inline-remount-v1' and
+              b.get('qaShareContract')=='account-share-history-v1' and b['end']-b['start']==3900,
+              'remount only allowed in an isolated full-length batch')
     check(b['baselineManifest']!=b['candidateManifest'],'empty or unisolated overlay')
-def verify(inputs,out):
+def verify(inputs,out, *, local_fixture=False):
     raw=helper(inputs/'verify-package-source.py')
     b=json.loads((inputs/'batch.json').read_text())
     validate_batch(b,raw.require)
+    raw.require(b.get('fixtureOnly',False) is local_fixture, 'fixture must never enter the live inspection')
+    if not local_fixture:
+        validate_baseline_receipt(b.get('baselineReceipt'), raw.require)
+    if local_fixture:
+        raw.require(b.get('qaRemountScope')=='inline-remount-v1','fixture must exercise the exact new capability')
     old_zip,new_zip='rollback-pages.tar.gz','test-only.tar.gz'
     raw.EXPECTED={old_zip:b['baselineArchiveSha256'],new_zip:b['testArchiveSha256']}
     out.mkdir()
@@ -52,10 +69,21 @@ def verify(inputs,out):
     raw.require(len(matches)==1,'exact frontend configuration required')
     front=json.loads(matches[0])
     share_scope=b.get('qaShareContract')
+    remount=b.get('qaRemountScope')
+    if remount is not None:
+        widget=front.get('qaSiteKey')
+        raw.require(isinstance(widget,str) and re.fullmatch(r'0x[A-Za-z0-9_-]{10,100}',widget) and
+          (widget=='0xOfflineOnlyNotForProvider' if local_fixture else not re.search(r'offline|local|fixture|example|invalid',widget,re.I)),
+          'invalid widget for this inspection mode')
+        raw.require(front.get('inlineRemountEnabled') is True and front.get('qaRemountScope')==remount,
+          'frontend is not bound to the reviewed remount capability')
+    else:
+        raw.require('inlineRemountEnabled' not in front and 'qaRemountScope' not in front,
+          'legacy manifest unexpectedly carries the new frontend capability')
     if share_scope is not None:
         parts=[b['mainOrigin']+b['qaPath'], b['proxyOrigin'], 'four-subject-notebook-human-check',
                {'QA_AUTH':'fe393d16-9cfa-4cb5-8508-1f14aeaceefa','QA_NOTEBOOK':'5da24a1c-1e5a-431c-a8d6-f048f6512114'},
-               b['start']*1000, b['end']*1000, b['rollout'], b['batch'], front.get('qaSiteKey'), share_scope]
+               b['start']*1000, b['end']*1000, b['rollout'], b['batch'], front.get('qaSiteKey'), share_scope]+([remount] if remount is not None else [])
         raw.require(hashlib.sha256(json.dumps(parts,separators=(',',':')).encode()).hexdigest()==b['wiringContract'],
                     'share-history wiring contract differs from the tested frontend')
     raw.require(front.get('shareHistoryEnabled') is (share_scope is not None) and
@@ -68,4 +96,9 @@ def verify(inputs,out):
       'frontend window, origin or account permissions do not match batch')
     print(json.dumps({'baselineFiles':len(old),'testFiles':len(new)-len(old),'activeRelease':False}))
 if __name__=='__main__':
-    verify(Path(sys.argv[1]),Path(sys.argv[2]))
+    cli=argparse.ArgumentParser()
+    cli.add_argument('inputs',type=Path)
+    cli.add_argument('out',type=Path)
+    cli.add_argument('--local-fixture',action='store_true')
+    args=cli.parse_args()
+    verify(args.inputs,args.out,local_fixture=args.local_fixture)

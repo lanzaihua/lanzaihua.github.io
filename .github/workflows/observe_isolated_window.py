@@ -5,7 +5,7 @@ import json
 import re
 import subprocess
 import time
-from isolated_route_contract import (MAIN_ORIGIN, PROXY, ROUTES, verify_options_probe,
+from isolated_route_contract import (MAIN_ORIGIN, PROXY, routes_for, verify_options_probe,
                                      CURL_TIMEOUT_SECONDS, PROCESS_TIMEOUT_SECONDS)
 
 def inspect(route):
@@ -31,8 +31,8 @@ def observe(batch, routes, examine, now=time.time, sleep=time.sleep):
         raise ValueError('only exact 15-minute technical or 65-minute full test windows are supported')
     if not re.fullmatch(r'[0-9a-f]{8}',batch.get('batch','')) or not start-900 <= now() < start+115:
         raise ValueError('observer not attached to the intended window')
-    if tuple(routes)!=ROUTES:
-        raise ValueError('observer requires the exact nine route/method/header checks')
+    if tuple(routes)!=routes_for(batch):
+        raise ValueError('observer requires the exact batch route/method/header checks')
     deadline=min(start+115,end-240)  # Same early cutoff for both modes.
     # Start near the cutoff, not during the pre-window closed state.
     while now()<start:
@@ -40,7 +40,7 @@ def observe(batch, routes, examine, now=time.time, sleep=time.sleep):
     rounds=[]
     # Do not start a round that cannot fit before the original evidence cutoff.
     while now()+PROCESS_TIMEOUT_SECONDS<=deadline and len(rounds)<8:
-        with ThreadPoolExecutor(max_workers=9) as pool:
+        with ThreadPoolExecutor(max_workers=len(routes)) as pool:
             rows=list(pool.map(examine,routes))
         rounds.append(rows)
         checked_at=now()
@@ -48,17 +48,17 @@ def observe(batch, routes, examine, now=time.time, sleep=time.sleep):
                 row.get('path')==path and row.get('method')==method and
                 row.get('status')==204 and row.get('verified') is True
                 for row,(path,method,_) in zip(rows,routes,strict=True)):
-            return {'batch':batch['batch'],'checkedAt':int(checked_at),'verified':True,'rounds':rounds,'authorizesDeployment':False}
+            return {'batch':batch['batch'],'checkedAt':int(checked_at),'verified':True,'rounds':rounds,'routeCount':len(routes),'authorizesDeployment':False}
         # Never retry a redirect, denial, rate limit, or malformed apparent success.
         if any(row['status'] not in (None,404,204) or
                (row['status']==204 and not row['verified']) for row in rows):
             break
         if now()<deadline:
             sleep(min(8,max(0,deadline-now())))
-    return {'batch':batch['batch'],'checkedAt':int(now()),'verified':False,'rounds':rounds,'authorizesDeployment':False}
+    return {'batch':batch['batch'],'checkedAt':int(now()),'verified':False,'rounds':rounds,'routeCount':len(routes),'authorizesDeployment':False}
 
 if __name__=='__main__':
     b=json.loads(Path(__file__).with_name('batch.json').read_text())
-    receipt=observe(b,ROUTES,inspect)
+    receipt=observe(b,routes_for(b),inspect)
     print(json.dumps(receipt),flush=True)
     raise SystemExit(not receipt['verified'])

@@ -12,7 +12,7 @@ from datetime import datetime
 
 gate=importlib.import_module('authorize-pages-operation')
 restore=importlib.import_module('authorize-timed-pages-restore')
-from isolated_route_contract import (PROXY, ROUTES, verify_options_probe,
+from isolated_route_contract import (PROXY, routes_for, OBSERVER_STEP, verify_options_probe,
                                      CURL_TIMEOUT_SECONDS, PROCESS_TIMEOUT_SECONDS)
 
 def probe(route):
@@ -31,7 +31,7 @@ def exact_observer_receipt(jobs, watch_id, batch, now):
     if (job.get('run_id')!=watch_id or job.get('status')!='completed' or
             job.get('conclusion')!='success'):
         return False
-    steps=[s for s in job.get('steps',[]) if s.get('name')=='Observe all nine public proxy routes without account credentials']
+    steps=[s for s in job.get('steps',[]) if s.get('name')==OBSERVER_STEP]
     if len(steps)!=1 or steps[0].get('status')!='completed' or steps[0].get('conclusion')!='success':
         return False
     completed=steps[0].get('completed_at')
@@ -113,7 +113,7 @@ def main():
     need(gate.public('/test/')[0]==404 and gate.public('/test/index.html')[0]==404,'public test overlay already exists')
     gate.verify_root_files(roots)
     with ThreadPoolExecutor(max_workers=6) as pool:
-        need(all(pool.map(probe,ROUTES)),'isolated backend preflight not ready on all routes')
+        need(all(pool.map(probe,routes_for(b))),'isolated backend preflight not ready on all routes')
     need(watch_ready() and gate.deployments(*owner)==baseline,'independent recovery or Pages baseline changed')
     with open(env['GITHUB_OUTPUT'],'a') as out: out.write('action=publish\n')
 

@@ -116,7 +116,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
-      - name: Observe all nine public proxy routes without account credentials
+      - name: Observe exact public proxy routes without account credentials
         run: python3 .github/workflows/observe_isolated_window.py
 
   rollback-watch:
