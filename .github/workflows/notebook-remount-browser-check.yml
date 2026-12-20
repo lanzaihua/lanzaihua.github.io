@@ -18,11 +18,11 @@ jobs:
           node-version: '24'
       - name: Extract one reviewed offline fixture
         run: |
-          echo '5fd5ceedf416768df5142989f5d5672ef0f21d5c1bd8b168dce2e8b27a5a42bd  .browser-qa/notebook-browser-fixture.tar.gz' | sha256sum -c -
+          echo '4823aaa0356fa680139eecd36f05f5480f11d7f3e3d37fcf6bd70eb462e20736  .browser-qa/notebook-browser-fixture.tar.gz' | sha256sum -c -
           mkdir -p "$RUNNER_TEMP/notebook-switch-check"
           tar --extract --gzip --file .browser-qa/notebook-browser-fixture.tar.gz --directory "$RUNNER_TEMP/notebook-switch-check" --no-same-owner --no-same-permissions
           cd "$RUNNER_TEMP/notebook-switch-check"
-          echo 'a4dcb4b3682eb9e4107e3a60d7137aede3688af8c12faf338d0bff19152e86ea  dist-notebook-formal/index.html' | sha256sum -c -
+          echo '50beaa8c7c1a2aa43eef42e132bced86e4a077f8ab020ea0da9a88b225f446e1  dist-notebook-formal/index.html' | sha256sum -c -
       - name: Install locked test dependencies
         run: |
           cd "$RUNNER_TEMP/notebook-switch-check"
