@@ -52,7 +52,7 @@ jobs:
           from pathlib import Path
           batch = json.loads(Path('.github/workflows/batch.json').read_text())
           now = int(time.time())
-          if not batch['start'] - 7200 <= now < batch['end'] or batch['batch'] in {'a800b0ac', '6eb3e5da'}:
+          if not batch['start'] - 7200 <= now < batch['end'] or batch['batch'] in {'a800b0ac', '6eb3e5da', '4decee5d'}:
               raise SystemExit('not a fresh acceptance batch')
           CHECK
           python3 .github/workflows/verify-timed-pages-package.py .github/workflows "$RUNNER_TEMP/notebook-pages"
@@ -116,8 +116,11 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
-      - name: Observe exact public proxy routes without account credentials
-        run: python3 .github/workflows/observe_isolated_window.py
+      - name: Verify exact public route and signup proof POST without credentials
+        run: |
+          set -euo pipefail
+          python3 .github/workflows/verify-timed-pages-package.py .github/workflows "$RUNNER_TEMP/notebook-observe"
+          python3 .github/workflows/observe_full_window.py .github/workflows/batch.json "$RUNNER_TEMP/notebook-observe/candidate/test/index.html"
 
   rollback-watch:
     if: inputs.operation == 'restore-watch' && github.event_name == 'workflow_dispatch' && github.repository == 'lanzaihua/lanzaihua.github.io' && github.ref == 'refs/heads/review/notebook-main-acceptance' && github.run_attempt == 1
@@ -258,3 +261,4 @@ jobs:
           expiry=json.loads(Path('.github/workflows/batch.json').read_text())['end']
           time.sleep(min(120,max(0,expiry-45-int(time.time()))))
           PY
+

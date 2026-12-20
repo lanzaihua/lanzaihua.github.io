@@ -1,5 +1,8 @@
 """Pure route contract; no provider clients, credentials, or I/O."""
+import json
 import re
+import subprocess
+import time
 MAIN_ORIGIN="https://lanzaihua.github.io"
 
 PROXY='https://qa-main-site-acceptance.four-subject-notebook-accounts.pages.dev'
@@ -53,3 +56,53 @@ def verify_options_probe(response, method, headers):
             [','.join(sorted(item.strip().lower() for item in row.split(',')))
              for row in fields.get('access-control-allow-headers',[])]==[headers] and
             not set(fields)&{'location','set-cookie','access-control-allow-credentials','x-notebook-qa-batch','x-notebook-qa-wiring'})
+
+def verify_signup_proof_probe(response, expected_site_key, now):
+    """Validate actual empty-JSON POST, not just OPTIONS. Do not log proof material.
+
+    Caller must use the exact isolated proxy, without cookies or credentials;
+    the response may mint a short-lived proof and count one safe rate-limit hit.
+    """
+    if not isinstance(response, bytes) or len(response)>8192: return False
+    head, separator, body=response.partition(b'\r\n\r\n')
+    if not separator: return False
+    rows=head.decode('latin1').split('\r\n')
+    if not re.fullmatch(r'HTTP/\d(?:\.\d)? 200(?: .*)?',rows[0]): return False
+    headers={}
+    for line in rows[1:]:
+        key, sep, value=line.partition(':')
+        if not sep: return False
+        headers.setdefault(key.strip().lower(),[]).append(value.strip())
+    if (headers.get('access-control-allow-origin')!=[MAIN_ORIGIN] or
+        not re.fullmatch(r'application/json(?:\s*;.*)?',','.join(headers.get('content-type',[])),re.I) or
+        set(headers)&{'location','set-cookie','access-control-allow-credentials','x-notebook-qa-batch','x-notebook-qa-wiring'}):
+        return False
+    try: proof=json.loads(body)
+    except (UnicodeDecodeError,ValueError): return False
+    return (isinstance(proof,dict) and set(proof)=={'siteKey','nonce','signature','until','cdata'} and
+            proof['siteKey']==expected_site_key and isinstance(expected_site_key,str) and
+            bool(re.fullmatch(r'0x[A-Za-z0-9_-]{10,100}',expected_site_key)) and
+            all(isinstance(proof[k],str) and re.fullmatch(r'[A-Za-z0-9_-]{43}',proof[k]) for k in ('nonce','signature')) and
+            isinstance(proof['cdata'],str) and bool(re.fullmatch(r'[a-f0-9]{64}',proof['cdata'])) and
+            type(proof['until']) is int and now<proof['until']<=now+255)
+
+def probe_signup_proof(batch, expected_site_key, clock=time.time, run=subprocess.check_output):
+    """One explicit live POST during the approved full window, no credentials.
+
+    never print raw output; fail on unknown scope, expired window, HTTP error,
+    overflow, invalid body, or expired proof. No retries or registration.
+    """
+    if batch.get('qaFullScope')!='account-share-restore-v2': return False
+    try: routes_for(batch)
+    except (KeyError,ValueError,TypeError): return False
+    now=int(clock())
+    if not batch['start']<=now<batch['end']-15: return False
+    try:
+        response=run(['curl','--silent','--show-error','--suppress-connect-headers',
+          '--proto','=https','--connect-timeout','4','--max-time','14','--max-filesize','4096',
+          '--header','Cache-Control: no-cache','--header','Origin: '+MAIN_ORIGIN,
+          '--header','Content-Type: application/json','--request','POST','--data-binary','{}',
+          '--include',PROXY+'/v1/account/signup-proof'],timeout=16)
+        ended=int(clock())
+        return now<=ended<batch['end'] and verify_signup_proof_probe(response,expected_site_key,ended)
+    except (subprocess.SubprocessError,OSError,ValueError,TypeError): return False

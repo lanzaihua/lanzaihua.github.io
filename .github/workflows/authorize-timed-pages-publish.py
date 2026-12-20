@@ -15,6 +15,8 @@ restore=importlib.import_module('authorize-timed-pages-restore')
 from isolated_route_contract import (PROXY, routes_for, OBSERVER_STEP, verify_options_probe,
                                      CURL_TIMEOUT_SECONDS, PROCESS_TIMEOUT_SECONDS)
 
+FULL_OBSERVER_STEP='Verify exact public route and signup proof POST without credentials'
+
 def probe(route):
     path,method,headers=route
     raw=subprocess.check_output(['curl','--silent','--show-error','--suppress-connect-headers','--max-time',str(CURL_TIMEOUT_SECONDS),
@@ -24,6 +26,7 @@ def probe(route):
 
 def exact_observer_receipt(jobs, watch_id, batch, now):
     """Count only the expected job from the exact live watch in this batch."""
+    if batch.get('qaFullScope')!='account-share-restore-v2': return False
     rows=[j for j in jobs if j.get('name')=='observe-isolated-account-window']
     if len(rows)!=1:
         return False
@@ -31,7 +34,7 @@ def exact_observer_receipt(jobs, watch_id, batch, now):
     if (job.get('run_id')!=watch_id or job.get('status')!='completed' or
             job.get('conclusion')!='success'):
         return False
-    steps=[s for s in job.get('steps',[]) if s.get('name')==OBSERVER_STEP]
+    steps=[s for s in job.get('steps',[]) if s.get('name')==FULL_OBSERVER_STEP]
     if len(steps)!=1 or steps[0].get('status')!='completed' or steps[0].get('conclusion')!='success':
         return False
     completed=steps[0].get('completed_at')
@@ -118,3 +121,4 @@ def main():
     with open(env['GITHUB_OUTPUT'],'a') as out: out.write('action=publish\n')
 
 if __name__=='__main__': main()
+
