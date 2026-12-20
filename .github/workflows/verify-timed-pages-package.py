@@ -38,8 +38,11 @@ def verify_full_front(b, front, check, local_fixture):
     parts=[b['mainOrigin']+b['qaPath'],b['proxyOrigin'],'four-subject-notebook-human-check',QA_DBS,
            b['start']*1000,b['end']*1000,b['rollout'],b['batch'],widget]
     h=lambda x:hashlib.sha256(json.dumps(x,separators=(',',':')).encode()).hexdigest()
-    digest=h([FULL_SCOPE,h(parts),b['frontSourceSha256'],b['baselineManifest'],
-              ['GET /v1/notebook/restore','PUT /v1/notebook/restore']])
+    extra=['GET /v1/notebook/restore','PUT /v1/notebook/restore']
+    check(front.get('trashEnabled',False) is b.get('trashEnabled',False) and type(b.get('trashEnabled',False)) is bool,'trash capability mismatch')
+    if b.get('trashEnabled') is True:
+        extra+=['GET /v1/notebook/trash','POST /v1/notebook/trash','POST /v1/notebook/trash/restore','POST /v1/notebook/trash/purge']
+    digest=h([FULL_SCOPE,h(parts),b['frontSourceSha256'],b['baselineManifest'],extra])
     check(b['wiringContract']==digest and front.get('qaWiringDigest')==digest,'wrong full-window wiring digest')
 
 def validate_batch(b, check):

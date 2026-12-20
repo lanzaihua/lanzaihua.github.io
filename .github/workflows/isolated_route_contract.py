@@ -20,6 +20,7 @@ ROUTES=(
 
 REMOUNT=('auth/exchange','POST','content-type')
 RESTORE=(('notebook/restore','GET','authorization'),('notebook/restore','PUT','authorization,content-type'))
+TRASH=(('notebook/trash','GET','authorization'),('notebook/trash','POST','authorization,content-type'),('notebook/trash/restore','POST','authorization,content-type'),('notebook/trash/purge','POST','authorization,content-type'))
 OBSERVER_STEP='Observe exact public proxy routes without account credentials'
 
 def routes_for(batch):
@@ -31,7 +32,8 @@ def routes_for(batch):
                 type(batch.get('start')) is int and type(batch.get('end')) is int and
                 batch['start']>0 and batch['end']-batch['start']==3900):
             raise ValueError('invalid full-window observer scope')
-        return ROUTES+RESTORE
+        if type(batch.get('trashEnabled',False)) is not bool: raise ValueError('invalid trash capability')
+        return ROUTES+RESTORE+(TRASH if batch.get('trashEnabled') is True else ())
     if 'qaRemountScope' not in batch:
         return ROUTES
     if not (batch.get('qaRemountScope')=='inline-remount-v1' and

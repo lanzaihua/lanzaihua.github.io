@@ -27,7 +27,8 @@ def pinned_site_key(batch, html):
         c.get('qaWindow')!={'startMs':batch['start']*1000,'endMs':batch['end']*1000} or
         c.get('rollout')!=batch.get('rollout') or c.get('mode')!='main-lifecycle-acceptance' or
         c.get('frontendOrigin')!=MAIN_ORIGIN or c.get('authorizationUrl')!=MAIN_ORIGIN+'/test/' or
-        c.get('backendOrigin')!=PROXY or c.get('qaFullScope')!=batch['qaFullScope']):
+        c.get('backendOrigin')!=PROXY or c.get('qaFullScope')!=batch['qaFullScope'] or
+        c.get('trashEnabled',False) is not batch.get('trashEnabled',False)):
         raise ValueError('wrong exact acceptance frontend')
     return key
 
@@ -51,18 +52,19 @@ def observe(batch, html, examine=inspect, proof=probe_signup_proof, now=time.tim
         raise ValueError('observer outside intended window')
     deadline=min(start+115,end-240)
     routes=routes_for(batch)
-    assert len(routes)==11 and len(set(routes))==11
+    expected=15 if batch.get('trashEnabled') is True else 11
+    if len(routes)!=expected or len(set(routes))!=expected: raise ValueError('unexpected route inventory')
     while now()<start: sleep(min(4,max(0,start-now())))
     rounds=[];posted=False;proof_ok=False
     # Reserve time for the one real POST and never retry it.
     while now()+PROCESS_TIMEOUT_SECONDS+16<=deadline and len(rounds)<5:
-        with ThreadPoolExecutor(max_workers=11) as pool: rows=list(pool.map(examine,routes))
+        with ThreadPoolExecutor(max_workers=expected) as pool: rows=list(pool.map(examine,routes))
         rounds.append(rows)
         if now()+16<=deadline and all(r.get('verified') and r.get('status')==204 for r in rows):
             posted=True;proof_ok=bool(proof(batch,key,clock=now));break
         if any(r.get('status') not in (None,404,204) or r.get('status')==204 and not r.get('verified') for r in rows):break
         if now()<deadline:sleep(min(8,max(0,deadline-now())))
-    return {'batch':batch['batch'],'checkedAt':int(now()),'routeChecks':11,'rounds':rounds,
+    return {'batch':batch['batch'],'checkedAt':int(now()),'routeChecks':expected,'rounds':rounds,
         'signupProofPostAttempted':posted,'signupProofPostVerified':proof_ok,
         'verified':posted and proof_ok and now()<deadline,'authorizesDeployment':False}
 
