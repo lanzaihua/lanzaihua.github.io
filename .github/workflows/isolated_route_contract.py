@@ -16,9 +16,19 @@ ROUTES=(
 
 
 REMOUNT=('auth/exchange','POST','content-type')
+RESTORE=(('notebook/restore','GET','authorization'),('notebook/restore','PUT','authorization,content-type'))
 OBSERVER_STEP='Observe exact public proxy routes without account credentials'
 
 def routes_for(batch):
+    if 'qaFullScope' in batch:
+        if not (batch['qaFullScope']=='account-share-restore-v2' and
+                'qaRemountScope' not in batch and 'qaShareContract' not in batch and
+                isinstance(batch.get('wiringContract'),str) and
+                re.fullmatch(r'[0-9a-f]{64}',batch['wiringContract']) and
+                type(batch.get('start')) is int and type(batch.get('end')) is int and
+                batch['start']>0 and batch['end']-batch['start']==3900):
+            raise ValueError('invalid full-window observer scope')
+        return ROUTES+RESTORE
     if 'qaRemountScope' not in batch:
         return ROUTES
     if not (batch.get('qaRemountScope')=='inline-remount-v1' and
@@ -42,5 +52,4 @@ def verify_options_probe(response, method, headers):
             fields.get('access-control-allow-methods')==[method] and
             [','.join(sorted(item.strip().lower() for item in row.split(',')))
              for row in fields.get('access-control-allow-headers',[])]==[headers] and
-            not set(fields)&{'location','set-cookie','access-control-allow-credentials','x-notebook-qa-batch'})
-
+            not set(fields)&{'location','set-cookie','access-control-allow-credentials','x-notebook-qa-batch','x-notebook-qa-wiring'})

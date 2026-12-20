@@ -21,6 +21,27 @@ def validate_baseline_receipt(pin, check):
           'missing or invalid immutable recovered baseline receipt')
     return pin
 
+FULL_SCOPE='account-share-restore-v2'
+QA_DBS={'QA_AUTH':'fe393d16-9cfa-4cb5-8508-1f14aeaceefa','QA_NOTEBOOK':'5da24a1c-1e5a-431c-a8d6-f048f6512114'}
+
+def verify_full_front(b, front, check, local_fixture):
+    widget=front.get('qaSiteKey')
+    check(isinstance(widget,str) and re.fullmatch(r'0x[A-Za-z0-9_-]{10,100}',widget) and
+          (widget=='0xOfflineOnlyNotForProvider' if local_fixture else widget=='0x4AAAAAAGwugM_xU7bd0dLP'),
+          'invalid full-window widget')
+    check(front.get('qaFullScope')==FULL_SCOPE and 'qaShareContract' not in front and
+          front.get('shareHistoryEnabled') is True and front.get('restoreEnabled') is True and
+          front.get('registrationEnabled') is True and front.get('accountFlowsEnabled') is True and
+          front.get('autosyncEnabled') is True and front.get('offlineWorkspaces') is True and
+          'vaultBrokerOrigin' not in front and front.get('maxSnapshotBytes')==512*1024,
+          'full-window frontend capability mismatch')
+    parts=[b['mainOrigin']+b['qaPath'],b['proxyOrigin'],'four-subject-notebook-human-check',QA_DBS,
+           b['start']*1000,b['end']*1000,b['rollout'],b['batch'],widget]
+    h=lambda x:hashlib.sha256(json.dumps(x,separators=(',',':')).encode()).hexdigest()
+    digest=h([FULL_SCOPE,h(parts),b['frontSourceSha256'],b['baselineManifest'],
+              ['GET /v1/notebook/restore','PUT /v1/notebook/restore']])
+    check(b['wiringContract']==digest and front.get('qaWiringDigest')==digest,'wrong full-window wiring digest')
+
 def validate_batch(b, check):
     for k in ('baselineArchiveSha256','testArchiveSha256','testIndexSha256','baselineManifest','candidateManifest'):
         check(re.fullmatch(r'[0-9a-f]{64}',b.get(k,'')) is not None,'invalid digest: '+k)
@@ -33,7 +54,13 @@ def validate_batch(b, check):
     check(b.get('proxyOrigin')=='https://qa-main-site-acceptance.four-subject-notebook-accounts.pages.dev',
           'unexpected isolated proxy')
     check(re.fullmatch(r'main-pages-qa-[0-9a-f]{12}',b.get('rollout','')) is not None,'wrong workspace rollout')
-    if 'qaShareContract' in b or 'wiringContract' in b:
+    if 'qaFullScope' in b:
+        check(b['qaFullScope']==FULL_SCOPE and b['end']-b['start']==3900 and b['start']>0 and
+              'qaShareContract' not in b and 'qaRemountScope' not in b and
+              all(isinstance(b.get(k),str) and re.fullmatch(r'[0-9a-f]{64}',b[k])
+                  for k in ('wiringContract','frontSourceSha256')) and
+              b['frontSourceSha256']!=b['baselineManifest'],'invalid full-window batch')
+    elif 'qaShareContract' in b or 'wiringContract' in b:
         check(b.get('qaShareContract')=='account-share-history-v1' and
               re.fullmatch(r'[0-9a-f]{64}', b.get('wiringContract','')) is not None,
               'unbound share-history window')
@@ -50,7 +77,7 @@ def verify(inputs,out, *, local_fixture=False):
     if not local_fixture:
         validate_baseline_receipt(b.get('baselineReceipt'), raw.require)
     if local_fixture:
-        raw.require(b.get('qaRemountScope')=='inline-remount-v1','fixture must exercise the exact new capability')
+        raw.require(b.get('qaRemountScope')=='inline-remount-v1' or b.get('qaFullScope')==FULL_SCOPE,'fixture must exercise the exact new capability')
     old_zip,new_zip='rollback-pages.tar.gz','test-only.tar.gz'
     raw.EXPECTED={old_zip:b['baselineArchiveSha256'],new_zip:b['testArchiveSha256']}
     out.mkdir()
@@ -86,13 +113,19 @@ def verify(inputs,out, *, local_fixture=False):
                b['start']*1000, b['end']*1000, b['rollout'], b['batch'], front.get('qaSiteKey'), share_scope]+([remount] if remount is not None else [])
         raw.require(hashlib.sha256(json.dumps(parts,separators=(',',':')).encode()).hexdigest()==b['wiringContract'],
                     'share-history wiring contract differs from the tested frontend')
-    raw.require(front.get('shareHistoryEnabled') is (share_scope is not None) and
-                front.get('qaShareContract')==share_scope,
-                'unexpected share-history frontend capability')
+    full=b.get('qaFullScope')==FULL_SCOPE
+    if full:
+        verify_full_front(b,front,raw.require,local_fixture)
+    else:
+        raw.require(front.get('shareHistoryEnabled') is (share_scope is not None) and
+                    front.get('qaShareContract')==share_scope and
+                    'qaFullScope' not in front and 'qaWiringDigest' not in front,
+                    'unexpected share-history frontend capability')
     raw.require(front.get('mode')=='main-lifecycle-acceptance' and front.get('frontendOrigin')==b['mainOrigin'] and
       front.get('authorizationUrl')==b['mainOrigin']+b['qaPath'] and front.get('backendOrigin')==b['proxyOrigin'] and
       front.get('rollout')==b['rollout'] and front.get('qaWindow')=={'startMs':b['start']*1000,'endMs':b['end']*1000} and
-      all(front.get(k) is False for k in ('accountDeletionEnabled','restoreEnabled','attachmentsEnabled')),
+      front.get('restoreEnabled') is full and
+      all(front.get(k) is False for k in ('accountDeletionEnabled','attachmentsEnabled')),
       'frontend window, origin or account permissions do not match batch')
     print(json.dumps({'baselineFiles':len(old),'testFiles':len(new)-len(old),'activeRelease':False}))
 if __name__=='__main__':
