@@ -23,6 +23,38 @@ jobs:
           tar --extract --gzip --file .browser-qa/notebook-browser-fixture.tar.gz --directory "$RUNNER_TEMP/notebook-switch-check" --no-same-owner --no-same-permissions
           cd "$RUNNER_TEMP/notebook-switch-check"
           echo '50beaa8c7c1a2aa43eef42e132bced86e4a077f8ab020ea0da9a88b225f446e1  dist-notebook-formal/index.html' | sha256sum -c -
+      - name: Verify and apply exact two-button browser selector correction
+        run: |
+          cd "$RUNNER_TEMP/notebook-switch-check"
+          echo '9fe3eab35840289542334f8ec1d7e925abfe5046cc47197bec06e2478cf195f1  infrastructure/cloudflare-notebook/formal-browser.mjs' | sha256sum -c -
+          patch --batch --fuzz=0 -p0 <<'REVIEWED_NOTEBOOK_CHOICE_PATCH'
+          --- infrastructure/cloudflare-notebook/formal-browser.mjs
+          +++ infrastructure/cloudflare-notebook/formal-browser.mjs
+          @@ -79,12 +79,16 @@
+               assert.equal(callsByPage.get(p).writes,0);
+               await p.locator('#homeSubjects .home-subject:visible').first().click();
+               await p.locator('#main [data-act=add-entry]:visible').waitFor();
+          -    const action=p.locator('.app [data-notebook-sync-offer] button:visible');
+          -    await action.waitFor();
+          -    const bounds=await action.boundingBox();
+          -    assert.ok(bounds&&bounds.height>=44&&bounds.x>=0&&bounds.x+bounds.width<=p.viewportSize().width+1,'sync action must fit viewport and be tappable: '+JSON.stringify({bounds,viewport:p.viewportSize()}));
+          +    const tools=p.locator('.app [data-notebook-sync-offer]:visible');
+          +    const chooseSync=tools.getByRole('button',{name:'设置云同步',exact:true});
+          +    const keepLocal=tools.getByRole('button',{name:'暂不开启',exact:true});
+          +    for(const action of [chooseSync,keepLocal]){
+          +     await action.waitFor();
+          +     const bounds=await action.boundingBox();
+          +     assert.ok(bounds&&bounds.height>=44&&bounds.x>=0&&bounds.x+bounds.width<=p.viewportSize().width+1,'sync action must fit viewport and be tappable: '+JSON.stringify({bounds,viewport:p.viewportSize()}));
+          +    }
+               assert.equal(await sync.count(),0,'opening a learning page must not block with cloud consent');
+          -    await action.click();
+          +    await chooseSync.click();
+               assert.equal(callsByPage.get(p).writes,0,'opening consent must not automatically upload');
+              }else if(!await sync.waitFor({state:'visible',timeout:1500}).then(()=>true,()=>false)){
+               await click(p,'open-settings');await click(p,'open-cloud-autosync');
+          REVIEWED_NOTEBOOK_CHOICE_PATCH
+          echo '6231f19e37bcbad856e963ff3bd0ec8d97e9ee381dce2d686ec4c72ca9d8c5a6  infrastructure/cloudflare-notebook/formal-browser.mjs' | sha256sum -c -
+          node --check infrastructure/cloudflare-notebook/formal-browser.mjs
       - name: Install locked test dependencies
         run: |
           cd "$RUNNER_TEMP/notebook-switch-check"
