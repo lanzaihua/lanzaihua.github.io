@@ -3,10 +3,11 @@ import argparse
 import json
 from pathlib import Path
 import tempfile
+import shutil
 from frozen_front_template import fields, sha, require, ZERO, HEX64
 from materialize_frozen_test import manifest, load_helper
 
-def verify(inputs):
+def verify(inputs, output=None):
     pin=json.loads((inputs/'template-pin.json').read_text())
     require(pin.get('authorizesDeployment') is False and pin.get('provesMainlandAcceptance') is False and
             pin.get('closedClocks') is True and type(pin.get('files')) is int and 0<pin['files']<=400,
@@ -32,10 +33,16 @@ def verify(inputs):
                 sha(entry)==pin['templateSha256'] and cfg['qaWindow']=={'startMs':0,'endMs':0} and
                 cfg['qaWiringDigest']==ZERO and cfg['rollout']=='main-pages-qa-'+pin['frontSourceSha256'][:12],
                 'template is not the pinned closed source')
+        if output is not None:
+            require(not output.exists(), 'inspection output must be new')
+            output.mkdir()
+            shutil.copytree(root/'baseline',output/'baseline')
+            shutil.copytree(root/'scoped'/'test',output/'test')
     return dict(baselineFiles=15,templateFiles=len(state),closedClocks=True,
                 authorizesDeployment=False,provesMainlandAcceptance=False)
 if __name__=='__main__':
     cli=argparse.ArgumentParser()
     cli.add_argument('inputs',type=Path)
+    cli.add_argument('--inspection-output',type=Path,help='copy verified closed files for local read-only inspection')
     a=cli.parse_args()
-    print(json.dumps(verify(a.inputs),separators=(',',':')))
+    print(json.dumps(verify(a.inputs,a.inspection_output),separators=(',',':')))

@@ -172,26 +172,57 @@ test('GitHub Pages workflow publishes a shortlink-capable artifact', () => {
     assert.match(wf, /verify:shortlink-build/);
     return;
   }
-  // This scoped workflow rehydrates pinned bytes; it never builds Pages
-  // with environment variables. Validate both actual inputs, not just YAML.
-  assert.match(wf, /python3 \.github\/workflows\/verify-timed-pages-package\.py \.github\/workflows "\$RUNNER_TEMP\/notebook-pages"/);
+  // Scoped workflows rehydrate pinned bytes rather than rebuild Pages.
+  const usesTemplate = /options: \[template-only,/.test(wf);
+  if (usesTemplate) {
+    assert.match(wf, /python3 \.github\/workflows\/verify_frozen_batch_package\.py \.github\/workflows "\$RUNNER_TEMP\/notebook-pages"/);
+    const job=wf.match(/  inspect-closed-template:\n([\s\S]*?)\n  package:/)?.[1];
+    assert.ok(job && /inputs\.operation == 'template-only'/.test(job));
+    assert.match(job, /permissions:\s*contents: read/);
+    assert.doesNotMatch(job,/pages: write|id-token: write|environment:|deploy-pages/);
+    assert.match(job,/python3 \.github\/workflows\/verify_closed_template\.py \.github\/workflows/);
+    const bridge=read('.github/workflows/verify_frozen_batch_package.py');
+    assert.match(bridge,/verify-timed-pages-package\.py/);
+    assert.match(bridge,/reconstruct_pinned=True/);
+  } else {
+    assert.match(wf, /python3 \.github\/workflows\/verify-timed-pages-package\.py \.github\/workflows "\$RUNNER_TEMP\/notebook-pages"/);
+  }
   assert.match(wf, /name: scoped-notebook-preview\s+path: \$\{\{ runner\.temp \}\}\/notebook-pages\/candidate/);
   assert.match(wf, /name: scoped-notebook-restore\s+path: \$\{\{ runner\.temp \}\}\/notebook-pages\/baseline/);
   const {spawnSync} = require('node:child_process');
   const tmp = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'shortlink-timed-pages-'));
   const output = path.join(tmp, 'verified');
+  function inspect(index, label) {
+    const check = spawnSync(process.execPath, [path.join(ROOT, 'tools/verify-shortlink-build.js')], {
+      env: {...process.env, PAGES_INDEX: index}, encoding: 'utf8', timeout: 10000
+    });
+    assert.equal(check.status, 0, label + ': ' + (check.error?.message || check.stderr));
+    assert.doesNotMatch(fs.readFileSync(index, 'utf8'), /__SHORTLINK_API_BASE__[^\n]*workers\.dev/,
+      label + ': shortlink API must not point at workers.dev');
+  }
   try {
-    const unpack = spawnSync('python3', [path.join(workflowDir, 'verify-timed-pages-package.py'), workflowDir, output],
+    let verifier='verify-timed-pages-package.py';
+    if (usesTemplate) {
+      const closed=path.join(tmp,'closed-template');
+      const verified=spawnSync('python3',[path.join(workflowDir,'verify_closed_template.py'),workflowDir,
+        '--inspection-output',closed],{encoding:'utf8',timeout:30000});
+      assert.equal(verified.status,0,verified.error?.message||verified.stderr);
+      const receipt=JSON.parse(verified.stdout);
+      assert.equal(receipt.closedClocks,true);
+      assert.equal(receipt.authorizesDeployment,false);
+      inspect(path.join(closed,'baseline/index.html'),'closed immutable baseline');
+      inspect(path.join(closed,'test/index.html'),'closed immutable template');
+      const pin=JSON.parse(read('.github/workflows/template-pin.json')),batch=JSON.parse(read('.github/workflows/batch.json'));
+      // Before the first new batch, the legacy archive remains independently
+      // checked. Once a batch pins the new template, rehydrate it via the same
+      // production-independent bridge used by the scoped workflow.
+      if (batch.frontSourceSha256===pin.frontSourceSha256) verifier='verify_frozen_batch_package.py';
+    }
+    const unpack = spawnSync('python3', [path.join(workflowDir, verifier), workflowDir, output],
       {encoding: 'utf8', timeout: 30000});
     assert.equal(unpack.status, 0, unpack.error?.message || unpack.stderr);
     for (const rel of ['baseline/index.html', 'candidate/index.html', 'candidate/test/index.html']) {
-      const index = path.join(output, rel);
-      const check = spawnSync(process.execPath, [path.join(ROOT, 'tools/verify-shortlink-build.js')], {
-        env: {...process.env, PAGES_INDEX: index}, encoding: 'utf8', timeout: 10000
-      });
-      assert.equal(check.status, 0, rel + ': ' + (check.error?.message || check.stderr));
-      assert.doesNotMatch(fs.readFileSync(index, 'utf8'), /__SHORTLINK_API_BASE__[^\n]*workers\.dev/,
-        rel + ': shortlink API must not point at workers.dev');
+      inspect(path.join(output, rel),rel);
     }
   } finally {
     fs.rmSync(tmp, {recursive: true, force: true});
