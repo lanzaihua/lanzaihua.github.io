@@ -4,9 +4,9 @@ on:
     inputs:
       operation:
         type: choice
-        default: package
+        default: template-only
         required: true
-        options: [package, restore-watch, publish, transport-only, context-only]
+        options: [template-only, package, restore-watch, publish, transport-only, context-only]
       publish_number:
         type: string
         required: false
@@ -50,8 +50,21 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: python3 .github/workflows/inspect-watch-provider-context.py
 
+  inspect-closed-template:
+    if: inputs.operation == 'template-only' && github.event_name == 'workflow_dispatch' && github.repository == 'lanzaihua/lanzaihua.github.io' && github.ref == 'refs/heads/review/notebook-main-acceptance' && github.run_attempt == 1
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Verify immutable closed template and rollback bytes
+        run: python3 .github/workflows/verify_closed_template.py .github/workflows
+
   package:
-    if: inputs.operation != 'transport-only' && inputs.operation != 'context-only' && github.event_name == 'workflow_dispatch' && github.repository == 'lanzaihua/lanzaihua.github.io' && github.ref == 'refs/heads/review/notebook-main-acceptance' && github.run_attempt == 1
+    if: (inputs.operation == 'package' || inputs.operation == 'restore-watch' || inputs.operation == 'publish') && github.event_name == 'workflow_dispatch' && github.repository == 'lanzaihua/lanzaihua.github.io' && github.ref == 'refs/heads/review/notebook-main-acceptance' && github.run_attempt == 1
     permissions:
       contents: read
     runs-on: ubuntu-latest
@@ -71,7 +84,7 @@ jobs:
           if not batch['start'] - 7200 <= now < batch['end'] or batch['batch'] in {'a800b0ac', '6eb3e5da', '4decee5d'}:
               raise SystemExit('not a fresh acceptance batch')
           CHECK
-          python3 .github/workflows/verify-timed-pages-package.py .github/workflows "$RUNNER_TEMP/notebook-pages"
+          python3 .github/workflows/verify_frozen_batch_package.py .github/workflows "$RUNNER_TEMP/notebook-pages"
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa
         with:
           name: scoped-notebook-preview
@@ -101,7 +114,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          python3 .github/workflows/verify-timed-pages-package.py .github/workflows "$RUNNER_TEMP/notebook-inspect"
+          python3 .github/workflows/verify_frozen_batch_package.py .github/workflows "$RUNNER_TEMP/notebook-inspect"
           PYTHONPATH=.github/workflows VERIFIED_BASELINE_DIR="$RUNNER_TEMP/notebook-inspect/baseline" python3 - <<'CHECK'
           import importlib, json, os
           from pathlib import Path
@@ -135,7 +148,7 @@ jobs:
       - name: Verify exact public route and signup proof POST without credentials
         run: |
           set -euo pipefail
-          python3 .github/workflows/verify-timed-pages-package.py .github/workflows "$RUNNER_TEMP/notebook-observe"
+          python3 .github/workflows/verify_frozen_batch_package.py .github/workflows "$RUNNER_TEMP/notebook-observe"
           python3 .github/workflows/observe_full_window.py .github/workflows/batch.json "$RUNNER_TEMP/notebook-observe/candidate/test/index.html"
 
   rollback-watch:
@@ -158,7 +171,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Verify same-run baseline archive
-        run: python3 .github/workflows/verify-timed-pages-package.py .github/workflows "$RUNNER_TEMP/notebook-recovery"
+        run: python3 .github/workflows/verify_frozen_batch_package.py .github/workflows "$RUNNER_TEMP/notebook-recovery"
       - name: Arm exact timed overlay recovery for Pages ${{ inputs.baseline_deployment }} and cutoff ${{ inputs.cutoff }}
         env:
           GH_TOKEN: ${{ github.token }}
@@ -191,7 +204,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Recheck rollback bytes
-        run: python3 .github/workflows/verify-timed-pages-package.py .github/workflows "$RUNNER_TEMP/notebook-recovery"
+        run: python3 .github/workflows/verify_frozen_batch_package.py .github/workflows "$RUNNER_TEMP/notebook-recovery"
       - name: Verify lease, independent watcher and exact current deployment
         id: gate
         env:
@@ -226,15 +239,44 @@ jobs:
         with:
           persist-credentials: false
       - name: Recheck independent restore package without publishing
-        run: python3 .github/workflows/verify-timed-pages-package.py .github/workflows "$RUNNER_TEMP/notebook-receipt"
+        run: python3 .github/workflows/verify_frozen_batch_package.py .github/workflows "$RUNNER_TEMP/notebook-receipt"
       - name: Read finalized provider receipt for restored deployment
         env:
           GH_TOKEN: ${{ github.token }}
         run: VERIFIED_BASELINE_DIR="$RUNNER_TEMP/notebook-receipt/baseline" python3 .github/workflows/authorize-timed-pages-restore.py verify-provider-receipt
 
+  inspect-protected-lease-before-open:
+    if: inputs.operation == 'publish' && github.event_name == 'workflow_dispatch' && github.repository == 'lanzaihua/lanzaihua.github.io' && github.ref == 'refs/heads/review/notebook-main-acceptance' && github.run_attempt == 1
+    # A GitHub environment access check, NOT a deployment. This job has no
+    # pages:write or id-token:write, and cannot call the actual publish mode.
+    environment:
+      name: github-pages
+      deployment: false
+    permissions:
+      actions: read
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Verify protected lease pins and independent watch before enabling isolated accounts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APPROVED_TIMED_PUBLISH_LEASE: ${{ secrets.NOTEBOOK_QA_PUBLISH_LEASE }}
+          APPROVED_TIMED_RESTORE_LEASE: ${{ secrets.NOTEBOOK_QA_RESTORE_LEASE }}
+        run: python3 .github/workflows/authorize-timed-pages-publish.py preflight-leases
+      - name: Wait for independent observer at immutable opening without publishing
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APPROVED_TIMED_PUBLISH_LEASE: ${{ secrets.NOTEBOOK_QA_PUBLISH_LEASE }}
+          APPROVED_TIMED_RESTORE_LEASE: ${{ secrets.NOTEBOOK_QA_RESTORE_LEASE }}
+        run: python3 .github/workflows/authorize-timed-pages-publish.py wait-observer-readonly
+
   publish-timed-overlay:
     if: inputs.operation == 'publish' && github.event_name == 'workflow_dispatch' && github.repository == 'lanzaihua/lanzaihua.github.io' && github.ref == 'refs/heads/review/notebook-main-acceptance' && github.run_attempt == 1
-    needs: package
+    needs: [package, inspect-protected-lease-before-open]
     concurrency:
       group: pages
       cancel-in-progress: false
@@ -253,7 +295,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Verify same-run candidate and restore Bytes
-        run: python3 .github/workflows/verify-timed-pages-package.py .github/workflows "$RUNNER_TEMP/notebook-publish"
+        run: python3 .github/workflows/verify_frozen_batch_package.py .github/workflows "$RUNNER_TEMP/notebook-publish"
       - name: Verify both protected leases, current watcher, and all isolated preflights
         id: gate
         env:

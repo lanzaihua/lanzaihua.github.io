@@ -49,7 +49,7 @@ def exact_observer_receipt(jobs, watch_id, batch, now):
     return batch['start'] <= finished <= min(now,batch['start']+150,batch['end']-180)
 
 
-def watch_arm_faults(env, run, jobs, lease, rollback, batch, now):
+def watch_arm_faults(env, run, jobs, lease, rollback, batch, now, *, preflight=False):
     """Return field names only, never lease content, actor values or tokens."""
     faults=[]
     def check(condition, code):
@@ -60,7 +60,10 @@ def watch_arm_faults(env, run, jobs, lease, rollback, batch, now):
     windowFields=('start','end','batch','baselineManifest','candidateManifest','testIndexSha256')
     start,end=batch['start'],batch['end']
     latest_publish=start+150 if end-start==3900 else end-180
-    check(start<=now<=latest_publish,'publish-time')
+    if preflight:
+        check(end-start==3900 and start-300<=now<=start-30,'lease-preflight-time')
+    else:
+        check(start<=now<=latest_publish,'publish-time')
     check(lease.get('mode')=='timed-dynamic-publish-only','publish-lease-mode')
     check(lease.get('publishNumber')==number,'publish-lease-number')
     check(lease.get('watchNumber')==number-1,'publish-lease-watch-number')
@@ -124,11 +127,43 @@ def retryable_watch_status(failure):
         'watch-job-status','watch-arm-conclusion','watch-wait-status'} for f in fields)
 
 
+def precheck_failure(env,run,jobs,lease,rollback,batch,now):
+    rows=jobs.get('jobs',[])
+    if jobs.get('total_count')!=len(rows):return 'independent recovery job inventory incomplete'
+    faults=watch_arm_faults(env,run,rows,lease,rollback,batch,now,preflight=True)
+    return ('protected lease precheck rejected: '+','.join(faults)) if faults else None
+
+
+def wait_observer(env, batch, lease, rollback, read, *, clock=time.time, pause=time.sleep):
+    # No Pages API, writes, or route probes here. The independent observer
+    # alone issues the single empty signup-proof POST; it must really succeed.
+    if batch['end']-batch['start']!=3900:raise ValueError('preflight is restricted to 65 minute batch')
+    rid=lease['watchRun']
+    if type(rid) is not int or rid<=0:raise ValueError('missing scoped watch')
+    start=batch['start'];deadline=start+115
+    while clock()<start:
+        pause(min(3,start-clock()))
+    while clock()<=deadline:
+        now=int(clock())
+        run=read('actions/runs/'+str(rid));jobs=read('actions/runs/'+str(rid)+'/jobs?per_page=30')
+        rows=jobs.get('jobs',[])
+        if jobs.get('total_count')!=len(rows):raise ValueError('independent recovery job inventory incomplete')
+        faults=watch_arm_faults(env,run,rows,lease,rollback,batch,now)
+        if faults:raise ValueError('post-opening watch rejected: '+','.join(faults))
+        if exact_observer_receipt(rows,rid,batch,now):
+            print('Read-only protected lease and exact independent observer verified; no deployment authorization emitted.',flush=True)
+            return
+        observer=[j for j in rows if j.get('name')=='observe-isolated-account-window']
+        if len(observer)!=1 or observer[0].get('status')=='completed':raise ValueError('independent observer missing or failed')
+        pause(min(3,max(0.1,deadline-clock())))
+    raise ValueError('independent observer exceeded read-only readiness deadline')
+
+
 def main():
     env=os.environ
     b=json.loads(Path(__file__).with_name('batch.json').read_text())
-    roots=gate.baseline_urls(Path(env['VERIFIED_BASELINE_DIR']),b)
     if sys.argv[1:]==['verify-published']:
+        roots=gate.baseline_urls(Path(env['VERIFIED_BASELINE_DIR']),b)
         gate.verify_live('publish',b,expected_root=roots)
         return
     need=gate.need
@@ -139,6 +174,18 @@ def main():
     owner=(int(env['GITHUB_RUN_ID']),env['GITHUB_SHA'])
     watch_id=lease['watchRun']
     need(type(watch_id) is int and watch_id>0, 'missing independent watch run ID')
+    if sys.argv[1:]==['preflight-leases']:
+        run=gate.api('actions/runs/'+str(watch_id))
+        jobs=gate.api('actions/runs/'+str(watch_id)+'/jobs?per_page=30')
+        failure=precheck_failure(env,run,jobs,lease,rollback,b,int(time.time()))
+        need(failure is None,failure or 'protected lease precheck ready')
+        print('Protected lease pins and independent watcher verified before opening; no deployment authorization emitted.',flush=True)
+        return
+    if sys.argv[1:]==['wait-observer-readonly']:
+        wait_observer(env,b,lease,rollback,gate.api)
+        return
+    need(not sys.argv[1:], 'unknown publish guard operation')
+    roots=gate.baseline_urls(Path(env['VERIFIED_BASELINE_DIR']),b)
     def current_watch_failure():
         run=gate.api('actions/runs/'+str(watch_id))
         jobs=gate.api('actions/runs/'+str(watch_id)+'/jobs?per_page=30')

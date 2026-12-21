@@ -126,7 +126,20 @@ def early_noop_candidate(pub, jobs_response):
             if step.get('name','').startswith('Run actions/deploy-pages@'):
                 if step.get('status')!='completed' or step.get('conclusion')!='skipped':return False
                 if job is owned[0]:deploy.append(step)
-    return len(deploy)==1
+    if len(deploy)==1:return True
+    # A new pre-open lease-only job has no deployment permissions or object.
+    # A terminal explicit rejection there makes the protected publisher skip
+    # without steps. Never treat a missing publisher job or ambiguous state
+    # as this newer case; still require the same external original-byte and
+    # no-pending-deployment checks in verify_early_closed_noop.
+    if deploy or owned[0].get('conclusion')!='skipped' or owned[0].get('steps')!=[]:return False
+    pre=[j for j in rows if j.get('name')=='inspect-protected-lease-before-open']
+    if len(pre)!=1 or pre[0].get('conclusion') not in ('failure','cancelled'):return False
+    expected={'Verify protected lease pins and independent watch before enabling isolated accounts',
+              'Wait for independent observer at immutable opening without publishing'}
+    rejected=[s for s in pre[0].get('steps',[]) if s.get('name') in expected and
+              s.get('status')=='completed' and s.get('conclusion') in ('failure','cancelled')]
+    return bool(rejected)
 
 def verify_early_closed_noop(batch, original, sha, branch, number, actor, roots, now,
                              *, read=None, deployments=None, verify=None):

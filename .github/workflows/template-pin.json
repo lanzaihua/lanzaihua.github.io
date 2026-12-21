@@ -1,0 +1,14 @@
+{
+  "templateSha256": "e38ad8876ddccebe1a2f52b3578656ba892e91e5a5b7f3c286b3a60c84f8d79e",
+  "frontSourceSha256": "34b8b913deda61b1d878c484daa52bfe0591d398905a58da7d5d1ec94da93b36",
+  "baselineManifest": "59d59f4df2338be4e2788f37e684eaab30422b46b740379de68d831bb62a7577",
+  "templateTreeSha256": "cb7ddac8548f5b0393337620c60492d1dc7e8c4e775515a99a4a3a72b4e379f1",
+  "files": 221,
+  "authorizesDeployment": false,
+  "provesMainlandAcceptance": false,
+  "closedClocks": true,
+  "roundtripOriginalSha256": "facd1f21f630bcf8e74e3d8fe32cc8bb2b8eb0a5f6e72694c945100150ee6c84",
+  "syntheticRetimingResult": "8e9df75da0531afd7d8ebe4dcf83829705b15b78b9babaa32d371abbc87a30cf",
+  "templateArchiveSha256": "b45f62b206693702e2f61d2c891946e8206364c4c03fb7c6d5650f0333f772db",
+  "baselineArchiveSha256": "2a4ec7d06c42955bed123ef0ba6d22c0f11fd6d8f31eef97918866c33d0ce243"
+}
