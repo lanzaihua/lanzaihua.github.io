@@ -28,7 +28,14 @@ def pinned_site_key(batch, html):
         c.get('rollout')!=batch.get('rollout') or c.get('mode')!='main-lifecycle-acceptance' or
         c.get('frontendOrigin')!=MAIN_ORIGIN or c.get('authorizationUrl')!=MAIN_ORIGIN+'/test/' or
         c.get('backendOrigin')!=PROXY or c.get('qaFullScope')!=batch['qaFullScope'] or
-        c.get('trashEnabled',False) is not batch.get('trashEnabled',False)):
+        c.get('trashEnabled',False) is not batch.get('trashEnabled',False) or
+        not all(c.get(k) is True for k in ('enabled','accountFlowsEnabled','registrationEnabled',
+              'rotationEnabled','onboardingEnabled','autosyncEnabled','offlineWorkspaces',
+              'shareHistoryEnabled','restoreEnabled')) or
+        not all(c.get(k) is False for k in ('accountDeletionEnabled','attachmentsEnabled')) or
+        set(c)&{'vaultBrokerOrigin','formalSignupCandidate','formalSignupSiteKey','localSignupFixture',
+                'legalConsentManifest','qaRemountScope','inlineRemountEnabled','qaShareContract'} or
+        type(c.get('maxSnapshotBytes')) is not int or c['maxSnapshotBytes']!=512*1024):
         raise ValueError('wrong exact acceptance frontend')
     return key
 
@@ -60,7 +67,9 @@ def observe(batch, html, examine=inspect, proof=probe_signup_proof, now=time.tim
     while now()+PROCESS_TIMEOUT_SECONDS+16<=deadline and len(rounds)<5:
         with ThreadPoolExecutor(max_workers=expected) as pool: rows=list(pool.map(examine,routes))
         rounds.append(rows)
-        if now()+16<=deadline and all(r.get('verified') and r.get('status')==204 for r in rows):
+        if (now()+16<=deadline and len(rows)==expected and
+            {(r.get('path'),r.get('method')) for r in rows}=={(p,m) for p,m,_ in routes} and
+            all(r.get('verified') is True and r.get('status')==204 for r in rows)):
             posted=True;proof_ok=bool(proof(batch,key,clock=now));break
         if any(r.get('status') not in (None,404,204) or r.get('status')==204 and not r.get('verified') for r in rows):break
         if now()<deadline:sleep(min(8,max(0,deadline-now())))

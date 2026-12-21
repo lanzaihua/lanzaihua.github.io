@@ -30,10 +30,13 @@ def verify_full_front(b, front, check, local_fixture):
           (widget=='0xOfflineOnlyNotForProvider' if local_fixture else widget=='0x4AAAAAAGwugM_xU7bd0dLP'),
           'invalid full-window widget')
     check(front.get('qaFullScope')==FULL_SCOPE and 'qaShareContract' not in front and
-          front.get('shareHistoryEnabled') is True and front.get('restoreEnabled') is True and
-          front.get('registrationEnabled') is True and front.get('accountFlowsEnabled') is True and
-          front.get('autosyncEnabled') is True and front.get('offlineWorkspaces') is True and
-          'vaultBrokerOrigin' not in front and front.get('maxSnapshotBytes')==512*1024,
+          all(front.get(k) is True for k in ('enabled','accountFlowsEnabled','registrationEnabled',
+              'rotationEnabled','onboardingEnabled','autosyncEnabled','offlineWorkspaces',
+              'shareHistoryEnabled','restoreEnabled')) and
+          all(front.get(k) is False for k in ('accountDeletionEnabled','attachmentsEnabled')) and
+          not set(front)&{'vaultBrokerOrigin','formalSignupCandidate','formalSignupSiteKey',
+                         'localSignupFixture','legalConsentManifest','qaRemountScope','inlineRemountEnabled'} and
+          type(front.get('maxSnapshotBytes')) is int and front['maxSnapshotBytes']==512*1024,
           'full-window frontend capability mismatch')
     parts=[b['mainOrigin']+b['qaPath'],b['proxyOrigin'],'four-subject-notebook-human-check',QA_DBS,
            b['start']*1000,b['end']*1000,b['rollout'],b['batch'],widget]
