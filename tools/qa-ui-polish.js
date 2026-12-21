@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 'use strict';
+const { futureExamDate } = require('./qa-calendar-fixtures');
 
 /**
  * 排版门禁：文字/按钮不顶边框、折叠筛选不留空卡、笔记搜索与页签对齐、期末计划/出卷留白与 2 列网格、
@@ -25,7 +26,7 @@ const seed = {
   notifications: [],
   userTemplates: { gaodai: [], shufen: [], jieji: [], xijing: [] },
   userBank: { gaodai: [], shufen: [], jieji: [], xijing: [] },
-  finalExam: { date: '2026-12-20', duration: 120, subject: 'gaodai', chapterSel: { gaodai: [] }, sectionSel: {}, items: [], papers: [], done: {} },
+  finalExam: { date: futureExamDate(), duration: 120, subject: 'gaodai', chapterSel: { gaodai: [] }, sectionSel: {}, items: [], papers: [], done: {} },
   prefs: { theme: 'auto', autoAi: false, userName: '', lang: 'zh-CN', apiNoticeDismissed: true },
   clearEpoch: '2026-10-24-empty-v1'
 };

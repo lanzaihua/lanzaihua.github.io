@@ -1,4 +1,5 @@
 'use strict';
+const { futureExamDate } = require('./qa-calendar-fixtures');
 /* 图形门禁：题库图、错题插图、模拟卷配图、缩放与教程重置。
  * 运行前：PORT=4199 node server.js
  */
@@ -9,7 +10,7 @@ const BASE=(process.env.PAGE_URL||'http://127.0.0.1:4199').replace(/\/$/,'')+'/'
 const SHOT=path.join(ROOT,'debug');
 const failures=[]; const results=[];
 function check(ok,msg){if(!ok)failures.push(msg);}
-const seed={entries:{gaodai:[],shufen:[],jieji:[],xijing:[]},prefs:{apiNoticeDismissed:true,figureTutorialSeen:true},finalExam:{date:'2026-12-20',duration:120,subject:'gaodai'}};
+const seed={entries:{gaodai:[],shufen:[],jieji:[],xijing:[]},prefs:{apiNoticeDismissed:true,figureTutorialSeen:true},finalExam:{date:futureExamDate(),duration:120,subject:'gaodai'}};
 async function dismiss(page){
   await page.evaluate(()=>{const d=document.querySelector('#apiWelcomeDialog');if(d&&d.open)d.close();document.querySelectorAll('dialog[open]').forEach(x=>{if(x.id!=='editor'&&x.id!=='figureDialog')x.close();});});
 }

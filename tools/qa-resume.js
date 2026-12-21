@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 'use strict';
+const { futureExamDate } = require('./qa-calendar-fixtures');
 
 /**
  * 刷新记忆门禁：刷新后恢复上次打开的页面与期末子页（复习 / 出模拟卷 / 模拟考）。
@@ -21,7 +22,7 @@ const seed = {
   notifications: [],
   userTemplates: { gaodai: [], shufen: [], jieji: [], xijing: [] },
   userBank: { gaodai: [], shufen: [], jieji: [], xijing: [] },
-  finalExam: { date: '2026-12-20', duration: 120, subject: 'gaodai', chapterSel: { gaodai: [] }, sectionSel: {}, items: [], papers: [], done: {} },
+  finalExam: { date: futureExamDate(), duration: 120, subject: 'gaodai', chapterSel: { gaodai: [] }, sectionSel: {}, items: [], papers: [], done: {} },
   prefs: { theme: 'auto', autoAi: false, userName: '', lang: 'zh-CN', apiNoticeDismissed: true, finalSection: 'plan', lastRoute: '' },
   clearEpoch: '2026-10-24-empty-v1'
 };

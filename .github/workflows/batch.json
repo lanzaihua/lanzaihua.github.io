@@ -1,15 +1,15 @@
 {
   "technicalSmokeOnly": true,
   "mainCommit": "feda3d00cb8117ad05b1d2da936cb3e5556df54b",
-  "batch": "3985248b",
-  "start": 1797814800,
-  "end": 1797818700,
+  "batch": "012abe68",
+  "start": 1797819300,
+  "end": 1797823200,
   "mainOrigin": "https://lanzaihua.github.io",
   "qaPath": "/test/",
   "proxyOrigin": "https://qa-main-site-acceptance.four-subject-notebook-accounts.pages.dev",
-  "rollout": "main-pages-qa-306917d8b8ad",
+  "rollout": "main-pages-qa-c932b2e60460",
   "qaFullScope": "account-share-restore-v2",
-  "wiringContract": "afa2aec6073394e4d1ad26b2b844201eceaa7c6ecfff5644dfc9cba2f2884ebc",
+  "wiringContract": "a4f9b712a0c4a2aec9faea2152b7e7a029a0b1cbdc9df8bc33ce9a1256a663f0",
   "baselineReceipt": {
     "id": 8707212561,
     "releaseRun": 50638299376,
@@ -17,13 +17,13 @@
   },
   "frontSourceSha256": "5adab411162ab24d980d642bfdec6dee9e91e2f0f9f9ba79950d3a84a8a4fb07",
   "baselineArchiveSha256": "2a4ec7d06c42955bed123ef0ba6d22c0f11fd6d8f31eef97918866c33d0ce243",
-  "testArchiveSha256": "8a6ae6c469bb451d078be8f28fcc4e7022eb87032b96a322707fd8b756362e4f",
+  "testArchiveSha256": "a5301b8210534ef96392ef4f00b6d3b1378820decdbc20b8866e50905ef87c4e",
   "baselineManifest": "59d59f4df2338be4e2788f37e684eaab30422b46b740379de68d831bb62a7577",
-  "candidateManifest": "09c49132166e1b421c1518ffa353d0f042310ceb4b0064a7ace61703ed6988ec",
-  "testIndexSha256": "9af8bc9b4181d6eb4999f5e2bccb4eac5b0eccbea647d71180a5b911ba8b4f11",
+  "candidateManifest": "11b9791e1e15ed303657ac26f86d6a2ef9b97dca7a533a97e21e721f9ef6e50a",
+  "testIndexSha256": "a5ef6097801a6a97a72857ac109cd5f9ae3b3c8838d4f6a962326d09fac704a2",
   "accountNameDigests": [
-    "f30ca403aaa69a1b5ffbfdbc10ff70df1e1b90edb24d45bed2a4b0e8e7d2a59c",
-    "fec2a72f4fd7c911d2c72dd016beec9e8cb361d860d2798caafb9df2738e3591"
+    "7bf441fd5e206cad6466280be5a8bdb42c39db8faef7ae2c813d1bcf21199ef8",
+    "606292f345fbec7e97592cc6fe881d74a948f741dde8d3853f098fc5f0bcc332"
   ],
   "trashEnabled": true
 }

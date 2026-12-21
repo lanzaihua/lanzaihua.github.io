@@ -1,4 +1,5 @@
 'use strict';
+const { futureExamDate } = require('./qa-calendar-fixtures');
 const { launchChromium } = require('./browser');
 const BASE = process.env.PAGE_URL || 'http://127.0.0.1:4173';
 const WIDTHS = [390, 768, 1440];
@@ -22,7 +23,7 @@ const seed = {
   entries: { gaodai: [], shufen: [], jieji: [], xijing: [] },
   notes: { gaodai: [], shufen: [], jieji: [], xijing: [] },
   notifications: [], userTemplates: { gaodai: [], shufen: [], jieji: [], xijing: [] }, userBank: { gaodai: [], shufen: [], jieji: [], xijing: [] },
-  finalExam: { date: '2026-12-20', duration: 120, subject: 'shufen', chapterSel: { shufen: [] }, sectionSel: {}, items: [], papers: [], done: {} },
+  finalExam: { date: futureExamDate(), duration: 120, subject: 'shufen', chapterSel: { shufen: [] }, sectionSel: {}, items: [], papers: [], done: {} },
   prefs: { theme: 'auto', autoAi: false, userName: '', lang: 'zh-CN', apiNoticeDismissed: true, finalSection: 'plan', lastRoute: '' },
   clearEpoch: '2026-10-24-empty-v1'
 };

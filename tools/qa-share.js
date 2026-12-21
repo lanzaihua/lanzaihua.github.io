@@ -1,4 +1,5 @@
 'use strict';
+const { futureExamDate } = require('./qa-calendar-fixtures');
 /*
  * 分享链接门禁：七类内容都能生成链接，换一个全新浏览器上下文仍能只读打开。
  * 运行前先启动站点：PORT=4199 node server.js
@@ -173,7 +174,7 @@ function decodeToken(link) {
   const now = new Date().toISOString();
   const q = { id: 'q1', type: 'choice', title: '测试选择题', question: "设 $f(x)=x^2$，则 $f'(2)=$（ ）。", options: [{ key: 'A', text: '2' }, { key: 'B', text: '4' }, { key: 'C', text: '8' }, { key: 'D', text: '16' }], correct: 'B', answer: 'B．$4$', standardSolution: "解：$f'(x)=2x$，故 $f'(2)=4$。", detailedAnalysis: '求导后代入。', points: ['先求导'], pitfalls: ['忘记乘 2'], score: 10, difficulty: 2, chapter: '第一章' };
   const rec = { historyId: 'mock-test-1', id: 'mock-test-1', title: '分享测试模拟考', status: 'submitted', createdAt: now, startedAt: now, duration: 120, subject: 'gaodai', questions: [q], answers: { q1: { choice: 'B', text: '', draw: '', mode: 'text' } }, result: { total: 10, questions: [{ id: 'q1', type: 'choice', title: q.title, question: q.question, options: q.options, correct: true, score: 10, max: 10, userChoice: 'B', standardSolution: q.standardSolution, detailedAnalysis: q.detailedAnalysis, answer: q.answer, points: q.points, pitfalls: q.pitfalls, difficulty: 2 }] } };
-  const seed = { version: 3, rev: 9100, updatedAt: now, activeSubject: 'gaodai', activeView: 'overview', entries: { gaodai: [], shufen: [], jieji: [], xijing: [] }, notes: [], prefs: { theme: 'auto' }, clearEpoch: 0, userTemplates: [], userBank: [], notifications: [], knowledgeNotes: [], noteBooks: [], notifVersion: 0, kbSeeded: false, finalExam: { items: [], papers: [], examHistory: [rec], done: {}, date: '2026-12-20', duration: 120, subject: 'gaodai', mock: null, chapterSel: {}, sectionSel: {} } };
+  const seed = { version: 3, rev: 9100, updatedAt: now, activeSubject: 'gaodai', activeView: 'overview', entries: { gaodai: [], shufen: [], jieji: [], xijing: [] }, notes: [], prefs: { theme: 'auto' }, clearEpoch: 0, userTemplates: [], userBank: [], notifications: [], knowledgeNotes: [], noteBooks: [], notifVersion: 0, kbSeeded: false, finalExam: { items: [], papers: [], examHistory: [rec], done: {}, date: futureExamDate(), duration: 120, subject: 'gaodai', mock: null, chapterSel: {}, sectionSel: {} } };
   await record('exam', 'exam', () => open(seed, '#/final/exam'), '[data-act="share"][data-share-kind="exam"]');
 
   await browser.close();
