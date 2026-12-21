@@ -6,7 +6,7 @@ on:
         type: choice
         default: template-only
         required: true
-        options: [template-only, package, restore-watch, publish, transport-only, context-only]
+        options: [template-only, package, restore-watch, publish, transport-only, context-only, dispatch-manifest-only]
       publish_number:
         type: string
         required: false
@@ -16,11 +16,39 @@ on:
       cutoff:
         type: string
         required: false
+      literal_manifest_b64:
+        type: string
+        required: false
+      literal_manifest_sha256:
+        type: string
+        required: false
 permissions: {}
+env:
+  LITERAL_MANIFEST_B64: ${{ inputs.literal_manifest_b64 }}
+  APPROVED_MANIFEST_SHA256: ${{ inputs.literal_manifest_sha256 }}
 concurrency:
   group: notebook-timed-qa-${{ github.run_id }}
   cancel-in-progress: false
 jobs:
+  inspect-dispatch-manifest-only:
+    if: inputs.operation == 'dispatch-manifest-only' && github.event_name == 'workflow_dispatch' && github.repository == 'lanzaihua/lanzaihua.github.io' && github.ref == 'refs/heads/review/notebook-main-acceptance' && github.run_attempt == 1
+    permissions:
+      actions: read
+      contents: read
+      deployments: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Verify literal manifest ${{ inputs.literal_manifest_sha256 }} and exact current closed baseline
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LITERAL_MANIFEST_B64: ${{ inputs.literal_manifest_b64 }}
+          APPROVED_MANIFEST_SHA256: ${{ inputs.literal_manifest_sha256 }}
+        run: python3 .github/workflows/inspect_dispatch_manifest.py
+
   observe-public-transport:
     if: inputs.operation == 'transport-only' && github.event_name == 'workflow_dispatch' && github.repository == 'lanzaihua/lanzaihua.github.io' && github.ref == 'refs/heads/review/notebook-main-acceptance' && github.run_attempt == 1
     permissions:
@@ -74,6 +102,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Verify and rehydrate both same-run packages
+        if: inputs.operation == 'package'
         run: |
           set -euo pipefail
           python3 - <<'CHECK'
@@ -85,6 +114,12 @@ jobs:
               raise SystemExit('not a fresh acceptance batch')
           CHECK
           python3 .github/workflows/verify_frozen_batch_package.py .github/workflows "$RUNNER_TEMP/notebook-pages"
+      - name: Verify and rehydrate exact literal manifest ${{ inputs.literal_manifest_sha256 }}
+        if: inputs.operation == 'restore-watch' || inputs.operation == 'publish'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LITERAL_PHASE: ${{ inputs.operation == 'restore-watch' && 'watch-package' || 'publish-package' }}
+        run: python3 .github/workflows/stage_literal_job.py "$LITERAL_PHASE" "$RUNNER_TEMP/notebook-pages"
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa
         with:
           name: scoped-notebook-preview
@@ -146,9 +181,12 @@ jobs:
         with:
           persist-credentials: false
       - name: Verify exact public route and signup proof POST without credentials
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          python3 .github/workflows/verify_frozen_batch_package.py .github/workflows "$RUNNER_TEMP/notebook-observe"
+          python3 .github/workflows/stage_literal_job.py watch-observer "$RUNNER_TEMP/notebook-observe"
+          unset GH_TOKEN
           python3 .github/workflows/observe_full_window.py .github/workflows/batch.json "$RUNNER_TEMP/notebook-observe/candidate/test/index.html"
 
   rollback-watch:
@@ -171,11 +209,21 @@ jobs:
         with:
           persist-credentials: false
       - name: Verify same-run baseline archive
-        run: python3 .github/workflows/verify_frozen_batch_package.py .github/workflows "$RUNNER_TEMP/notebook-recovery"
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/workflows/stage_literal_job.py watch-arm "$RUNNER_TEMP/notebook-recovery"
       - name: Arm exact timed overlay recovery for Pages ${{ inputs.baseline_deployment }} and cutoff ${{ inputs.cutoff }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: VERIFIED_BASELINE_DIR="$RUNNER_TEMP/notebook-recovery/baseline" python3 .github/workflows/watch-timed-pages-overlay.py arm
+      - name: Seal armed literal manifest ${{ inputs.literal_manifest_sha256 }}
+        run: |
+          python3 - <<'CHECK'
+          import hashlib, os
+          from pathlib import Path
+          if hashlib.sha256(Path('.github/workflows/batch.json').read_bytes()).hexdigest() != os.environ['APPROVED_MANIFEST_SHA256']:
+              raise SystemExit('armed manifest digest changed')
+          CHECK
       - name: Wait for owned release to reach terminal state
         id: watch
         env:
@@ -204,7 +252,17 @@ jobs:
         with:
           persist-credentials: false
       - name: Recheck rollback bytes
-        run: python3 .github/workflows/verify_frozen_batch_package.py .github/workflows "$RUNNER_TEMP/notebook-recovery"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APPROVED_TIMED_RESTORE_LEASE: ${{ secrets.NOTEBOOK_QA_RESTORE_LEASE }}
+        run: python3 .github/workflows/stage_literal_job.py restore-deploy "$RUNNER_TEMP/notebook-recovery"
+      - name: Check own independent rollback artifact bytes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APPROVED_TIMED_RESTORE_LEASE: ${{ secrets.NOTEBOOK_QA_RESTORE_LEASE }}
+          VERIFIED_LITERAL_MANIFEST: .github/workflows/batch.json
+          VERIFIED_BASELINE_DIR: ${{ runner.temp }}/notebook-recovery/baseline
+        run: python3 .github/workflows/provider_cross_run_gate.py restore
       - name: Verify lease, independent watcher and exact current deployment
         id: gate
         env:
@@ -239,7 +297,9 @@ jobs:
         with:
           persist-credentials: false
       - name: Recheck independent restore package without publishing
-        run: python3 .github/workflows/verify_frozen_batch_package.py .github/workflows "$RUNNER_TEMP/notebook-receipt"
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/workflows/stage_literal_job.py restore-record "$RUNNER_TEMP/notebook-receipt"
       - name: Read finalized provider receipt for restored deployment
         env:
           GH_TOKEN: ${{ github.token }}
@@ -247,6 +307,9 @@ jobs:
 
   inspect-protected-lease-before-open:
     if: inputs.operation == 'publish' && github.event_name == 'workflow_dispatch' && github.repository == 'lanzaihua/lanzaihua.github.io' && github.ref == 'refs/heads/review/notebook-main-acceptance' && github.run_attempt == 1
+    needs: package
+    outputs:
+      artifact_receipt: ${{ steps.artifacts.outputs.receipt }}
     # A GitHub environment access check, NOT a deployment. This job has no
     # pages:write or id-token:write, and cannot call the actual publish mode.
     environment:
@@ -261,6 +324,22 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
+      - name: Reconstruct exact protected preflight manifest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APPROVED_TIMED_PUBLISH_LEASE: ${{ secrets.NOTEBOOK_QA_PUBLISH_LEASE }}
+          APPROVED_TIMED_RESTORE_LEASE: ${{ secrets.NOTEBOOK_QA_RESTORE_LEASE }}
+        run: python3 .github/workflows/stage_literal_job.py publish-preflight "$RUNNER_TEMP/notebook-protected-preflight"
+      - name: Check independent artifact bytes for manifest ${{ inputs.literal_manifest_sha256 }}
+        id: artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APPROVED_TIMED_PUBLISH_LEASE: ${{ secrets.NOTEBOOK_QA_PUBLISH_LEASE }}
+          APPROVED_TIMED_RESTORE_LEASE: ${{ secrets.NOTEBOOK_QA_RESTORE_LEASE }}
+          VERIFIED_LITERAL_MANIFEST: .github/workflows/batch.json
+          VERIFIED_BASELINE_DIR: ${{ runner.temp }}/notebook-protected-preflight/baseline
+          VERIFIED_CANDIDATE_DIR: ${{ runner.temp }}/notebook-protected-preflight/candidate
+        run: python3 .github/workflows/provider_cross_run_gate.py
       - name: Verify protected lease pins and independent watch before enabling isolated accounts
         env:
           GH_TOKEN: ${{ github.token }}
@@ -295,7 +374,18 @@ jobs:
         with:
           persist-credentials: false
       - name: Verify same-run candidate and restore Bytes
-        run: python3 .github/workflows/verify_frozen_batch_package.py .github/workflows "$RUNNER_TEMP/notebook-publish"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APPROVED_TIMED_PUBLISH_LEASE: ${{ secrets.NOTEBOOK_QA_PUBLISH_LEASE }}
+          APPROVED_TIMED_RESTORE_LEASE: ${{ secrets.NOTEBOOK_QA_RESTORE_LEASE }}
+        run: python3 .github/workflows/stage_literal_job.py publish-deploy "$RUNNER_TEMP/notebook-publish"
+      - name: Recheck exact protected artifact receipt
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APPROVED_TIMED_PUBLISH_LEASE: ${{ secrets.NOTEBOOK_QA_PUBLISH_LEASE }}
+          VERIFIED_LITERAL_MANIFEST: .github/workflows/batch.json
+          VERIFIED_CROSS_RUN_RECEIPT: ${{ needs.inspect-protected-lease-before-open.outputs.artifact_receipt }}
+        run: python3 .github/workflows/provider_cross_run_gate.py final-pin
       - name: Verify both protected leases, current watcher, and all isolated preflights
         id: gate
         env:
@@ -319,4 +409,3 @@ jobs:
           expiry=json.loads(Path('.github/workflows/batch.json').read_text())['end']
           time.sleep(min(120,max(0,expiry-45-int(time.time()))))
           PY
-
