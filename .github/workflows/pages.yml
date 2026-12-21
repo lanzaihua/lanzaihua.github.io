@@ -6,7 +6,7 @@ on:
         type: choice
         default: package
         required: true
-        options: [package, restore-watch, publish, transport-only]
+        options: [package, restore-watch, publish, transport-only, context-only]
       publish_number:
         type: string
         required: false
@@ -34,8 +34,24 @@ jobs:
       - name: Check unauthenticated public connectivity from GitHub Actions
         run: python3 .github/workflows/check_public_transport.py
 
+  inspect-watch-provider-context:
+    if: inputs.operation == 'context-only' && github.event_name == 'workflow_dispatch' && github.repository == 'lanzaihua/lanzaihua.github.io' && github.ref == 'refs/heads/review/notebook-main-acceptance' && github.run_attempt == 1
+    permissions:
+      actions: read
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Compare runtime identity with GitHub provider without protected leases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/workflows/inspect-watch-provider-context.py
+
   package:
-    if: inputs.operation != 'transport-only' && github.event_name == 'workflow_dispatch' && github.repository == 'lanzaihua/lanzaihua.github.io' && github.ref == 'refs/heads/review/notebook-main-acceptance' && github.run_attempt == 1
+    if: inputs.operation != 'transport-only' && inputs.operation != 'context-only' && github.event_name == 'workflow_dispatch' && github.repository == 'lanzaihua/lanzaihua.github.io' && github.ref == 'refs/heads/review/notebook-main-acceptance' && github.run_attempt == 1
     permissions:
       contents: read
     runs-on: ubuntu-latest

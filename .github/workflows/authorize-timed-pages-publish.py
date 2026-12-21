@@ -49,51 +49,80 @@ def exact_observer_receipt(jobs, watch_id, batch, now):
     return batch['start'] <= finished <= min(now,batch['start']+150,batch['end']-180)
 
 
-def watch_is_armed(env, run, jobs, lease, rollback, batch, now):
+def watch_arm_faults(env, run, jobs, lease, rollback, batch, now):
+    """Return field names only, never lease content, actor values or tokens."""
+    faults=[]
+    def check(condition, code):
+        if not condition: faults.append(code)
     number=int(env['GITHUB_RUN_NUMBER'])
     actor=env['GITHUB_ACTOR']
     commit=env['GITHUB_SHA']
     windowFields=('start','end','batch','baselineManifest','candidateManifest','testIndexSha256')
-    def match(x): return all(x.get(k)==batch[k] for k in windowFields)
-    start, end = batch['start'], batch['end']
-    latest_publish = start + 150 if end - start == 3900 else end - 180
-    # Reserve the remainder of the setup buffer for verified public readback
-    # and participant notice. The operator must not invite after end - 3600.
-    if not (start <= now <= latest_publish and
-            lease.get('mode')=='timed-dynamic-publish-only' and
-            lease.get('publishNumber')==number and lease.get('watchNumber')==number-1 and
-            rollback.get('mode')=='timed-dynamic-restore-only' and
-            rollback.get('watchNumber')==number-1 and rollback.get('publishNumber')==number and
-            type(lease.get('baselineDeployment')) is int and lease.get('baselineDeployment')==rollback.get('baselineDeployment') and
-            rollback.get('actor')==actor==lease.get('actor')==env.get('GITHUB_TRIGGERING_ACTOR') and
-            rollback.get('commit')==commit==lease.get('commit') and match(lease) and match(rollback)):
-        return False
+    start,end=batch['start'],batch['end']
+    latest_publish=start+150 if end-start==3900 else end-180
+    check(start<=now<=latest_publish,'publish-time')
+    check(lease.get('mode')=='timed-dynamic-publish-only','publish-lease-mode')
+    check(lease.get('publishNumber')==number,'publish-lease-number')
+    check(lease.get('watchNumber')==number-1,'publish-lease-watch-number')
+    check(rollback.get('mode')=='timed-dynamic-restore-only','restore-lease-mode')
+    check(rollback.get('watchNumber')==number-1,'restore-lease-watch-number')
+    check(rollback.get('publishNumber')==number,'restore-lease-publish-number')
+    check(type(lease.get('baselineDeployment')) is int and lease.get('baselineDeployment')==rollback.get('baselineDeployment'),'lease-baseline')
+    check(rollback.get('actor')==actor==lease.get('actor')==env.get('GITHUB_TRIGGERING_ACTOR'),'lease-actor')
+    check(rollback.get('commit')==commit==lease.get('commit'),'lease-commit')
+    for k in windowFields:
+        check(lease.get(k)==batch[k],'publish-lease-'+k)
+        check(rollback.get(k)==batch[k],'restore-lease-'+k)
     rid=lease.get('watchRun')
-    if not (type(rid) is int and rid>0 and rid!=int(env['GITHUB_RUN_ID']) and
-            run.get('id')==rid and run.get('run_number')==number-1 and run.get('workflow_id')==restore.WORKFLOW and
-            run.get('event')=='workflow_dispatch' and run.get('run_attempt')==1 and
-            run.get('head_branch')==gate.REF.removeprefix('refs/heads/') and run.get('head_sha')==commit and
-            run.get('actor',{}).get('login')==actor and run.get('status')=='in_progress'):
-        return False
+    check(type(rid) is int and rid>0 and rid!=int(env['GITHUB_RUN_ID']),'watch-run-pin')
+    check(run.get('id')==rid,'watch-run-id')
+    check(run.get('run_number')==number-1,'watch-run-number')
+    check(run.get('workflow_id')==restore.WORKFLOW,'watch-workflow-id')
+    check(run.get('event')=='workflow_dispatch','watch-run-event')
+    check(run.get('run_attempt')==1,'watch-run-attempt')
+    check(run.get('head_branch')==gate.REF.removeprefix('refs/heads/'),'watch-run-branch')
+    check(run.get('head_sha')==commit,'watch-run-commit')
+    check(run.get('actor',{}).get('login')==actor,'watch-run-actor')
+    check(run.get('status')=='in_progress','watch-run-status')
     package=[x for x in jobs if x.get('name')=='package']
-    if len(package)!=1 or package[0].get('run_id')!=rid or package[0].get('status')!='completed' or package[0].get('conclusion')!='success':
-        return False
+    check(len(package)==1,'watch-package-cardinality')
+    if len(package)==1:
+        check(package[0].get('run_id')==rid,'watch-package-run-id')
+        check(package[0].get('status')=='completed','watch-package-status')
+        check(package[0].get('conclusion')=='success','watch-package-conclusion')
     watch=[x for x in jobs if x.get('name')=='rollback-watch']
-    if len(watch)!=1 or watch[0].get('run_id')!=rid or watch[0].get('status')!='in_progress': return False
-    steps={s.get('name'):s for s in watch[0].get('steps',[])}
-    return (steps.get(f"Arm exact timed overlay recovery for Pages {lease['baselineDeployment']} and cutoff {batch['end']}",{}).get('conclusion')=='success' and
-            steps.get('Wait for owned release to reach terminal state',{}).get('status')=='in_progress')
+    check(len(watch)==1,'watch-job-cardinality')
+    if len(watch)==1:
+        check(watch[0].get('run_id')==rid,'watch-job-run-id')
+        check(watch[0].get('status')=='in_progress','watch-job-status')
+        steps={s.get('name'):s for s in watch[0].get('steps',[])}
+        check(steps.get(f"Arm exact timed overlay recovery for Pages {lease.get('baselineDeployment')} and cutoff {batch['end']}",{}).get('conclusion')=='success','watch-arm-conclusion')
+        check(steps.get('Wait for owned release to reach terminal state',{}).get('status')=='in_progress','watch-wait-status')
+    return faults
+
+
+def watch_is_armed(env, run, jobs, lease, rollback, batch, now):
+    return not watch_arm_faults(env,run,jobs,lease,rollback,batch,now)
 
 def watch_failure(env, run, jobs, lease, rollback, batch, now):
     # Keep the exact conjunctive gate. Report which prerequisite failed rather
     # than incorrectly reporting an observer failure as an unarmed watcher.
     rows=jobs.get('jobs',[])
     if jobs.get('total_count')!=len(rows): return 'independent recovery job inventory incomplete'
-    if not watch_is_armed(env,run,rows,lease,rollback,batch,now):
-        return 'protected independent recovery is not currently armed'
+    faults=watch_arm_faults(env,run,rows,lease,rollback,batch,now)
+    if faults:
+        return 'protected independent recovery rejected: '+','.join(faults)
     if not exact_observer_receipt(rows,lease['watchRun'],batch,now):
         return 'isolated route and signup proof observer has no valid success receipt'
     return None
+
+def retryable_watch_status(failure):
+    prefix='protected independent recovery rejected: '
+    if not isinstance(failure,str) or not failure.startswith(prefix):return False
+    fields=failure[len(prefix):].split(',')
+    return bool(fields) and all(f in {'watch-run-status','watch-package-status','watch-package-conclusion',
+        'watch-job-status','watch-arm-conclusion','watch-wait-status'} for f in fields)
+
 
 def main():
     env=os.environ
@@ -114,7 +143,14 @@ def main():
         run=gate.api('actions/runs/'+str(watch_id))
         jobs=gate.api('actions/runs/'+str(watch_id)+'/jobs?per_page=30')
         return watch_failure(env,run,jobs,lease,rollback,b,int(time.time()))
+    # Retry only a transient provider status read, never identity, lease, time
+    # or proof errors. This is a GET-only check, not a workflow/job/POST retry.
     failure=current_watch_failure()
+    if failure and retryable_watch_status(failure):
+        latest=b['start']+150 if b['end']-b['start']==3900 else b['end']-180
+        if int(time.time())+4<=latest:
+            time.sleep(3)
+            failure=current_watch_failure()
     need(failure is None,failure or 'protected independent recovery and observer ready')
     baseline=gate.deployments(*owner)
     need(type(lease.get('baselineDeployment')) is int and baseline['id']==lease['baselineDeployment'] and
