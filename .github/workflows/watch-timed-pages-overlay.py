@@ -192,62 +192,85 @@ def await_arming_slot(batch, cutoff, clock=time.time, sleep=time.sleep):
         now = clock()
     validate_window(batch, now, cutoff, arming=True)
 
+def verify_closed_failed_publisher(record, pin, expected_id, read):
+    gate.need(type(record.get('id')) is int and record['id']>0 and
+              record.get('environment')=='github-pages' and record.get('sha')==pin['commit'] and
+              record.get('ref') in (gate.REF,gate.REF.removeprefix('refs/heads/')),
+              'unmatched failed receipt in original baseline history')
+    failed=read('deployments/'+str(record['id'])+'/statuses?per_page=1')
+    gate.need(isinstance(failed,list) and len(failed)==1 and failed[0].get('state') in ('failure','error') and
+              gate.deployment_status_run(failed[0])==pin['run'],'latest receipt not exact failed publisher')
+    def valid_run(run,ident,number):
+        return (run.get('id')==ident and run.get('run_number')==number and run.get('workflow_id')==WORKFLOW and
+                run.get('head_sha')==pin['commit'] and run.get('head_branch')==gate.REF.removeprefix('refs/heads/') and
+                run.get('actor',{}).get('login')==pin['actor'] and run.get('event')=='workflow_dispatch' and
+                run.get('run_attempt')==1 and run.get('status')=='completed')
+    publisher=read('actions/runs/'+str(pin['run']))
+    gate.need(valid_run(publisher,pin['run'],pin['number']) and early_noop_candidate(publisher,read('actions/runs/'+str(pin['run'])+'/jobs?per_page=30')),
+              'publisher did not prove deployment skipped')
+    watcher=read('actions/runs/'+str(pin['watchRun']))
+    gate.need(valid_run(watcher,pin['watchRun'],pin['number']-1),'independent previous watcher not terminal')
+    job_list=read('actions/runs/'+str(pin['watchRun'])+'/jobs?per_page=30')
+    jobs=job_list.get('jobs')
+    gate.need(isinstance(jobs,list) and len(jobs)==job_list.get('total_count')<=30,'incomplete previous watcher jobs')
+    owned=[j for j in jobs if j.get('name')=='rollback-watch' and j.get('run_id')==pin['watchRun']]
+    gate.need(len(owned)==1 and owned[0].get('status')=='completed' and owned[0].get('conclusion')=='success',
+              'independent previous watcher did not finish successfully')
+    arm=[x for x in owned[0].get('steps',[]) if x.get('name')==f"Arm exact timed overlay recovery for Pages {expected_id} and cutoff {pin['cutoff']}"]
+    gate.need(len(arm)==1 and arm[0].get('status')=='completed' and arm[0].get('conclusion')=='success',
+              'previous independent watcher was not armed for this baseline/cutoff')
+    steps=[x for x in owned[0].get('steps',[]) if x.get('name')=='Wait for owned release to reach terminal state']
+    gate.need(len(steps)==1 and steps[0].get('status')=='completed' and steps[0].get('conclusion')=='success',
+              'previous independent baseline closure not confirmed')
+    gate.need(read('deployments/'+str(record['id'])+'/statuses?per_page=1')==failed,
+              'failed receipt changed during read')
+    return failed
+
 def require_latest_baseline_receipt(expected_id, original, read=None, batch=None):
-    # The newest provider receipt must be the exact baseline, OR one exact
-    # previous failed-before-deploy record explicitly pinned in this batch
-    # and independently watched to completion. Never skip arbitrary errors.
+    # Every newer receipt must be individually pinned in provider order.
+    # A bounded chain is accepted only when each exact publisher never
+    # deployed, its independent watcher closed the original baseline, and
+    # there are precisely no intervening unexplained receipts or state changes.
     read=read or gate.api
-    query='deployments?environment=github-pages&per_page=2'
-    rows=read(query)
-    gate.need(isinstance(rows,list) and 1<=len(rows)<=2,
-              'missing latest Pages receipt')
-    record=rows[0]
-    if record.get('id')!=expected_id:
-        pin=(batch or {}).get('closedFailedPublisher')
+    batch=batch or {}
+    supplied=batch.get('closedFailedPublisher')
+    pins=[supplied] if isinstance(supplied,dict) else supplied if isinstance(supplied,list) else []
+    gate.need(supplied is None or isinstance(supplied,(dict,list)) and 1<=len(pins)<=4,
+              'invalid bounded closed failed publisher chain')
+    ids=set()
+    for i,pin in enumerate(pins):
         gate.need(isinstance(pin,dict) and set(pin)=={'run','watchRun','number','commit','actor','cutoff'} and
                   all(type(pin[k]) is int and pin[k]>0 for k in ('run','watchRun','number','cutoff')) and
-                  type((batch or {}).get('start')) is int and pin['cutoff']<batch['start'] and
-                  pin['run']!=pin['watchRun'] and isinstance(pin['commit'],str) and re.fullmatch(r'[a-f0-9]{40}',pin['commit']) and
-                  isinstance(pin['actor'],str) and pin['actor']=='lanzaihua',
-                  'newer Pages receipt not explicitly bound to a closed failed publisher')
-        gate.need(len(rows)==2 and rows[1].get('id')==expected_id and
-                  record.get('environment')=='github-pages' and record.get('sha')==pin['commit'] and
-                  record.get('ref') in (gate.REF,gate.REF.removeprefix('refs/heads/')),
-                  'failed receipt is not immediately after the exact original baseline')
-        failed=read('deployments/'+str(record['id'])+'/statuses?per_page=1')
-        gate.need(isinstance(failed,list) and len(failed)==1 and failed[0].get('state') in ('failure','error') and
-                  gate.deployment_status_run(failed[0])==pin['run'],'latest receipt not exact failed publisher')
-        def valid_run(run,ident,number):
-            return (run.get('id')==ident and run.get('run_number')==number and run.get('workflow_id')==WORKFLOW and
-                    run.get('head_sha')==pin['commit'] and run.get('head_branch')==gate.REF.removeprefix('refs/heads/') and
-                    run.get('actor',{}).get('login')==pin['actor'] and run.get('event')=='workflow_dispatch' and
-                    run.get('run_attempt')==1 and run.get('status')=='completed')
-        publisher=read('actions/runs/'+str(pin['run']))
-        gate.need(valid_run(publisher,pin['run'],pin['number']) and early_noop_candidate(publisher,read('actions/runs/'+str(pin['run'])+'/jobs?per_page=30')),
-                  'publisher did not prove deployment skipped')
-        watcher=read('actions/runs/'+str(pin['watchRun']))
-        gate.need(valid_run(watcher,pin['watchRun'],pin['number']-1),'independent previous watcher not terminal')
-        job_list=read('actions/runs/'+str(pin['watchRun'])+'/jobs?per_page=30')
-        jobs=job_list.get('jobs')
-        gate.need(isinstance(jobs,list) and len(jobs)==job_list.get('total_count')<=30,'incomplete previous watcher jobs')
-        owned=[j for j in jobs if j.get('name')=='rollback-watch' and j.get('run_id')==pin['watchRun']]
-        gate.need(len(owned)==1 and owned[0].get('status')=='completed' and owned[0].get('conclusion')=='success',
-                  'independent previous watcher did not finish successfully')
-        arm=[x for x in owned[0].get('steps',[]) if x.get('name')==f"Arm exact timed overlay recovery for Pages {expected_id} and cutoff {pin['cutoff']}"]
-        gate.need(len(arm)==1 and arm[0].get('status')=='completed' and arm[0].get('conclusion')=='success',
-                  'previous independent watcher was not armed for this baseline/cutoff')
-        steps=[x for x in owned[0].get('steps',[]) if x.get('name')=='Wait for owned release to reach terminal state']
-        gate.need(len(steps)==1 and steps[0].get('status')=='completed' and steps[0].get('conclusion')=='success',
-                  'previous independent baseline closure not confirmed')
-        gate.need(read('deployments/'+str(record['id'])+'/statuses?per_page=1')==failed,
-                  'failed receipt changed during read')
-        record=rows[1]
+                  type(batch.get('start')) is int and pin['cutoff']<batch['start'] and
+                  pin['run']!=pin['watchRun'] and pin['run'] not in ids and pin['watchRun'] not in ids and
+                  isinstance(pin['commit'],str) and re.fullmatch(r'[a-f0-9]{40}',pin['commit']) and
+                  pin['actor']=='lanzaihua' and (i==0 or (pins[i-1]['cutoff']>pin['cutoff'] and pins[i-1]['number']>pin['number'])),
+                  'invalid or duplicate pinned closed failed publisher')
+        ids.update((pin['run'],pin['watchRun']))
+    page_size=max(2,len(pins)+1)
+    query=f'deployments?environment=github-pages&per_page={page_size}'
+    rows=read(query)
+    gate.need(isinstance(rows,list) and 1<=len(rows)<=page_size and all(isinstance(x,dict) for x in rows) and
+              all(type(x.get('id')) is int and x['id']>0 for x in rows) and len({x['id'] for x in rows})==len(rows),
+              'missing or ambiguous latest Pages receipts')
+    record=rows[0]
+    checked=[]
+    if record.get('id')!=expected_id:
+        gate.need(bool(pins) and len(rows)==len(pins)+1 and rows[-1].get('id')==expected_id,
+                  'failed receipt chain does not end immediately at the exact original baseline')
+        for failed_record,pin in zip(rows[:-1],pins):
+            checked.append((failed_record['id'],verify_closed_failed_publisher(failed_record,pin,expected_id,read)))
+        record=rows[-1]
     gate.need(record.get('id')==expected_id and record.get('sha')==original.get('sha'), 'baseline receipt commit changed')
     states=read('deployments/'+str(expected_id)+'/statuses?per_page=1')
     gate.need(isinstance(states,list) and len(states)==1 and states[0].get('state')=='success' and
               gate.deployment_status_run(states[0])==original.get('releaseRun'),
               'baseline receipt is not the exact finalized GitHub success')
-    gate.need(read(query)==rows,'baseline receipt changed during the read')
+    for ident,status in checked:
+        gate.need(read('deployments/'+str(ident)+'/statuses?per_page=1')==status,
+                  'failed receipt changed during chain read')
+    gate.need(read('deployments/'+str(expected_id)+'/statuses?per_page=1')==states and read(query)==rows,
+              'baseline receipt changed during the read')
 
 def verify_batch_baseline(batch, deployment):
     # The fresh batch must name an independently confirmed provider receipt.
