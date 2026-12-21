@@ -95,7 +95,7 @@ jobs:
           b=json.loads(Path('.github/workflows/batch.json').read_text())
           first=gate.deployments()
           watcher.verify_batch_baseline(b,first)
-          watcher.require_latest_baseline_receipt(first['id'],first)
+          watcher.require_latest_baseline_receipt(first['id'],first,batch=b)
           current=gate.api('actions/runs/'+os.environ['GITHUB_RUN_ID'])
           queue.no_other_active_actions(gate.api,current)
           roots=gate.baseline_urls(Path(os.environ['VERIFIED_BASELINE_DIR']),b)

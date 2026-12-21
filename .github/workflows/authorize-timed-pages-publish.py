@@ -84,6 +84,17 @@ def watch_is_armed(env, run, jobs, lease, rollback, batch, now):
     return (steps.get(f"Arm exact timed overlay recovery for Pages {lease['baselineDeployment']} and cutoff {batch['end']}",{}).get('conclusion')=='success' and
             steps.get('Wait for owned release to reach terminal state',{}).get('status')=='in_progress')
 
+def watch_failure(env, run, jobs, lease, rollback, batch, now):
+    # Keep the exact conjunctive gate. Report which prerequisite failed rather
+    # than incorrectly reporting an observer failure as an unarmed watcher.
+    rows=jobs.get('jobs',[])
+    if jobs.get('total_count')!=len(rows): return 'independent recovery job inventory incomplete'
+    if not watch_is_armed(env,run,rows,lease,rollback,batch,now):
+        return 'protected independent recovery is not currently armed'
+    if not exact_observer_receipt(rows,lease['watchRun'],batch,now):
+        return 'isolated route and signup proof observer has no valid success receipt'
+    return None
+
 def main():
     env=os.environ
     b=json.loads(Path(__file__).with_name('batch.json').read_text())
@@ -99,14 +110,12 @@ def main():
     owner=(int(env['GITHUB_RUN_ID']),env['GITHUB_SHA'])
     watch_id=lease['watchRun']
     need(type(watch_id) is int and watch_id>0, 'missing independent watch run ID')
-    def watch_ready():
+    def current_watch_failure():
         run=gate.api('actions/runs/'+str(watch_id))
         jobs=gate.api('actions/runs/'+str(watch_id)+'/jobs?per_page=30')
-        ts=int(time.time())
-        return (jobs.get('total_count')==len(jobs.get('jobs',[])) and
-                watch_is_armed(env,run,jobs['jobs'],lease,rollback,b,ts) and
-                exact_observer_receipt(jobs['jobs'],watch_id,b,ts))
-    need(watch_ready(),'protected independent recovery is not currently armed')
+        return watch_failure(env,run,jobs,lease,rollback,b,int(time.time()))
+    failure=current_watch_failure()
+    need(failure is None,failure or 'protected independent recovery and observer ready')
     baseline=gate.deployments(*owner)
     need(type(lease.get('baselineDeployment')) is int and baseline['id']==lease['baselineDeployment'] and
          baseline['pending']==[] and gate.api('git/ref/heads/main')['object']['sha']==b['mainCommit'],
@@ -117,7 +126,9 @@ def main():
     gate.verify_root_files(roots)
     with ThreadPoolExecutor(max_workers=6) as pool:
         need(all(pool.map(probe,routes_for(b))),'isolated backend preflight not ready on all routes')
-    need(watch_ready() and gate.deployments(*owner)==baseline,'independent recovery or Pages baseline changed')
+    failure=current_watch_failure()
+    need(failure is None,failure or 'protected independent recovery and observer ready')
+    need(gate.deployments(*owner)==baseline,'Pages baseline changed')
     with open(env['GITHUB_OUTPUT'],'a') as out: out.write('action=publish\n')
 
 if __name__=='__main__': main()

@@ -1,29 +1,37 @@
 {
   "technicalSmokeOnly": true,
   "mainCommit": "feda3d00cb8117ad05b1d2da936cb3e5556df54b",
-  "batch": "012abe68",
-  "start": 1797819300,
-  "end": 1797823200,
+  "batch": "aa6e9132",
+  "start": 1797829200,
+  "end": 1797833100,
   "mainOrigin": "https://lanzaihua.github.io",
   "qaPath": "/test/",
   "proxyOrigin": "https://qa-main-site-acceptance.four-subject-notebook-accounts.pages.dev",
-  "rollout": "main-pages-qa-c932b2e60460",
+  "rollout": "main-pages-qa-85c6b5ffb406",
   "qaFullScope": "account-share-restore-v2",
-  "wiringContract": "a4f9b712a0c4a2aec9faea2152b7e7a029a0b1cbdc9df8bc33ce9a1256a663f0",
+  "wiringContract": "30e88a9c6f5689bb95f36c0edae56e63cbe3ffbc5957f4c72d289f897f525d62",
   "baselineReceipt": {
     "id": 8707212561,
     "releaseRun": 50638299376,
     "sha": "17554a34bec71ad96b9e300a32f4da5512c8feac"
   },
-  "frontSourceSha256": "5adab411162ab24d980d642bfdec6dee9e91e2f0f9f9ba79950d3a84a8a4fb07",
+  "frontSourceSha256": "41b310cf2f886b86a8c76b6631fcdd459e9bab11822bbd18c2aa8b704befe6cc",
   "baselineArchiveSha256": "2a4ec7d06c42955bed123ef0ba6d22c0f11fd6d8f31eef97918866c33d0ce243",
-  "testArchiveSha256": "a5301b8210534ef96392ef4f00b6d3b1378820decdbc20b8866e50905ef87c4e",
+  "testArchiveSha256": "f388f79de82ed38ac096468b0f7726c42982a7a39195c8c4298dd101c339eaf5",
   "baselineManifest": "59d59f4df2338be4e2788f37e684eaab30422b46b740379de68d831bb62a7577",
-  "candidateManifest": "11b9791e1e15ed303657ac26f86d6a2ef9b97dca7a533a97e21e721f9ef6e50a",
-  "testIndexSha256": "a5ef6097801a6a97a72857ac109cd5f9ae3b3c8838d4f6a962326d09fac704a2",
+  "candidateManifest": "9b31753ef98a9b17e18e17d8ac7c8ba2a2b7aa78ab914a6b10d4295c2a46e8a2",
+  "testIndexSha256": "c31f7d38269d26d15b5f35e60231847146be6197bc1c1c4dbfd6fd056262167b",
   "accountNameDigests": [
-    "7bf441fd5e206cad6466280be5a8bdb42c39db8faef7ae2c813d1bcf21199ef8",
-    "606292f345fbec7e97592cc6fe881d74a948f741dde8d3853f098fc5f0bcc332"
+    "6f59fa3f7fdf3bc42b2e2a64156b99f7b239a8714fca1200a2438620ca21b84c",
+    "087a89d3aa4481df583f202f2e21afcf057d9e7c27e069277a6129ba1d06bd25"
   ],
-  "trashEnabled": true
+  "trashEnabled": true,
+  "closedFailedPublisher": {
+    "run": 50712974802,
+    "watchRun": 50711811851,
+    "number": 142,
+    "commit": "0bd34e8b2d8b6bc5d9bd43dd22bf241a45582bc4",
+    "actor": "lanzaihua",
+    "cutoff": 1797823200
+  }
 }

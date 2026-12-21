@@ -104,6 +104,59 @@ def decision(active, original, pub):
         return 'baseline'
     raise ValueError('a different Pages deployment won; do not overwrite')
 
+def early_noop_candidate(pub, jobs_response):
+    # A terminal publisher may have failed before any Pages deployment was
+    # even attempted. A failure/cancellation alone is NOT sufficient.
+    if not pub or pub.get('status')!='completed' or pub.get('conclusion') not in ('failure','cancelled'):
+        return False
+    rows=jobs_response.get('jobs')
+    total=jobs_response.get('total_count')
+    if not isinstance(rows,list) or type(total) is not int or len(rows)!=total or not 1<=total<=30:
+        return False
+    owned=[j for j in rows if j.get('name')=='publish-timed-overlay']
+    if len(owned)!=1 or owned[0].get('run_id')!=pub.get('id') or owned[0].get('status')!='completed' or owned[0].get('conclusion') not in ('failure','cancelled','skipped'):
+        return False
+    # The exact deployment step must be present and explicitly skipped.
+    # Any other deploy-pages step with uncertain or non-skipped status forbids early exit.
+    deploy=[]
+    for job in rows:
+        if not isinstance(job,dict) or job.get('run_id')!=pub.get('id') or job.get('status')!='completed':
+            return False
+        for step in job.get('steps') or []:
+            if step.get('name','').startswith('Run actions/deploy-pages@'):
+                if step.get('status')!='completed' or step.get('conclusion')!='skipped':return False
+                if job is owned[0]:deploy.append(step)
+    return len(deploy)==1
+
+def verify_early_closed_noop(batch, original, sha, branch, number, actor, roots, now,
+                             *, read=None, deployments=None, verify=None):
+    # Never shorten a successful human window. Wait until the precise publish
+    # authorization has elapsed, then permit early NO-OP only for the unique
+    # attempt-one publisher with its deploy step verified skipped, no pending
+    # deploy, all original bytes and both aliases confirmed. On unknown/error
+    # leave the independent watcher running to its ordinary immutable cutoff.
+    start,end=batch['start'],batch['end']
+    if end-start!=3900:return False
+    latest_publish=start+150
+    if not latest_publish < now < end:return False
+    read=read or gate.api
+    deployments=deployments or gate.deployments
+    verify=verify or gate.verify_live
+    query=publisher_query(batch,branch)
+    try:
+        before=find_publisher(read(query),sha,branch,number,actor)
+        if not before:return False
+        jobs_path=f"actions/runs/{before['id']}/jobs?per_page=30"
+        if not early_noop_candidate(before,read(jobs_path)):return False
+        if deployments()!=original or original.get('pending')!=[]:return False
+        if read('git/ref/heads/main')['object']['sha']!=batch['mainCommit']:return False
+        verify('restore',batch,expected_root=roots)
+        after=find_publisher(read(query),sha,branch,number,actor)
+        if after!=before or not early_noop_candidate(after,read(jobs_path)):return False
+        return deployments()==original and read('git/ref/heads/main')['object']['sha']==batch['mainCommit']
+    except Exception:
+        return False
+
 def validate_window(batch, now, cutoff, *, arming):
     start,end=batch.get('start'),batch.get('end')
     gate.need(type(start) is int and type(end) is int and (0<end-start<=900 or end-start==3900) and cutoff==end,
@@ -126,16 +179,57 @@ def await_arming_slot(batch, cutoff, clock=time.time, sleep=time.sleep):
         now = clock()
     validate_window(batch, now, cutoff, arming=True)
 
-def require_latest_baseline_receipt(expected_id, original, read=None):
-    # A newer failed environment job can still have changed the public bytes.
-    # Do not treat the most recent SUCCESS found by a scan as the latest receipt.
+def require_latest_baseline_receipt(expected_id, original, read=None, batch=None):
+    # The newest provider receipt must be the exact baseline, OR one exact
+    # previous failed-before-deploy record explicitly pinned in this batch
+    # and independently watched to completion. Never skip arbitrary errors.
     read=read or gate.api
-    query='deployments?environment=github-pages&per_page=1'
+    query='deployments?environment=github-pages&per_page=2'
     rows=read(query)
-    gate.need(isinstance(rows,list) and len(rows)==1 and rows[0].get('id')==expected_id,
-              'a newer Pages receipt exists; verify a new closed baseline before arming')
+    gate.need(isinstance(rows,list) and 1<=len(rows)<=2,
+              'missing latest Pages receipt')
     record=rows[0]
-    gate.need(record.get('sha')==original.get('sha'), 'baseline receipt commit changed')
+    if record.get('id')!=expected_id:
+        pin=(batch or {}).get('closedFailedPublisher')
+        gate.need(isinstance(pin,dict) and set(pin)=={'run','watchRun','number','commit','actor','cutoff'} and
+                  all(type(pin[k]) is int and pin[k]>0 for k in ('run','watchRun','number','cutoff')) and
+                  type((batch or {}).get('start')) is int and pin['cutoff']<batch['start'] and
+                  pin['run']!=pin['watchRun'] and isinstance(pin['commit'],str) and re.fullmatch(r'[a-f0-9]{40}',pin['commit']) and
+                  isinstance(pin['actor'],str) and pin['actor']=='lanzaihua',
+                  'newer Pages receipt not explicitly bound to a closed failed publisher')
+        gate.need(len(rows)==2 and rows[1].get('id')==expected_id and
+                  record.get('environment')=='github-pages' and record.get('sha')==pin['commit'] and
+                  record.get('ref') in (gate.REF,gate.REF.removeprefix('refs/heads/')),
+                  'failed receipt is not immediately after the exact original baseline')
+        failed=read('deployments/'+str(record['id'])+'/statuses?per_page=1')
+        gate.need(isinstance(failed,list) and len(failed)==1 and failed[0].get('state') in ('failure','error') and
+                  gate.deployment_status_run(failed[0])==pin['run'],'latest receipt not exact failed publisher')
+        def valid_run(run,ident,number):
+            return (run.get('id')==ident and run.get('run_number')==number and run.get('workflow_id')==WORKFLOW and
+                    run.get('head_sha')==pin['commit'] and run.get('head_branch')==gate.REF.removeprefix('refs/heads/') and
+                    run.get('actor',{}).get('login')==pin['actor'] and run.get('event')=='workflow_dispatch' and
+                    run.get('run_attempt')==1 and run.get('status')=='completed')
+        publisher=read('actions/runs/'+str(pin['run']))
+        gate.need(valid_run(publisher,pin['run'],pin['number']) and early_noop_candidate(publisher,read('actions/runs/'+str(pin['run'])+'/jobs?per_page=30')),
+                  'publisher did not prove deployment skipped')
+        watcher=read('actions/runs/'+str(pin['watchRun']))
+        gate.need(valid_run(watcher,pin['watchRun'],pin['number']-1),'independent previous watcher not terminal')
+        job_list=read('actions/runs/'+str(pin['watchRun'])+'/jobs?per_page=30')
+        jobs=job_list.get('jobs')
+        gate.need(isinstance(jobs,list) and len(jobs)==job_list.get('total_count')<=30,'incomplete previous watcher jobs')
+        owned=[j for j in jobs if j.get('name')=='rollback-watch' and j.get('run_id')==pin['watchRun']]
+        gate.need(len(owned)==1 and owned[0].get('status')=='completed' and owned[0].get('conclusion')=='success',
+                  'independent previous watcher did not finish successfully')
+        arm=[x for x in owned[0].get('steps',[]) if x.get('name')==f"Arm exact timed overlay recovery for Pages {expected_id} and cutoff {pin['cutoff']}"]
+        gate.need(len(arm)==1 and arm[0].get('status')=='completed' and arm[0].get('conclusion')=='success',
+                  'previous independent watcher was not armed for this baseline/cutoff')
+        steps=[x for x in owned[0].get('steps',[]) if x.get('name')=='Wait for owned release to reach terminal state']
+        gate.need(len(steps)==1 and steps[0].get('status')=='completed' and steps[0].get('conclusion')=='success',
+                  'previous independent baseline closure not confirmed')
+        gate.need(read('deployments/'+str(record['id'])+'/statuses?per_page=1')==failed,
+                  'failed receipt changed during read')
+        record=rows[1]
+    gate.need(record.get('id')==expected_id and record.get('sha')==original.get('sha'), 'baseline receipt commit changed')
     states=read('deployments/'+str(expected_id)+'/statuses?per_page=1')
     gate.need(isinstance(states,list) and len(states)==1 and states[0].get('state')=='success' and
               gate.deployment_status_run(states[0])==original.get('releaseRun'),
@@ -190,7 +284,7 @@ def main():
         gate.verify_root_files(roots)
         validate_window(b,int(time.time()),end,arming=True)
         gate.need(gate.deployments()==original,'baseline moved before arming')
-        require_latest_baseline_receipt(baseline_id,original)
+        require_latest_baseline_receipt(baseline_id,original,batch=b)
         validate_window(b,time.time(),end,arming=True)
         with receipt.open('x') as f:
             json.dump({'deployment':original,'batch':b['batch'],'cutoff':end,'sha':e['GITHUB_SHA']},f)
@@ -202,8 +296,21 @@ def main():
     original=saved['deployment']
     validate_baseline(original,baseline_id)
     verify_batch_baseline(b,original)
+    # Only the failed-before-deploy path can finish early; hold successful,
+    # missing, ambiguous and potentially deployed cases to the original cutoff.
+    latest_publish=b['start']+150 if end-b['start']==3900 else end-180
+    early_deadline=min(end,latest_publish+120)
     while time.time()<end:
-        time.sleep(min(5,max(0,end-time.time())))
+        now=time.time()
+        if end-b['start']==3900 and latest_publish<now<early_deadline:
+            try:roots=gate.baseline_urls(Path(e['VERIFIED_BASELINE_DIR']),b)
+            except Exception:roots=None
+            if roots is not None and verify_early_closed_noop(b,original,e['GITHUB_SHA'],branch,number,actor,roots,now):
+                print('Exact failed publisher skipped deployment; all baseline bytes and closed aliases independently verified. No restore needed.',flush=True)
+                return
+            time.sleep(min(20,max(0,end-time.time())))
+        else:
+            time.sleep(min(5,max(0,end-time.time())))
     deadline=end+380
     query=publisher_query(b, branch)
     missing_after=end+75
