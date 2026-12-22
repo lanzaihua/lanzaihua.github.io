@@ -19,6 +19,12 @@ def verify(source):
  source=Path(source);r=json.loads((source/'package-receipt.json').read_text());p=json.loads((source/'template-pin.json').read_text())
  need(r.get('scope')=='account-share-trash-ledger-v3' and r.get('authorizesDeployment') is False and r.get('provesMainlandAcceptance') is False and r.get('closedClocks') is True and r.get('closedWiring')=='0'*64,'not exact closed review')
  need(p['baselineArchiveSha256']==r['baselineArchiveSha256'] and p['baselineManifest']==r['baselineManifest'] and p.get('closedClocks') is True and p.get('authorizesDeployment') is False,'rollback pin changed')
+ proxy=source/'closed-v3-runtime-proxy.mjs';proxytest=source/'closed-v3-runtime-proxy.test.mjs'
+ need(proxy.is_file() and proxytest.is_file() and not proxy.is_symlink() and not proxytest.is_symlink(),'missing reviewed proxy and regression')
+ need(hashlib.sha256(proxy.read_bytes()).hexdigest()==r['closedProxySha256'],'closed proxy exact source mismatch')
+ tested=subprocess.run(['node','--test',str(proxytest)],capture_output=True,timeout=60)
+ need(tested.returncode==0,'isolated runtime binding projection regression failed')
+ print(tested.stdout.decode('utf-8',errors='replace'),file=sys.stderr,end='')
  with tempfile.TemporaryDirectory() as tmp:
   root=Path(tmp);archive=root/'frozen-test-template.tar.gz';build(source/'frozen-test-template.tar.gz',source/'closed-v3-index.patch.b64',archive,r)
   helper=load_helper(source/'verify-package-source.py');helper.EXPECTED={'rollback-pages.tar.gz':r['baselineArchiveSha256'],'frozen-test-template.tar.gz':r['candidateArchiveSha256']}

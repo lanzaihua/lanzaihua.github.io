@@ -251,7 +251,7 @@
   },
   "closedWorkerSha256": "2d66b20dd28950158909adeba5e87a776a5308586ef64e6c99cfe994327cfb1c",
   "ledgerHelperSha256": "e420b24bf1a3ced01efc4244c3857077e5558f670be891ef8683fcf7b962d438",
-  "closedProxySha256": "da26ec1f5aa20fa142908d4244a69d6de4c50ac18b019acc1c503ee7cb97f286",
+  "closedProxySha256": "73f3624b0ae852ac57c5cfdc85ef46aa590b8258349e2d5142815de333ec5285",
   "routes": [
     "POST /v1/account/signup-proof",
     "POST /v1/account/register",
