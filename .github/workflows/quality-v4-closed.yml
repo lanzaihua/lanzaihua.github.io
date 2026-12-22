@@ -1,0 +1,27 @@
+name: V4 closed notebook candidate
+on:
+  push:
+    branches: [review/notebook-main-acceptance]
+    paths:
+      - '.github/qa-v4/**'
+      - '.github/workflows/quality-v4-closed.yml'
+  workflow_dispatch:
+permissions: {}
+jobs:
+  inspect:
+    if: github.repository == 'lanzaihua/lanzaihua.github.io' && github.ref == 'refs/heads/review/notebook-main-acceptance'
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Verify closed V4 candidate and independently pinned old website
+        run: |
+          python3 .github/qa-v4/verify_closed_v4.py \
+            .github/qa-v4/closed-formal-template.tar.gz \
+            .github/workflows/rollback-pages.tar.gz \
+            .github/qa-v4/closed-worker.bundle.mjs \
+            .github/qa-v4/closed-proxy.bundle.mjs
