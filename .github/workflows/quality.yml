@@ -16,6 +16,9 @@ jobs:
         with:
           python-version: '3.12'
       - run: npm ci --ignore-scripts
+      - name: Verify new closed v3 patch and rollback bytes
+        if: github.ref == 'refs/heads/review/notebook-main-acceptance'
+        run: python3 .github/workflows/v3_verify_closed_template.py .github/workflows
       - name: Unit, data, QA and repo-language gates
         run: npm run check
       - name: Install browser for real interaction tests
