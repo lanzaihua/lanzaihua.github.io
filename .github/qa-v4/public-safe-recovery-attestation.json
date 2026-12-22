@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "kind": "redacted-closed-recovery-attestation",
+  "scope": "formal-product-mainland-v4",
+  "proofDigests": {
+    "pairedRestore": "8ddbc16b22a235a5977a73622ec816820d5f475f492883b436d3351f828a731d",
+    "closedMigration": "4fcb258fba5b40889bd7824d190389476aafdd9300551c4583c92c7b1dae1ef1"
+  },
+  "summary": {
+    "pairedRecoveryVerified": true,
+    "originalSchemaPreserved": true,
+    "originalNamedTableCountsPreserved": true,
+    "syntheticMarkerRemoved": true,
+    "guards": {
+      "auth": 27,
+      "data": 42
+    },
+    "additiveSchemaStatements": 11,
+    "extraClosedGuards": 12,
+    "newAttachmentTablesEmpty": true,
+    "writeGatesClosed": true,
+    "productionTouched": false
+  },
+  "authorizesDeployment": false,
+  "provesMainlandAcceptance": false
+}
