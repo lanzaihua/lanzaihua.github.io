@@ -11,14 +11,15 @@ sys.path.insert(0,str(Path(__file__).resolve().parent))
 import importlib
 gate=importlib.import_module('authorize-pages-operation')
 WORKFLOW=393135586
+from v3_preparation_timing import arm_lead,arrival_lead
 
 def publisher_query(batch, branch):
     start, end = batch['start'], batch['end']
     gate.need(type(start) is int and type(end) is int and (0 < end-start <= 900 or end-start == 3900),
               'invalid publisher lookup window')
     # A 65-minute run is already older than 30 minutes at cutoff. Anchor to
-    # the opening and allow only the existing 15-minute preparation margin.
-    after=datetime.fromtimestamp(start-900,tz=timezone.utc).isoformat(timespec='seconds')
+    # the opening and allow only the bounded preparation margin (30 minutes for the 65-minute flow).
+    after=datetime.fromtimestamp(start-arrival_lead(batch),tz=timezone.utc).isoformat(timespec='seconds')
     return ('actions/workflows/'+str(WORKFLOW)+'/runs?event=workflow_dispatch&per_page=100&branch='+
             gate.quote(branch,safe='')+'&created='+gate.quote('>='+after,safe=''))
 
@@ -175,9 +176,9 @@ def validate_window(batch, now, cutoff, *, arming):
     gate.need(type(start) is int and type(end) is int and (0<end-start<=900 or end-start==3900) and cutoff==end,
               'cutoff is not the immutable batch end')
     if arming:
-        gate.need(30<=start-now<=300, 'watcher must arm before the opening')
+        gate.need(30<=start-now<=arm_lead(batch), 'watcher must arm before the opening')
     else:
-        gate.need(start-300<=now<=end+380, 'watch must start in the bounded recovery window')
+        gate.need(start-arm_lead(batch)<=now<=end+380, 'watch must start in the bounded recovery window')
 
 def await_arming_slot(batch, cutoff, clock=time.time, sleep=time.sleep):
     # Reserve a runner early without reading or writing the live deployment.
@@ -186,9 +187,9 @@ def await_arming_slot(batch, cutoff, clock=time.time, sleep=time.sleep):
     gate.need(type(start) is int and type(end) is int and (0<end-start<=900 or end-start==3900) and cutoff == end,
               'cutoff is not the immutable batch end')
     now = clock()
-    gate.need(30 <= start-now <= 900, 'watch runner arrived outside the bounded preparation window')
-    while now < start-300:
-        sleep(min(5, start-300-now))
+    gate.need(30 <= start-now <= arrival_lead(batch), 'watch runner arrived outside the bounded preparation window')
+    while now < start-arm_lead(batch):
+        sleep(min(5, start-arm_lead(batch)-now))
         now = clock()
     validate_window(batch, now, cutoff, arming=True)
 

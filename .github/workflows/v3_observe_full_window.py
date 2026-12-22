@@ -55,7 +55,8 @@ def inspect(route):
 def observe(batch, html, examine=inspect, proof=probe_signup_proof, now=time.time, sleep=time.sleep):
     key=pinned_site_key(batch,html)
     start,end=batch['start'],batch['end']
-    if not re.fullmatch(r'[0-9a-f]{8}',batch.get('batch','')) or not start-900<=now()<start+115:
+    from v3_preparation_timing import arrival_lead
+    if not re.fullmatch(r'[0-9a-f]{8}',batch.get('batch','')) or not start-arrival_lead(batch)<=now()<start+115:
         raise ValueError('observer outside intended window')
     deadline=min(start+115,end-240)
     routes=routes_for(batch)

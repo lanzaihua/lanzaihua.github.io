@@ -12,6 +12,7 @@ import subprocess
 import tempfile
 import time
 from v3_cross_run_manifest_proof import MAX_BYTES,prove,need,job,step,inventory,check_artifact,ts
+from v3_preparation_timing import provider_preflight_completed
 
 REPO="lanzaihua/lanzaihua.github.io"
 REF="refs/heads/review/notebook-main-acceptance"
@@ -118,7 +119,8 @@ def final_pin(raw,env,lease,proof,*,read=gh_get):
     jobs=read("actions/runs/"+num(rid)+"/jobs?per_page=30")
     j=job(jobs,rid,"inspect-protected-lease-before-open","completed","success")
     step(j,"Check independent artifact bytes for manifest "+digest,"completed","success")
-    step(j,"Verify protected lease pins and independent watch before enabling isolated accounts","completed","success")
+    protected=step(j,"Verify protected lease pins and independent watch before enabling isolated accounts","completed","success")
+    need(provider_preflight_completed(json.loads(raw),ts(protected.get("completed_at"))),"protected preflight did not complete before safety buffer")
     step(j,"Wait for independent observer at immutable opening without publishing","completed","success")
     for run,name,prefix in ((rid,"scoped-notebook-preview","preview"),(lease["watchRun"],"scoped-notebook-restore","restore")):
         a=scoped_artifact(read("actions/runs/"+num(run)+"/artifacts?per_page=30"),name)

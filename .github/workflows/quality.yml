@@ -19,6 +19,9 @@ jobs:
       - name: Verify new closed v3 patch and rollback bytes
         if: github.ref == 'refs/heads/review/notebook-main-acceptance'
         run: python3 .github/workflows/v3_verify_closed_template.py .github/workflows
+      - name: Verify protected window timing and unchanged opening boundaries
+        if: github.ref == 'refs/heads/review/notebook-main-acceptance'
+        run: python3 .github/workflows/v3_protected_window_timing_test.py
       - name: Unit, data, QA and repo-language gates
         run: npm run check
       - name: Install browser for real interaction tests

@@ -123,7 +123,7 @@ jobs:
     permissions:
       contents: read
     runs-on: ubuntu-latest
-    timeout-minutes: 18
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -147,7 +147,7 @@ jobs:
       contents: read
       deployments: read
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 115
     env:
       EXPECTED_PUBLISH_NUMBER: ${{ inputs.publish_number }}
       EXPECTED_BASELINE_DEPLOYMENT: ${{ inputs.baseline_deployment }}
@@ -267,7 +267,7 @@ jobs:
       actions: read
       contents: read
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:

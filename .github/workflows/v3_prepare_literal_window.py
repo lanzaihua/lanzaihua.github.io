@@ -4,6 +4,7 @@ Preparation is not a grant. Protected publisher and watcher guards must
 independently verify the actual runtime, lease, current baseline and evidence.
 """
 from v3_verify_dispatch_manifest import parse_exact, rehydrate_exact, require
+from v3_preparation_timing import publish_package_time
 
 def phase_manifest(raw,digest,main,baseline,now,operation):
     b=parse_exact(raw,digest,main,baseline)
@@ -13,8 +14,8 @@ def phase_manifest(raw,digest,main,baseline,now,operation):
     elif operation=="publish":
         # Deployment still requires original protected arm/open/observer
         # verification. Packing may happen closer to opening than the
-        # five-minute fresh inspection, without relaxing either guard.
-        require(b["start"]-300<=now<=b["start"]+150,"publisher package is outside bounded window")
+        # protected read-only preparation margin, without relaxing opening guards.
+        require(publish_package_time(b,now),"publisher package is outside bounded window")
     else:
         raise ValueError("only isolated watch/publish packing")
     return b

@@ -16,6 +16,7 @@ WORKFLOW_ID=412276684
 BATCH=".github/workflows/batch.json"
 FULL_STEPS=(
  "Verify new closed v3 patch and rollback bytes",
+ "Verify protected window timing and unchanged opening boundaries",
  "Unit, data, QA and repo-language gates",
  "Install browser for real interaction tests",
  "Build single-file and static-site artifacts",

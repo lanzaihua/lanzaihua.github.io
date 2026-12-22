@@ -5,6 +5,7 @@ and compare *downloaded* artifact bytes with its own independently verified
 candidate and rollback trees. A job display name alone is not authorization.
 """
 from datetime import datetime
+from v3_preparation_timing import preflight_time
 from pathlib import Path, PurePosixPath
 import hashlib
 import json
@@ -135,7 +136,7 @@ def prove(*,batch,raw,sha,actor,now,publish_lease,restore_lease,
     digest=hashlib.sha256(raw).hexdigest()
     need(json.loads(raw)==batch and HEX.fullmatch(digest) and HEX40.fullmatch(sha)
          and type(now) is int and re.fullmatch(r"[a-f0-9]{8}",batch["batch"])
-         and batch["end"]-batch["start"]==3900 and batch["start"]-300<=now<=batch["start"]-30,
+         and preflight_time(batch,now),
          "literal or pre-arm time differs")
     wr=publish_lease.get("watchRun"); ir=publish_lease.get("inspectionRun")
     pn=publish_lease.get("publishNumber"); pr=publisher_run.get("id")

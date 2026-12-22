@@ -9,6 +9,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from datetime import datetime
+from v3_preparation_timing import preflight_time
 
 gate=importlib.import_module('authorize-pages-operation')
 restore=importlib.import_module('authorize-timed-pages-restore')
@@ -61,7 +62,7 @@ def watch_arm_faults(env, run, jobs, lease, rollback, batch, now, *, preflight=F
     start,end=batch['start'],batch['end']
     latest_publish=start+150 if end-start==3900 else end-180
     if preflight:
-        check(end-start==3900 and start-300<=now<=start-30,'lease-preflight-time')
+        check(preflight_time(batch,now),'lease-preflight-time')
     else:
         check(start<=now<=latest_publish,'publish-time')
     check(lease.get('mode')=='timed-dynamic-publish-only','publish-lease-mode')
