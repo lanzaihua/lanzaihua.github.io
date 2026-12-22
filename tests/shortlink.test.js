@@ -444,3 +444,52 @@ test('malformed entry parameters cannot crash navigation or startup scrolling', 
   context.scrollToLinkedEntry();
   assert.deepEqual(scrolled, ['entry-entry id']);
 });
+
+// The closed archive alone cannot prove that the timed observer accepts the
+// exact v3 route inventory. Exercise the actual Python observer offline with
+// all 16 synthetic results (including the new share-history ledger) and an
+// injected clock; no network, account credentials or deployment.
+test('full v3 observer requires all sixteen routes and exactly one signup proof', () => {
+  const workflowDir = path.join(ROOT, '.github/workflows');
+  const wf = read('.github/workflows/pages.yml');
+  if (!/v3_observe_full_window\.py/.test(wf)) return;
+  const {spawnSync} = require('node:child_process');
+  const py = [
+    'import sys, json, hashlib',
+    'sys.path.insert(0,sys.argv[1])',
+    'import v3_observe_full_window as obs',
+    'start=2000000000',
+    'batch=dict(batch="deadbeef",start=start,end=start+3900,qaFullScope="account-share-trash-ledger-v3",wiringContract="1"*64,trashEnabled=True,shareLedgerEnabled=True,mainOrigin=obs.MAIN_ORIGIN,qaPath="/test/",proxyOrigin=obs.PROXY,rollout="main-pages-qa-0123456789ab")',
+    'cfg=dict(qaSiteKey="0x4AAAAAAGwugM_xU7bd0dLP",qaWiringDigest=batch["wiringContract"],qaWindow=dict(startMs=start*1000,endMs=(start+3900)*1000),rollout=batch["rollout"],mode="main-lifecycle-acceptance",frontendOrigin=obs.MAIN_ORIGIN,authorizationUrl=obs.MAIN_ORIGIN+"/test/",backendOrigin=obs.PROXY,qaFullScope=batch["qaFullScope"],accountDeletionEnabled=False,attachmentsEnabled=False,maxSnapshotBytes=512*1024)',
+    'cfg.update({k:True for k in ("enabled","accountFlowsEnabled","registrationEnabled","rotationEnabled","onboardingEnabled","autosyncEnabled","offlineWorkspaces","shareHistoryEnabled","restoreEnabled","trashEnabled","shareHistoryLedgerEnabled")})',
+    'html=("__NOTEBOOK_CLOUD_MIGRATION__=createPagesCloudAdapter("+json.dumps(cfg)+");").encode()',
+    'batch["testIndexSha256"]=hashlib.sha256(html).hexdigest()',
+    'routes=obs.routes_for(batch); ledger=("notebook/share-history/check","POST","authorization,content-type")',
+    'assert len(routes)==len(set(routes))==16 and ledger in routes',
+    'calls=[]; proofs=[]',
+    'def good(r):',
+    ' calls.append(r); return dict(path=r[0],method=r[1],status=204,verified=True)',
+    'def proof(*a,**k):',
+    ' proofs.append(1); return True',
+    'res=obs.observe(batch,html,examine=good,proof=proof,now=lambda:start,sleep=lambda _:None)',
+    'assert res["verified"] and res["routeChecks"]==16 and len(calls)==16 and set(calls)==set(routes) and proofs==[1]',
+    'calls.clear(); proofs.clear()',
+    'def bad(r):',
+    ' return dict(path=r[0],method=r[1],status=404 if r==ledger else 204,verified=r!=ledger)',
+    'res=obs.observe(batch,html,examine=bad,proof=proof,now=lambda:start,sleep=lambda _:None)',
+    'assert not res["verified"] and not res["signupProofPostAttempted"] and proofs==[]',
+    'original=obs.routes_for',
+    'for modified in (routes[:-1],routes[:-1]+(routes[0],),routes+(("extra","GET","authorization"),)):',
+    ' obs.routes_for=lambda _:modified',
+    ' try:',
+    '  obs.observe(batch,html,examine=good,proof=proof,now=lambda:start,sleep=lambda _:None)',
+    ' except ValueError as e: assert "route inventory" in str(e)',
+    ' else: raise AssertionError("invalid inventory accepted")',
+    'obs.routes_for=original',
+    'assert proofs==[]',
+    'print("16 witnessed routes; one proof; missing, duplicate, extra and closed ledger refused")'
+  ].join('\n');
+  const result = spawnSync('python3',['-c',py,workflowDir],{encoding:'utf8',timeout:10000});
+  assert.equal(result.status,0,result.error?.message||result.stderr);
+  assert.match(result.stdout,/16 witnessed routes; one proof; missing, duplicate, extra and closed ledger refused/);
+});

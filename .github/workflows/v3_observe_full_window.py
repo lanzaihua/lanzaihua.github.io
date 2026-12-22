@@ -59,8 +59,13 @@ def observe(batch, html, examine=inspect, proof=probe_signup_proof, now=time.tim
         raise ValueError('observer outside intended window')
     deadline=min(start+115,end-240)
     routes=routes_for(batch)
-    expected=15 if batch.get('trashEnabled') is True else 11
-    if len(routes)!=expected or len(set(routes))!=expected: raise ValueError('unexpected route inventory')
+    # pinned_site_key accepts only the full v3 contract, including trash and
+    # the added account-scoped share-history ledger. Do not inherit the v2
+    # 15-route count or silently accept an omitted ledger route.
+    expected=16
+    ledger=('notebook/share-history/check','POST','authorization,content-type')
+    if len(routes)!=expected or len(set(routes))!=expected or ledger not in routes:
+        raise ValueError('unexpected v3 route inventory')
     while now()<start: sleep(min(4,max(0,start-now())))
     rounds=[];posted=False;proof_ok=False
     # Reserve time for the one real POST and never retry it.
