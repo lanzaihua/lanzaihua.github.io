@@ -166,6 +166,67 @@ test('shortlink build config is injected without hardcoding a worker URL', () =>
 test('GitHub Pages workflow publishes a shortlink-capable artifact', () => {
   const workflowDir = path.join(ROOT, '.github/workflows');
   const wf = read('.github/workflows/pages.yml');
+  // V4 keeps the immutable rollback and the closed review template separate.
+  // Only an explicitly scoped timed materialization may inject the public shortlink config.
+  if (/^name: Notebook V4 isolated timed acceptance with independent recovery\r?$/m.test(wf)) {
+    const v4Dir = path.join(ROOT, '.github/qa-v4');
+    const inspectJob = wf.match(/  inspect-closed-template:\n([\s\S]*?)\n  package:/)?.[1];
+    assert.ok(inspectJob && /inputs\.operation == 'template-only'/.test(inspectJob));
+    assert.match(inspectJob, /permissions:\s*contents: read/);
+    assert.doesNotMatch(inspectJob,/pages: write|id-token: write|environment:|deploy-pages/);
+    assert.match(inspectJob,/python3 \.github\/qa-v4\/verify_closed_v4\.py/);
+    const packageJob = wf.match(/  package:\n([\s\S]*?)\n  observe-isolated-account-window:/)?.[1];
+    assert.ok(packageJob && /inputs\.operation == 'restore-watch'/.test(packageJob) && /inputs\.operation == 'publish'/.test(packageJob));
+    assert.match(packageJob,/python3 \.github\/workflows\/v4_stage_literal_job\.py "\$LITERAL_PHASE" "\$RUNNER_TEMP\/notebook-pages"/);
+    assert.match(packageJob,/name: scoped-notebook-preview\s+path: \$\{\{ runner\.temp \}\}\/notebook-pages\/candidate/);
+    assert.match(packageJob,/name: scoped-notebook-restore\s+path: \$\{\{ runner\.temp \}\}\/notebook-pages\/baseline/);
+    const {spawnSync} = require('node:child_process');
+    const tmp = fs.mkdtempSync(path.join(require('node:os').tmpdir(),'shortlink-closed-v4-'));
+    try {
+      const py = [
+        'import sys,json',
+        'from pathlib import Path',
+        'work,qa,out=map(Path,sys.argv[1:4])',
+        'sys.path[:0]=[str(work),str(qa)]',
+        'from verify_closed_v4 import verify,files',
+        'from v4_literal import *',
+        'from v4_materialize import prepare_index',
+        'template=qa/"closed-formal-template.tar.gz"; baseline=work/"rollback-pages.tar.gz"',
+        'receipt=verify(template,baseline,qa/"closed-worker.bundle.mjs",qa/"closed-proxy.bundle.mjs")',
+        'old=files(baseline)["index.html"][1]; closed=files(template,"formal")["index.html"][1]',
+        '(out/"baseline.html").write_bytes(old); (out/"closed.html").write_bytes(closed)',
+        'b={"schemaVersion":4,"scope":SCOPE,"purpose":"isolated-v4-technical-preflight","batch":"a0b1c2d3","start":10000,"end":13900,"reviewCommit":"c"*40,"mainCommit":MAIN,"baselineReceipt":BASELINE,"mainOrigin":"https://lanzaihua.github.io","qaPath":"/test/","proxyOrigin":"https://qa-main-site-acceptance.four-subject-notebook-accounts.pages.dev","accountNameDigests":expected_names("a0b1c2d3"),"routes":ROUTES,"guardCounts":{"auth":27,"data":42},"resourceCount":241,"pins":PINS,"closedVersion":"f632b794-91c2-4581-8906-9fd98ad5f7f4","qualityCommit":"4c168f9a5ec3512d4dc8049959b28f09710498bc",**{k:"a"*64 for k in ARTIFACTS}}',
+        'for approved,label in [(False,"unapproved"),(True,"approved")]:',
+        ' b["shortlinkScopeApproved"]=approved; b["wiringContract"]=contract(b)',
+        ' raw=canonical(b); parsed=parse(raw,sha(raw),b["reviewCommit"],MAIN,BASELINE)',
+        ' assert parsed["end"]==13900',
+        ' (out/(label+".html")).write_bytes(prepare_index(closed.decode("utf8"),parsed)[0])',
+        'print(json.dumps(receipt))'
+      ].join('\n');
+      const checked=spawnSync('python3',['-c',py,workflowDir,v4Dir,tmp],{encoding:'utf8',timeout:60000});
+      assert.equal(checked.status,0,checked.error?.message||checked.stderr);
+      assert.deepEqual(JSON.parse(checked.stdout),{scope:'formal-product-mainland-v4',originalFiles:15,closedTemplateFiles:241,workerProxyClosed:true,authorizesDeployment:false,provesMainlandAcceptance:false});
+      for(const label of ['baseline','closed','unapproved','approved']){
+        const index=path.join(tmp,label+'.html');
+        const html=fs.readFileSync(index,'utf8');
+        assert.doesNotMatch(html,/__SHORTLINK_API_BASE__[^\n]*workers\.dev/);
+        const check=spawnSync(process.execPath,[path.join(ROOT,'tools/verify-shortlink-build.js')],{env:{...process.env,PAGES_INDEX:index},encoding:'utf8',timeout:10000});
+        if(label==='closed'||label==='unapproved'){
+          assert.match(html,/window\.__SHORTLINK_API_BASE__ = window\.__SHORTLINK_API_BASE__ \|\| "";/);
+          assert.match(html,/window\.__SHORTLINK_TURNSTILE_SITE_KEY__ = window\.__SHORTLINK_TURNSTILE_SITE_KEY__ \|\| "";/);
+          assert.equal(check.status,1,label+' must remain closed');
+          const problems=check.stderr.split('\n').filter(s=>s.startsWith(' - '));
+          assert.equal(problems.length,2,label+': '+check.stderr);
+          assert.match(problems[0],/SHORTLINK_API_BASE 为空/);
+          assert.match(problems[1],/SHORTLINK_TURNSTILE_SITE_KEY 为空/);
+        } else {
+          assert.equal(check.status,0,label+': '+(check.error?.message||check.stderr));
+          assert.match(html,/window\.__SHORTLINK_API_BASE__ = window\.__SHORTLINK_API_BASE__ \|\| "https:\/\/four-subject-notebook\.pages\.dev\/api";/);
+        }
+      }
+    } finally { fs.rmSync(tmp,{recursive:true,force:true}); }
+    return;
+  }
   if (!/^name: Notebook isolated timed acceptance with independent recovery\r?$/m.test(wf)) {
     assert.match(wf, /SHORTLINK_API_BASE: https:\/\/[^\s]+/);
     assert.doesNotMatch(wf, /workers.dev/, 'GitHub Pages must not point at an unreachable workers.dev API');

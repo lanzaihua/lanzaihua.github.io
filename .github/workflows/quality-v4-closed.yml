@@ -7,6 +7,7 @@ on:
       - '.github/workflows/quality-v4-closed.yml'
       - '.github/workflows/pages.yml'
       - '.github/workflows/v4_*.py'
+      - 'tests/shortlink.test.js'
   workflow_dispatch:
 permissions: {}
 jobs:
