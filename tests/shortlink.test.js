@@ -173,6 +173,55 @@ test('GitHub Pages workflow publishes a shortlink-capable artifact', () => {
     return;
   }
   // Scoped workflows rehydrate pinned bytes rather than rebuild Pages.
+  const usesV3 = /python3 \.github\/workflows\/v3_verify_closed_template\.py \.github\/workflows/.test(wf);
+  if (usesV3) {
+    const job=wf.match(/  inspect-closed-template:\n([\s\S]*?)\n  package:/)?.[1];
+    assert.ok(job && /inputs\.operation == 'template-only'/.test(job));
+    assert.match(job, /permissions:\s*contents: read/);
+    assert.doesNotMatch(job,/pages: write|id-token: write|environment:|deploy-pages/);
+    assert.match(job,/python3 \.github\/workflows\/v3_verify_closed_template\.py \.github\/workflows/);
+    const packageJob=wf.match(/  package:\n([\s\S]*?)\n  observe-isolated-account-window:/)?.[1];
+    assert.ok(packageJob && /inputs\.operation == 'restore-watch'/.test(packageJob) && /inputs\.operation == 'publish'/.test(packageJob));
+    assert.match(packageJob,/python3 \.github\/workflows\/v3_stage_literal_job\.py "\$LITERAL_PHASE" "\$RUNNER_TEMP\/notebook-pages"/);
+    assert.match(packageJob,/name: scoped-notebook-preview\s+path: \$\{\{ runner\.temp \}\}\/notebook-pages\/candidate/);
+    assert.match(packageJob,/name: scoped-notebook-restore\s+path: \$\{\{ runner\.temp \}\}\/notebook-pages\/baseline/);
+    const {spawnSync}=require('node:child_process');
+    const tmp=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'shortlink-closed-v3-'));
+    try {
+      // Invoke the exact new closed verifier, then reconstruct the verified
+      // archive to run the original shortlink build check on each index.
+      // No timed manifest, provider call, or deployment is involved.
+      const py=[
+        'import sys,json,tarfile',
+        'from pathlib import Path',
+        'src,out=map(Path,sys.argv[1:3])',
+        'sys.path.insert(0,str(src))',
+        'from v3_verify_closed_template import verify',
+        'from rebuild_v3_closed_from_patch import build',
+        'result=verify(src)',
+        'receipt=json.loads((src/"package-receipt.json").read_text())',
+        'candidate=out/"candidate.tar.gz"',
+        'build(src/"frozen-test-template.tar.gz",src/"closed-v3-index.patch.b64",candidate,receipt)',
+        'for archive,member,dest in [(src/"rollback-pages.tar.gz","index.html","baseline.html"),(candidate,"test/index.html","candidate.html")]:',
+        ' with tarfile.open(archive,"r:gz") as handle:',
+        '  file=handle.getmember(member)',
+        '  assert file.isfile() and not file.linkname',
+        '  (out/dest).write_bytes(handle.extractfile(file).read())',
+        'print(json.dumps(result))'
+      ].join('\n');
+      const checked=spawnSync('python3',['-c',py,workflowDir,tmp],{encoding:'utf8',timeout:60000});
+      assert.equal(checked.status,0,checked.error?.message||checked.stderr);
+      const receipt=JSON.parse(checked.stdout);
+      assert.deepEqual(receipt,{baselineFiles:15,templateFiles:221,closedClocks:true,authorizesDeployment:false,provesMainlandAcceptance:false});
+      for(const rel of ['baseline.html','candidate.html']){
+        const index=path.join(tmp,rel);
+        const check=spawnSync(process.execPath,[path.join(ROOT,'tools/verify-shortlink-build.js')],{env:{...process.env,PAGES_INDEX:index},encoding:'utf8',timeout:10000});
+        assert.equal(check.status,0,rel+': '+(check.error?.message||check.stderr));
+        assert.doesNotMatch(fs.readFileSync(index,'utf8'),/__SHORTLINK_API_BASE__[^\n]*workers\.dev/,rel+': shortlink API must not point at workers.dev');
+      }
+    } finally { fs.rmSync(tmp,{recursive:true,force:true}); }
+    return;
+  }
   const usesTemplate = /options: \[template-only,/.test(wf);
   if (usesTemplate) {
     assert.match(wf, /python3 \.github\/workflows\/verify_frozen_batch_package\.py \.github\/workflows "\$RUNNER_TEMP\/notebook-pages"/);
