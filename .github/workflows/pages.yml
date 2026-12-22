@@ -1,4 +1,4 @@
-name: Notebook isolated timed acceptance with independent recovery
+name: Notebook V4 isolated timed acceptance with independent recovery
 on:
   workflow_dispatch:
     inputs:
@@ -47,7 +47,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           LITERAL_MANIFEST_B64: ${{ inputs.literal_manifest_b64 }}
           APPROVED_MANIFEST_SHA256: ${{ inputs.literal_manifest_sha256 }}
-        run: python3 .github/workflows/v3_inspect_dispatch_manifest.py
+        run: python3 .github/workflows/v4_inspect_dispatch_manifest.py
 
   observe-public-transport:
     if: inputs.operation == 'transport-only' && github.event_name == 'workflow_dispatch' && github.repository == 'lanzaihua/lanzaihua.github.io' && github.ref == 'refs/heads/review/notebook-main-acceptance' && github.run_attempt == 1
@@ -89,7 +89,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Verify immutable closed template and rollback bytes
-        run: python3 .github/workflows/v3_verify_closed_template.py .github/workflows
+        run: python3 .github/qa-v4/verify_closed_v4.py .github/qa-v4/closed-formal-template.tar.gz .github/workflows/rollback-pages.tar.gz .github/qa-v4/closed-worker.bundle.mjs .github/qa-v4/closed-proxy.bundle.mjs
 
   package:
     if: (inputs.operation == 'restore-watch' || inputs.operation == 'publish') && github.event_name == 'workflow_dispatch' && github.repository == 'lanzaihua/lanzaihua.github.io' && github.ref == 'refs/heads/review/notebook-main-acceptance' && github.run_attempt == 1
@@ -106,7 +106,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           LITERAL_PHASE: ${{ inputs.operation == 'restore-watch' && 'watch-package' || 'publish-package' }}
-        run: python3 .github/workflows/v3_stage_literal_job.py "$LITERAL_PHASE" "$RUNNER_TEMP/notebook-pages"
+        run: python3 .github/workflows/v4_stage_literal_job.py "$LITERAL_PHASE" "$RUNNER_TEMP/notebook-pages"
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa
         with:
           name: scoped-notebook-preview
@@ -133,9 +133,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          python3 .github/workflows/v3_stage_literal_job.py watch-observer "$RUNNER_TEMP/notebook-observe"
+          python3 .github/workflows/v4_stage_literal_job.py watch-observer "$RUNNER_TEMP/notebook-observe"
           unset GH_TOKEN
-          python3 .github/workflows/v3_observe_full_window.py .github/workflows/batch.json "$RUNNER_TEMP/notebook-observe/candidate/test/index.html"
+          python3 .github/workflows/v4_observe_full_window.py .github/workflows/batch.json "$RUNNER_TEMP/notebook-observe/candidate/test/index.html"
 
   rollback-watch:
     if: inputs.operation == 'restore-watch' && github.event_name == 'workflow_dispatch' && github.repository == 'lanzaihua/lanzaihua.github.io' && github.ref == 'refs/heads/review/notebook-main-acceptance' && github.run_attempt == 1
@@ -159,11 +159,11 @@ jobs:
       - name: Verify same-run baseline archive
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 .github/workflows/v3_stage_literal_job.py watch-arm "$RUNNER_TEMP/notebook-recovery"
+        run: python3 .github/workflows/v4_stage_literal_job.py watch-arm "$RUNNER_TEMP/notebook-recovery"
       - name: Arm exact timed overlay recovery for Pages ${{ inputs.baseline_deployment }} and cutoff ${{ inputs.cutoff }}
         env:
           GH_TOKEN: ${{ github.token }}
-        run: VERIFIED_BASELINE_DIR="$RUNNER_TEMP/notebook-recovery/baseline" python3 .github/workflows/watch-timed-pages-overlay.py arm
+        run: VERIFIED_BASELINE_DIR="$RUNNER_TEMP/notebook-recovery/baseline" python3 .github/workflows/v4_watch_timed_pages_overlay.py arm
       - name: Seal armed literal manifest ${{ inputs.literal_manifest_sha256 }}
         run: |
           python3 - <<'CHECK'
@@ -176,7 +176,7 @@ jobs:
         id: watch
         env:
           GH_TOKEN: ${{ github.token }}
-        run: VERIFIED_BASELINE_DIR="$RUNNER_TEMP/notebook-recovery/baseline" python3 .github/workflows/watch-timed-pages-overlay.py
+        run: VERIFIED_BASELINE_DIR="$RUNNER_TEMP/notebook-recovery/baseline" python3 .github/workflows/v4_watch_timed_pages_overlay.py
   restore-timed-overlay:
     if: always() && !cancelled() && inputs.operation == 'restore-watch' && needs.package.result == 'success' && needs.rollback-watch.result == 'success' && needs.rollback-watch.outputs.publish_run != ''
     needs: [package, rollback-watch]
@@ -203,21 +203,21 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           APPROVED_TIMED_RESTORE_LEASE: ${{ secrets.NOTEBOOK_QA_RESTORE_LEASE }}
-        run: python3 .github/workflows/v3_stage_literal_job.py restore-deploy "$RUNNER_TEMP/notebook-recovery"
+        run: python3 .github/workflows/v4_stage_literal_job.py restore-deploy "$RUNNER_TEMP/notebook-recovery"
       - name: Check own independent rollback artifact bytes
         env:
           GH_TOKEN: ${{ github.token }}
           APPROVED_TIMED_RESTORE_LEASE: ${{ secrets.NOTEBOOK_QA_RESTORE_LEASE }}
           VERIFIED_LITERAL_MANIFEST: .github/workflows/batch.json
           VERIFIED_BASELINE_DIR: ${{ runner.temp }}/notebook-recovery/baseline
-        run: python3 .github/workflows/v3_provider_cross_run_gate.py restore
+        run: python3 .github/workflows/v4_provider_cross_run_gate.py restore
       - name: Verify lease, independent watcher and exact current deployment
         id: gate
         env:
           GH_TOKEN: ${{ github.token }}
           ORIGINAL_PUBLISH_RUN: ${{ needs.rollback-watch.outputs.publish_run }}
           APPROVED_TIMED_RESTORE_LEASE: ${{ secrets.NOTEBOOK_QA_RESTORE_LEASE }}
-        run: VERIFIED_BASELINE_DIR="$RUNNER_TEMP/notebook-recovery/baseline" python3 .github/workflows/authorize-timed-pages-restore.py
+        run: VERIFIED_BASELINE_DIR="$RUNNER_TEMP/notebook-recovery/baseline" python3 .github/workflows/v4_authorize_timed_pages_restore.py
       - uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e
         if: steps.gate.outputs.action == 'restore'
         with:
@@ -229,7 +229,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          VERIFIED_BASELINE_DIR="$RUNNER_TEMP/notebook-recovery/baseline" python3 .github/workflows/authorize-timed-pages-restore.py verify-restored
+          VERIFIED_BASELINE_DIR="$RUNNER_TEMP/notebook-recovery/baseline" python3 .github/workflows/v4_authorize_timed_pages_restore.py verify-restored
           echo 'restored=true' >> "$GITHUB_OUTPUT"
 
   record-timed-overlay-restore:
@@ -247,11 +247,11 @@ jobs:
       - name: Recheck independent restore package without publishing
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 .github/workflows/v3_stage_literal_job.py restore-record "$RUNNER_TEMP/notebook-receipt"
+        run: python3 .github/workflows/v4_stage_literal_job.py restore-record "$RUNNER_TEMP/notebook-receipt"
       - name: Read finalized provider receipt for restored deployment
         env:
           GH_TOKEN: ${{ github.token }}
-        run: VERIFIED_BASELINE_DIR="$RUNNER_TEMP/notebook-receipt/baseline" python3 .github/workflows/authorize-timed-pages-restore.py verify-provider-receipt
+        run: VERIFIED_BASELINE_DIR="$RUNNER_TEMP/notebook-receipt/baseline" python3 .github/workflows/v4_authorize_timed_pages_restore.py verify-provider-receipt
 
   inspect-protected-lease-before-open:
     if: inputs.operation == 'publish' && github.event_name == 'workflow_dispatch' && github.repository == 'lanzaihua/lanzaihua.github.io' && github.ref == 'refs/heads/review/notebook-main-acceptance' && github.run_attempt == 1
@@ -277,7 +277,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           APPROVED_TIMED_PUBLISH_LEASE: ${{ secrets.NOTEBOOK_QA_PUBLISH_LEASE }}
           APPROVED_TIMED_RESTORE_LEASE: ${{ secrets.NOTEBOOK_QA_RESTORE_LEASE }}
-        run: python3 .github/workflows/v3_stage_literal_job.py publish-preflight "$RUNNER_TEMP/notebook-protected-preflight"
+        run: python3 .github/workflows/v4_stage_literal_job.py publish-preflight "$RUNNER_TEMP/notebook-protected-preflight"
       - name: Check independent artifact bytes for manifest ${{ inputs.literal_manifest_sha256 }}
         id: artifacts
         env:
@@ -287,19 +287,19 @@ jobs:
           VERIFIED_LITERAL_MANIFEST: .github/workflows/batch.json
           VERIFIED_BASELINE_DIR: ${{ runner.temp }}/notebook-protected-preflight/baseline
           VERIFIED_CANDIDATE_DIR: ${{ runner.temp }}/notebook-protected-preflight/candidate
-        run: python3 .github/workflows/v3_provider_cross_run_gate.py
+        run: python3 .github/workflows/v4_provider_cross_run_gate.py
       - name: Verify protected lease pins and independent watch before enabling isolated accounts
         env:
           GH_TOKEN: ${{ github.token }}
           APPROVED_TIMED_PUBLISH_LEASE: ${{ secrets.NOTEBOOK_QA_PUBLISH_LEASE }}
           APPROVED_TIMED_RESTORE_LEASE: ${{ secrets.NOTEBOOK_QA_RESTORE_LEASE }}
-        run: python3 .github/workflows/v3_authorize_timed_pages_publish.py preflight-leases
+        run: python3 .github/workflows/v4_authorize_timed_pages_publish.py preflight-leases
       - name: Wait for independent observer at immutable opening without publishing
         env:
           GH_TOKEN: ${{ github.token }}
           APPROVED_TIMED_PUBLISH_LEASE: ${{ secrets.NOTEBOOK_QA_PUBLISH_LEASE }}
           APPROVED_TIMED_RESTORE_LEASE: ${{ secrets.NOTEBOOK_QA_RESTORE_LEASE }}
-        run: python3 .github/workflows/v3_authorize_timed_pages_publish.py wait-observer-readonly
+        run: python3 .github/workflows/v4_authorize_timed_pages_publish.py wait-observer-readonly
 
   publish-timed-overlay:
     if: inputs.operation == 'publish' && github.event_name == 'workflow_dispatch' && github.repository == 'lanzaihua/lanzaihua.github.io' && github.ref == 'refs/heads/review/notebook-main-acceptance' && github.run_attempt == 1
@@ -326,28 +326,28 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           APPROVED_TIMED_PUBLISH_LEASE: ${{ secrets.NOTEBOOK_QA_PUBLISH_LEASE }}
           APPROVED_TIMED_RESTORE_LEASE: ${{ secrets.NOTEBOOK_QA_RESTORE_LEASE }}
-        run: python3 .github/workflows/v3_stage_literal_job.py publish-deploy "$RUNNER_TEMP/notebook-publish"
+        run: python3 .github/workflows/v4_stage_literal_job.py publish-deploy "$RUNNER_TEMP/notebook-publish"
       - name: Recheck exact protected artifact receipt
         env:
           GH_TOKEN: ${{ github.token }}
           APPROVED_TIMED_PUBLISH_LEASE: ${{ secrets.NOTEBOOK_QA_PUBLISH_LEASE }}
           VERIFIED_LITERAL_MANIFEST: .github/workflows/batch.json
           VERIFIED_CROSS_RUN_RECEIPT: ${{ needs.inspect-protected-lease-before-open.outputs.artifact_receipt }}
-        run: python3 .github/workflows/v3_provider_cross_run_gate.py final-pin
+        run: python3 .github/workflows/v4_provider_cross_run_gate.py final-pin
       - name: Verify both protected leases, current watcher, and all isolated preflights
         id: gate
         env:
           GH_TOKEN: ${{ github.token }}
           APPROVED_TIMED_PUBLISH_LEASE: ${{ secrets.NOTEBOOK_QA_PUBLISH_LEASE }}
           APPROVED_TIMED_RESTORE_LEASE: ${{ secrets.NOTEBOOK_QA_RESTORE_LEASE }}
-        run: VERIFIED_BASELINE_DIR="$RUNNER_TEMP/notebook-publish/baseline" python3 .github/workflows/v3_authorize_timed_pages_publish.py
+        run: VERIFIED_BASELINE_DIR="$RUNNER_TEMP/notebook-publish/baseline" python3 .github/workflows/v4_authorize_timed_pages_publish.py
       - uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e
         if: steps.gate.outputs.action == 'publish'
         with:
           artifact_name: scoped-notebook-preview
       - name: Verify only test aliases were added
         if: steps.gate.outputs.action == 'publish'
-        run: VERIFIED_BASELINE_DIR="$RUNNER_TEMP/notebook-publish/baseline" python3 .github/workflows/v3_authorize_timed_pages_publish.py verify-published
+        run: VERIFIED_BASELINE_DIR="$RUNNER_TEMP/notebook-publish/baseline" python3 .github/workflows/v4_authorize_timed_pages_publish.py verify-published
       - name: Bounded cancellation rehearsal pause
         if: steps.gate.outputs.action == 'publish'
         run: |
