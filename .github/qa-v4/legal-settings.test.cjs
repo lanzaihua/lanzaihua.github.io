@@ -57,3 +57,22 @@ test('closed product guide has a single off-site README anchor, no new icon link
  a.deepEqual(links.filter(x=>/^https?:\/\//.test(x[1])&&new URL(x[1]).origin!=='https://lanzaihua.github.io').map(x=>x[1]),['https://github.com/lanzaihua/lanzaihua.github.io/blob/main/README.md']);
  a.ok(!links.some(x=>x[0]==='CHANGELOG.md'));a.ok(links.some(x=>x[1]==='./legal/terms.html'));a.ok(links.some(x=>x[1]==='./legal/privacy.html'));
 });
+
+test('operator and child privacy responsible person are named without disclosure labels; draft UI hides internal metadata',()=>{
+ const actual=JSON.parse(source.match(/const notebookLegalDocuments=(\{[^\n]+\});/)[1]);
+ a.equal(actual.status,'draft');
+ for(const name of ['terms','privacy']){
+  const md=read('static-stage/formal-review/docs/legal/'+name+'.md'),html=read('formal-output/legal/'+name+'.html');
+  a.ok(!md.includes('公开名称')&&!html.includes('公开名称'));
+  a.ok(!md.includes('验收草案')&&!html.includes('验收草案'));
+  a.ok(!md.includes('-draft.')&&!html.includes('-draft.'));
+ }
+ a.ok(source.includes('儿童个人信息保护负责人：澜栽花（lanzaihua）'));
+ const {document,window,context}=harness();context.mountNotebookLegalLinks(window,actual);
+ for(const link of document.querySelectorAll('#settings > nav button')){
+  link.onclick();const d=document.querySelector('.notebook-account-legal-dialog[open]');
+  a.equal(d.querySelector('.notebook-account-legal-meta').textContent,'尚未正式生效');
+  a.ok(!d.textContent.includes('公开名称')&&!d.textContent.includes('验收草案')&&!d.textContent.includes('-draft.'));
+  d.querySelector('.dlg-foot button').onclick();
+ }
+});

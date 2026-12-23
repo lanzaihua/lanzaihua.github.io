@@ -79,7 +79,7 @@ def verify_recovery_ownership():
  assert attempt(job_rows=cancelled,publisher={**pub,'conclusion':'cancelled'})['releaseRun']==rid
 verify_recovery_ownership()
 
-b={'schemaVersion':4,'scope':SCOPE,'purpose':'isolated-v4-technical-preflight','batch':'a0b1c2d3','start':10000,'end':13900,'reviewCommit':'c'*40,'mainCommit':MAIN,'baselineReceipt':BASELINE,'mainOrigin':'https://lanzaihua.github.io','qaPath':'/test/','proxyOrigin':'https://qa-main-site-acceptance.four-subject-notebook-accounts.pages.dev','accountNameDigests':expected_names('a0b1c2d3'),'shortlinkScopeApproved':False,'routes':ROUTES,'guardCounts':{'auth':27,'data':42},'resourceCount':241,'pins':PINS,'closedVersion':'bbb8160b-ba34-4fd7-9974-8eac67ee4963','qualityCommit':'c'*40,**{k:'a'*64 for k in ARTIFACTS}}
+b={'schemaVersion':4,'scope':SCOPE,'purpose':'isolated-v4-technical-preflight','batch':'a0b1c2d3','start':10000,'end':13900,'reviewCommit':'c'*40,'mainCommit':MAIN,'baselineReceipt':BASELINE,'mainOrigin':'https://lanzaihua.github.io','qaPath':'/test/','proxyOrigin':'https://qa-main-site-acceptance.four-subject-notebook-accounts.pages.dev','accountNameDigests':expected_names('a0b1c2d3'),'shortlinkScopeApproved':False,'routes':ROUTES,'guardCounts':{'auth':27,'data':42},'resourceCount':241,'pins':PINS,'closedVersion':'d0e99635-b9fe-45ae-b6a1-b4ccbc65cc13','qualityCommit':'c'*40,**{k:'a'*64 for k in ARTIFACTS}}
 b['wiringContract']=contract(b)
 with tempfile.TemporaryDirectory() as td:
  p=Path(td);paths=source_paths(work);raw=canonical(b)

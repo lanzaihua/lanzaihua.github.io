@@ -106,6 +106,8 @@ async function assertLayout(page,label) {
             const legal=page.locator('.notebook-account-legal-dialog[open]');await legal.waitFor({state:'visible'});
             const fit=await legal.evaluate(d=>{const a=d.querySelector('article'),h=d.querySelector('h2'),f=d.querySelector('.dlg-foot'),r=d.getBoundingClientRect();const size=parseFloat(getComputedStyle(a).fontSize);return size>=14&&size<=16&&parseFloat(getComputedStyle(h).fontSize)<=20&&a.scrollHeight>a.clientHeight&&r.width<=innerWidth+2&&f.getBoundingClientRect().bottom<=innerHeight+2;});
             assert.ok(fit,w+' legal modal layout '+label);
+            assert.equal(await legal.locator('.notebook-account-legal-meta').innerText(),'尚未正式生效');
+            const body=await legal.innerText();assert.ok(!/公开名称|验收草案|-draft\./.test(body));
             await legal.getByRole('button',{name:'返回',exact:true}).click();assert.ok(await link.isVisible());
           }
         }
@@ -126,7 +128,7 @@ async function assertLayout(page,label) {
         const resp=await page.goto(origin+'/legal/'+doc+'.html',{waitUntil:'domcontentloaded'});
         assert.equal(resp.status(),200);
         assert.ok((await page.title()).includes(title));
-        assert.ok(!(await page.locator('body').innerText()).includes('审阅稿'));
+        assert.ok(!/公开名称|验收草案|审阅稿|-draft\./.test(await page.locator('body').innerText()));
         assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),w+' '+doc+' overflow');
         assert.ok(await page.evaluate(()=>{const p=parseFloat(getComputedStyle(document.body).fontSize);return p>=14&&p<=16&&parseFloat(getComputedStyle(document.querySelector('h1')).fontSize)<=24}),w+' '+doc+' text size');
       }
