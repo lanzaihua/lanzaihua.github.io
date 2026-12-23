@@ -1,6 +1,6 @@
 """CI executes only expired synthetic materialization and local guard checks."""
 from pathlib import Path
-import json,sys,tempfile,base64
+import json,sys,tempfile,base64,re
 here=Path(__file__).resolve().parent
 work=here.parent/'workflows'
 sys.path.insert(0,str(work))
@@ -14,6 +14,71 @@ def expect_failure(fn):
  try:fn()
  except ValueError:return
  raise AssertionError('unexpected acceptance')
+def verify_postdeploy_token(text):
+ # Every post-deploy readback invokes gh; only the job's native token is required.
+ # Match the exact job and step, not an unrelated env or token declaration.
+ for job,mode,step in (
+  ('publish-timed-overlay','publish','Verify only test aliases were added'),
+  ('restore-timed-overlay','restore','Verify restored public files'),
+ ):
+  lines=text.splitlines()
+  starts=[i for i,l in enumerate(lines) if l=='  '+job+':']
+  if len(starts)!=1:raise ValueError('missing or duplicate readback job: '+job)
+  start=starts[0]+1
+  end=next((i for i in range(start,len(lines)) if re.match(r'^  [A-Za-z0-9_-]+:',lines[i])),len(lines))
+  joblines=lines[start:end]
+  steps=[i for i,l in enumerate(joblines) if l=='      - name: '+step]
+  if len(steps)!=1:raise ValueError('missing or duplicate readback step: '+step)
+  start=steps[0]+1
+  end=next((i for i in range(start,len(joblines)) if joblines[i].startswith('      - ')),len(joblines))
+  lines=joblines[start:end]
+  block='\n'.join(lines)
+  if lines.count("        if: steps.gate.outputs.action == '"+mode+"'")!=1:
+   raise ValueError('readback gate mismatch: '+job)
+  env=[i for i,l in enumerate(lines) if l=='        env:']
+  if len(env)!=1:raise ValueError('missing or duplicate readback env: '+job)
+  start=env[0]+1
+  end=next((i for i in range(start,len(lines)) if not lines[i].startswith('          ')),len(lines))
+  if lines[start:end]!=['          GH_TOKEN: ${{ github.token }}']:
+   raise ValueError('post-deploy readback requires only native GH_TOKEN: '+job)
+  if block.count('v4_authorize_timed_pages_'+mode+'.py verify-'+('published' if mode=='publish' else 'restored'))!=1:
+   raise ValueError('readback invocation mismatch: '+job)
+ return True
+assert verify_postdeploy_token((work/'pages.yml').read_text())
+from v4_watch_timed_pages_overlay import resolve_cancelled_overlay
+def verify_recovery_ownership():
+ # Synthetic provider records model the real failure class: a deploy step
+ # succeeds and the subsequent named readback fails. No provider traffic.
+ from copy import deepcopy
+ active={**BASELINE,'pending':[]};rid=71;commit='c'*40
+ pub={'id':rid,'head_sha':commit,'status':'completed','conclusion':'failure'}
+ batch={'testIndexSha256':'a'*64}
+ row={'id':9999,'sha':commit,'ref':'review/notebook-main-acceptance','environment':'github-pages'}
+ status={'state':'failure','log_url':'https://github.com/lanzaihua/lanzaihua.github.io/actions/runs/71/job/72'}
+ steps=[{'name':'Run actions/deploy-pages@pin','number':6,'status':'completed','conclusion':'success'},{'name':'Verify only test aliases were added','number':7,'status':'completed','conclusion':'failure'}]
+ owned={'name':'publish-timed-overlay','run_id':rid,'status':'completed','conclusion':'failure','steps':steps}
+ jobs={'total_count':1,'jobs':[owned]}
+ def attempt(job_rows=jobs,publisher=pub,deployment=row,provider_status=status,alias=(200,'a'*64),changed=False):
+  calls=0
+  def read(path):
+   nonlocal calls
+   if path.startswith('deployments?'):
+    calls+=1
+    return [{**deployment,'id':deployment['id']+1} if changed and calls>2 else deployment]
+   if path.startswith('deployments/'):return [provider_status]
+   if path=='actions/runs/71/jobs?per_page=30':return job_rows
+   raise AssertionError(path)
+  return resolve_cancelled_overlay(active,publisher,batch,read=read,request=lambda _:alias)
+ assert attempt()=={'id':9999,'sha':commit,'releaseRun':71,'pending':[]}
+ for params in [{'alias':(404,'')},{'deployment':{**row,'sha':'b'*40}},{'changed':True},{'provider_status':{**status,'log_url':'https://github.com/lanzaihua/lanzaihua.github.io/actions/runs/73'}}]:
+  expect_failure(lambda:attempt(**params))
+ for step,conclusion in [(0,'failure'),(1,'success'),(1,'skipped')]:
+  altered=deepcopy(jobs);altered['jobs'][0]['steps'][step]['conclusion']=conclusion
+  expect_failure(lambda:attempt(job_rows=altered))
+ cancelled=deepcopy(jobs);cancelled['jobs'][0]['conclusion']='cancelled'
+ assert attempt(job_rows=cancelled,publisher={**pub,'conclusion':'cancelled'})['releaseRun']==rid
+verify_recovery_ownership()
+
 b={'schemaVersion':4,'scope':SCOPE,'purpose':'isolated-v4-technical-preflight','batch':'a0b1c2d3','start':10000,'end':13900,'reviewCommit':'c'*40,'mainCommit':MAIN,'baselineReceipt':BASELINE,'mainOrigin':'https://lanzaihua.github.io','qaPath':'/test/','proxyOrigin':'https://qa-main-site-acceptance.four-subject-notebook-accounts.pages.dev','accountNameDigests':expected_names('a0b1c2d3'),'shortlinkScopeApproved':False,'routes':ROUTES,'guardCounts':{'auth':27,'data':42},'resourceCount':241,'pins':PINS,'closedVersion':'bbb8160b-ba34-4fd7-9974-8eac67ee4963','qualityCommit':'c'*40,**{k:'a'*64 for k in ARTIFACTS}}
 b['wiringContract']=contract(b)
 with tempfile.TemporaryDirectory() as td:

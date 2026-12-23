@@ -98,6 +98,17 @@ async function assertLayout(page,label) {
       for(const [act,id] of [['open-settings','settings'],['open-changelog','changelogDialog']]){
         await page.locator('#homeScreen [data-act="'+act+'"]').click();
         await page.locator('#'+id+'[open]').waitFor({state:'visible'});
+        if(id==='settings'){
+          assert.equal(await page.locator('.home-foot-actions .notebook-account-legal-link,.foot .notebook-account-legal-link').count(),0);
+          const nav=page.locator('#settings > nav.notebook-legal-settings');assert.equal(await nav.count(),1);
+          for(const label of ['服务协议','隐私政策']){
+            const link=nav.getByRole('button',{name:label,exact:true});await link.click();
+            const legal=page.locator('.notebook-account-legal-dialog[open]');await legal.waitFor({state:'visible'});
+            const fit=await legal.evaluate(d=>{const a=d.querySelector('article'),h=d.querySelector('h2'),f=d.querySelector('.dlg-foot'),r=d.getBoundingClientRect();const size=parseFloat(getComputedStyle(a).fontSize);return size>=14&&size<=16&&parseFloat(getComputedStyle(h).fontSize)<=20&&a.scrollHeight>a.clientHeight&&r.width<=innerWidth+2&&f.getBoundingClientRect().bottom<=innerHeight+2;});
+            assert.ok(fit,w+' legal modal layout '+label);
+            await legal.getByRole('button',{name:'返回',exact:true}).click();assert.ok(await link.isVisible());
+          }
+        }
         await page.locator('#'+id+' [data-act="close-dialog"]').first().click();
       }
       // Exercise the ordinary manual entry and AI form without saving or invoking a model.
@@ -117,6 +128,7 @@ async function assertLayout(page,label) {
         assert.ok((await page.title()).includes(title));
         assert.ok(!(await page.locator('body').innerText()).includes('审阅稿'));
         assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),w+' '+doc+' overflow');
+        assert.ok(await page.evaluate(()=>{const p=parseFloat(getComputedStyle(document.body).fontSize);return p>=14&&p<=16&&parseFloat(getComputedStyle(document.querySelector('h1')).fontSize)<=24}),w+' '+doc+' text size');
       }
       await ctx.close();
       assert.deepEqual(errors,[],w+' uncaught page errors');
