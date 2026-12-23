@@ -16,7 +16,7 @@ jobs:
     permissions:
       contents: read
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 22
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -30,3 +30,14 @@ jobs:
             .github/qa-v4/closed-proxy.bundle.mjs
       - name: Verify V4 timed materialization and fail-closed orchestration
         run: python3 .github/qa-v4/verify_v4_workflow_readonly.py
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Verify exact closed product regressions and source overlay
+        run: python3 .github/qa-v4/verify_closed_product.py
+      - name: Install pinned Playwright browser
+        run: npx --no-install playwright-core install --with-deps chromium
+      - name: Verify exact closed product browser layouts
+        run: FORMAL_BROWSER_ONLY=1 python3 .github/qa-v4/verify_closed_product.py

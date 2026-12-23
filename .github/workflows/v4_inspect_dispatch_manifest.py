@@ -65,7 +65,7 @@ def check_quality(read,current,tree_sha):
     r=vr[0];require(r.get("head_sha")==sha and r.get("head_branch")==BRANCH and r.get("status")=="completed" and r.get("conclusion")=="success" and r.get("run_attempt")==1 and r.get("workflow_id")==464148415,"V4 closed quality did not pass")
     jr=read("actions/runs/"+str(r["id"])+"/jobs?per_page=30")
     matches=[j for j in jr.get("jobs",[]) if j.get("name")=="inspect"]
-    require(jr.get("total_count")==len(jr.get("jobs",[])) and len(matches)==1 and matches[0].get("run_id")==r["id"] and matches[0].get("conclusion")=="success" and all(any(x.get("name")==name and x.get("conclusion")=="success" for x in matches[0].get("steps",[])) for name in ("Verify closed V4 candidate and independently pinned old website","Verify V4 timed materialization and fail-closed orchestration")),"V4 exact closed artifact step missing")
+    require(jr.get("total_count")==len(jr.get("jobs",[])) and len(matches)==1 and matches[0].get("run_id")==r["id"] and matches[0].get("conclusion")=="success" and all(any(x.get("name")==name and x.get("conclusion")=="success" for x in matches[0].get("steps",[])) for name in ("Verify closed V4 candidate and independently pinned old website","Verify V4 timed materialization and fail-closed orchestration","Verify exact closed product regressions and source overlay","Verify exact closed product browser layouts")),"V4 exact closed artifact step missing")
     return {"general":detail["id"],"v4":r["id"]}
 
 def run(env,gate,watcher,queue,source,output):
