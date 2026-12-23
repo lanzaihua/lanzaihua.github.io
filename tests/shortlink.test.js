@@ -184,7 +184,7 @@ test('GitHub Pages workflow publishes a shortlink-capable artifact', () => {
     const tmp = fs.mkdtempSync(path.join(require('node:os').tmpdir(),'shortlink-closed-v4-'));
     try {
       const py = [
-        'import sys,json',
+        'import sys,json,ast',
         'from pathlib import Path',
         'work,qa,out=map(Path,sys.argv[1:4])',
         'sys.path[:0]=[str(work),str(qa)]',
@@ -195,11 +195,22 @@ test('GitHub Pages workflow publishes a shortlink-capable artifact', () => {
         'receipt=verify(template,baseline,qa/"closed-worker.bundle.mjs",qa/"closed-proxy.bundle.mjs")',
         'old=files(baseline)["index.html"][1]; closed=files(template,"formal")["index.html"][1]',
         '(out/"baseline.html").write_bytes(old); (out/"closed.html").write_bytes(closed)',
-        'b={"schemaVersion":4,"scope":SCOPE,"purpose":"isolated-v4-technical-preflight","batch":"a0b1c2d3","start":10000,"end":13900,"reviewCommit":"c"*40,"mainCommit":MAIN,"baselineReceipt":BASELINE,"mainOrigin":"https://lanzaihua.github.io","qaPath":"/test/","proxyOrigin":"https://qa-main-site-acceptance.four-subject-notebook-accounts.pages.dev","accountNameDigests":expected_names("a0b1c2d3"),"routes":ROUTES,"guardCounts":{"auth":27,"data":42},"resourceCount":241,"pins":PINS,"closedVersion":"f632b794-91c2-4581-8906-9fd98ad5f7f4","qualityCommit":"4c168f9a5ec3512d4dc8049959b28f09710498bc",**{k:"a"*64 for k in ARTIFACTS}}',
+        '# Read the independent expired fixture pin, not the parser predicate; repinning must update both checks.',
+        'fixture_ast=ast.parse((qa/"verify_v4_workflow_readonly.py").read_text())',
+        'fixture_dicts=[n.value for n in fixture_ast.body if isinstance(n,ast.Assign) and any(isinstance(t,ast.Name) and t.id=="b" for t in n.targets) and isinstance(n.value,ast.Dict)]',
+        'assert len(fixture_dicts)==1',
+        'closed_versions=[ast.literal_eval(v) for k,v in zip(fixture_dicts[0].keys,fixture_dicts[0].values) if isinstance(k,ast.Constant) and k.value=="closedVersion"]',
+        'assert len(closed_versions)==1 and re.fullmatch("[a-f0-9-]{36}",closed_versions[0])',
+        'b={"schemaVersion":4,"scope":SCOPE,"purpose":"isolated-v4-technical-preflight","batch":"a0b1c2d3","start":10000,"end":13900,"reviewCommit":"c"*40,"mainCommit":MAIN,"baselineReceipt":BASELINE,"mainOrigin":"https://lanzaihua.github.io","qaPath":"/test/","proxyOrigin":"https://qa-main-site-acceptance.four-subject-notebook-accounts.pages.dev","accountNameDigests":expected_names("a0b1c2d3"),"routes":ROUTES,"guardCounts":{"auth":27,"data":42},"resourceCount":241,"pins":PINS,"closedVersion":closed_versions[0],"qualityCommit":"c"*40,**{k:"a"*64 for k in ARTIFACTS}}',
         'for approved,label in [(False,"unapproved"),(True,"approved")]:',
         ' b["shortlinkScopeApproved"]=approved; b["wiringContract"]=contract(b)',
         ' raw=canonical(b); parsed=parse(raw,sha(raw),b["reviewCommit"],MAIN,BASELINE)',
         ' assert parsed["end"]==13900',
+        ' for key,value in [("closedVersion","00000000-0000-0000-0000-000000000000"),("qualityCommit","d"*40)]:',
+        '  bad={**b,key:value}; bad["wiringContract"]=contract(bad); badraw=canonical(bad)',
+        '  try: parse(badraw,sha(badraw),b["reviewCommit"],MAIN,BASELINE)',
+        '  except ValueError as exc: assert str(exc)=="wrong immutable closed evidence"',
+        '  else: raise AssertionError("accepted mismatched closed evidence")',
         ' (out/(label+".html")).write_bytes(prepare_index(closed.decode("utf8"),parsed)[0])',
         'print(json.dumps(receipt))'
       ].join('\n');
