@@ -76,3 +76,18 @@ test('operator and child privacy responsible person are named without disclosure
   d.querySelector('.dlg-foot button').onclick();
  }
 });
+
+test('legal canonical bundle, compiled frontend, static reading and isolated worker use identical draft content',async()=>{
+ const raw=source.match(/const notebookLegalDocuments=(\{.*\});/)[1],bundle=JSON.parse(raw);
+ const worker=fs.readFileSync(path.join(__dirname,'closed-worker.bundle.mjs'),'utf8');
+ a.ok(worker.includes('var Fn='+raw));a.ok(index.includes('const notebookLegalDocuments='+raw));
+ const parseMD=text=>{const parts=text.trim().split('\n\n'),sections=[];for(const x of parts.slice(1)){if(x.startsWith('## '))sections.push({heading:x.replace(/^## \d+\. /,''),paragraphs:[]});else if(x.trim()&&!x.startsWith('>'))sections.at(-1).paragraphs.push(x.trim())}return {title:parts[0].slice(2),sections}};
+ for(const k of ['terms','privacy']){a.deepEqual(bundle.documents[k],parseMD(read('static-stage/formal-review/docs/legal/'+k+'.md')));const html=parseHTML(read('formal-output/legal/'+k+'.html')).document;for(const section of bundle.documents[k].sections)for(const p of section.paragraphs)a.ok(html.body.textContent.includes(p),p.slice(0,70));}
+ const consent=section(source,'const exact=(o,fields)','// Local candidate. Transport');const ctx=vm.createContext({TextEncoder,crypto:require('node:crypto').webcrypto});vm.runInContext(consent+'\nthis.model=createConsentModel',ctx);
+ const calc=k=>require('node:crypto').createHash('sha256').update(JSON.stringify([bundle.version,k,bundle.documents[k].title,bundle.documents[k].sections.map(s=>[s.heading,s.paragraphs])])).digest('hex');
+ const model=await ctx.model(bundle,{version:bundle.version,termsSha256:calc('terms'),privacySha256:calc('privacy')});model.set({termsAccepted:true,privacyNoticeRead:true,ageEligible14:true});a.equal(model.ready,false);a.equal(model.receipt(),null);
+});
+test('mixed region model configuration exact allowlist and consent identity',()=>{
+ const conf=read('static-stage/formal-review/src/js/44-ai-config.js'),ctx=vm.createContext({URL,console,JSON,safeStorage:{readPersisted:()=>null,getJSON:()=>null},notebookStorageName:x=>'ownerA:'+x});vm.runInContext(conf,ctx);a.equal(ctx.aiValidateModelCatalog().length,0);a.equal(Object.keys(ctx.AI_PROTOCOL_PRESETS).length,15);a.equal(Object.values(ctx.AI_MODEL_PRESETS).flat().length,111);
+ const targets=['https://tokenhub.tencentmaas.com/v1','https://tokenhub.tencentmaas.cn/v1','https://tokenhub-intl.tencentmaas.com/v1','https://tokenhub-intl.tencentmaas.cn/v1'];const ids=new Set();for(const baseUrl of targets){const cfg={protocol:'hunyuan',baseUrl,model:'hy4',keyRevision:'fixture',apiKey:'synthetic-only'};a.ok(ctx.aiHunyuanEndpointId(cfg));a.equal(ctx.aiRelayTarget(cfg),baseUrl+'/chat/completions');ids.add(ctx.aiRelayIdentity(cfg))}a.equal(ids.size,4);a.equal(ctx.aiHunyuanEndpointId({protocol:'hunyuan',baseUrl:targets[0]+'.invalid'}),'');a.equal(ctx.aiModelCanChat('hunyuan','hy3'),false);
+});
