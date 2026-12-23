@@ -21,6 +21,11 @@ for(const [name,s] of [['source',source],['compiled',html]])test(name+' site can
  vm.runInContext(candidate[0],q);vm.runInContext('var UPDATE_LOG=[{date:"2026-12-09",title:"old",summary:"historic",items:[{group:"a",text:"b"}]}];',q);
  vm.runInContext(cut(s,'function changelogGroupsHtml(','document.addEventListener(\'click\''),q);
  const output=q.updateLogHtml();assert.ok(output.includes(target+'（本机时间，候选记录）'));assert.ok(output.includes('2026-12-09'));assert.ok(output.includes('候选 · 尚未发布'));assert.ok(!output.includes('北京时间，候选记录'));assert.ok(output.includes(record.summary));for(const it of record.items)assert.ok(output.includes(it.text));
+ // Fixed cross-day and daylight-saving cases keep the test meaningful independently of build time.
+ for(const [utc,sh,la] of [['2026-12-23T02:00:00Z','2026-12-23 10:00','2026-12-22 18:00'],['2026-06-23T02:00:00Z','2026-06-23 10:00','2026-06-22 19:00']]){
+  const expected=zone==='Asia/Shanghai'?sh:la;
+  assert.equal(q.notebookCandidateDateText({recordedAt:utc,date:sh.slice(0,10)}),expected+'（本机时间，候选记录）');
+ }
  assert.equal(q.notebookCandidateDateText({date:'2026-12-09'}),'2026-12-09（候选记录）');assert.equal(q.notebookReleaseDateText({date:'2026-12-09'}),'2026-12-09');
 });
 test('actual generated in-site guide has same source digest and localizes only trusted immutable timestamp under exact CSP hash',()=>{
@@ -30,4 +35,9 @@ test('actual generated in-site guide has same source digest and localizes only t
  vm.runInNewContext(script,{document});assert.equal(t.textContent,target+'（本机时间）');
  for(const it of record.items)assert.ok(document.body.textContent.includes(it.text));assert.ok(document.body.textContent.includes(record.summary));let external=0;for(const a of document.querySelectorAll('a[href]')){const u=new URL(a.getAttribute('href'),'https://lanzaihua.github.io');if(u.origin!=='https://lanzaihua.github.io'){assert.equal(u.href,'https://github.com/lanzaihua/lanzaihua.github.io/blob/main/README.md');external++;}}assert.equal(external,1);
 });
-test('candidate timestamp differs by real device zone without changing Beijing source',()=>{if(zone==='Asia/Shanghai')assert.equal(target,beijing);if(zone==='America/Los_Angeles'){assert.notEqual(target,beijing);assert.notEqual(target.slice(0,10),record.date);}});
+test('candidate timestamp uses the actual zone; a same-calendar-day instant is not an error',()=>{
+ const parts=Object.fromEntries(new Intl.DateTimeFormat('en-GB',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(date).map(p=>[p.type,p.value]));
+ assert.equal(target,parts.year+'-'+parts.month+'-'+parts.day+' '+parts.hour+':'+parts.minute);
+ if(zone==='Asia/Shanghai')assert.equal(target,beijing);
+ if(zone==='America/Los_Angeles')assert.notEqual(target,beijing);
+});

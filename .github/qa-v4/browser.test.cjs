@@ -52,6 +52,48 @@ async function dismissWelcome(page){
   const welcome=page.locator('#apiWelcomeDialog[open] [data-act="dismiss-api-welcome"]').first();
   if(await welcome.isVisible())await welcome.click();
 }
+// Exercise the actual insert/reopen flow and the two unit-correct economics presets.
+async function checkCostFigureHistory(page,w){
+  await page.locator('#editor [data-act="insert-entry-figure"]').click();
+  const d=page.locator('#editor #figureDialog');await d.waitFor({state:'visible'});
+  for(let i=0;i<5;i++){const next=d.locator('#figureTutorial:not([hidden]) [data-figure-act="tutorial-next"]');if(!await next.isVisible())break;await next.click();}
+  assert.equal(await d.locator('#figureTutorial:not([hidden])').count(),0);
+  await d.locator('#figureCourse').selectOption('xijing');
+  await d.locator('#figurePreset').selectOption('costs-seven');
+  const load=d.locator('[data-figure-act="load-preset"]');
+  await load.scrollIntoViewIfNeeded();
+  if(w<=820){
+    const fit=await d.evaluate(root=>{const canvas=root.querySelector('.figure-canvas-wrap'),side=root.querySelector('.figure-side'),button=root.querySelector('[data-figure-act="load-preset"]'),c=canvas.getBoundingClientRect(),s=side.getBoundingClientRect(),b=button.getBoundingClientRect(),hit=document.elementFromPoint(b.x+b.width/2,b.y+b.height/2);return c.bottom<=s.top+1&&!!hit?.closest('[data-figure-act="load-preset"]');});
+    assert.ok(fit,w+' canvas must not overlap the example controls');
+  }
+  await load.click();
+  const labels=()=>d.locator('#figureObjects .figure-object em').allTextContents();
+  assert.deepEqual(await labels(),['TFC','TVC','STC'],w+' total costs');
+  assert.equal(await d.locator('#figureAxisY').inputValue(),'成本（元）');
+  await d.locator('#figurePreset').selectOption('costs-seven-unit');
+  page.once('dialog',dialog=>dialog.accept());await load.click();
+  const unit=['AFC','AVC','SAC','SMC','M','H','E'];
+  assert.deepEqual(await labels(),unit,w+' unit costs');
+  assert.equal(await d.locator('#figureAxisY').inputValue(),'单位成本（元/件）');
+  assert.equal(await d.locator('[data-figure-view="xmin"]').inputValue(),'0');
+  assert.equal(await d.locator('[data-figure-view="xmax"]').inputValue(),'6');
+  await d.locator('[data-figure-act="undo"]').click();
+  assert.deepEqual(await labels(),['TFC','TVC','STC'],w+' undo cost curves');
+  assert.equal(await d.locator('#figureAxisY').inputValue(),'成本（元）',w+' restored axis input');
+  assert.equal(await d.locator('#figureStepX').inputValue(),'1');
+  assert.equal(await d.locator('#figureScaleMode').inputValue(),'fit');
+  await d.locator('[data-figure-act="redo"]').click();
+  assert.deepEqual(await labels(),unit,w+' redo cost curves');
+  assert.equal(await d.locator('#figureAxisY').inputValue(),'单位成本（元/件）');
+  assert.ok(await d.locator('#figureCanvas').isVisible());
+  assert.ok(await d.locator('#figureCanvas').evaluate(s=>!(/NaN|Infinity/.test(s.innerHTML))&&s.querySelectorAll('path').length>=4),w+' finite plotted lines');
+  await d.locator('[data-figure-act="save"]').click();await d.waitFor({state:'detached'});
+  const reopen=page.locator('#editor [data-act="edit-entry-figure"]').first();await reopen.click();await d.waitFor({state:'visible'});
+  assert.deepEqual(await labels(),unit,w+' saved figure reopens');
+  assert.equal(await d.locator('#figureAxisY').inputValue(),'单位成本（元/件）');
+  await d.locator('[data-figure-act="cancel"]').click();await d.waitFor({state:'detached'});
+  // The entry itself remains unsaved, and the network interception remains in place.
+}
 async function assertLayout(page,label) {
   const result=await page.evaluate(()=>{
     const el=document.querySelector(document.documentElement.classList.contains('is-home')?'#homeMain':'#main');
@@ -122,6 +164,7 @@ async function assertLayout(page,label) {
         const box=await page.locator('#'+id).boundingBox();
         assert.ok(box&&box.x>=-1&&box.x+box.width<=w+2,w+' dialog overflow '+id);
         assert.ok(await page.locator('#'+id+' textarea, #'+id+' input').count()>0,w+' empty '+id);
+        if(id==='editor')await checkCostFigureHistory(page,w);
         await page.locator('#'+id+' [data-act="close-dialog"]').first().click();
       }
       for(const [doc,title] of [['terms','服务协议'],['privacy','隐私政策']]){
@@ -134,7 +177,7 @@ async function assertLayout(page,label) {
       }
       await ctx.close();
       assert.deepEqual(errors,[],w+' uncaught page errors');
-      evidence.push({width:w,routes:routes.length,dialogs:4,legal:2,blockedRequests:blocked.length});
+      evidence.push({width:w,routes:routes.length,dialogs:4,legal:2,figureHistory:true,blockedRequests:blocked.length});
       console.log(JSON.stringify(evidence.at(-1)));
     }
     console.log(JSON.stringify({closedExactBrowser:true,viewports:widths.length,routeChecks:widths.length*routes.length,authorizesDeployment:false,provesMainlandAcceptance:false}));
