@@ -347,6 +347,8 @@ jobs:
           artifact_name: scoped-notebook-preview
       - name: Verify only test aliases were added
         if: steps.gate.outputs.action == 'publish'
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: VERIFIED_BASELINE_DIR="$RUNNER_TEMP/notebook-publish/baseline" python3 .github/workflows/v4_authorize_timed_pages_publish.py verify-published
       - name: Bounded cancellation rehearsal pause
         if: steps.gate.outputs.action == 'publish'

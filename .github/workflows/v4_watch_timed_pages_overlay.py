@@ -43,12 +43,12 @@ def find_publisher(response, sha, ref, number, actor):
     return row
 
 def resolve_cancelled_overlay(active,publisher,batch,read=None,request=None,restore_owner=None):
-    # GitHub can mark a cancelled environment job failed even after deploy-pages
-    # switched the public version. A previous successful deployment is not proof
+    # GitHub can mark a cancelled or post-deploy-failed environment job failed
+    # even after deploy-pages switched the public version. A previous successful deployment is not proof
     # that the overlay was closed. Bind recovery to the latest exact provider
     # record, successful deployment step, and both currently served overlay hashes.
     if (not publisher or publisher.get('status')!='completed' or
-        publisher.get('conclusion')!='cancelled' or active.get('pending')):
+        publisher.get('conclusion') not in ('cancelled','failure') or active.get('pending')):
         return active
     read=read or gate.api
     request=request or gate.public
@@ -79,7 +79,7 @@ def resolve_cancelled_overlay(active,publisher,batch,read=None,request=None,rest
             gate.deployment_status_run(state)==rid):
         gate.need(row.get('id')==active.get('id') and state.get('state')=='success' and
                   gate.deployment_status_run(state)==active.get('releaseRun'),
-                  'latest deployment is not the known baseline or the cancelled publisher')
+                  'latest deployment is not the known baseline or the terminal publisher')
         return active
     listing=read(f'actions/runs/{rid}/jobs?per_page=30')
     jobs=listing.get('jobs')
@@ -87,12 +87,27 @@ def resolve_cancelled_overlay(active,publisher,batch,read=None,request=None,rest
               'incomplete publisher jobs')
     owned=[job for job in jobs if job.get('name')=='publish-timed-overlay' and job.get('run_id')==rid]
     gate.need(len(owned)==1 and owned[0].get('status')=='completed' and
-              owned[0].get('conclusion')=='cancelled' and
-              any(s.get('name','').startswith('Run actions/deploy-pages@') and s.get('conclusion')=='success'
-                  for s in owned[0].get('steps',[])), 'cancelled publication never confirmed a Pages deploy')
+              owned[0].get('conclusion')==publisher.get('conclusion'),
+              'terminal publisher job does not match run conclusion')
+    steps=owned[0].get('steps',[])
+    deployed=[s for s in steps if s.get('name','').startswith('Run actions/deploy-pages@')]
+    gate.need(len(deployed)==1 and deployed[0].get('status')=='completed' and
+              deployed[0].get('conclusion')=='success',
+              'terminal publication never confirmed a Pages deploy')
+    if publisher.get('conclusion')=='failure':
+        # A failing run before deployment, or for an unknown reason, may not
+        # claim an overlay. Only the exact post-deploy readback failure is
+        # eligible, with the same provider receipt and public-byte proof.
+        verified=[s for s in steps if s.get('name')=='Verify only test aliases were added']
+        gate.need(len(verified)==1 and verified[0].get('status')=='completed' and
+                  verified[0].get('conclusion')=='failure' and
+                  type(deployed[0].get('number')) is int and
+                  type(verified[0].get('number')) is int and
+                  verified[0]['number']>deployed[0]['number'],
+                  'failed publication lacks exact post-deploy readback failure')
     expected=(200,batch['testIndexSha256'])
     gate.need(all(request(path)==expected for path in ('/test/','/test/index.html')),
-              'cannot show the cancelled run owns both public aliases')
+              'cannot show the terminal run owns both public aliases')
     gate.need(current()==row and read(status_path)==states,'new deployment during ownership verification')
     return {'id':ident,'sha':sha,'releaseRun':rid,'pending':[]}
 
