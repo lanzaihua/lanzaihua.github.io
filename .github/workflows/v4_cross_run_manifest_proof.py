@@ -59,6 +59,14 @@ def step(j,name,status,conclusion):
          matches[0].get("conclusion")==conclusion,"exact step not attested")
     return matches[0]
 
+def verify_watch_closed_step(watch,wstep,seal,wait,digest,batch,inspected,now):
+    closure=step(watch,"Verify same-run closed routes for literal "+digest,"completed","success")
+    armed=ts(wstep.get("completed_at")); observed=ts(closure.get("completed_at"))
+    need(inspected<=armed<=ts(closure.get("started_at"))<=observed<=ts(seal.get("completed_at"))<=ts(wait.get("started_at"))<=now,
+         "watch not independently armed with same-run closure")
+    need(batch["start"]-1200<=observed<=batch["start"]-180 and observed-armed<=180,
+         "same-run closure is stale or outside arm window")
+
 def inventory(root):
     root=Path(root)
     result={}
@@ -163,7 +171,7 @@ def prove(*,batch,raw,sha,actor,now,publish_lease,restore_lease,
     wstep=step(watch,f"Arm exact timed overlay recovery for Pages {batch['baselineReceipt']['id']} and cutoff {batch['end']}","completed","success")
     seal=step(watch,"Seal armed literal manifest "+digest,"completed","success")
     wait=step(watch,"Wait for owned release to reach terminal state","in_progress",None)
-    need(inspected<=ts(wstep.get("completed_at"))<=ts(seal.get("completed_at"))<=ts(wait.get("started_at"))<=now,"watch not independently armed")
+    verify_watch_closed_step(watch,wstep,seal,wait,digest,batch,inspected,now)
     for rows,rid in ((watch_jobs,wr),(publisher_jobs,pr)):
         pack=job(rows,rid,"package","completed","success")
         verify=step(pack,"Verify and rehydrate exact literal manifest "+digest,"completed","success")

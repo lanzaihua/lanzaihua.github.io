@@ -88,6 +88,29 @@ with tempfile.TemporaryDirectory() as td:
  strict=reconstruct(raw,d,b['reviewCommit'],MAIN,BASELINE,paths,p/'strict',True);assert first==strict
  html=(p/'strict/candidate/test/index.html').read_bytes();assert pinned_site_key(b,html)=='0x4AAAAAAGwugM_xU7bd0dLP'
  assert len(routes_for(b))==23
+ # New watcher closure is bound to the same literal and uses no credentials.
+ from check_closed_account_routes import bound_watch
+ from v4_cross_run_manifest_proof import verify_watch_closed_step
+ from datetime import datetime,timezone
+ now=b['start']-1190
+ watchenv={'GITHUB_REPOSITORY':'lanzaihua/lanzaihua.github.io','GITHUB_REPOSITORY_ID':'1429997824','GITHUB_REF':'refs/heads/review/notebook-main-acceptance','GITHUB_EVENT_NAME':'workflow_dispatch','GITHUB_RUN_ATTEMPT':'1','GITHUB_SHA':b['reviewCommit'],'GITHUB_RUN_ID':'7','NOTEBOOK_CLOSED_ROUTE_PHASE':'watch-after-arm','LITERAL_MANIFEST_B64':base64.b64encode(raw).decode(),'APPROVED_MANIFEST_SHA256':d}
+ assert bound_watch(watchenv,raw,now)==d
+ for key in watchenv:expect_failure(lambda:bound_watch({**watchenv,key:'wrong'},raw,now))
+ for key in ('GH_TOKEN','GITHUB_TOKEN','APPROVED_TIMED_PUBLISH_LEASE','APPROVED_TIMED_RESTORE_LEASE'):expect_failure(lambda:bound_watch({**watchenv,key:'forbidden'},raw,now))
+ expect_failure(lambda:bound_watch(watchenv,raw+b'\n',now))
+ expect_failure(lambda:bound_watch(watchenv,raw,b['start']-1201))
+ expect_failure(lambda:bound_watch(watchenv,raw,b['start']-179))
+ fmt=lambda t:datetime.fromtimestamp(t,timezone.utc).isoformat()
+ arm={'completed_at':fmt(now)}
+ probe={'name':'Verify same-run closed routes for literal '+d,'status':'completed','conclusion':'success','started_at':fmt(now+1),'completed_at':fmt(now+2)}
+ seal={'completed_at':fmt(now+3)};wait={'started_at':fmt(now+4)}
+ verify_watch_closed_step({'steps':[probe]},arm,seal,wait,d,b,now-30,now+5)
+ expect_failure(lambda:verify_watch_closed_step({'steps':[]},arm,seal,wait,d,b,now-30,now+5))
+ expect_failure(lambda:verify_watch_closed_step({'steps':[{**probe,'conclusion':'failure'}]},arm,seal,wait,d,b,now-30,now+5))
+ expect_failure(lambda:verify_watch_closed_step({'steps':[{**probe,'completed_at':fmt(now+181)}]},arm,seal,wait,d,b,now-30,now+200))
+ watch_text=(work/'pages.yml').read_text().split('  rollback-watch:',1)[1].split('  restore-timed-overlay:',1)[0]
+ assert watch_text.count('python3 .github/workflows/check_closed_account_routes.py --watch-bound')==1
+ assert watch_text.index('Arm exact timed overlay recovery')<watch_text.index('Verify same-run closed routes for literal')<watch_text.index('Seal armed literal manifest')
  calls=[]
  r=observe(b,html,examine=lambda q:{'path':q[0],'method':q[1],'verified':True,'status':204},proof=lambda *a,**k:calls.append(1) or True,now=lambda:b['start'],sleep=lambda x:None)
  assert r['verified'] and calls==[1] and r['aiRelayOptionsOnly']

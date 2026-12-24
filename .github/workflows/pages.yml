@@ -177,6 +177,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: VERIFIED_BASELINE_DIR="$RUNNER_TEMP/notebook-recovery/baseline" python3 .github/workflows/v4_watch_timed_pages_overlay.py arm
+      - name: Verify same-run closed routes for literal ${{ inputs.literal_manifest_sha256 }}
+        env:
+          NOTEBOOK_CLOSED_ROUTE_PHASE: watch-after-arm
+        run: python3 .github/workflows/check_closed_account_routes.py --watch-bound
       - name: Seal armed literal manifest ${{ inputs.literal_manifest_sha256 }}
         run: |
           python3 - <<'CHECK'
