@@ -21,6 +21,23 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
+          fetch-depth: 2
+      - name: Report exact read-only Git checkout identity
+        run: |
+          python3 - <<'PY_RECEIPT'
+          import json, os, subprocess
+          def git(*args):
+              return subprocess.check_output(['git', *args], text=True).strip()
+          head=git('rev-parse','HEAD')
+          assert head==os.environ['GITHUB_SHA']
+          tree=git('rev-parse','HEAD^{tree}')
+          parent=git('rev-parse','HEAD^')
+          parent_tree=git('rev-parse',parent+'^{tree}')
+          parent_count=len(git('show','-s','--format=%P','HEAD').split())
+          assert parent_count==1
+          receipt={'head':head,'tree':tree,'parent':parent,'parentTree':parent_tree,'committedAt':git('show','-s','--format=%cI','HEAD'),'leaves':len(git('ls-tree','-r','--name-only','HEAD').splitlines()),'runId':int(os.environ['GITHUB_RUN_ID']),'attempt':int(os.environ['GITHUB_RUN_ATTEMPT']),'ref':os.environ['GITHUB_REF'],'event':os.environ['GITHUB_EVENT_NAME'],'authorizesDeployment':False}
+          print('NOTEBOOK_CHECKOUT_RECEIPT '+json.dumps(receipt,sort_keys=True))
+          PY_RECEIPT
       - name: Verify closed V4 candidate and independently pinned old website
         run: |
           python3 .github/qa-v4/verify_closed_v4.py \
