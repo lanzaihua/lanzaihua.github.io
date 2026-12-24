@@ -36,6 +36,7 @@ def verify(repo,node_root,browser_only=False):
         env={**os.environ,'FORMAL_PRODUCT_STAGE':str(stage),'FORMAL_NODE_ROOT':str(node_root),'FORMAL_QA_REPO':str(repo)}
         if browser_only:
             subprocess.run(['node',str(HERE/'browser.test.cjs')],env=env,check=True)
+            subprocess.run(['node',str(HERE/'ai-input-privacy.browser.cjs')],env=env,check=True)
             return
         # Do not call providers or open a real site. These fixtures exercise
         # both checked source and the exact closed compiled artifacts.
