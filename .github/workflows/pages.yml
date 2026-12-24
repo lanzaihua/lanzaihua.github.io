@@ -6,7 +6,7 @@ on:
         type: choice
         default: template-only
         required: true
-        options: [template-only, restore-watch, publish, transport-only, context-only, dispatch-manifest-only]
+        options: [template-only, restore-watch, publish, transport-only, closed-routes-only, context-only, dispatch-manifest-only]
       publish_number:
         type: string
         required: false
@@ -61,6 +61,19 @@ jobs:
           persist-credentials: false
       - name: Check unauthenticated public connectivity from GitHub Actions
         run: python3 .github/workflows/check_public_transport.py
+
+  observe-closed-account-routes:
+    if: inputs.operation == 'closed-routes-only' && github.event_name == 'workflow_dispatch' && github.repository == 'lanzaihua/lanzaihua.github.io' && github.ref == 'refs/heads/review/notebook-main-acceptance' && github.run_attempt == 1 && inputs.publish_number == '' && inputs.baseline_deployment == '' && inputs.cutoff == '' && inputs.literal_manifest_b64 == '' && inputs.literal_manifest_sha256 == ''
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Observe the fixed closed public account routes without credentials
+        run: python3 .github/workflows/check_closed_account_routes.py
 
   inspect-watch-provider-context:
     if: inputs.operation == 'context-only' && github.event_name == 'workflow_dispatch' && github.repository == 'lanzaihua/lanzaihua.github.io' && github.ref == 'refs/heads/review/notebook-main-acceptance' && github.run_attempt == 1
