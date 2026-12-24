@@ -2,7 +2,7 @@
 import hashlib,json,re,sys,tarfile
 from pathlib import Path,PurePosixPath
 ROOT=Path(__file__).resolve().parent
-PINS_SHA='b4938efe731571ee7d9c96a3877c001d4415dbb379b002d90f6924cb27e17ca9'
+PINS_SHA='6564a782dfa754dbf1f6445a3fe075175ff563649af5928a7c88fe494f30b5a1'
 def sha(b):return hashlib.sha256(b).hexdigest()
 def need(condition,reason):
  if not condition:raise ValueError(reason)

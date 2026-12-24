@@ -37,7 +37,9 @@ def verify(repo,node_root,browser_only=False):
         if browser_only:
             subprocess.run(['node',str(HERE/'browser.test.cjs')],env=env,check=True)
             subprocess.run(['node',str(HERE/'ai-input-privacy.browser.cjs')],env=env,check=True)
+            subprocess.run(['node',str(HERE/'latest-note-edit.browser.cjs')],env=env,check=True)
             return
+        subprocess.run(['node','--test',str(HERE/'latest-ai-region.test.cjs'),str(HERE/'latest-ark-lifecycle.test.cjs'),str(HERE/'latest-capacity-curves.test.mjs')],env=env,check=True)
         # Do not call providers or open a real site. These fixtures exercise
         # both checked source and the exact closed compiled artifacts.
         for compiled in ('0','1'):
