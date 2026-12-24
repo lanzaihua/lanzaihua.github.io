@@ -41,7 +41,7 @@ def verify(repo,node_root,browser_only=False):
         # Do not call providers or open a real site. These fixtures exercise
         # both checked source and the exact closed compiled artifacts.
         for compiled in ('0','1'):
-            subprocess.run(['node','--test',str(HERE/'privacy.test.mjs'),str(HERE/'stream.test.mjs'),str(HERE/'signup-clock.test.mjs'),str(HERE/'exam-trash.test.mjs'),str(HERE/'retention.test.mjs'),str(HERE/'inverse-curves.test.mjs')],env={**env,'COMPILED':compiled},check=True)
+            subprocess.run(['node','--test',str(HERE/'privacy.test.mjs'),str(HERE/'stream.test.mjs'),str(HERE/'signup-clock.test.mjs'),str(HERE/'exam-trash.test.mjs'),str(HERE/'retention.test.mjs'),str(HERE/'inverse-curves.test.mjs'),str(HERE/'mistral-hosted.test.cjs')],env={**env,'COMPILED':compiled},check=True)
         for zone in ('Asia/Shanghai','America/Los_Angeles'):
             subprocess.run(['node','--test',str(HERE/'record-localtime.test.mjs')],env={**env,'TZ':zone},check=True)
         for zone in ('Asia/Shanghai','America/Los_Angeles','Europe/Berlin'):
