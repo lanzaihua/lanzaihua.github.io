@@ -3,7 +3,8 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
 const {createRequire}=require('node:module');const {chromium}=createRequire(path.join(process.env.FORMAL_NODE_ROOT,'package.json'))('playwright-core');
 const origin='https://notebook-formal-review.invalid',root=path.resolve(process.env.FORMAL_PRODUCT_STAGE,'formal-output'),delta=root;
 const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript','.css':'text/css','.json':'application/json','.svg':'image/svg+xml','.woff2':'font/woff2','.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp'};
-const SHA='29ad1b1913220ef34ab2b0fa2732ed831a3f97705fd7ac1d92e37a78bbf40ab5';
+const pins=JSON.parse(fs.readFileSync(path.join(__dirname,'formal-template-pins.json'),'utf8'));
+const SHA=pins.formalIndexSha256;assert.match(SHA,/^[a-f0-9]{64}$/);assert.equal(pins.resources['index.html'],SHA);
 assert.equal(crypto.createHash('sha256').update(fs.readFileSync(path.join(delta,'index.html'))).digest('hex'),SHA);
 async function scenario(browser,width){
  const ctx=await browser.newContext({viewport:{width,height:900},serviceWorkers:'block'});let external=[],errors=[];

@@ -8,10 +8,22 @@ const {createRequire}=require('node:module');
 const requireRepo=createRequire(path.join(process.env.FORMAL_NODE_ROOT,'package.json'));
 const {chromium}=requireRepo('playwright-core');
 const root=path.resolve(process.env.FORMAL_PRODUCT_STAGE,'formal-output');
+const localeCoverage=require('./locale-coverage.cjs').inspectDirectory(root);
 const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json','.svg':'image/svg+xml','.woff2':'font/woff2','.gz':'application/gzip','.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp'};
 const widths=[360,390,430,768,1112,1440];
 // Require the rendered view, not merely location.hash or any nonempty <main>.
 const subjects=['gaodai','shufen','jieji','xijing'];
+const localeSamples={};
+for(const subject of subjects){
+ const bank=JSON.parse(fs.readFileSync(path.join(root,'data/bank-'+subject+'.json'),'utf8')),canonical=new Map(bank.items.map(x=>[x.id,x]));
+ for(const lang of ['en','zh-TW','ja','ko','de','fr','es','pt','ru']){
+  const pack=JSON.parse(fs.readFileSync(path.join(root,'data/bank-locales/'+subject+'-'+lang+'.json'),'utf8'));
+  const sample=Object.entries(pack.rows).find(([id,x])=>typeof canonical.get(id)?.question==='string'&&canonical.get(id).question.length>0&&!/[$_^=]|\\[A-Za-z]/.test(x.view.title));
+  assert.ok(sample,'verified locale UI sample '+subject+':'+lang);
+  localeSamples[subject+':'+lang]={id:sample[0],title:sample[1].view.title,query:canonical.get(sample[0]).question.trim()};
+ }
+}
+
 const subjectViews={entries:'错题',overview:null,stats:'学习统计',bank:'题库',templates:'模板库',guide:'规范'};
 const routes=[{route:'home',home:true},...subjects.flatMap(subject=>Object.entries(subjectViews).map(([view,title])=>({route:subject+'/'+view,subject,title,overview:view==='overview'}))),
   {route:'notes',title:'笔记库'},{route:'notes/kb',title:'知识笔记'},
@@ -164,39 +176,63 @@ async function assertLayout(page,label) {
         const box=await page.locator('#'+id).boundingBox();
         assert.ok(box&&box.x>=-1&&box.x+box.width<=w+2,w+' dialog overflow '+id);
         assert.ok(await page.locator('#'+id+' textarea, #'+id+' input').count()>0,w+' empty '+id);
-        if(id==='editor')await checkCostFigureHistory(page,w);
-        await page.locator('#'+id+' [data-act="close-dialog"]').first().click();
+        if(id==='editor'){
+          await checkCostFigureHistory(page,w);
+          // The real editor owns the generated figure. Inject only the fixture
+          // image into its existing attachment field, then save via the real UI.
+          const editor=page.locator('#editor');
+          await editor.locator('#f-code').fill('QA-ATT-01');
+          await editor.locator('#f-summary').fill('附件删除合成校验');
+          await editor.locator('#blockEditors [data-key="original"] .b-md').fill('仅用于离线质检的题目');
+          await editor.locator('#f-attachments').evaluate(field=>{
+            const list=JSON.parse(field.value);list.push({label:'测试原图',block:'original',data:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a1MkAAAAASUVORK5CYII='});field.value=JSON.stringify(list);
+          });
+          await editor.locator('[data-act="save-entry"]').click();
+          await editor.waitFor({state:'hidden',timeout:30000});
+        }else await page.locator('#'+id+' [data-act="close-dialog"]').first().click();
       }
-      // New saved-attachment flow: exact extracted candidate, only synthetic data,
-      // no network calls or account scope. The image remains after cancellation.
-      await page.evaluate(()=>{
-        const e=blankEntry('gaodai');e.id='attachment-qa-v4';e.code='QA-ATT-01';e.summary='附件删除合成校验';
-        e.attachments=[{label:'测试原图',block:'original',data:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a1MkAAAAASUVORK5CYII='},{id:'qa-figure-v4',label:'测试图形',block:'original',figure:figureCourseExamples('gaodai')[0].spec}];
-        state.entries.gaodai.push(e);ui.open[e.id]=true;render();
-      });
-      const attachmentCard=page.locator('#entry-attachment-qa-v4'), attachmentButtons=attachmentCard.locator('[data-act="delete-entry-attachment"]');
+      // Real saved entry: delete only the fixture image, preserve the graph.
+      const attachmentCard=page.locator('#entry-gaodai-QA-ATT-01'), attachmentButtons=attachmentCard.locator('[data-act="delete-entry-attachment"]');
       await attachmentButtons.first().waitFor({state:'visible'});assert.equal(await attachmentButtons.count(),2,w+' saved media controls');
       await assertLayout(page,w+' saved media');
-      await attachmentButtons.first().click();await page.locator('#confirm[open]').waitFor({state:'visible'});
+      await attachmentCard.locator('.entry-attachment [data-act="delete-entry-attachment"]').click();
+      await page.locator('#confirm[open]').waitFor({state:'visible'});
       assert.ok((await page.locator('#confirmBody').innerText()).includes('仅删除当前错题'));
       await page.locator('#confirmOk').click();
-      await page.waitForFunction(()=>state.entries.gaodai.find(e=>e.id==='attachment-qa-v4')?.attachments.length===1);
-      assert.equal(await attachmentButtons.count(),1);assert.equal(await page.evaluate(()=>state.entries.gaodai.find(e=>e.id==='attachment-qa-v4').attachments[0].id),'qa-figure-v4',w+' retained other media');
-      // Exercise the exact same-origin static locale assets, never a provider.
-      const localeEvidence=await page.evaluate(async()=>{
-        await loadBankData();
-        const langs=['en','zh-TW','ja','ko','de','fr','es','pt','ru'];
-        const results=[];const counts={gaodai:188,shufen:9,jieji:18,xijing:15};
-        for(const subject of Object.keys(counts))for(const lang of langs){
-          const m=await i18nLoadStaticBankLocale(subject,lang);
-          if(!m)throw Error('missing locale '+lang);
-          const entry=[...m.values()][0],v=i18nBuiltinBankView(entry.row,lang);
-          results.push([subject,lang,m.size,v.translated,v.builtin,v.row.id===entry.row.id]);
+      await attachmentCard.locator('.entry-attachment').waitFor({state:'detached'});
+      assert.equal(await attachmentButtons.count(),1);
+      assert.equal(await attachmentCard.locator('.entry-figure').count(),1,w+' retained other media');
+      // All 36 exact same-origin locale packs are independently verified
+      // above. Exercise them through the public language selector and bank UI;
+      // no references to private IIFE functions or state.
+      const localeEvidence=[];
+      const langs=['en','zh-TW','ja','ko','de','fr','es','pt','ru'];
+      for(const lang of langs){
+        await page.evaluate(()=>{location.hash='#/home'});
+        await page.locator('#homeScreen').waitFor({state:'visible'});
+        await page.locator('#homeScreen [data-act="open-language"]').click();
+        const dialog=page.locator('#languageDialog[open]');await dialog.waitFor({state:'visible'});
+        await dialog.locator('[data-act="set-language"][data-id="'+lang+'"]').click();
+        await page.waitForFunction(l=>document.documentElement.lang===l,lang);
+        await dialog.locator('[data-act="close-dialog"]').first().click();
+        for(const subject of subjects){
+          const sample=localeSamples[subject+':'+lang];
+          await page.evaluate(route=>{location.hash='#/'+route},subject+'/bank');
+          await page.waitForFunction(subject=>location.hash==='#/'+subject+'/bank'&&document.querySelector('#subjectNav [data-subject="'+subject+'"]')?.getAttribute('aria-current')==='page'&&!!document.querySelector('#main .bank-filters'),subject);
+          // Search via the same DOM control and input event as a person.
+          await page.locator('#searchInput').evaluate((el,q)=>{el.value=q;el.dispatchEvent(new Event('input',{bubbles:true}));},sample.query);
+          const card=page.locator('#bank-'+sample.id);
+          await card.waitFor({state:'visible',timeout:30000});
+          await page.waitForFunction(({id,title})=>{const el=document.getElementById('bank-'+id);return !!el&&!el.querySelector('.bank-translation-status')&&el.querySelector('.bank-title')?.textContent.trim()===title},sample,{timeout:30000});
+          const answerButton=card.locator('[data-act="toggle-bank-answer"]');if(await answerButton.getAttribute('aria-expanded')!=='true')await answerButton.click();
+          await card.locator('.bank-answer').waitFor({state:'visible'});
+          assert.ok(await card.locator('.bank-answer-text').innerText(),w+' locale answer '+lang);
+          await page.locator('#searchInput').evaluate(el=>{el.value='';el.dispatchEvent(new Event('input',{bubbles:true}));});
+          localeEvidence.push(subject+':'+lang);
         }
-        return results;
-      });
-      assert.equal(localeEvidence.length,36);
-      for(const [subject,lang,n,translated,builtin,sameId] of localeEvidence)assert.ok(n==={gaodai:188,shufen:9,jieji:18,xijing:15}[subject]&&translated&&builtin&&sameId,w+' locale '+subject+' '+lang);
+      }
+      assert.equal(localeEvidence.length,localeCoverage.shardCount);
+      assert.deepEqual(localeEvidence.sort(),Object.keys(localeCoverage.rows).sort());
       for(const lang of ['zh-CN','en','zh-TW','ja','ko','de','fr','es','pt','ru']){
         const guide=lang==='zh-CN'?'guide.html':'guide-'+lang+'.html';
         const resp=await page.goto(origin+'/'+guide,{waitUntil:'domcontentloaded'});
@@ -214,7 +250,7 @@ async function assertLayout(page,label) {
       }
       await ctx.close();
       assert.deepEqual(errors,[],w+' uncaught page errors');
-      evidence.push({width:w,routes:routes.length,dialogs:4,legal:2,figureHistory:true,attachmentDelete:true,staticLocaleRows:2070,localizedGuides:10,blockedRequests:blocked.length});
+      evidence.push({width:w,routes:routes.length,dialogs:4,legal:2,figureHistory:true,attachmentDelete:true,staticLocaleRows:localeCoverage.total,localizedGuides:10,blockedRequests:blocked.length});
       console.log(JSON.stringify(evidence.at(-1)));
     }
     console.log(JSON.stringify({closedExactBrowser:true,viewports:widths.length,routeChecks:widths.length*routes.length,authorizesDeployment:false,provesMainlandAcceptance:false}));
