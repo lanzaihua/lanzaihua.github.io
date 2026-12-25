@@ -81,7 +81,7 @@ verify_recovery_ownership()
 
 resource_pins=json.loads((here/'formal-template-pins.json').read_text())
 resource_count=len(resource_pins['resources'])
-b={'schemaVersion':4,'scope':SCOPE,'purpose':'isolated-v4-technical-preflight','batch':'a0b1c2d3','start':10000,'end':13900,'reviewCommit':'c'*40,'mainCommit':MAIN,'baselineReceipt':BASELINE,'mainOrigin':'https://lanzaihua.github.io','qaPath':'/test/','proxyOrigin':'https://qa-main-site-acceptance.four-subject-notebook-accounts.pages.dev','accountNameDigests':expected_names('a0b1c2d3'),'shortlinkScopeApproved':False,'routes':ROUTES,'guardCounts':{'auth':27,'data':42},'resourceCount':resource_count,'pins':PINS,'closedVersion':CLOSED_ISOLATED_VERSION,'qualityCommit':'c'*40,**{k:'a'*64 for k in ARTIFACTS}}
+b={'schemaVersion':4,'scope':SCOPE,'purpose':'isolated-v4-technical-preflight','batch':'a0b1c2d3','start':10000,'end':13900,'reviewCommit':'c'*40,'mainCommit':MAIN,'baselineReceipt':BASELINE,'mainOrigin':'https://lanzaihua.github.io','qaPath':'/test/','proxyOrigin':'https://qa-main-site-acceptance.four-subject-notebook-accounts.pages.dev','accountNameDigests':expected_names('a0b1c2d3'),'shortlinkScopeApproved':False,'routes':ROUTES,'guardCounts':{'auth':27,'data':42},'resourceCount':resource_count,'pins':PINS,'closedVersion':'a9268e4d-900b-4c69-bbd4-7b15309da392','qualityCommit':'c'*40,**{k:'a'*64 for k in ARTIFACTS}}
 b['wiringContract']=contract(b)
 with tempfile.TemporaryDirectory() as td:
  p=Path(td);paths=source_paths(work);raw=canonical(b)

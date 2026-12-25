@@ -1,7 +1,7 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),assert=require('node:assert/strict');
 const subjects=['gaodai','shufen','jieji','xijing'],langs=['en','zh-TW','ja','ko','de','fr','es','pt','ru'];
-const floors={gaodai:188,shufen:49,jieji:33,xijing:51};
+const floors={gaodai:188,shufen:49,jieji:41,xijing:51};
 const fields=['id','subject','chapter','type','templateId','pointKeys','title','question','answer','solution','standardSolution','detailedAnalysis','verification','pitfalls','points','tags','source','templateTitle','examOrigin','options','correct','category','difficulty'];
 const hash=x=>crypto.createHash('sha256').update(x).digest('hex');
 function inspectCoverage(read){
