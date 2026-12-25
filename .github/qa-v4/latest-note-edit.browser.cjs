@@ -14,8 +14,15 @@ async function scenario(browser,width){
  return route.fulfill({path:p,contentType:mime[path.extname(p)]||'application/octet-stream'});});
  try{
  const page=await ctx.newPage();page.on('pageerror',e=>errors.push(e.message));await page.goto(origin+'/#/notes');await page.locator('#main h1').waitFor({state:'visible'});
+ // The initial shell renders before the asynchronous bank fetch and bindEvents.
+ // The actual import input is appended only after event wiring, so a visible
+ // notebook card alone cannot establish that the click handler is ready.
+ await page.locator('#importFile').waitFor({state:'attached',timeout:30000});
  const welcome=page.locator('#apiWelcomeDialog[open] [data-act="dismiss-api-welcome"]').first();if(await welcome.isVisible())await welcome.click();
  await page.locator('[data-act="note-new-page"]:visible').first().click();
+ const bookTitle=(await page.locator('.note-title-text').innerText()).trim();
+ assert.ok(bookTitle,'new notebook title');
+
  await page.locator('[data-act="note-insert-figure"]:visible').first().click();
  const d=page.locator('#figureDialog');await d.waitFor({state:'visible'});
  for(let i=0;i<5;i++){const next=d.locator('#figureTutorial:not([hidden]) [data-figure-act="tutorial-next"]');if(!await next.isVisible())break;await next.click();}
@@ -33,7 +40,10 @@ async function scenario(browser,width){
  assert.equal(await graph.count(),1);
  const s=decodeURIComponent((await graph.getAttribute('src')).split(',')[1]);assert.match(s,/总变动成本/);
  await page.reload();await page.locator('#main').waitFor({state:'visible'});
- const open=page.locator('[data-act="note-open"]:visible').first();if(await open.isVisible())await open.click();
+ await page.locator('#importFile').waitFor({state:'attached',timeout:30000});
+ const open=page.getByRole('button',{name:'打开笔记：'+bookTitle,exact:true});
+ await open.waitFor({state:'visible',timeout:15000});assert.equal(await open.count(),1);
+ await open.click();
  await graph.waitFor({state:'visible',timeout:15000});assert.equal(await graph.count(),1);
  await page.locator('[data-act="note-mode"][data-mode="browse"]:visible').first().click();
  const target=graph.locator('..');assert.equal(await target.getAttribute('tabindex'),'0');await target.focus();await target.press('Enter');await item.waitFor({state:'visible'});await item.locator('#noteItemEditBtn').click();await d.waitFor({state:'visible'});
