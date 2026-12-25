@@ -136,6 +136,21 @@ def check_artifact(rows,run_id,sha,name,zip_path,expected,now,created_after,expi
     need(actual==expected,"downloaded artifact file inventory differs from exact package")
     return a["id"],digest
 
+def verify_reconstructed_inventory(batch, baseline, candidate):
+    # The caller has already strictly parsed the literal against the immutable
+    # resourceCount pin. Count the original and test inventories independently;
+    # never use an obsolete total from an earlier candidate.
+    count=batch["resourceCount"]
+    test={k for k in candidate if k.startswith("test/")}
+    need(type(count) is int and 0<count<=MAX_MEMBERS and
+         len(baseline)==15 and len(candidate)==15+count and len(test)==count and
+         not any(k.startswith("test/") for k in baseline) and
+         all(candidate.get(k)==v for k,v in baseline.items()) and
+         {k for k in candidate if k not in baseline}==test and
+         manifest(baseline)==batch["pins"]["baselineManifest"] and manifest(candidate)==batch["candidateManifest"] and
+         candidate.get("test/index.html")==batch["testIndexSha256"],"reconstructed inventories differ")
+    return True
+
 def prove(*,batch,raw,sha,actor,now,publish_lease,restore_lease,
           inspect_run,inspect_jobs,watch_run,watch_jobs,watch_artifacts,
           publisher_run,publisher_jobs,publisher_artifacts,watch_restore_zip,
@@ -177,11 +192,7 @@ def prove(*,batch,raw,sha,actor,now,publish_lease,restore_lease,
         verify=step(pack,"Verify and rehydrate exact literal manifest "+digest,"completed","success")
         need(inspected<=ts(verify.get("completed_at"))<=now,"package is not the fresh literal")
     baseline=inventory(baseline_dir); candidate=inventory(candidate_dir)
-    need(len(baseline)==15 and len(candidate)==256 and
-         all(candidate.get(k)==v for k,v in baseline.items()) and
-         {k for k in candidate if k not in baseline}=={k for k in candidate if k.startswith("test/")} and
-         manifest(baseline)==batch["pins"]["baselineManifest"] and manifest(candidate)==batch["candidateManifest"] and
-         candidate.get("test/index.html")==batch["testIndexSha256"],"reconstructed inventories differ")
+    verify_reconstructed_inventory(batch,baseline,candidate)
     wa=check_artifact(watch_artifacts,wr,sha,"scoped-notebook-restore",watch_restore_zip,baseline,now,inspected,batch["end"]+600)
     pa=check_artifact(publisher_artifacts,pr,sha,"scoped-notebook-preview",publisher_preview_zip,candidate,now,inspected,batch["end"]+600)
     need(wa[0]!=pa[0],"artifact IDs overlap")

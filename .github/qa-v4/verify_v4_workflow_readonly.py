@@ -88,6 +88,19 @@ with tempfile.TemporaryDirectory() as td:
  first=reconstruct(raw,sha(raw),b['reviewCommit'],MAIN,BASELINE,paths,p/'proposal',False)
  b.update({k:first[k] for k in ARTIFACTS});raw=canonical(b);d=sha(raw)
  strict=reconstruct(raw,d,b['reviewCommit'],MAIN,BASELINE,paths,p/'strict',True);assert first==strict and strict['testFiles']==resource_count and strict['baseFiles']==15
+ # Exercise the actual independent cross-run inventory guard on every native
+ # materialization, not a mocked count or a frozen earlier 241-resource fixture.
+ from v4_cross_run_manifest_proof import inventory,verify_reconstructed_inventory
+ roots=inventory(p/'strict/baseline');overlay=inventory(p/'strict/candidate')
+ assert verify_reconstructed_inventory(b,roots,overlay)
+ assert len(overlay)==15+resource_count
+ for count in (241,resource_count-1,resource_count+1):
+  expect_failure(lambda:verify_reconstructed_inventory({**b,'resourceCount':count},roots,overlay))
+ for damaged in ({k:v for k,v in overlay.items() if k!='test/index.html'},
+                 {**overlay,'unapproved.txt':'a'*64},
+                 {**overlay,'index.html':'b'*64},
+                 {**overlay,'test/index.html':'c'*64}):
+  expect_failure(lambda:verify_reconstructed_inventory(b,roots,damaged))
  html=(p/'strict/candidate/test/index.html').read_bytes();assert pinned_site_key(b,html)=='0x4AAAAAAGwugM_xU7bd0dLP'
  # Every locale shard must resolve to the exact relocated archive path;
  # a relative data/ path under /test/ does not exist in the overlay.
