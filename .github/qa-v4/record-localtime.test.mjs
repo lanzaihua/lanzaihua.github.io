@@ -11,7 +11,7 @@ test('README and changelog use same true Beijing instant and exact candidate tex
  const header='**'+beijing+'（北京时间） · '+record.title+'**';
  for(const r of [readme,changes]){assert.equal(r.split(header).length,2);assert.ok(r.includes(record.summary));for(const it of record.items)assert.ok(r.includes('- **'+it.group+'**：'+it.text));assert.ok(!r.includes('2026-12-22 22:08（北京时间） · '+record.title));}
  assert.match(readme,/仓库更新时间（北京时间，UTC\+8）2026-12-09/);assert.ok(readme.includes('v2026.12.09 Release'));
- const manifest=JSON.parse(read('static-stage/formal-review/review-files.json'));assert.equal(manifest.expectedOutput['index.html'],sha(html));assert.equal(manifest.expectedOutput['guide.html'],sha(guide));assert.equal(Object.keys(manifest.expectedOutput).length,241);
+ const manifest=JSON.parse(read('static-stage/formal-review/review-files.json'));assert.equal(manifest.expectedOutput['index.html'],sha(html));assert.equal(manifest.expectedOutput['guide.html'],sha(guide));assert.deepEqual(manifest.expectedOutput,JSON.parse(fs.readFileSync(new URL('./formal-template-pins.json',import.meta.url),'utf8')).resources);
 });
 for(const [name,s] of [['source',source],['compiled',html]])test(name+' site candidate record uses '+zone+' and actual instant; old historical date unchanged',()=>{
  const f=read('static-stage/formal-review/src/js/00-core.js');

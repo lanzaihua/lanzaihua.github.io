@@ -6,10 +6,11 @@ const cfg=(p='mistral',model='zai-glm-5-3')=>({protocol:p,model,baseUrl:'https:/
 function setup(config=cfg()){
  let requests=[],receipt=null; const c=vm.createContext({URL,aiConfig:()=>config,aiConfigReady:()=>true,aiNeedsRelay:()=>false,aiModelPresets:()=>ids,aiProtocolLabel:p=>p,state:{prefs:{autoAi:true}},AUTO_AI_CONSENT_KEY:'x',autoAiConsentRevoked:false,safeStorage:{readPersisted:()=>receipt},aiIsOpenAiProtocol:()=>true,aiAdditionalEndpointValid:()=>true,aiUsage:()=>null,postAiJson:async(c,p)=>{requests.push(JSON.parse(JSON.stringify(p)));return {choices:[{message:{content:[{type:'thinking',thinking:'not answer'},{type:'text',text:'ok'}]},finish_reason:'stop'}]}},});
  vm.runInContext(cut(ai,'var AI_PROTOCOL_PRESETS =','// Exact documented shutdowns'),c);
+ vm.runInContext(cut(ai,'var AI_ALI_WORKSPACE_MODELS=','function aiModelCanChat('),c);
  vm.runInContext(cut(ai,'var AI_MODEL_VENDOR_RULES =','function aiUpdateModelHint('),c);
  vm.runInContext(cut(ai,'function aiConfigDiagnosis(','function aiConfigNoticeText('),c);
  vm.runInContext(cut(auto,'function autoAiConsentIdentity(','function setAutoAiConsent('),c);
- vm.runInContext(cut(direct,'function assertAiImageInput(','function qaAiConnectionAvailable('),c);
+ vm.runInContext(cut(direct,'function aiAliHostedImageAllowed(','function qaAiConnectionAvailable('),c);
  return {c,requests,setReceipt:r=>receipt=JSON.stringify(r)};
 }
 const pic={mediaType:'image/png',data:'AA=='};

@@ -201,7 +201,7 @@ test('GitHub Pages workflow publishes a shortlink-capable artifact', () => {
         'assert len(fixture_dicts)==1',
         'closed_versions=[ast.literal_eval(v) for k,v in zip(fixture_dicts[0].keys,fixture_dicts[0].values) if isinstance(k,ast.Constant) and k.value=="closedVersion"]',
         'assert len(closed_versions)==1 and re.fullmatch("[a-f0-9-]{36}",closed_versions[0])',
-        'b={"schemaVersion":4,"scope":SCOPE,"purpose":"isolated-v4-technical-preflight","batch":"a0b1c2d3","start":10000,"end":13900,"reviewCommit":"c"*40,"mainCommit":MAIN,"baselineReceipt":BASELINE,"mainOrigin":"https://lanzaihua.github.io","qaPath":"/test/","proxyOrigin":"https://qa-main-site-acceptance.four-subject-notebook-accounts.pages.dev","accountNameDigests":expected_names("a0b1c2d3"),"routes":ROUTES,"guardCounts":{"auth":27,"data":42},"resourceCount":241,"pins":PINS,"closedVersion":closed_versions[0],"qualityCommit":"c"*40,**{k:"a"*64 for k in ARTIFACTS}}',
+        'b={"schemaVersion":4,"scope":SCOPE,"purpose":"isolated-v4-technical-preflight","batch":"a0b1c2d3","start":10000,"end":13900,"reviewCommit":"c"*40,"mainCommit":MAIN,"baselineReceipt":BASELINE,"mainOrigin":"https://lanzaihua.github.io","qaPath":"/test/","proxyOrigin":"https://qa-main-site-acceptance.four-subject-notebook-accounts.pages.dev","accountNameDigests":expected_names("a0b1c2d3"),"routes":ROUTES,"guardCounts":{"auth":27,"data":42},"resourceCount":receipt["closedTemplateFiles"],"pins":PINS,"closedVersion":closed_versions[0],"qualityCommit":"c"*40,**{k:"a"*64 for k in ARTIFACTS}}',
         'for approved,label in [(False,"unapproved"),(True,"approved")]:',
         ' b["purpose"]="mainland-human-acceptance" if approved else "isolated-v4-technical-preflight"',
         ' b["shortlinkScopeApproved"]=approved; b["wiringContract"]=contract(b)',
@@ -227,7 +227,7 @@ test('GitHub Pages workflow publishes a shortlink-capable artifact', () => {
       ].join('\n');
       const checked=spawnSync('python3',['-c',py,workflowDir,v4Dir,tmp],{encoding:'utf8',timeout:60000});
       assert.equal(checked.status,0,checked.error?.message||checked.stderr);
-      assert.deepEqual(JSON.parse(checked.stdout),{scope:'formal-product-mainland-v4',originalFiles:15,closedTemplateFiles:241,workerProxyClosed:true,authorizesDeployment:false,provesMainlandAcceptance:false});
+      assert.deepEqual(JSON.parse(checked.stdout),{scope:'formal-product-mainland-v4',originalFiles:15,closedTemplateFiles:Object.keys(JSON.parse(fs.readFileSync(path.join(v4Dir,'formal-template-pins.json'),'utf8')).resources).length,workerProxyClosed:true,authorizesDeployment:false,provesMainlandAcceptance:false});
       for(const label of ['baseline','closed','unapproved','approved']){
         const index=path.join(tmp,label+'.html');
         const html=fs.readFileSync(index,'utf8');

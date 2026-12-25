@@ -5,6 +5,7 @@ const cut=(s,a,b)=>s.slice(s.indexOf('function '+a+'('),s.indexOf('function '+b+
 function ctx(model, protocol='anthropic'){
  let current={model,protocol,baseUrl:'https://api.anthropic.com/v1',keyRevision:'test-key-revision'},receipt=null,dialog=null;
  const c=vm.createContext({URL,aiConfig:()=>current,aiConfigReady:()=>true,aiNeedsRelay:()=>false,aiKimiReleaseHint:()=>null,aiUsesResponses:()=>false,aiModelPresets:()=>[model],state:{activeSubject:'gaodai',prefs:{autoAi:true}},AUTO_AI_CONSENT_KEY:'test',autoAiConsentRevoked:false,autoAiBusy:false,safeStorage:{readPersisted:()=>receipt},aiProtocolLabel:()=>protocol,findEntry:()=>({}),entryNeedsAutoAi:()=>true,autoAiBackgroundAllowed:()=>true,confirmDialog:(title,text)=>{dialog={title,text}},toast:()=>{},render:()=>{},openSettings:()=>{}});
+ const hostedStart=ai.indexOf('var AI_ALI_WORKSPACE_MODELS='),hostedEnd=ai.indexOf('function aiModelCanChat(');assert.ok(hostedStart>=0&&hostedEnd>hostedStart);vm.runInContext(ai.slice(hostedStart,hostedEnd),c);
  vm.runInContext(cut(ai,'aiProviderRetentionNotice','aiModelProtocolHint'),c);
  vm.runInContext(cut(ai,'aiModelProtocolHint','aiUpdateModelHint'),c);
  vm.runInContext(cut(auto,'autoAiConsentIdentity','setAutoAiConsent'),c);
