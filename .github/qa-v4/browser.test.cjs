@@ -167,6 +167,43 @@ async function assertLayout(page,label) {
         if(id==='editor')await checkCostFigureHistory(page,w);
         await page.locator('#'+id+' [data-act="close-dialog"]').first().click();
       }
+      // New saved-attachment flow: exact extracted candidate, only synthetic data,
+      // no network calls or account scope. The image remains after cancellation.
+      await page.evaluate(()=>{
+        const e=blankEntry('gaodai');e.id='attachment-qa-v4';e.code='QA-ATT-01';e.summary='附件删除合成校验';
+        e.attachments=[{label:'测试原图',block:'original',data:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a1MkAAAAASUVORK5CYII='},{id:'qa-figure-v4',label:'测试图形',block:'original',figure:figureCourseExamples('gaodai')[0].spec}];
+        state.entries.gaodai.push(e);ui.open[e.id]=true;render();
+      });
+      const attachmentCard=page.locator('#entry-attachment-qa-v4'), attachmentButtons=attachmentCard.locator('[data-act="delete-entry-attachment"]');
+      await attachmentButtons.first().waitFor({state:'visible'});assert.equal(await attachmentButtons.count(),2,w+' saved media controls');
+      await assertLayout(page,w+' saved media');
+      await attachmentButtons.first().click();await page.locator('#confirm[open]').waitFor({state:'visible'});
+      assert.ok((await page.locator('#confirmBody').innerText()).includes('仅删除当前错题'));
+      await page.locator('#confirmOk').click();
+      await page.waitForFunction(()=>state.entries.gaodai.find(e=>e.id==='attachment-qa-v4')?.attachments.length===1);
+      assert.equal(await attachmentButtons.count(),1);assert.equal(await page.evaluate(()=>state.entries.gaodai.find(e=>e.id==='attachment-qa-v4').attachments[0].id),'qa-figure-v4',w+' retained other media');
+      // Exercise the exact same-origin static locale assets, never a provider.
+      const localeEvidence=await page.evaluate(async()=>{
+        await loadBankData();
+        const langs=['en','zh-TW','ja','ko','de','fr','es','pt','ru'];
+        const results=[];const counts={gaodai:188,shufen:9,jieji:18,xijing:15};
+        for(const subject of Object.keys(counts))for(const lang of langs){
+          const m=await i18nLoadStaticBankLocale(subject,lang);
+          if(!m)throw Error('missing locale '+lang);
+          const entry=[...m.values()][0],v=i18nBuiltinBankView(entry.row,lang);
+          results.push([subject,lang,m.size,v.translated,v.builtin,v.row.id===entry.row.id]);
+        }
+        return results;
+      });
+      assert.equal(localeEvidence.length,36);
+      for(const [subject,lang,n,translated,builtin,sameId] of localeEvidence)assert.ok(n==={gaodai:188,shufen:9,jieji:18,xijing:15}[subject]&&translated&&builtin&&sameId,w+' locale '+subject+' '+lang);
+      for(const lang of ['zh-CN','en','zh-TW','ja','ko','de','fr','es','pt','ru']){
+        const guide=lang==='zh-CN'?'guide.html':'guide-'+lang+'.html';
+        const resp=await page.goto(origin+'/'+guide,{waitUntil:'domcontentloaded'});
+        assert.equal(resp.status(),200);
+        const check=await page.evaluate(()=>({lang:document.documentElement.lang,digest:document.querySelector('meta[name="readme-sha256"]')?.content,external:[...document.querySelectorAll('a[href]')].filter(a=>a.hostname==='github.com').length,overflow:document.documentElement.scrollWidth>innerWidth+2,font:parseFloat(getComputedStyle(document.body).fontSize)}));
+        assert.ok(check.lang===lang&&/^[a-f0-9]{64}$/.test(check.digest)&&check.external===1&&!check.overflow&&check.font===15,w+' guide '+lang);
+      }
       for(const [doc,title] of [['terms','服务协议'],['privacy','隐私政策']]){
         const resp=await page.goto(origin+'/legal/'+doc+'.html',{waitUntil:'domcontentloaded'});
         assert.equal(resp.status(),200);
@@ -177,7 +214,7 @@ async function assertLayout(page,label) {
       }
       await ctx.close();
       assert.deepEqual(errors,[],w+' uncaught page errors');
-      evidence.push({width:w,routes:routes.length,dialogs:4,legal:2,figureHistory:true,blockedRequests:blocked.length});
+      evidence.push({width:w,routes:routes.length,dialogs:4,legal:2,figureHistory:true,attachmentDelete:true,staticLocaleRows:2070,localizedGuides:10,blockedRequests:blocked.length});
       console.log(JSON.stringify(evidence.at(-1)));
     }
     console.log(JSON.stringify({closedExactBrowser:true,viewports:widths.length,routeChecks:widths.length*routes.length,authorizesDeployment:false,provesMainlandAcceptance:false}));

@@ -2,7 +2,7 @@
 import hashlib,json,re,sys,tarfile
 from pathlib import Path,PurePosixPath
 ROOT=Path(__file__).resolve().parent
-PINS_SHA='6564a782dfa754dbf1f6445a3fe075175ff563649af5928a7c88fe494f30b5a1'
+PINS_SHA='43826fe5118e5d4a4bb12f8fcfeca421d2e4c89198cbf82b1edb6a2fa031fd49'
 def sha(b):return hashlib.sha256(b).hexdigest()
 def need(condition,reason):
  if not condition:raise ValueError(reason)
@@ -30,10 +30,10 @@ def verify(template,baseline,worker,proxy,pins=ROOT/'formal-template-pins.json',
  original=files(baseline);o={k:v[0] for k,v in original.items()}
  need(len(o)==15 and sha(json.dumps(sorted(o.items()),ensure_ascii=False,separators=(',',':')).encode())==p['baselineManifest'],'rollback drift')
  candidate=files(template,'formal');c={k:v[0] for k,v in candidate.items()}
- need(len(c)==241 and c==p['resources'] and c['index.html']==p['formalIndexSha256'],'closed template content drift')
+ need(len(c)==286 and c==p['resources'] and c['index.html']==p['formalIndexSha256'],'closed template content drift')
  idx=candidate['index.html'][1];need(b'notebook-formal-review.invalid' in idx and b'Local review artifact: public deployment prohibited' in idx and b'bootstrapFormalLocal(window,closedConfig)' in idx,'closed index guard missing')
  for f in [worker,proxy]:
   need(b'contract:"'+b'0'*64+b'",startMs:0,endMs:0' in f.read_bytes(),'nonclosed bundle')
- return {'scope':p['scope'],'originalFiles':15,'closedTemplateFiles':241,'workerProxyClosed':True,'authorizesDeployment':False,'provesMainlandAcceptance':False}
+ return {'scope':p['scope'],'originalFiles':15,'closedTemplateFiles':286,'workerProxyClosed':True,'authorizesDeployment':False,'provesMainlandAcceptance':False}
 if __name__=='__main__':
  need(len(sys.argv)==5,'four file paths required');print(json.dumps(verify(*map(Path,sys.argv[1:])),sort_keys=True))

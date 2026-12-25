@@ -16,14 +16,14 @@ def unpack(tar,prefix,out,count,cap):
     need(len(seen)==count,'package count changed');return seen
 def verify(repo,node_root,browser_only=False):
     raw=(HERE/'formal-template-pins.json').read_bytes();need(sha(raw)==PINS_SHA,'pins changed');p=json.loads(raw)
-    need(p['authorizesDeployment'] is False and p['sourceFileCount']==261,'scope')
+    need(p['authorizesDeployment'] is False and p['sourceFileCount']==315,'scope')
     closed=HERE/'closed-formal-template.tar.gz';source=HERE/'formal-source-overlay.tar.gz'
     for file,key in [(closed,'templateSha256'),(source,'sourceOverlaySha256')]:need(sha(file.read_bytes())==p[key],'archive drift')
     with tempfile.TemporaryDirectory(prefix='notebook-product-qa-') as tmp:
         stage=Path(tmp);o=stage/'static-stage/formal-review';f=stage/'formal-output'
-        s=unpack(source,'formal-review',o,261,20_000_000);m=json.loads((o/'review-files.json').read_text())
+        s=unpack(source,'formal-review',o,315,60_000_000);m=json.loads((o/'review-files.json').read_text())
         need(s.pop('review-files.json')==p['sourceManifestSha256'] and s==m['files'] and m['authorizesDeployment'] is False,'source manifest drift')
-        actual=unpack(closed,'formal',f,241,160_000_000)
+        actual=unpack(closed,'formal',f,286,160_000_000)
         need(actual==p['resources']==m['expectedOutput'] and actual['index.html']==p['formalIndexSha256'],'source/output pin drift')
         paths={}
         for n in ['src','tools','skills','assets','infrastructure','lib']:
@@ -50,7 +50,7 @@ def verify(repo,node_root,browser_only=False):
             for settings in ({'SOURCE_ROOT':str(o),'COMPILED_HTML':''},{'SOURCE_ROOT':str(o),'COMPILED_HTML':str(f/'index.html')}):
                 subprocess.run(['node','--test',str(HERE/'localtime-stats.test.mjs')],env={**env,'TZ':zone,**settings},check=True)
         subprocess.run(['node','--test',str(HERE/'curve.test.mjs'),str(HERE/'legal-settings.test.cjs')],env=env,check=True)
-    print(json.dumps({'closedSourceFiles':261,'closedProductFiles':241,'unchangedBaselineFiles':492,'authorizesDeployment':False,'provesMainlandAcceptance':False}))
+    print(json.dumps({'closedSourceFiles':315,'closedProductFiles':286,'unchangedBaselineFiles':492,'authorizesDeployment':False,'provesMainlandAcceptance':False}))
 if __name__=='__main__':
     repo=Path(sys.argv[1] if len(sys.argv)>1 else '.').resolve();node_root=Path(sys.argv[2]).resolve() if len(sys.argv)>2 else repo
     verify(repo,node_root,browser_only=os.environ.get("FORMAL_BROWSER_ONLY")=="1")
