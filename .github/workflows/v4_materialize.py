@@ -29,6 +29,7 @@ mountNotebookLegalLinks(window,notebookLegalDocuments);'''
  ("var BANK_SPLIT_PREFIX = '/data/bank-';","var BANK_SPLIT_PREFIX = '"+base+"bank-';"),
  ("var BANK_DB_NAME = 'sanke-bank-cache-v1';","var BANK_DB_NAME = 'sanke-bank-cache-v1:qa-"+rollout+"';"),
  ("fetch('/data/skills-pack.json.gz?v='","fetch('"+base+"skills-pack.json.gz?v='"),
+ ("new URL('data/bank-locales/'+meta.file,location.href)","new URL('"+base+"bank-locales/'+meta.file,location.href)"),
  ('<title>【本地审阅，禁止发布】四科错题本</title>','<title>【限时隔离验收】四科错题本</title>'),
  ('<link rel="canonical" href="https://lanzaihua.github.io/">','<link rel="canonical" href="https://lanzaihua.github.io/test/">'),
  ('<meta property="og:url" content="https://lanzaihua.github.io/">','<meta property="og:url" content="https://lanzaihua.github.io/test/">'),
@@ -41,6 +42,16 @@ mountNotebookLegalLinks(window,notebookLegalDocuments);'''
  for a,z in reversed(swaps):rev=one(rev,z,a)
  require(rev==s,'nonallowlisted alteration')
  return out.encode(),base
+def prepare_document(rel,data):
+ # The isolated route deliberately rejects /test/index.html. The guide
+ # return link must use the same canonical /test/ as the app entry.
+ if re.fullmatch(r'guide(?:-(?:zh-TW|en|fr|de|ja|ko|es|ru|pt))?\.html',rel):
+  return one(data,b'href="./index.html"',b'href="./"')
+ if rel=='404.html':
+  return one(one(data,b'href="/"',b'href="/test/"'),b'href="/favicon.svg"',b'href="/test/favicon.svg"')
+ if rel in ('legal/privacy.html','legal/terms.html'):
+  return one(data,b'href="/favicon.svg"',b'href="/test/favicon.svg"')
+ return data
 def prepare_bundles(w,p,b):
  require(sha(w)==PINS['closedWorker'] and sha(p)==PINS['closedProxy'],'closed bundle pin mismatch')
  old='scope:"formal-product-mainland-v4",contract:"'+'0'*64+'",startMs:0,endMs:0'
@@ -81,7 +92,7 @@ def reconstruct(raw,digest,expected_review,actual_main,actual_baseline,paths,out
  require(len(fm)==b['resourceCount'] and fm==pin['resources'] and len(om)==15 and manifest(om)==PINS['baselineManifest'],'resource inventory drift')
  index,base=prepare_index(formal['index.html'].decode('utf8'),b);w,p=prepare_bundles(paths['worker'].read_bytes(),paths['proxy'].read_bytes(),b)
  overlay={}
- for k,data in formal.items():overlay[(base.lstrip('/')+k[5:] if k.startswith('data/') else 'test/'+k)]=index if k=='index.html' else data
+ for k,data in formal.items():overlay[(base.lstrip('/')+k[5:] if k.startswith('data/') else 'test/'+k)]=index if k=='index.html' else prepare_document(k,data)
  require(len(overlay)==b['resourceCount'] and not set(overlay)&set(old),'overlay escapes root')
  out.mkdir();pack_overlay(out/'test-overlay.tar.gz',list(overlay.items()))
  proof={'testArchiveSha256':sha((out/'test-overlay.tar.gz').read_bytes()),'testIndexSha256':sha(index),'candidateManifest':manifest({**om,**{k:sha(v) for k,v in overlay.items()}}),'timedWorkerSha256':sha(w),'timedProxySha256':sha(p)}

@@ -89,6 +89,26 @@ with tempfile.TemporaryDirectory() as td:
  b.update({k:first[k] for k in ARTIFACTS});raw=canonical(b);d=sha(raw)
  strict=reconstruct(raw,d,b['reviewCommit'],MAIN,BASELINE,paths,p/'strict',True);assert first==strict and strict['testFiles']==resource_count and strict['baseFiles']==15
  html=(p/'strict/candidate/test/index.html').read_bytes();assert pinned_site_key(b,html)=='0x4AAAAAAGwugM_xU7bd0dLP'
+ # Every locale shard must resolve to the exact relocated archive path;
+ # a relative data/ path under /test/ does not exist in the overlay.
+ from urllib.parse import urljoin,urlparse
+ base='/test/assets-'+sha(b['batch'].encode())[:12]+'/data/'
+ root=p/'strict/candidate'
+ app='https://lanzaihua.github.io/test/'
+ assert ("new URL('"+base+"bank-locales/'+meta.file,location.href)").encode() in html
+ assert b"new URL('data/bank-locales/'+meta.file,location.href)" not in html
+ for subject in ('gaodai','shufen','jieji','xijing'):
+  for lang in ('zh-TW','en','fr','de','ja','ko','es','ru','pt'):
+   uri=urljoin(app,base+'bank-locales/'+subject+'-'+lang+'.json')
+   assert (root/urlparse(uri).path.lstrip('/')).is_file(),uri
+ for suffix in ('','-zh-TW','-en','-fr','-de','-ja','-ko','-es','-ru','-pt'):
+  guide='guide'+suffix+'.html'
+  doc=(root/'test'/guide).read_bytes()
+  assert b'href="./"' in doc and b'href="./index.html"' not in doc
+  assert urljoin(app+guide,'./')==app
+ for name in ('legal/privacy.html','legal/terms.html','404.html'):
+  assert b'href="/test/favicon.svg"' in (root/'test'/name).read_bytes()
+ assert b'href="/test/"' in (root/'test/404.html').read_bytes()
  assert len(routes_for(b))==23
  # New watcher closure is bound to the same literal and uses no credentials.
  from check_closed_account_routes import bound_watch
