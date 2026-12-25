@@ -18,7 +18,8 @@ async function scenario(browser,width){
  // The actual import input is appended only after event wiring, so a visible
  // notebook card alone cannot establish that the click handler is ready.
  await page.locator('#importFile').waitFor({state:'attached',timeout:30000});
- const welcome=page.locator('#apiWelcomeDialog[open] [data-act="dismiss-api-welcome"]').first();if(await welcome.isVisible())await welcome.click();
+ assert.equal(await page.evaluate(()=>isHomeRoute()),false);
+ await page.locator('#apiWelcomeDialog').waitFor({state:'hidden'});
  await page.locator('[data-act="note-new-page"]:visible').first().click();
  const bookTitle=(await page.locator('.note-title-text').innerText()).trim();
  assert.ok(bookTitle,'new notebook title');
@@ -41,6 +42,8 @@ async function scenario(browser,width){
  const s=decodeURIComponent((await graph.getAttribute('src')).split(',')[1]);assert.match(s,/总变动成本/);
  await page.reload();await page.locator('#main').waitFor({state:'visible'});
  await page.locator('#importFile').waitFor({state:'attached',timeout:30000});
+ assert.equal(await page.evaluate(()=>isHomeRoute()),false);
+ await page.locator('#apiWelcomeDialog').waitFor({state:'hidden'});
  const open=page.getByRole('button',{name:'打开笔记：'+bookTitle,exact:true});
  await open.waitFor({state:'visible',timeout:15000});assert.equal(await open.count(),1);
  await open.click();

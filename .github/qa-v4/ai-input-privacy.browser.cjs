@@ -11,7 +11,9 @@ async function scenario(browser,{directory,width,old=false,kind}){
  await ctx.route('**/*',async r=>{const req=r.request(),u=new URL(req.url());let file=path.resolve(directory,decodeURIComponent(u.pathname).replace(/^\/+/, '')||'index.html');if(u.origin===origin&&req.method()==='GET'&&file.startsWith(directory+path.sep)&&fs.existsSync(file)&&fs.statSync(file).isFile()){let bytes=fs.readFileSync(file);if(file.endsWith('/index.html')){const needle='function openAiDialog(subjectId, prefill) {';let html=bytes.toString('utf8');assert.equal(html.split(needle).length,2);bytes=Buffer.from(html.replace(needle,fs.readFileSync(path.join(__dirname,'ai-input-privacy.hook.js'),'utf8')+needle));}return r.fulfill({status:200,body:bytes,contentType:mime[path.extname(file)]||'application/octet-stream'});}blocked++;return r.fulfill({status:503,body:'{}',contentType:'application/json'});});
  try{
   const page=await ctx.newPage();page.on('pageerror',e=>errors.push(e.message));await page.goto(origin+'/#/gaodai/entries');await page.locator('#main h1').waitFor({state:'visible'});
-  const welcome=page.locator('#apiWelcomeDialog[open] [data-act="dismiss-api-welcome"]').first();if(await welcome.isVisible())await welcome.click();
+  await page.locator('#importFile').waitFor({state:'attached',timeout:30000});
+  assert.equal(await page.evaluate(()=>isHomeRoute()),false);
+  await page.locator('#apiWelcomeDialog').waitFor({state:'hidden'});
   await page.evaluate(({pic,kind})=>window.__localAiHarness(pic,kind),{pic,kind});
   const d=page.locator('#aiDialog[open]');await d.waitFor({state:'visible'});
   if(kind==='hidden')await d.locator('#aiWrongToggle').uncheck();

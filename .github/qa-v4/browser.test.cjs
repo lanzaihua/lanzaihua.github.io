@@ -60,9 +60,22 @@ function assetResponse(url,method){
     return {status:200,contentType:mime[path.extname(file)]||'application/octet-stream',headers:{'Cache-Control':'no-store'},body:fs.readFileSync(file)};
   }catch{return null;}
 }
-async function dismissWelcome(page){
-  const welcome=page.locator('#apiWelcomeDialog[open] [data-act="dismiss-api-welcome"]').first();
-  if(await welcome.isVisible())await welcome.click();
+async function dismissWelcome(page,firstVisit=false){
+  const dialog=page.locator('#apiWelcomeDialog');
+  const welcome=dialog.locator('.api-welcome-actions [data-act="dismiss-api-welcome"]');
+  // Rendered shell is not evidence of event wiring. On a fresh home visit
+  // actually require the delayed prompt and dismiss through its real button.
+  await page.locator('#importFile').waitFor({state:'attached',timeout:30000});
+  if(firstVisit){
+    await dialog.waitFor({state:'visible',timeout:30000});
+    assert.equal(await welcome.count(),1);
+    await welcome.click();
+    await dialog.waitFor({state:'hidden'});
+    await page.waitForFunction(()=>state.prefs.apiNoticeDismissed===true);
+  }else{
+    assert.equal(await page.evaluate(()=>state.prefs.apiNoticeDismissed===true),true,'welcome dismissal lost');
+    await dialog.waitFor({state:'hidden'});
+  }
 }
 // Exercise the actual insert/reopen flow and the two unit-correct economics presets.
 async function checkCostFigureHistory(page,w){
@@ -133,7 +146,7 @@ async function assertLayout(page,label) {
       const page=await ctx.newPage();page.on('pageerror',e=>errors.push(e.message));
       await page.goto(origin+'/#/home',{waitUntil:'domcontentloaded'});
       await page.locator('#homeSubjects .home-subject').first().waitFor({state:'visible'});
-      await dismissWelcome(page);
+      await dismissWelcome(page,true);
       await page.locator('#homeAccountPanel').waitFor({state:'visible'});
       for(const id of ['homeAccountRegister','homeAccountLogin']){
         const btn=page.locator('#'+id);assert.ok(await btn.isVisible(),w+' missing '+id);
