@@ -12,7 +12,7 @@ async function scenario(browser,{directory,width,old=false,kind}){
  try{
   const page=await ctx.newPage();page.on('pageerror',e=>errors.push(e.message));await page.goto(origin+'/#/gaodai/entries');await page.locator('#main h1').waitFor({state:'visible'});
   await page.locator('#importFile').waitFor({state:'attached',timeout:30000});
-  assert.equal(await page.evaluate(()=>isHomeRoute()),false);
+  assert.equal(await page.evaluate(()=>document.documentElement.classList.contains('is-home')),false);
   await page.locator('#apiWelcomeDialog').waitFor({state:'hidden'});
   await page.evaluate(({pic,kind})=>window.__localAiHarness(pic,kind),{pic,kind});
   const d=page.locator('#aiDialog[open]');await d.waitFor({state:'visible'});

@@ -60,6 +60,17 @@ function assetResponse(url,method){
     return {status:200,contentType:mime[path.extname(file)]||'application/octet-stream',headers:{'Cache-Control':'no-store'},body:fs.readFileSync(file)};
   }catch{return null;}
 }
+// The formal app runs inside the verified workspace callback; its state
+// is deliberately not a global. Read only the exact mounted guest mirror
+// in this fresh synthetic context, not unrelated localStorage namespaces.
+function persistedWelcomeDismissed(){
+  const workspace=window.__NOTEBOOK_LOCAL_WORKSPACE__;
+  if(workspace?.mounted!==true||workspace.scope!==null||typeof workspace.name!=='function')return false;
+  try{
+    const raw=localStorage.getItem(workspace.name('sanke-cuotiben-v1'));
+    return raw!==null&&JSON.parse(raw)?.prefs?.apiNoticeDismissed===true;
+  }catch{return false}
+}
 async function dismissWelcome(page,firstVisit=false){
   const dialog=page.locator('#apiWelcomeDialog');
   const welcome=dialog.locator('.api-welcome-actions [data-act="dismiss-api-welcome"]');
@@ -71,9 +82,9 @@ async function dismissWelcome(page,firstVisit=false){
     assert.equal(await welcome.count(),1);
     await welcome.click();
     await dialog.waitFor({state:'hidden'});
-    await page.waitForFunction(()=>state.prefs.apiNoticeDismissed===true);
+    await page.waitForFunction(persistedWelcomeDismissed);
   }else{
-    assert.equal(await page.evaluate(()=>state.prefs.apiNoticeDismissed===true),true,'welcome dismissal lost');
+    assert.equal(await page.evaluate(persistedWelcomeDismissed),true,'welcome dismissal lost');
     await dialog.waitFor({state:'hidden'});
   }
 }
