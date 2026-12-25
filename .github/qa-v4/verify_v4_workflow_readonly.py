@@ -141,6 +141,14 @@ with tempfile.TemporaryDirectory() as td:
  result=restore_baseline(raw,d,env,lease,MAIN,BASELINE,paths['baseline'],p/'restore',13900)
  assert result['originalFiles']==15 and not result['candidateReconstructionRequired'] and not result['authorizesDeployment']
  expect_failure(lambda:parse(raw,'0'*64,b['reviewCommit'],MAIN,BASELINE))
+ # A successful restoring publication is a new provider receipt, even when all
+ # 15 restored files are byte-identical. Reject stale and field-spliced receipts.
+ prior={'id':8783013581,'sha':'231555d48f3edc14083a3bf9d01a1cb142171403','releaseRun':51252862053}
+ for stale_baseline in (prior, {**BASELINE,'id':prior['id']}, {**BASELINE,'sha':prior['sha']}, {**BASELINE,'releaseRun':prior['releaseRun']}):
+  expect_failure(lambda:parse(raw,d,b['reviewCommit'],MAIN,stale_baseline))
+  stale={**b,'baselineReceipt':stale_baseline};stale['wiringContract']=contract(stale);oldraw=canonical(stale)
+  expect_failure(lambda:parse(oldraw,sha(oldraw),b['reviewCommit'],MAIN,BASELINE))
+  expect_failure(lambda:parse(oldraw,sha(oldraw),b['reviewCommit'],MAIN,stale_baseline))
  # The historical v98 has different D1 bindings; do not silently roll back to it.
  for incorrect in ('d0e99635-b9fe-45ae-b6a1-b4ccbc65cc13','00000000-0000-0000-0000-000000000000'):
   stale={**b,'closedVersion':incorrect};stale['wiringContract']=contract(stale);bad=canonical(stale);expect_failure(lambda:parse(bad,sha(bad),b['reviewCommit'],MAIN,BASELINE))
