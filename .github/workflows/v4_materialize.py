@@ -78,14 +78,14 @@ def reconstruct(raw,digest,expected_review,actual_main,actual_baseline,paths,out
  for k,pin in expected.items():require(paths[k].is_file() and not paths[k].is_symlink() and sha(paths[k].read_bytes())==PINS[pin],'source pin drift '+k)
  pin=json.loads(paths['pins'].read_text());formal=dict(archive_rows(paths['template'],'formal'));old=dict(archive_rows(paths['baseline']))
  fm={k:sha(v) for k,v in formal.items()};om={k:sha(v) for k,v in old.items()}
- require(len(fm)==241 and fm==pin['resources'] and len(om)==15 and manifest(om)==PINS['baselineManifest'],'resource inventory drift')
+ require(len(fm)==b['resourceCount'] and fm==pin['resources'] and len(om)==15 and manifest(om)==PINS['baselineManifest'],'resource inventory drift')
  index,base=prepare_index(formal['index.html'].decode('utf8'),b);w,p=prepare_bundles(paths['worker'].read_bytes(),paths['proxy'].read_bytes(),b)
  overlay={}
  for k,data in formal.items():overlay[(base.lstrip('/')+k[5:] if k.startswith('data/') else 'test/'+k)]=index if k=='index.html' else data
- require(len(overlay)==241 and not set(overlay)&set(old),'overlay escapes root')
+ require(len(overlay)==b['resourceCount'] and not set(overlay)&set(old),'overlay escapes root')
  out.mkdir();pack_overlay(out/'test-overlay.tar.gz',list(overlay.items()))
  proof={'testArchiveSha256':sha((out/'test-overlay.tar.gz').read_bytes()),'testIndexSha256':sha(index),'candidateManifest':manifest({**om,**{k:sha(v) for k,v in overlay.items()}}),'timedWorkerSha256':sha(w),'timedProxySha256':sha(p)}
  if verify_artifacts:require(all(b[k]==v for k,v in proof.items()),'materialized artifact pin drift')
  write_tree(out/'baseline',old.items());write_tree(out/'candidate',list(old.items())+list(overlay.items()))
  (out/'timed-worker.mjs').write_bytes(w);(out/'timed-proxy.mjs').write_bytes(p)
- return {**proof,'baseFiles':15,'testFiles':241,'authorizesDeployment':False}
+ return {**proof,'baseFiles':15,'testFiles':b['resourceCount'],'authorizesDeployment':False}

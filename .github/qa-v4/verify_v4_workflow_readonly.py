@@ -79,13 +79,15 @@ def verify_recovery_ownership():
  assert attempt(job_rows=cancelled,publisher={**pub,'conclusion':'cancelled'})['releaseRun']==rid
 verify_recovery_ownership()
 
-b={'schemaVersion':4,'scope':SCOPE,'purpose':'isolated-v4-technical-preflight','batch':'a0b1c2d3','start':10000,'end':13900,'reviewCommit':'c'*40,'mainCommit':MAIN,'baselineReceipt':BASELINE,'mainOrigin':'https://lanzaihua.github.io','qaPath':'/test/','proxyOrigin':'https://qa-main-site-acceptance.four-subject-notebook-accounts.pages.dev','accountNameDigests':expected_names('a0b1c2d3'),'shortlinkScopeApproved':False,'routes':ROUTES,'guardCounts':{'auth':27,'data':42},'resourceCount':241,'pins':PINS,'closedVersion':'d0e99635-b9fe-45ae-b6a1-b4ccbc65cc13','qualityCommit':'c'*40,**{k:'a'*64 for k in ARTIFACTS}}
+resource_pins=json.loads((here/'formal-template-pins.json').read_text())
+resource_count=len(resource_pins['resources'])
+b={'schemaVersion':4,'scope':SCOPE,'purpose':'isolated-v4-technical-preflight','batch':'a0b1c2d3','start':10000,'end':13900,'reviewCommit':'c'*40,'mainCommit':MAIN,'baselineReceipt':BASELINE,'mainOrigin':'https://lanzaihua.github.io','qaPath':'/test/','proxyOrigin':'https://qa-main-site-acceptance.four-subject-notebook-accounts.pages.dev','accountNameDigests':expected_names('a0b1c2d3'),'shortlinkScopeApproved':False,'routes':ROUTES,'guardCounts':{'auth':27,'data':42},'resourceCount':resource_count,'pins':PINS,'closedVersion':'d0e99635-b9fe-45ae-b6a1-b4ccbc65cc13','qualityCommit':'c'*40,**{k:'a'*64 for k in ARTIFACTS}}
 b['wiringContract']=contract(b)
 with tempfile.TemporaryDirectory() as td:
  p=Path(td);paths=source_paths(work);raw=canonical(b)
  first=reconstruct(raw,sha(raw),b['reviewCommit'],MAIN,BASELINE,paths,p/'proposal',False)
  b.update({k:first[k] for k in ARTIFACTS});raw=canonical(b);d=sha(raw)
- strict=reconstruct(raw,d,b['reviewCommit'],MAIN,BASELINE,paths,p/'strict',True);assert first==strict
+ strict=reconstruct(raw,d,b['reviewCommit'],MAIN,BASELINE,paths,p/'strict',True);assert first==strict and strict['testFiles']==resource_count and strict['baseFiles']==15
  html=(p/'strict/candidate/test/index.html').read_bytes();assert pinned_site_key(b,html)=='0x4AAAAAAGwugM_xU7bd0dLP'
  assert len(routes_for(b))==23
  # New watcher closure is bound to the same literal and uses no credentials.
@@ -119,10 +121,12 @@ with tempfile.TemporaryDirectory() as td:
  result=restore_baseline(raw,d,env,lease,MAIN,BASELINE,paths['baseline'],p/'restore',13900)
  assert result['originalFiles']==15 and not result['candidateReconstructionRequired'] and not result['authorizesDeployment']
  expect_failure(lambda:parse(raw,'0'*64,b['reviewCommit'],MAIN,BASELINE))
+ for wrong_count in (241,resource_count-1,resource_count+1):
+  wrong=canonical({**b,'resourceCount':wrong_count});expect_failure(lambda:parse(wrong,sha(wrong),b['reviewCommit'],MAIN,BASELINE))
  expect_failure(lambda:restore_baseline(raw,d,env,{**lease,'watchRun':8},MAIN,BASELINE,paths['baseline'],p/'bad',13900))
  text=(work/'pages.yml').read_text();assert 'workflow_dispatch:' in text and 'options: [template-only,' in text and 'default: template-only' in text
  assert text.count('pages: write')==2 and text.count('id-token: write')==2 and text.count('if: steps.gate.outputs.action ==')>=4
  for name in ['v4_stage_literal_job.py','v4_watch_timed_pages_overlay.py','v4_provider_cross_run_gate.py','v4_authorize_timed_pages_publish.py','v4_authorize_timed_pages_restore.py','v4_observe_full_window.py','v4_inspect_dispatch_manifest.py']:
   assert name in text and (work/name).is_file()
  for old in ['v3_stage_literal_job.py','v3_observe_full_window.py','v3_provider_cross_run_gate.py','v3_authorize_timed_pages_publish.py']:assert old not in text
- print(json.dumps({'scope':SCOPE,'closedOnly':True,'testFiles':241,'originalFiles':15,'routeCount':23,'guards':69,'independentRestore':True,'authorizesDeployment':False},sort_keys=True))
+ print(json.dumps({'scope':SCOPE,'closedOnly':True,'testFiles':resource_count,'originalFiles':15,'routeCount':23,'guards':69,'independentRestore':True,'authorizesDeployment':False},sort_keys=True))
