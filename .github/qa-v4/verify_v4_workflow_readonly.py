@@ -81,7 +81,7 @@ verify_recovery_ownership()
 
 resource_pins=json.loads((here/'formal-template-pins.json').read_text())
 resource_count=len(resource_pins['resources'])
-b={'schemaVersion':4,'scope':SCOPE,'purpose':'isolated-v4-technical-preflight','batch':'a0b1c2d3','start':10000,'end':13900,'reviewCommit':'c'*40,'mainCommit':MAIN,'baselineReceipt':BASELINE,'mainOrigin':'https://lanzaihua.github.io','qaPath':'/test/','proxyOrigin':'https://qa-main-site-acceptance.four-subject-notebook-accounts.pages.dev','accountNameDigests':expected_names('a0b1c2d3'),'shortlinkScopeApproved':False,'routes':ROUTES,'guardCounts':{'auth':27,'data':42},'resourceCount':resource_count,'pins':PINS,'closedVersion':'d0e99635-b9fe-45ae-b6a1-b4ccbc65cc13','qualityCommit':'c'*40,**{k:'a'*64 for k in ARTIFACTS}}
+b={'schemaVersion':4,'scope':SCOPE,'purpose':'isolated-v4-technical-preflight','batch':'a0b1c2d3','start':10000,'end':13900,'reviewCommit':'c'*40,'mainCommit':MAIN,'baselineReceipt':BASELINE,'mainOrigin':'https://lanzaihua.github.io','qaPath':'/test/','proxyOrigin':'https://qa-main-site-acceptance.four-subject-notebook-accounts.pages.dev','accountNameDigests':expected_names('a0b1c2d3'),'shortlinkScopeApproved':False,'routes':ROUTES,'guardCounts':{'auth':27,'data':42},'resourceCount':resource_count,'pins':PINS,'closedVersion':CLOSED_ISOLATED_VERSION,'qualityCommit':'c'*40,**{k:'a'*64 for k in ARTIFACTS}}
 b['wiringContract']=contract(b)
 with tempfile.TemporaryDirectory() as td:
  p=Path(td);paths=source_paths(work);raw=canonical(b)
@@ -121,6 +121,9 @@ with tempfile.TemporaryDirectory() as td:
  result=restore_baseline(raw,d,env,lease,MAIN,BASELINE,paths['baseline'],p/'restore',13900)
  assert result['originalFiles']==15 and not result['candidateReconstructionRequired'] and not result['authorizesDeployment']
  expect_failure(lambda:parse(raw,'0'*64,b['reviewCommit'],MAIN,BASELINE))
+ # The historical v98 has different D1 bindings; do not silently roll back to it.
+ for incorrect in ('d0e99635-b9fe-45ae-b6a1-b4ccbc65cc13','00000000-0000-0000-0000-000000000000'):
+  stale={**b,'closedVersion':incorrect};stale['wiringContract']=contract(stale);bad=canonical(stale);expect_failure(lambda:parse(bad,sha(bad),b['reviewCommit'],MAIN,BASELINE))
  for wrong_count in (241,resource_count-1,resource_count+1):
   wrong=canonical({**b,'resourceCount':wrong_count});expect_failure(lambda:parse(wrong,sha(wrong),b['reviewCommit'],MAIN,BASELINE))
  expect_failure(lambda:restore_baseline(raw,d,env,{**lease,'watchRun':8},MAIN,BASELINE,paths['baseline'],p/'bad',13900))
