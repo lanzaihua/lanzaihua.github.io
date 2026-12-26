@@ -45,6 +45,42 @@ def verify_postdeploy_token(text):
    raise ValueError('readback invocation mismatch: '+job)
  return True
 assert verify_postdeploy_token((work/'pages.yml').read_text())
+def verify_authenticated_watch_receipt(raw,b,text):
+ from datetime import datetime,timezone
+ from v4_watch_provider_receipt import create_receipt
+ import hashlib
+ digest=hashlib.sha256(raw).hexdigest();start=b['start'];now=start-600;sha=b['reviewCommit'];repo=1429997824;wf=393135586
+ def at(n):return datetime.fromtimestamp(n,timezone.utc).isoformat()
+ def identity(i,n,st,when):
+  return dict(id=i,run_number=n,workflow_id=wf,event='workflow_dispatch',head_sha=sha,head_branch='review/notebook-main-acceptance',run_attempt=1,status=st,conclusion='success' if st=='completed' else None,created_at=at(when),repository={'id':repo},head_repository={'id':repo},actor={'login':'lanzaihua'},triggering_actor={'login':'lanzaihua'},url='private-extra-field',token='MUST NEVER EMIT')
+ def step(n,st,fin):return dict(name=n,status='completed',conclusion='success',started_at=at(st),completed_at=at(fin))
+ def fixture():
+  i=identity(11,12,'completed',start-6000);w=identity(13,14,'in_progress',start-1500)
+  ij=dict(id=111,run_id=11,name='inspect-dispatch-manifest-only',status='completed',conclusion='success',steps=[step('Verify literal manifest '+digest+' and exact current closed baseline',start-5000,start-4990)])
+  wj=dict(id=131,run_id=13,name='rollback-watch',status='in_progress',conclusion=None,steps=[step(f"Arm exact timed overlay recovery for Pages {b['baselineReceipt']['id']} and cutoff {b['end']}",start-1199,start-1190),step('Verify same-run closed routes for literal '+digest,start-1180,start-1170),step('Seal armed literal manifest '+digest,start-1160,start-1150),dict(name='Wait for owned release to reach terminal state',status='in_progress',conclusion=None,started_at=at(start-1145))])
+  env={'GITHUB_REPOSITORY':'lanzaihua/lanzaihua.github.io','GITHUB_REPOSITORY_ID':str(repo),'GITHUB_REF':'refs/heads/review/notebook-main-acceptance','GITHUB_EVENT_NAME':'workflow_dispatch','GITHUB_RUN_ATTEMPT':'1','GITHUB_SHA':sha,'GITHUB_ACTOR':'lanzaihua','GITHUB_TRIGGERING_ACTOR':'lanzaihua','GITHUB_RUN_ID':'13','GITHUB_RUN_NUMBER':'14','EXPECTED_PUBLISH_NUMBER':'15','EXPECTED_BASELINE_DEPLOYMENT':str(b['baselineReceipt']['id']),'CUTOFF':str(b['end']),'APPROVED_MANIFEST_SHA256':digest}
+  data={'git/ref/heads/main':{'object':{'sha':b['mainCommit']}},'git/ref/heads/review/notebook-main-acceptance':{'object':{'sha':sha}},'actions/runs/11':i,'actions/runs/13':w,'actions/runs/12':identity(12,13,'completed',start-4000),'actions/runs/12/jobs?per_page=30':{'total_count':1,'jobs':[dict(id=121,run_id=12,name='observe-closed-account-routes',status='completed',conclusion='success',steps=[step('Observe the fixed closed public account routes without credentials',start-3990,start-3980)])]},'actions/runs/11/jobs?per_page=30':{'total_count':1,'jobs':[ij]},'actions/runs/13/jobs?per_page=30':{'total_count':2,'jobs':[wj,dict(id=132,run_id=13,name='record-watch-provider-identity',status='in_progress',conclusion=None,steps=[step('Reconstruct exact literal for read-only watcher identity',start-1400,start-1390)])]},f'actions/workflows/{wf}/runs?head_sha={sha}&event=workflow_dispatch&per_page=100':{'total_count':3,'workflow_runs':[w,identity(12,13,'completed',start-4000),i]}}
+  return env,data,i,w,ij,wj
+ e,d,i,w,ij,wj=fixture();out=create_receipt(e,raw,d.__getitem__,now)
+ assert out['inspection']['id']==11 and out['watch']['id']==13 and out['receiptJobId']==132
+ assert out['authorizesDeployment'] is False and out['provesMainlandAcceptance'] is False and 'MUST NEVER EMIT' not in json.dumps(out)
+ cases=[('actor',lambda e,d,i,w,j,k:w['actor'].update(login='not-owner')),('triggering',lambda e,d,i,w,j,k:w['triggering_actor'].update(login='not-owner')),('attempt',lambda e,d,i,w,j,k:w.update(run_attempt=2)),('wrong workflow',lambda e,d,i,w,j,k:w.update(workflow_id=2)),('different repo',lambda e,d,i,w,j,k:w['head_repository'].update(id=7)),('wrong sha',lambda e,d,i,w,j,k:w.update(head_sha='0'*40)),('wrong branch',lambda e,d,i,w,j,k:w.update(head_branch='main')),('early',lambda e,d,i,w,j,k:w.update(created_at=at(start-1801))),('inspection failed',lambda e,d,i,w,j,k:i.update(conclusion='failure')),('inspection attempt',lambda e,d,i,w,j,k:i.update(run_attempt=2)),('missing inspect step',lambda e,d,i,w,j,k:j.update(steps=[])),('stale inspection',lambda e,d,i,w,j,k:j['steps'][0].update(completed_at=at(start-7201))),('closure failed',lambda e,d,i,w,j,k:k['steps'][1].update(conclusion='failure')),('seal missing',lambda e,d,i,w,j,k:k['steps'].pop(2)),('wrong watch job',lambda e,d,i,w,j,k:k.update(run_id=12)),('wrong actor env',lambda e,d,i,w,j,k:e.update(GITHUB_TRIGGERING_ACTOR='other')),('wrong next',lambda e,d,i,w,j,k:e.update(EXPECTED_PUBLISH_NUMBER='16')),('wrong baseline',lambda e,d,i,w,j,k:e.update(EXPECTED_BASELINE_DEPLOYMENT='1')),('wrong end',lambda e,d,i,w,j,k:e.update(CUTOFF='1')),('branch moved',lambda e,d,i,w,j,k:d['git/ref/heads/review/notebook-main-acceptance']['object'].update(sha='0'*40)),('unrelated predecessor',lambda e,d,i,w,j,k:d['actions/runs/12/jobs?per_page=30']['jobs'][0].update(name='inspect-watch-provider-context')),('failed predecessor',lambda e,d,i,w,j,k:d['actions/runs/12'].update(conclusion='failure')),('late predecessor',lambda e,d,i,w,j,k:d['actions/runs/12/jobs?per_page=30']['jobs'][0]['steps'][0].update(completed_at=at(start-1499))),('stale closed proof',lambda e,d,i,w,j,k:k['steps'][0].update(completed_at=at(start-1360)))]
+ for name,change in cases:
+  e,d,i,w,ij,wj=fixture();change(e,d,i,w,ij,wj)
+  try:create_receipt(e,raw,d.__getitem__,now)
+  except (ValueError,KeyError):pass
+  else:raise AssertionError(name)
+ for t in [start-1201,start-179]:
+  e,d,*_=fixture()
+  try:create_receipt(e,raw,d.__getitem__,t)
+  except ValueError:pass
+  else:raise AssertionError("bad time")
+ block=text.split('  record-watch-provider-identity:\n',1)[1].split('  restore-timed-overlay:\n',1)[0]
+ assert text.count('  record-watch-provider-identity:\n')==1 and block.count('GH_TOKEN: ${{ github.token }}')==2
+ assert 'pages: write' not in block and 'id-token: write' not in block and 'environment:' not in block and 'secrets.' not in block
+ assert 'v4_watch_provider_receipt.py' in block and 'actions: read' in block and 'contents: read' in block and 'deployments: read' in block
+ assert "inputs.operation == 'restore-watch'" in block and 'github.run_attempt == 1' in block
+
 from v4_watch_timed_pages_overlay import resolve_cancelled_overlay
 def verify_recovery_ownership():
  # Synthetic provider records model the real failure class: a deploy step
@@ -193,6 +229,7 @@ with tempfile.TemporaryDirectory() as td:
  for wrong_count in (241,resource_count-1,resource_count+1):
   wrong=canonical({**b,'resourceCount':wrong_count});expect_failure(lambda:parse(wrong,sha(wrong),b['reviewCommit'],MAIN,BASELINE))
  expect_failure(lambda:restore_baseline(raw,d,env,{**lease,'watchRun':8},MAIN,BASELINE,paths['baseline'],p/'bad',13900))
+ verify_authenticated_watch_receipt(raw,b,(work/'pages.yml').read_text())
  text=(work/'pages.yml').read_text();assert 'workflow_dispatch:' in text and 'options: [template-only,' in text and 'default: template-only' in text
  assert text.count('pages: write')==2 and text.count('id-token: write')==2 and text.count('if: steps.gate.outputs.action ==')>=4
  for name in ['v4_stage_literal_job.py','v4_watch_timed_pages_overlay.py','v4_provider_cross_run_gate.py','v4_authorize_timed_pages_publish.py','v4_authorize_timed_pages_restore.py','v4_observe_full_window.py','v4_inspect_dispatch_manifest.py']:

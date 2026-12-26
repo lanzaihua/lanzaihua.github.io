@@ -194,6 +194,30 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: VERIFIED_BASELINE_DIR="$RUNNER_TEMP/notebook-recovery/baseline" python3 .github/workflows/v4_watch_timed_pages_overlay.py
+  record-watch-provider-identity:
+    if: inputs.operation == 'restore-watch' && github.event_name == 'workflow_dispatch' && github.repository == 'lanzaihua/lanzaihua.github.io' && github.ref == 'refs/heads/review/notebook-main-acceptance' && github.run_attempt == 1
+    permissions:
+      actions: read
+      contents: read
+      deployments: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      EXPECTED_PUBLISH_NUMBER: ${{ inputs.publish_number }}
+      EXPECTED_BASELINE_DEPLOYMENT: ${{ inputs.baseline_deployment }}
+      CUTOFF: ${{ inputs.cutoff }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Reconstruct exact literal for read-only watcher identity
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/workflows/v4_stage_literal_job.py watch-arm "$RUNNER_TEMP/notebook-watch-proof"
+      - name: Record exact authenticated provider watch identity without deployment credentials
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/workflows/v4_watch_provider_receipt.py
   restore-timed-overlay:
     if: always() && !cancelled() && inputs.operation == 'restore-watch' && needs.package.result == 'success' && needs.rollback-watch.result == 'success' && needs.rollback-watch.outputs.publish_run != ''
     needs: [package, rollback-watch]
