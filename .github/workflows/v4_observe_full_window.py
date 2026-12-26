@@ -64,7 +64,12 @@ def observe(batch, html, examine=inspect, proof=probe_signup_proof, now=time.tim
     while now()<start: sleep(min(4,max(0,start-now())))
     rounds=[];posted=False;proof_ok=False
     # Reserve time for the one real POST and never retry it.
-    while now()+PROCESS_TIMEOUT_SECONDS+16<=deadline and len(rounds)<5:
+    # A fast run of closed responses can exhaust a fixed five-round cap
+    # long before the immutable readiness deadline. Poll only the same
+    # credential-free OPTIONS inventory at eight-second intervals; retain
+    # the original deadline and reserve for a single proof POST.
+    max_rounds=1+(deadline-start)//8
+    while now()+PROCESS_TIMEOUT_SECONDS+16<=deadline and len(rounds)<max_rounds:
         with ThreadPoolExecutor(max_workers=expected) as pool: rows=list(pool.map(examine,routes))
         rounds.append(rows)
         if (now()+16<=deadline and len(rows)==expected and

@@ -149,6 +149,31 @@ with tempfile.TemporaryDirectory() as td:
  calls=[]
  r=observe(b,html,examine=lambda q:{'path':q[0],'method':q[1],'verified':True,'status':204},proof=lambda *a,**k:calls.append(1) or True,now=lambda:b['start'],sleep=lambda x:None)
  assert r['verified'] and calls==[1] and r['aiRelayOptionsOnly']
+
+ # A fast closed response must not exhaust retries at ~40 seconds.
+ # This reproduces batch 36f59669, then opens at +64s; only OPTIONS
+ # is repeated and the one POST may be made only after exact 23/23.
+ def model_observer(open_at=None, poison=False, proof_result=True):
+  tick=[b['start']]; calls=[]
+  def clock():return tick[0]
+  def sleep(n):tick[0]+=n
+  def examine(q):
+   status=503 if poison else (204 if open_at is not None and tick[0]>=b['start']+open_at else 404)
+   return {'path':q[0],'method':q[1],'verified':status==204,'status':status}
+  def proof(*a,**k):calls.append(clock());return proof_result
+  out=observe(b,html,examine=examine,proof=proof,now=clock,sleep=sleep)
+  assert tick[0]<=b['start']+115 and len(calls)<=1
+  return out,calls
+ late,calls=model_observer(64)
+ assert late['verified'] and len(late['rounds'])==9 and calls==[b['start']+64]
+ never,calls=model_observer()
+ assert not never['verified'] and not never['signupProofPostAttempted'] and calls==[] and len(never['rounds'])>5
+ too_late,calls=model_observer(112)
+ assert not too_late['verified'] and calls==[]
+ poison,calls=model_observer(poison=True)
+ assert not poison['verified'] and len(poison['rounds'])==1 and calls==[]
+ rejected,calls=model_observer(64,proof_result=False)
+ assert not rejected['verified'] and rejected['signupProofPostAttempted'] and len(calls)==1
  env={'GITHUB_REPOSITORY':'lanzaihua/lanzaihua.github.io','GITHUB_REPOSITORY_ID':'1429997824','GITHUB_REF':'refs/heads/review/notebook-main-acceptance','GITHUB_EVENT_NAME':'workflow_dispatch','GITHUB_RUN_ATTEMPT':'1','GITHUB_SHA':'c'*40,'GITHUB_RUN_ID':'7','GITHUB_RUN_NUMBER':'9','GITHUB_ACTOR':'owner','GITHUB_TRIGGERING_ACTOR':'owner'}
  lease={'mode':'timed-v4-restore-only','manifestSha256':d,'commit':'c'*40,'watchRun':7,'watchNumber':9,'publishNumber':10,'actor':'owner','baselineDeployment':BASELINE['id']}
  result=restore_baseline(raw,d,env,lease,MAIN,BASELINE,paths['baseline'],p/'restore',13900)
