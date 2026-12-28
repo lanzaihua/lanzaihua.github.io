@@ -30,7 +30,15 @@ async function serve(route){
  assert(boxes.reg.width>=40&&boxes.login.width>=40,'unusable account controls');
  assert.equal(await p.locator('a[href*="github.com"]').count(),0,'unexpected external README link');
  assert.equal(await p.locator('.home-repo-link').count(),1);assert(!((await p.locator('#homeFootNote').innerText()).trim()==='本机保存'));
- await p.locator('.home-settings-btn').click();await p.waitForTimeout(150);assert(await p.locator('dialog[open], [role=dialog]').count()>0,'settings did not open');
+ const welcome=p.locator('#apiWelcomeDialog[open]');
+ await welcome.locator('#apiWelcomeTitle').waitFor({state:'visible'});
+ assert(await welcome.locator('[data-act="configure-api-welcome"]').isVisible());
+ await welcome.locator('.api-welcome-actions [data-act="dismiss-api-welcome"]').click();
+ await welcome.waitFor({state:'detached'});
+ assert.equal(await p.locator('#settings[open]').count(),0,'browse should not open settings');
+ await p.locator('.home-settings-btn').click();
+ await p.locator('#settings[open] #settingsTitle').waitFor({state:'visible'});
+ assert.equal(await welcome.count(),0,'welcome reopened over settings');
  assert(!errors.length,errors.join('\n'));assert.equal(outbound,0,'closed page attempts external request');
  await c.close();console.log('actual viewport verified',width,height);
  }

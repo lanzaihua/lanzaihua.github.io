@@ -166,6 +166,101 @@ test('shortlink build config is injected without hardcoding a worker URL', () =>
 test('GitHub Pages workflow publishes a shortlink-capable artifact', () => {
   const workflowDir = path.join(ROOT, '.github/workflows');
   const wf = read('.github/workflows/pages.yml');
+  if (/^name: Notebook V5 isolated timed acceptance with independent recovery\r?$/m.test(wf)) {
+    const {spawnSync}=require('node:child_process');
+    const qa=path.join(ROOT,'.github/qa-v5');
+    const tmp=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'shortlink-v5-'));
+    try {
+      // Lock the reviewed dispatch-only workflow (read-only inspection, scoped preview
+      // and independent rollback). test-workflow-v5.py checks its semantics in V5 CI.
+      assert.equal(require('node:crypto').createHash('sha256').update(wf).digest('hex'),
+        '4171d16a6a37029539166f0e84601a979ff46bfecc2c45d960dc7db3b5cab1cd');
+      const py=String.raw`
+import json, sys
+from pathlib import Path
+import reconstruct as r
+out=Path(sys.argv[1])
+b=json.loads(Path('compile-fixture.json').read_bytes())
+assert b['purpose']=='technical-only'
+actual=dict(actual_review=b['reviewCommit'],actual_main=b['mainCommit'],actual_baseline=b['baselineReceipt'],actual_versions=b['cloudVersions'],actual_preview=b['closedPreview'])
+def build(data,name,verify=True):
+ raw=r.canon(data)
+ return r.reconstruct(raw,r.sha(raw),actual,Path('closed-main-template-v5.tar.gz'),Path('rollback-pages.tar.gz'),out/name,now=b['start']-1000,verify=verify)
+for key,value,reason in [('purpose','human-acceptance','contract digest'),('reviewCommit','0'*40,'repo drift'),('closedPreview','00000000-0000-0000-0000-000000000000','preview drift')]:
+ try: build({**b,key:value},'invalid')
+ except ValueError as err: assert str(err)==reason,str(err)
+ else: raise AssertionError('accepted altered '+key)
+proof=build(b,'draft',False)
+for key in ('candidateIndexSha','overlaySha','candidateManifest'): b[key]=proof[key]
+assert build(b,'verified')==proof and proof['authorizesDeployment'] is False
+pins=json.loads(Path('static-pins.json').read_bytes())
+r.extract(Path('closed-main-template-v5.tar.gz'),pins['files'],out/'closed','formal',b['pins']['templateSha'])
+`;
+      const checked=spawnSync('python3',['-B','-c',py,tmp],{cwd:qa,encoding:'utf8',timeout:90000,env:{...process.env,PYTHONOPTIMIZE:'0'}});
+      assert.equal(checked.status,0,checked.error?.message||checked.stderr);
+      for(const folder of ['verified/baseline','closed','verified/candidate/test']){
+        const index=path.join(tmp,folder,'index.html'),html=fs.readFileSync(index,'utf8');
+        const check=spawnSync(process.execPath,[path.join(ROOT,'tools/verify-shortlink-build.js')],{env:{...process.env,PAGES_INDEX:index},encoding:'utf8',timeout:10000});
+        assert.doesNotMatch(html,/__SHORTLINK_API_BASE__[^\n]*workers\.dev/);
+        if(folder==='verified/baseline'){
+          assert.equal(check.status,0,check.stderr);
+          assert.match(html,/window\.__SHORTLINK_API_BASE__ = window\.__SHORTLINK_API_BASE__ \|\| "https:\/\/four-subject-notebook\.pages\.dev\/api";/);
+          assert.match(check.stdout,/api=https:\/\/four-subject-notebook\.pages\.dev\/api,/);
+          continue;
+        }
+        // No production fallback in either the closed template or the test overlay.
+        assert.equal(check.status,1);
+        assert.deepEqual(check.stderr.split('\n').filter(s=>s.startsWith(' - ')).map(s=>s.split(' ')[2]),
+          ['SHORTLINK_API_BASE','SHORTLINK_TURNSTILE_SITE_KEY']);
+        assert.match(check.stderr,/SHORTLINK_API_BASE 为空/);
+        assert.match(check.stderr,/SHORTLINK_TURNSTILE_SITE_KEY 为空/);
+        assert.match(html,/window\.__SHORTLINK_API_BASE__ = window\.__SHORTLINK_API_BASE__ \|\| "";/);
+        assert.match(html,/window\.__SHORTLINK_TURNSTILE_SITE_KEY__ = window\.__SHORTLINK_TURNSTILE_SITE_KEY__ \|\| "";/);
+        if(folder==='closed'){
+          assert.doesNotMatch(html,/window\.__NOTEBOOK_MAIN_QA__=true/);
+          continue;
+        }
+        const cfg=JSON.parse(html.match(/^const qaConfig=(.+);$/m)[1]);
+        const fixture=JSON.parse(read('.github/qa-v5/compile-fixture.json'));
+        assert.equal(cfg.qaWiringDigest,fixture.contract);
+        assert.equal(cfg.qaShortlinkWiringDigest,fixture.contract);
+        assert.deepEqual(cfg.qaWindow,{startMs:fixture.start*1000,endMs:fixture.end*1000});
+        const {startMs,endMs}=cfg.qaWindow;
+        const origin='https://lanzaihua.github.io',location={origin,pathname:'/test/',hash:''};
+        const window={location,performance,__SHORTLINK_API_BASE__:'https://fallback.invalid'};
+        const vm=require('node:vm');
+        const ctx=vm.createContext({window,URL,URLSearchParams,Date:{now:()=>startMs}});
+        for(const name of ['createNotebookAttachmentCodec','createPagesCloudAdapter','shortlinkApiBase']){
+          const body=html.match(new RegExp('^function '+name+'\\([^]*?^}', 'm'))[0];
+          vm.runInContext(body,ctx);
+        }
+        const bootstrap=html.match(/^window\.__NOTEBOOK_MAIN_QA__=true;.*\nwindow\.__NOTEBOOK_CLOUD_MIGRATION__=createPagesCloudAdapter\(qaConfig,.*$/m)[0];
+        const adapter=config=>{
+          ctx.qaConfig=config;
+          vm.runInContext(bootstrap,ctx);
+          return window.__NOTEBOOK_CLOUD_MIGRATION__;
+        };
+        const active=adapter(cfg);
+        assert.equal(ctx.shortlinkApiBase(),'https://qa-main-site-acceptance.four-subject-notebook-accounts.pages.dev/test/api/shortlink');
+        for(const now of [startMs-1,endMs]){
+          ctx.Date.now=()=>now;
+          assert.equal(ctx.shortlinkApiBase(),'');
+        }
+        ctx.Date.now=()=>startMs;
+        for(const overrides of [{qaShortlinkEnabled:false},{qaShortlinkWiringDigest:'0'.repeat(64)}]){
+          adapter({...cfg,...overrides});
+          assert.equal(ctx.shortlinkApiBase(),'');
+        }
+        window.__NOTEBOOK_CLOUD_MIGRATION__=active;
+        location.pathname='/';assert.equal(ctx.shortlinkApiBase(),'');
+        location.pathname='/test/';location.origin='https://wrong.invalid';assert.equal(ctx.shortlinkApiBase(),'');
+        location.origin=origin;
+        window.__NOTEBOOK_CLOUD_MIGRATION__={qaWindowExpired:()=>false,qaShortlinkBase:()=>'https://wrong.invalid'};
+        assert.equal(ctx.shortlinkApiBase(),'');
+      }
+    } finally { fs.rmSync(tmp,{recursive:true,force:true}); }
+    return;
+  }
   // V4 keeps the immutable rollback and the closed review template separate.
   // Only an explicitly scoped timed materialization may inject the public shortlink config.
   if (/^name: Notebook V4 isolated timed acceptance with independent recovery\r?$/m.test(wf)) {
