@@ -1,14 +1,4 @@
-name: V4 closed notebook candidate
-on:
-  push:
-    branches: [review/notebook-main-acceptance]
-    paths:
-      - '.github/qa-v4/**'
-      - '.github/workflows/quality-v4-closed.yml'
-      - '.github/workflows/pages.yml'
-      - '.github/workflows/v4_*.py'
-      - 'tests/shortlink.test.js'
-  workflow_dispatch:
+name: V5 closed notebook candidate
 permissions: {}
 jobs:
   inspect:
@@ -18,43 +8,47 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 22
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
-          persist-credentials: false
-          fetch-depth: 2
-      - name: Report exact read-only Git checkout identity
-        run: |
-          python3 - <<'PY_RECEIPT'
-          import json, os, subprocess
-          def git(*args):
-              return subprocess.check_output(['git', *args], text=True).strip()
-          head=git('rev-parse','HEAD')
-          assert head==os.environ['GITHUB_SHA']
-          tree=git('rev-parse','HEAD^{tree}')
-          parent=git('rev-parse','HEAD^')
-          parent_tree=git('rev-parse',parent+'^{tree}')
-          parent_count=len(git('show','-s','--format=%P','HEAD').split())
-          assert parent_count==1
-          receipt={'head':head,'tree':tree,'parent':parent,'parentTree':parent_tree,'committedAt':git('show','-s','--format=%cI','HEAD'),'leaves':len(git('ls-tree','-r','--name-only','HEAD').splitlines()),'runId':int(os.environ['GITHUB_RUN_ID']),'attempt':int(os.environ['GITHUB_RUN_ATTEMPT']),'ref':os.environ['GITHUB_REF'],'event':os.environ['GITHUB_EVENT_NAME'],'authorizesDeployment':False}
-          print('NOTEBOOK_CHECKOUT_RECEIPT '+json.dumps(receipt,sort_keys=True))
-          PY_RECEIPT
-      - name: Verify closed V4 candidate and independently pinned old website
-        run: |
-          python3 .github/qa-v4/verify_closed_v4.py \
-            .github/qa-v4/closed-formal-template.tar.gz \
-            .github/workflows/rollback-pages.tar.gz \
-            .github/qa-v4/closed-worker.bundle.mjs \
-            .github/qa-v4/closed-proxy.bundle.mjs
-      - name: Verify V4 timed materialization and fail-closed orchestration
-        run: python3 .github/qa-v4/verify_v4_workflow_readonly.py
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci --ignore-scripts
-      - name: Verify exact closed product regressions and source overlay
-        run: python3 .github/qa-v4/verify_closed_product.py
-      - name: Install pinned Playwright browser
-        run: npx --no-install playwright-core install --with-deps chromium
-      - name: Verify exact closed product browser layouts
-        run: FORMAL_BROWSER_ONLY=1 python3 .github/qa-v4/verify_closed_product.py
+    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      with:
+        persist-credentials: false
+        fetch-depth: 2
+    - name: Report exact read-only Git checkout identity
+      run: "python3 - <<'PY_RECEIPT'\nimport json, os, subprocess\ndef git(*args):\n\
+        \    return subprocess.check_output(['git', *args], text=True).strip()\nhead=git('rev-parse','HEAD')\n\
+        assert head==os.environ['GITHUB_SHA']\ntree=git('rev-parse','HEAD^{tree}')\n\
+        parent=git('rev-parse','HEAD^')\nparent_tree=git('rev-parse',parent+'^{tree}')\n\
+        parent_count=len(git('show','-s','--format=%P','HEAD').split())\nassert parent_count==1\n\
+        receipt={'head':head,'tree':tree,'parent':parent,'parentTree':parent_tree,'committedAt':git('show','-s','--format=%cI','HEAD'),'leaves':len(git('ls-tree','-r','--name-only','HEAD').splitlines()),'runId':int(os.environ['GITHUB_RUN_ID']),'attempt':int(os.environ['GITHUB_RUN_ATTEMPT']),'ref':os.environ['GITHUB_REF'],'event':os.environ['GITHUB_EVENT_NAME'],'authorizesDeployment':False}\n\
+        print('NOTEBOOK_CHECKOUT_RECEIPT '+json.dumps(receipt,sort_keys=True))\nPY_RECEIPT\n"
+    - name: Verify closed V5 candidate and independently pinned old website
+      run: python3 .github/qa-v5/protected/verify-closed-template-v5.py
+    - name: Verify V5 timed materialization and fail-closed orchestration
+      run: cd .github/qa-v5 && python3 test-workflow-v5.py && python3 verify-v5-native-quality.py
+    - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+      with:
+        node-version: 22
+        cache: npm
+    - run: npm ci --ignore-scripts
+    - name: Verify exact closed product regressions and source overlay
+      run: 'python3 .github/qa-v5/restore-quality-v5-source.py .github/qa-v5/quality-source.tar.gz
+        "$RUNNER_TEMP/notebook-v5-source"
+
+        python3 .github/qa-v5/quality-v5-product.py "$RUNNER_TEMP/notebook-v5-source"
+        "$GITHUB_WORKSPACE"'
+    - name: Install pinned Playwright browser
+      run: npx --no-install playwright-core install --with-deps chromium
+    - name: Verify exact closed product browser layouts
+      run: FORMAL_BROWSER_ONLY=1 python3 .github/qa-v5/quality-v5-product.py "$RUNNER_TEMP/notebook-v5-source"
+        "$GITHUB_WORKSPACE"
+'on':
+  push:
+    branches:
+    - review/notebook-main-acceptance
+    paths:
+    - .github/qa-v4/**
+    - .github/workflows/quality-v4-closed.yml
+    - .github/workflows/pages.yml
+    - .github/workflows/v4_*.py
+    - tests/shortlink.test.js
+    - .github/qa-v5/**
+  workflow_dispatch: null
