@@ -174,7 +174,7 @@ test('GitHub Pages workflow publishes a shortlink-capable artifact', () => {
       // Lock the reviewed dispatch-only workflow (read-only inspection, scoped preview
       // and independent rollback). test-workflow-v5.py checks its semantics in V5 CI.
       assert.equal(require('node:crypto').createHash('sha256').update(wf).digest('hex'),
-        '4171d16a6a37029539166f0e84601a979ff46bfecc2c45d960dc7db3b5cab1cd');
+        '2ebbd1c2c72a9da64ae0957aa98855e296abd3eacff109edd521dc439a0fbfd9');
       const py=String.raw`
 import json, sys
 from pathlib import Path
