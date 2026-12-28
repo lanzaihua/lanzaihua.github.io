@@ -5,7 +5,7 @@ s=importlib.util.spec_from_file_location('active',p/'active-provider-v5.py');m=i
 b=json.loads((p.parent/'compile-fixture.json').read_text());raw=m.l.canon(b);digest=m.l.sha(raw)
 v={k:'22345678-1234-1234-1234-123456789ab'+str(i) for i,k in enumerate(sorted(m.c.NAMES))};preview='22345678-1234-1234-1234-123456789ab9'
 h={k:str(i+1)*64 for i,k in enumerate(('auth','data','share'))}
-lease=dict(**b,mode='timed-v5-publish-only',manifestSha256=digest,timedCloudVersions=v,timedPreview=preview,timedGuardHashes=h,operatorKeySha256="5"*64,operatorReceiptSha256="6"*64)
+lease=dict(**b,mode='timed-v5-publish-only',manifestSha256=digest,timedCloudVersions=v,timedPreviewPlan={'project':'four-subject-notebook-accounts','branch':'qa-main-site-acceptance','closedPreview':b['closedPreview'],'workerSha256':'9'*64,'routesSha256':'8'*64,'contract':b['contract'],'start':b['start'],'end':b['end']},timedGuardHashes=h,operatorKeySha256="5"*64,operatorReceiptSha256="6"*64)
 def fixture():
  c={};db={}
  def plain(k,val):return {'name':k,'type':'plain_text','text':val}
@@ -20,13 +20,13 @@ def fixture():
   c[path+'/schedules']={'schedules':[{'cron':'* * * * *'}] if role in ('rollback','open') else []}
  d=f'/accounts/{m.c.ACCOUNT}/pages/projects/four-subject-notebook-accounts/deployments/{preview}'
  flags={'ACCOUNT_GATEWAY_ENABLED':'0','QA_ENABLED':'1','QA_SHORTLINK_ENABLED':'1','QA_CONTRACT_HASH':b['contract'],'QA_BATCH':b['contract'],'QA_GENERATION':b['contract'],'QA_START':str(b['start']),'QA_END':str(b['end'])}
- c[d]={'id':preview,'environment':'preview','aliases':[m.c.EDGE],'latest_stage':{'status':'success'},'env_vars':{k:{'value':v} for k,v in flags.items()},'services':{'QA_NOTEBOOK_SERVICE':{'service':'four-subject-notebook-human-check','environment':'production'},'QA_SHORTLINK':{'service':'four-subject-shortlink-qa-isolated','environment':'production'}}}
+ c[d]={'id':preview,'environment':'preview','aliases':[m.c.EDGE],'latest_stage':{'status':'success'},'deployment_trigger':{'metadata':{'branch':'qa-main-site-acceptance'}},'env_vars':{k:{'value':v} for k,v in flags.items()},'services':{'QA_NOTEBOOK_SERVICE':{'service':'four-subject-notebook-human-check','environment':'production'},'QA_SHORTLINK':{'service':'four-subject-shortlink-qa-isolated','environment':'production'}}}
  c[d.rsplit('/',1)[0]+'?per_page=20&page=1']={'result':[{'id':preview,'aliases':[m.c.EDGE]}],'result_info':{'page':1,'per_page':20,'count':1,'total_count':1,'total_pages':1}}
  for role,id in [('auth',m.AUTH),('data',m.DATA),('share',m.SHARE)]:
   row=dict(batch=b['contract'],generation=b['contract'],starts_at=b['start'],expires_at=b['end'],enabled=1) if role=='share' else dict(slot=1,role=role,scope=b['scope'],batch=b['contract'],starts=b['start'],expires=b['end'],ready=1)
   db[id]={'markers':[row],'guardCount':b['guards'][role],'guardSha':h[role],'temporaryCount':0}
  return c,db,d
-def check(c,db,ls=lease,now=b['start']+20):return m.verify_active(lambda k:copy.deepcopy(c[k]),b,ls,digest,lease|{'mode':'timed-v5-restore-only'},lambda:now)
+def check(c,db,ls=lease,now=b['start']+20):return m.verify_active(lambda k:copy.deepcopy(c[k]),b,ls,digest,lease|{'mode':'timed-v5-restore-only'},lambda:now,preview)
 c,db,d=fixture();assert check(c,db)['authorizesDeployment'] is False
 a=f'/accounts/{m.c.ACCOUNT}/workers/scripts/{m.c.NAMES["account"][0]}';r=f'/accounts/{m.c.ACCOUNT}/workers/scripts/{m.c.NAMES["rollback"][0]}'
 def reject(fn,ls=lease,now=b['start']+20):
@@ -46,4 +46,6 @@ reject(lambda c,db,d:c[d.rsplit('/',1)[0]+'?per_page=20&page=1']['result'][0].up
 reject(lambda *x:None,now=b['start']-1)
 reject(lambda *x:None,now=b['start']+151)
 reject(lambda *x:None,ls=lease|{'timedPreview':b['closedPreview']})
-print('Active V5 provider gate: six distinct preapproved versions, two schedulers, timed preview, exact D1 bindings and independently pinned guard hashes; 12 closed/mismatched cases refused, fixture-only.')
+reject(lambda c,db,d:c[d]['deployment_trigger']['metadata'].update(branch='main'))
+reject(lambda *x:None,ls=lease|{'timedPreviewPlan':lease['timedPreviewPlan']|{'branch':'main'}})
+print('Active V5 provider gate: six distinct preapproved versions, two schedulers, timed preview, exact D1 bindings and independently pinned guard hashes; 14 closed/mismatched cases refused, fixture-only.')

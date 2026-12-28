@@ -408,6 +408,8 @@ jobs:
         NOTEBOOK_QA_SCOPED_RECEIPT_B64: ${{ secrets.NOTEBOOK_QA_SCOPED_RECEIPT_B64 }}
         NOTEBOOK_QA_SCOPED_RECEIPT_SIG: ${{ secrets.NOTEBOOK_QA_SCOPED_RECEIPT_SIG }}
         NOTEBOOK_QA_OPERATOR_PUBLIC_KEY: ${{ secrets.NOTEBOOK_QA_OPERATOR_PUBLIC_KEY }}
+        NOTEBOOK_QA_TIMED_PREVIEW_RECEIPT_B64: ${{ secrets.NOTEBOOK_QA_TIMED_PREVIEW_RECEIPT_B64 }}
+        NOTEBOOK_QA_TIMED_PREVIEW_RECEIPT_SIG: ${{ secrets.NOTEBOOK_QA_TIMED_PREVIEW_RECEIPT_SIG }}
         VERIFIED_LITERAL_MANIFEST: ${{ runner.temp }}/notebook-publish/batch.json
         VERIFIED_BASELINE_DIR: ${{ runner.temp }}/notebook-publish/baseline
       run: python3 .github/qa-v5/protected/publish-runner-v5.py

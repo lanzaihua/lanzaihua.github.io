@@ -30,12 +30,21 @@ def main():
  check_watch();owner=(int(e['GITHUB_RUN_ID']),e['GITHUB_SHA']);queue=importlib.import_module('active-pages-operations');own=gate.api('actions/runs/'+str(owner[0]));peer=gate.api('actions/runs/'+str(wid));queue.no_other_active_actions(gate.api,own,allowed_peer=peer);baseline=gate.deployments(*owner);w.verify_batch_baseline(b,baseline)
  roots=gate.baseline_urls(Path(e['VERIFIED_BASELINE_DIR']),b);gate.verify_root_files(roots)
  gate.need(all(gate.public(x)[0]==404 for x in ('/test/','/test/index.html')),'already open')
+ # Verify exact protected preflight step from the authenticated own run, not
+ # a caller-provided timestamp or a job name alone.
+ cross=importlib.import_module('cross-run-v5')
+ jobs=gate.api('actions/runs/'+str(owner[0])+'/jobs?per_page=30')
+ j=cross.job(jobs,owner[0],'inspect-protected-lease-before-open','completed','success')
+ step=cross.step(j,'Verify protected lease pins and independent watch before enabling isolated accounts','completed','success')
+ completed=int(cross.ts(step['completed_at']))
+ pr=base64.b64decode(e['NOTEBOOK_QA_TIMED_PREVIEW_RECEIPT_B64'],validate=True)
+ preview=att.verify_preview(pr,e['NOTEBOOK_QA_TIMED_PREVIEW_RECEIPT_SIG'],e['NOTEBOOK_QA_OPERATOR_PUBLIC_KEY'],b,lease,restore,digest,int(time.time()),owner[0],completed)
  cf,_=readers.cloud_reader(e['NOTEBOOK_QA_READ_ONLY_TOKEN'])
- a.verify_active(cf,b,lease,digest,restore,time.time)
+ a.verify_active(cf,b,lease,digest,restore,time.time,preview)
  with ThreadPoolExecutor(max_workers=28) as pool:
   rows=list(pool.map(o.options,o.r.ROUTES))
  gate.need(len(rows)==28 and {tuple(x['route']) for x in rows}==set(o.r.ROUTES) and all(x['verified'] and x['status']==204 for x in rows),'route preflight failed')
- a.verify_active(cf,b,lease,digest,restore,time.time)
+ a.verify_active(cf,b,lease,digest,restore,time.time,preview)
  check_watch();queue.no_other_active_actions(gate.api,own,allowed_peer=peer);gate.need(gate.deployments(*owner)==baseline and gate.api('git/ref/heads/main')['object']['sha']==b['mainCommit'],'baseline changed')
  gate.need(b['start']<=int(time.time())<=b['start']+150,'publish time expired')
  with open(e['GITHUB_OUTPUT'],'a') as f:f.write('action=publish\n')
