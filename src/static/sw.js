@@ -22,6 +22,7 @@ self.addEventListener('fetch', function (event) {
   var url = new URL(req.url);
   if (req.method !== 'GET' || url.origin !== self.location.origin) return;
   if (url.pathname.indexOf('/api/') === 0) return;
+  if (url.pathname === '/admin' || url.pathname.startsWith('/admin/')) return;
   if (url.pathname.slice(-6) === '/sw.js') return;
   event.respondWith(fetch(req).then(function (res) {
     if (res && res.status === 200 && !req.headers.get('range') && req.mode !== 'no-cors') {

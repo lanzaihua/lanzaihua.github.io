@@ -8,6 +8,7 @@ const staticFiles=fs.existsSync(staticDir)?fs.readdirSync(staticDir):[];
 const bankSrc=path.join(root,'dist-pages','data','bank.json');const bankDest=path.join(root,'data','bank.json');
 const splitDir=path.join(root,'dist-pages','data');const splitFiles=fs.existsSync(splitDir)?fs.readdirSync(splitDir).filter(f=>/^bank-(index|[a-z]+)\.json$/.test(f)):[];
 const dataFiles=[...splitFiles,'skills-pack.json.gz'];
+const adminFiles=['index.html','admin.css','admin.js'];const adminRoot=path.join(root,'admin','announcements');const adminDist=path.join(root,'dist-pages','admin','announcements');const adminSource=path.join(root,'src','admin','announcements');if(!check)fs.mkdirSync(adminRoot,{recursive:true});for(const f of adminFiles){const src=path.join(adminSource,f),dist=path.join(adminDist,f),dest=path.join(adminRoot,f);if(!fs.existsSync(src)||!fs.existsSync(dist)||!fs.readFileSync(src).equals(fs.readFileSync(dist)))throw Error('Admin build mismatch: '+f);if(check){if(!fs.existsSync(dest)||!fs.readFileSync(src).equals(fs.readFileSync(dest)))throw Error('Admin root mismatch: '+f);}else fs.copyFileSync(dist,dest);}
 if(check) {
   if(!fs.existsSync(target)||!built.equals(fs.readFileSync(target))) {console.error('index.html differs from source; run npm run prepare:pages');process.exit(1);}
   for(const f of staticFiles) {const src=fs.readFileSync(path.join(staticDir,f));const dest=path.join(root,f);if(!fs.existsSync(dest)||!src.equals(fs.readFileSync(dest))) {console.error(f+' differs from source; run npm run prepare:pages');process.exit(1);}}

@@ -36,7 +36,7 @@ test('latest update block and README share the same date, counts and current fac
   const latestText = JSON.stringify(latest);
   assert.strictEqual(latest.date, '2027-01-01');
   assert.strictEqual(latest.title, '日期与同步提示修复');
-  assert.deepEqual(Array.from(latest.items, row => row.group), ['日期显示', '同步提示']);
+  assert.deepEqual(Array.from(latest.items, row => row.group), ['日期显示', '同步提示', '公告管理']);
   const november30 = sandbox.__UPDATE_LOG__.find(row => row.date === '2026-11-30');
   assert.deepEqual(Array.from(november30.items, row => row.group), ['复习合并', '通知修复', '分享修复', '首屏', '出卷去重', '本地服务', '错题定位']);
   const prior = sandbox.__UPDATE_LOG__.find(row => row.date === '2026-11-29');
@@ -53,7 +53,7 @@ test('latest update block and README share the same date, counts and current fac
   assert.ok(readme.includes('### 2026-11-30 · 按日期复习与分享修复'), 'README 缺少 11-30 更新块');
   assert.ok(readme.includes('### 2026-11-22 · 通知、难度与题库收口'), 'README 缺少 11-22 更新块');
   assert.ok(readme.includes('### 2026-11-19 · 排程状态收口'), 'README 缺少 11-19 更新块');
-  assert.ok(readme.slice(readme.indexOf('### 2027-01-01'), readme.indexOf('<details>', readme.indexOf('### 2027-01-01'))).includes('**2 项 · 2 组**'), 'README 最新更新块计数不一致');
+  assert.ok(readme.slice(readme.indexOf('### 2027-01-01'), readme.indexOf('<details>', readme.indexOf('### 2027-01-01'))).includes('**3 项 · 3 组**'), 'README 最新更新块计数不一致');
   assert.ok(readme.includes('assets/v2/20261127-home.png'), 'README 首页截图未更新到当前版本');
   assert.ok(!readme.includes('assets/v2/20261118-home.png'), 'README 仍引用旧首页截图');
   assert.ok(readme.includes(latest.summary), 'README 最新更新摘要与网页不一致');

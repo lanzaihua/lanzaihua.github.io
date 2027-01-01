@@ -394,7 +394,11 @@ const packSignature = JSON.stringify(skillPacks.subjects);
 const latestUpdateDate = changelogSource.match(/["']?date["']?\s*:\s*["'](\d{4}-\d{2}-\d{2})["']/);
 if (!latestUpdateDate) throw new Error('更新记录缺少发布日期');
 const buildDay = latestUpdateDate[1].replace(/-/g, '.');
-const buildId = buildDay + '-' + crypto.createHash('sha1').update(template + app + styles + seedJson + banksRaw + packSignature + finalPlanKnowledgeJson + bankFiguresJson + shortlinkApiBase + shortlinkTurnstileSiteKey).digest('hex').slice(0, 8);
+const adminFiles=['index.html','admin.css','admin.js'];
+const adminSource=path.join(SRC,'admin','announcements');
+const adminSignature=crypto.createHash('sha256');for(const f of adminFiles)adminSignature.update(read(path.join(adminSource,f)));adminSignature.update(read(path.join(SRC,'static','sw.js')));
+const buildId = buildDay + '-' + crypto.createHash('sha1').update(template + app + styles + seedJson + banksRaw + packSignature + finalPlanKnowledgeJson + bankFiguresJson + shortlinkApiBase + shortlinkTurnstileSiteKey + adminSignature.digest('hex')).digest('hex').slice(0, 8);
+const adminOutput=path.join(path.dirname(OUT),'admin','announcements');fs.mkdirSync(adminOutput,{recursive:true});for(const f of adminFiles)fs.copyFileSync(path.join(adminSource,f),path.join(adminOutput,f));
 
 let html = template
   .replace('__STYLES__', function () { return styles; })

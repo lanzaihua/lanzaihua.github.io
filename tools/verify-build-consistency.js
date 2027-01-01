@@ -59,6 +59,7 @@ for (const page of ['index.html', 'dist/index.html', 'dist-pages/index.html']) {
   if (!/href="#\/home"/.test(html) && !/id="app"/.test(html)) problems.push(page + ' 缺少应用挂载点');
   if (/src="\/src\/js\//.test(html)) problems.push(page + ' 仍引用未打包源码');
 }
+for(const f of ['index.html','admin.css','admin.js']) {const copies=['src/admin/announcements/','admin/announcements/','dist/admin/announcements/','dist-pages/admin/announcements/'].map(dir=>read(dir+f));if(copies.every(Boolean)&&copies.some(x=>!x.equals(copies[0])))problems.push('Admin artifact mismatch '+f);}
 const report = { ok: problems.length === 0, buildId: ids.root, ids: ids, problems: problems };
 console.log(JSON.stringify(report, null, 2));
 if (problems.length) process.exit(1);

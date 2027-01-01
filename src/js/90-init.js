@@ -809,7 +809,7 @@ function bindEvents() {
       if (typeof renderNotifications === 'function') renderNotifications();
     } else if (t && t.id === 'notifSelectAll') {
       ui.notifSelected = {};
-      if (t.checked) (state.notifications || []).forEach(function (n) { ui.notifSelected[n.id] = true; });
+      if (t.checked) notifFilteredItems(notificationVisibleItems()).forEach(function (n) { ui.notifSelected[n.id] = true; });
       if (typeof renderNotifications === 'function') renderNotifications();
     } else if (t && t.id === 'shortlinkExpiry') {
       shortlinkShare.expiry = t.value;

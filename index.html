@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>四科错题本</title>
-<script>window.__BUILD_ID__="2027.01.01-a69302f5";</script>
+<script>window.__BUILD_ID__="2027.01.01-04ae57f0";</script>
   <meta name="application-name" content="四科错题本">
 <meta name="description" content="高等代数、数学分析、解析几何、西方经济学四科错题本合一的在线复习台：掌握标记、考研同型题库、AI 智能录入、期末复习、随时编辑。">
 <meta name="theme-color" content="#f4f1e9">
@@ -28144,8 +28144,8 @@ var UPDATE_LOG = [
     "date": "2027-01-01",
     "title": "日期与同步提示修复",
     "historyTitle": "日期与同步提示修复",
-    "summary": "修正仅日期资料跨时区显示偏移，并准确区分同步未开放与本机工作区。",
-    "notifySummary": "修正仅日期资料跨时区显示偏移，并准确区分同步未开放与本机工作区。",
+    "summary": "修正日期与同步提示，并新增独立公告管理入口（仅授权管理员）。",
+    "notifySummary": "修正日期与同步提示，并新增独立公告管理入口（仅授权管理员）。",
     "notifyItems": [
       {
         "group": "日期显示",
@@ -28154,6 +28154,10 @@ var UPDATE_LOG = [
       {
         "group": "同步提示",
         "text": "主站明确提示账号云同步尚未开放，页脚不再固定显示本机保存；自托管同步状态照常显示。本次不开放注册、账号云同步或修改后端。"
+      },
+      {
+        "group": "公告管理",
+        "text": "独立公告管理入口仅授权管理员可操作；支持十语言手动填写、审核、发布与撤回，不访问用户私有资料。自动翻译暂未开放。"
       }
     ],
     "items": [
@@ -28164,6 +28168,10 @@ var UPDATE_LOG = [
       {
         "group": "同步提示",
         "text": "主站明确提示账号云同步尚未开放，页脚不再固定显示本机保存；自托管同步状态照常显示。本次不开放注册、账号云同步或修改后端。"
+      },
+      {
+        "group": "公告管理",
+        "text": "独立公告管理入口仅授权管理员可操作；支持十语言手动填写、审核、发布与撤回，不访问用户私有资料。自动翻译暂未开放。"
       }
     ]
   },
@@ -38275,7 +38283,7 @@ var NOTIF_CATEGORY_ORDER = ['all', 'learning', 'operation', 'system'];
 
 function notifCategory(n) {
   var kind = n && n.kind;
-  if (kind === 'update') return 'system';
+  if (kind === 'update' || kind === 'notice') return 'system';
   if (kind === 'review') return 'learning';
   if (kind === 'warn') return /复习|到期|逾期|掌握|打卡/.test(String((n && (n.title || '')) + (n && n.body) || '')) ? 'learning' : 'system';
   return 'operation';
@@ -38310,7 +38318,7 @@ function notifId() {
 }
 
 function notifUnreadCount() {
-  return (state.notifications || []).filter(function (n) { return n && !n.read; }).length;
+  return notificationVisibleItems().filter(function (n) { return n && !n.read; }).length;
 }
 
 function notifAdd(title, body, kind, extra) {
@@ -38465,7 +38473,7 @@ function notifUpdateDigestHtml(meta, summary, items) {
 function notificationItemHtml(n) {
   var expanded = !!(ui.notifOpen && ui.notifOpen[n.id]);
   var selected = !!(ui.notifSelected && ui.notifSelected[n.id]);
-  var kind = NOTIF_KIND_LABEL[n.kind] || '提示';
+  var kind = n.kind === 'notice' ? announcementLabel() : NOTIF_KIND_LABEL[n.kind] || '提示';
   var body = String(n.body || '');
   var update = n.kind === 'update';
   var updateItems = update ? notifParseUpdateItems(body) : [];
@@ -38479,8 +38487,8 @@ function notificationItemHtml(n) {
     '<div class="notif-main">' +
       '<div class="notif-meta"><span class="notif-kind">' + esc(kind) + '</span><time datetime="' + attr(n.time) + '">' + esc(notifTime(n.time)) + '</time>' + updateCount + '</div>' +
       '<button class="notif-item-title md" data-act="notif-expand" data-id="' + attr(n.id) + '" type="button" aria-expanded="' + expanded + '">' + esc(n.title) + '</button>' +
-      '<div class="notif-preview md">' + notifRenderInline(previewText) + '</div>' +
-      (expanded ? '<div class="notif-full md">' + (update && (updateItems.length || updateSummary) ? notifUpdateDigestHtml(showDigestHead ? updateMeta : { date: '', label: '' }, updateSummary, updateItems) : notifRenderMarkdown(body)) + '</div>' : '') +
+      '<div class="notif-preview md">' + (n.kind==='notice'?esc(previewText):notifRenderInline(previewText)) + '</div>' +
+      (expanded ? '<div class="notif-full md">' + (update && (updateItems.length || updateSummary) ? notifUpdateDigestHtml(showDigestHead ? updateMeta : { date: '', label: '' }, updateSummary, updateItems) : (n.kind==='notice'?'<p>'+esc(body).replace(/\n/g,'<br>')+'</p>':notifRenderMarkdown(body))) + '</div>' : '') +
     '</div>' +
     '<button class="notif-delete" data-act="notif-delete" data-id="' + attr(n.id) + '" type="button" aria-label="删除这条通知" title="删除">×</button>' +
   '</article>';
@@ -38489,7 +38497,7 @@ function notificationItemHtml(n) {
 function renderNotifications() {
   var list = qs('#notifList');
   if (!list) return;
-  var allItems = Array.isArray(state.notifications) ? state.notifications : [];
+  var allItems = notificationVisibleItems();
   var items = notifFilteredItems(allItems);
   var filterHost = qs('#notifFilters');
   if (filterHost) filterHost.innerHTML = notifFiltersHtml(allItems);
@@ -38539,6 +38547,7 @@ function openNotifications() {
 }
 
 function notifMarkRead(id) {
+  if (/^ann-/.test(id)) { if (announcementReceipt(id,false)) renderNotifications(); return; }
   var n = (state.notifications || []).filter(function (item) { return item && item.id === id; })[0];
   if (!n || n.read) return;
   n.read = true;
@@ -38557,6 +38566,7 @@ function closeNotifications() {
 }
 
 function notifDelete(id) {
+  if (/^ann-/.test(id)) { announcementReceipt(id,true); if(ui.notifSelected)delete ui.notifSelected[id]; if(ui.notifOpen)delete ui.notifOpen[id]; renderNotifications(); return; }
   state.notifications = (state.notifications || []).filter(function (n) { return n.id !== id; });
   if (ui.notifSelected) delete ui.notifSelected[id];
   if (ui.notifOpen) delete ui.notifOpen[id];
@@ -38567,21 +38577,23 @@ function notifDelete(id) {
 function notifDeleteSelected() {
   var ids = Object.keys(ui.notifSelected || {}).filter(function (id) { return ui.notifSelected[id]; });
   if (!ids.length) return;
-  state.notifications = (state.notifications || []).filter(function (n) { return ids.indexOf(n.id) < 0; });
+  ids.filter(function(id){return /^ann-/.test(id);}).forEach(function(id){announcementReceipt(id,true);});
+  var personal=ids.filter(function(id){return !/^ann-/.test(id);});
+  if(personal.length){state.notifications = (state.notifications || []).filter(function (n) { return personal.indexOf(n.id) < 0; }); markDirty();}
   ui.notifSelected = {};
-  markDirty();
   renderNotifications();
 }
 
 function notifMarkAllRead() {
+  var publicChanged=false; announcementItems().forEach(function(n){if(!n.read){announcementReceipt(n.id,false);publicChanged=true;}});
   var changed = false;
   (state.notifications || []).forEach(function (n) {
     if (!n || n.read) return;
     n.read = true;
     changed = true;
   });
-  if (!changed) return;
-  markDirty();
+  if (!changed && !publicChanged) return;
+  if(changed)markDirty();
   renderNotifications();
 }
 
@@ -38828,6 +38840,7 @@ function initNotifications() {
   else persistLocal();
   renderNotifications();
   renderNotificationBadge();
+  announcementStart();
 }
 
 
@@ -38845,6 +38858,51 @@ document.addEventListener('keydown', function (e) {
   var layer = qs('#notifLayer');
   if (layer && !layer.hidden) closeNotifications();
 });
+
+// Public notices stay outside synchronized notebook state.
+var ANNOUNCEMENT_LOCALES=['zh-CN','zh-TW','en','de','fr','ja','ko','es','ru','pt'];
+var ANNOUNCEMENT_FEED_URL='https://four-subject-notebook-announcements.pages.dev/api/announcements'; // closed until release approval
+var announcementFeedPending=false, announcementStarted=false, announcementActive=[], announcementServerTime=0, announcementReceivedAt=0;
+var ANNOUNCEMENT_RECEIPTS='notebook-announcement-receipts-v2', announcementReceiptMemory={}, announcementReceiptStorageFailed=false;
+function announcementNoticeValid(n){
+ return n&&typeof n==='object'&&Object.keys(n).sort().join(',')==='copy,endsAt,id,startsAt'&&/^ann-[a-z0-9-]{1,70}$/.test(n.id)&&Number.isSafeInteger(n.startsAt)&&Number.isSafeInteger(n.endsAt)&&n.endsAt>n.startsAt&&n.endsAt-n.startsAt<=31*86400&&n.copy&&Object.keys(n.copy).sort().join(',')===ANNOUNCEMENT_LOCALES.slice().sort().join(',')&&ANNOUNCEMENT_LOCALES.every(function(l){var c=n.copy[l];return c&&Object.keys(c).sort().join(',')==='body,title'&&typeof c.title==='string'&&c.title.length>0&&c.title.length<=100&&typeof c.body==='string'&&c.body.length>0&&c.body.length<=1000;});
+}
+function announcementNow(){return announcementServerTime+Math.floor(Math.max(0,performance.now()-announcementReceivedAt)/1000);}
+function announcementReceipts(){ if(announcementReceiptStorageFailed)return announcementReceiptMemory;
+ try{var parsed=JSON.parse(safeStorage.get(ANNOUNCEMENT_RECEIPTS)||'{}');if(parsed&&typeof parsed==='object'&&!Array.isArray(parsed)){var clean={};Object.keys(parsed).filter(function(k){return /^ann-[a-z0-9-]{1,70}$/.test(k);}).forEach(function(k){var v=parsed[k];if(v&&typeof v.read==='boolean'&&typeof v.dismissed==='boolean'&&Number.isSafeInteger(v.expires))clean[k]=v;});announcementReceiptMemory=clean;}}catch(e){}
+ return announcementReceiptMemory;
+}
+function announcementReceipt(id,dismiss){
+ var n=announcementActive.find(function(x){return x.id===id;});if(!n)return false;
+ var receipts=announcementReceipts(),old=receipts[id]||{};receipts[id]={read:true,dismissed:!!dismiss||!!old.dismissed,expires:n.endsAt};
+ Object.keys(receipts).forEach(function(k){if(receipts[k].expires+32*86400<announcementNow())delete receipts[k];});
+ announcementReceiptMemory=receipts;
+ try{if(!safeStorage.set(ANNOUNCEMENT_RECEIPTS,JSON.stringify(receipts),{silent:true}))announcementReceiptStorageFailed=true;}catch(e){announcementReceiptStorageFailed=true; /* keep only memory, no false persisted claim */}
+ return true;
+}
+function announcementItems(){
+ if(!announcementServerTime||performance.now()-announcementReceivedAt>120000)return [];
+ var t=announcementNow(),receipts=announcementReceipts(),lang=(state.prefs&&state.prefs.lang)||'zh-CN';
+ return announcementActive.filter(function(n){return n.startsAt<=t&&t<n.endsAt&&!(receipts[n.id]&&receipts[n.id].dismissed);}).map(function(n){var c=n.copy[lang]||n.copy['zh-CN'];return {id:n.id,kind:'notice',title:c.title,body:c.body,time:new Date(n.startsAt*1000).toISOString(),read:!!(receipts[n.id]&&receipts[n.id].read)};});
+}
+function notificationVisibleItems(){return announcementItems().concat((state.notifications||[]).filter(function(n){return n&&n.kind!=='notice';}));}
+function announcementApplyFeed(feed){
+ if(!feed||Object.keys(feed).sort().join(',')!=='notices,serverTime,version'||feed.version!==1||!Number.isSafeInteger(feed.serverTime)||feed.serverTime<1||!Array.isArray(feed.notices)||feed.notices.length>20||!feed.notices.every(announcementNoticeValid)||new Set(feed.notices.map(function(n){return n.id;})).size!==feed.notices.length)return false;
+ announcementActive=feed.notices.filter(function(n){return n.startsAt<=feed.serverTime&&feed.serverTime<n.endsAt;});announcementServerTime=feed.serverTime;announcementReceivedAt=performance.now();
+ return true;
+}
+function announcementRefreshUi(){renderNotificationBadge();var layer=qs('#notifLayer');if(layer&&!layer.hidden)renderNotifications();}
+async function fetchPublicAnnouncements(){
+ if(!ANNOUNCEMENT_FEED_URL||announcementFeedPending)return;
+ announcementFeedPending=true;var controller=new AbortController(),timer=setTimeout(function(){controller.abort();},5000);
+ try{var r=await fetch(ANNOUNCEMENT_FEED_URL,{method:'GET',mode:'cors',credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',signal:controller.signal});if(!r.ok||!/^application\/json\b/i.test(r.headers.get('Content-Type')||''))return;
+ var reader=r.body.getReader(),parts=[],size=0;while(true){var part=await reader.read();if(part.done)break;size+=part.value.byteLength;if(size>64000){await reader.cancel();return;}parts.push(part.value);}var bytes=new Uint8Array(size),offset=0;parts.forEach(function(x){bytes.set(x,offset);offset+=x.byteLength;});
+ if(announcementApplyFeed(JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes))))announcementRefreshUi();
+ }catch(e){}finally{clearTimeout(timer);announcementFeedPending=false;announcementRefreshUi();}
+}
+function announcementStart(){if(!ANNOUNCEMENT_FEED_URL||announcementStarted||typeof setInterval!=='function'||typeof window==='undefined'||!window.addEventListener||typeof fetch!=='function')return;announcementStarted=true;fetchPublicAnnouncements();setInterval(function(){if(!document.hidden)fetchPublicAnnouncements();announcementRefreshUi();},30000);document.addEventListener('visibilitychange',function(){if(!document.hidden){announcementRefreshUi();fetchPublicAnnouncements();}});window.addEventListener('storage',function(e){if(e.key===ANNOUNCEMENT_RECEIPTS)announcementRefreshUi();});}
+
+function announcementLabel(){var labels={'zh-CN':'公告','zh-TW':'公告',en:'Announcement',de:'Mitteilung',fr:'Annonce',ja:'お知らせ',ko:'공지',es:'Aviso',ru:'Объявление',pt:'Aviso'};return labels[(state.prefs&&state.prefs.lang)||'zh-CN']||labels.en;}
 
 
 /* ---- 57-knowledge-search.js ---- */
@@ -46205,7 +46263,7 @@ function bindEvents() {
       if (typeof renderNotifications === 'function') renderNotifications();
     } else if (t && t.id === 'notifSelectAll') {
       ui.notifSelected = {};
-      if (t.checked) (state.notifications || []).forEach(function (n) { ui.notifSelected[n.id] = true; });
+      if (t.checked) notifFilteredItems(notificationVisibleItems()).forEach(function (n) { ui.notifSelected[n.id] = true; });
       if (typeof renderNotifications === 'function') renderNotifications();
     } else if (t && t.id === 'shortlinkExpiry') {
       shortlinkShare.expiry = t.value;
