@@ -19,6 +19,11 @@ with zipfile.ZipFile(static, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
         p = os.path.join(ROOT, f)
         if os.path.exists(p):
             z.write(p, f)
+    for sub in ('admin',):
+        for dirpath, _, names in os.walk(os.path.join(ROOT, sub)):
+            for n in sorted(names):
+                p = os.path.join(dirpath, n)
+                z.write(p, os.path.relpath(p, ROOT).replace(os.sep, '/'))
     for dirpath, _, names in os.walk(os.path.join(ROOT, 'data')):
         for n in names:
             p = os.path.join(dirpath, n)
