@@ -48,7 +48,7 @@ function blankEntry(subjectId) {
     id: subjectId + '-' + code,
     code: code,
     subject: subjectId,
-    date: formatEntryDate(nowIso()),
+    date: nowIso(),
     weekday: '',
     stars: 2,
     chapter: tpls.length ? tpls[0].chapter : '',
@@ -132,7 +132,7 @@ function openEditor(subjectId, entryId, prefill) {
   var form = '' +
     '<div class="field-grid">' +
       field('编号 / CODE', '<input id="f-code" value="' + attr(entry.code) + '">', '条目编号，保持册内唯一') +
-      field('日期 / DATE', '<input id="f-date" value="' + attr(entry.date) + '" placeholder="2026-10-21 22:20 星期三">', '保存时自动补全为「日期 时间 星期」') +
+      field('日期 / DATE', '<input id="f-date" value="' + attr(formatEntryDate(entry.date)) + '" placeholder="2026-10-21 22:20 星期三">', '仅填写日期时保留日期；填写日期和时间时按设备时区保存。') +
       field('章节 / CHAPTER', '<input id="f-chapter" list="chapterList" value="' + attr(entry.chapter) + '">' +
         '<datalist id="chapterList">' + chapters.map(function (c) { return '<option value="' + attr(c) + '"></option>'; }).join('') + '</datalist>') +
       field('模板 / TEMPLATE', '<select id="f-template">' + tplOptions + '</select>') +
@@ -231,7 +231,7 @@ function collectEditor() {
   var draft = dlg._draft;
   var e = draft ? deepClone(draft) : blankEntry(subjectId);
   e.code = qs('#f-code').value.trim();
-  e.date = formatEntryDate(qs('#f-date').value.trim() || nowIso());
+  e.date = canonicalEntryDate(qs('#f-date').value.trim() || nowIso(), e.date);
   e.chapter = canonicalChapterFor(subjectId, qs('#f-chapter').value.trim());
   e.points = qs('#f-points').value.split(/[；;、,，|]/).map(function (x) { return x.trim(); }).filter(Boolean);
   e.source = qs('#f-source').value.trim();
@@ -486,7 +486,7 @@ languageRow +
       '<button class="btn btn-xs" data-act="figure-tutorial-reset" type="button">恢复提示</button></div>' +
     '</div>' +
 '<div class="settings-section"><div class="settings-section-head"><span class="settings-section-title">同步与数据</span><span class="settings-section-note">SYNC</span></div>' +
-    '<div class="setting-row"><div><div class="st">同步状态</div><div class="sd"><span class="sync-pill"><span class="sync-dot" data-sync-dot></span><span data-sync-text>本机保存</span></span></div></div>' +
+    '<div class="setting-row"><div><div class="st">同步状态</div><div class="sd"><span class="sync-pill"><span class="sync-dot" data-sync-dot></span><span data-sync-text>正在检查同步状态…</span></span></div></div>' +
       '<div class="multi-actions"><button class="btn btn-xs" data-act="pull-sync" type="button">从云端拉取</button>' +
       '<button class="btn btn-xs" data-act="push-sync" type="button">立即推送</button></div></div>' +
     '<div class="setting-row"><div><div class="st">访问口令</div><div class="sd">服务器设置 NOTEBOOK_TOKEN 时填写；区分大小写</div></div>' +

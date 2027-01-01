@@ -36,7 +36,7 @@ test('updates keep one honest block per day and the home toolbar stays in flow',
   assert.ok(readme.includes('**' + n + ' 项 · ' + n + ' 组**'));
   const heading = '### ' + latest.date + ' · ' + latest.title;
   const start = readme.indexOf(heading);
-  const end = readme.indexOf('\n### ', start + heading.length);
+  const end = readme.indexOf('<details>', start + heading.length);
   const latestBlock = readme.slice(start, end < 0 ? undefined : end);
   const rows = (latestBlock.match(/^\| \*\*.+?\*\* \|/gm) || []).length;
   assert.equal(rows, n, 'README 最新块表格行数应与更新记录项数一致');

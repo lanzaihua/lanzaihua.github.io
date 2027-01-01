@@ -967,7 +967,7 @@ test('README puts source details after technical notes and before feedback, with
   const detailsAt=md.indexOf('<details>',updateAt);
   assert.ok(updateAt>=0&&detailsAt>updateAt,'README history must be folded');
   assert.equal((md.slice(updateAt,detailsAt).match(/^### \d{4}-\d{2}-\d{2}/gm)||[]).length,1,'README only expands the latest update');
-  assert.ok(md.slice(detailsAt,detailsAt+120).includes('2026-12-07 及更早'),'README history fold starts at the previous release date');
+  assert.ok(md.slice(detailsAt,detailsAt+120).includes('2026-12-09 及更早'),'README history fold starts at the previous release date');
   const build=(read('index.html').match(/__BUILD_ID__="([^"]+)"/)||[])[1];
   assert.ok(build,'root build id');
   assert.ok(md.includes('VERSION-'+build.replace('-','--')),'build badge matches root index');
@@ -2076,7 +2076,7 @@ test('README puts source details after technical notes and before feedback, with
   const detailsAt=md.indexOf('<details>',updateAt);
   assert.ok(updateAt>=0&&detailsAt>updateAt,'README history must be folded');
   assert.equal((md.slice(updateAt,detailsAt).match(/^### \d{4}-\d{2}-\d{2}/gm)||[]).length,1,'README only expands the latest update');
-  assert.ok(md.slice(detailsAt,detailsAt+120).includes('2026-12-07 及更早'),'README history fold starts at the previous release date');
+  assert.ok(md.slice(detailsAt,detailsAt+120).includes('2026-12-09 及更早'),'README history fold starts at the previous release date');
   const build=(read('index.html').match(/__BUILD_ID__="([^"]+)"/)||[])[1];
   assert.ok(build,'root build id');
   assert.ok(md.includes('VERSION-'+build.replace('-','--')),'build badge matches root index');

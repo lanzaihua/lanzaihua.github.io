@@ -846,10 +846,22 @@ function todayStamp() {
   var d = new Date();
   return d.getFullYear() + '-' + pad(d.getMonth() + 1, 2) + '-' + pad(d.getDate(), 2);
 }
+// Calendar-only dates are not instants: never parse them as UTC midnight.
+function localEntryCalendarDate(raw) {
+  var parts = raw.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!parts) return null;
+  var date = new Date(0);
+  date.setHours(0, 0, 0, 0);
+  date.setFullYear(+parts[1], +parts[2] - 1, +parts[3]);
+  return date.getFullYear() === +parts[1] && date.getMonth() === +parts[2] - 1 &&
+    date.getDate() === +parts[3] ? date : null;
+}
+
 function parseEntryDate(input) {
   if (input instanceof Date) return isNaN(input.getTime()) ? null : new Date(input.getTime());
   var raw = String(input || '').trim().replace(/\s*星期[一二三四五六日天]\s*$/, '');
   if (!raw) return null;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return localEntryCalendarDate(raw);
   var d = new Date(raw);
   if (!isNaN(d.getTime())) return d;
   var m = raw.match(/(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?:[ T](\d{1,2}):(\d{2}))?/);
@@ -858,6 +870,7 @@ function parseEntryDate(input) {
 }
 
 function formatEntryDate(input) {
+  if (typeof input === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(input)) return input;
   var d = parseEntryDate(input);
   if (!d) return String(input || '—');
   return d.getFullYear() + '-' + pad(d.getMonth() + 1, 2) + '-' + pad(d.getDate(), 2) +
@@ -869,10 +882,44 @@ function entryDateText(e) {
   return formatEntryDate(e.date || e.createdAt || e.updatedAt || '');
 }
 
+// Persist new instants as UTC ISO. An unchanged editor value retains its
+// existing exact representation (including a legacy date with no timezone).
+function canonicalEntryDate(input, previous) {
+  var raw = String(input || '').trim();
+  if (previous && raw === formatEntryDate(previous)) return previous;
+  var clean = raw.replace(/\s*星期[一二三四五六日天]\s*$/, '');
+  var wall = clean.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?$/);
+  if (wall) {
+    var day = wall[1]+'-'+pad(+wall[2],2)+'-'+pad(+wall[3],2);
+    var local = localEntryCalendarDate(day);
+    if (!local) throw Error('请填写真实存在的日期');
+    if (wall[4] === undefined) return day;
+    var hour=+wall[4],minute=+wall[5],second=+(wall[6]||0);
+    if(hour>23||minute>59||second>59)throw Error('请填写有效的时间');
+    local.setHours(hour,minute,second,0);
+    if(local.getHours()!==hour||local.getMinutes()!==minute||local.getSeconds()!==second)
+      throw Error('该时间在当前设备时区不存在，请重新选择');
+    return local.toISOString();
+  }
+  // Explicit offset-bearing input identifies a single, stable instant.
+  var iso=clean.match(/^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})$/i);
+  if(iso&&localEntryCalendarDate(iso[1])&&+iso[2]<24&&+iso[3]<60&&+(iso[4]||0)<60){
+    var d=new Date(clean);if(!isNaN(d.getTime()))return d.toISOString();
+  }
+  throw Error('日期格式应为 YYYY-MM-DD，或包含有效的本机时间');
+}
+
 function normalizeEntryDate(e, fallback) {
   if (!e || typeof e !== 'object') return;
   var old = String(e.date || '');
+  if (localEntryCalendarDate(old)) return;
+  // Offset-bearing records already identify a real instant. Never turn it
+  // into a timezone-less display string during hydration on another device.
+  if (/T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})$/i.test(old) && parseEntryDate(old)) return;
   var d = parseEntryDate(e.date);
+  if (!old) { var source = e.createdAt || e.updatedAt || fallback || new Date().toISOString();
+    if (/T\d{2}:\d{2}.*(?:Z|[+-]\d{2}:?\d{2})$/i.test(String(source)) && parseEntryDate(source)) { e.date = parseEntryDate(source).toISOString(); datesMigrated = true; return; }
+  }
   if (!d) d = parseEntryDate(e.createdAt) || parseEntryDate(e.updatedAt) || parseEntryDate(fallback) || new Date();
   var dateOnly = old.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/);
   if (dateOnly) {
@@ -1036,6 +1083,7 @@ function normalizeBookOrder(st) {
 
 function formatDate(iso) {
   if (!iso) return '—';
+  if (typeof iso === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso;
   var d = new Date(iso);
   if (isNaN(d.getTime())) return String(iso);
   return d.getFullYear() + '-' + pad(d.getMonth() + 1, 2) + '-' + pad(d.getDate(), 2) +
@@ -1043,6 +1091,7 @@ function formatDate(iso) {
 }
 function timeAgo(iso) {
   if (!iso) return '';
+  if (typeof iso === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso;
   var t = new Date(iso).getTime();
   if (isNaN(t)) return '';
   var diff = Date.now() - t;

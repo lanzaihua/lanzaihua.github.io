@@ -30,11 +30,11 @@ function localHasContent() {
 
 async function initSync() {
   if (PAGES) {
-    setSyncState('local', 'GitHub Pages 静态版 · 本机保存');
+    setSyncState('local', '账号云同步尚未开放');
     return;
   }
   if (!/^https?:$/.test(location.protocol)) {
-    setSyncState('local', '文件打开 · 本机保存');
+    setSyncState('local', '离线文件模式');
     return;
   }
   try {
@@ -266,7 +266,7 @@ async function pullSync(manual) {
 function renderSyncStatus() {
   var text = sync.available
     ? (sync.online ? '云端同步 · ' + (sync.lastSync ? timeAgo(sync.lastSync) : '已连接') : (sync.mode === 'locked' ? '需要口令' : '未连接'))
-    : '本机保存';
+    : (PAGES ? '账号云同步尚未开放' : '本机工作区 · 未连接同步');
   if (sync.busy) text = '同步中…';
   qsa('[data-sync-text]').forEach(function (el) { el.textContent = text; });
   qsa('[data-sync-dot]').forEach(function (d) {

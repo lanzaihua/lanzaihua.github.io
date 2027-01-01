@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>四科错题本</title>
-<script>window.__BUILD_ID__="2026.12.09-26f2affa";</script>
+<script>window.__BUILD_ID__="2027.01.01-a69302f5";</script>
   <meta name="application-name" content="四科错题本">
 <meta name="description" content="高等代数、数学分析、解析几何、西方经济学四科错题本合一的在线复习台：掌握标记、考研同型题库、AI 智能录入、期末复习、随时编辑。">
 <meta name="theme-color" content="#f4f1e9">
@@ -15327,10 +15327,22 @@ function todayStamp() {
   var d = new Date();
   return d.getFullYear() + '-' + pad(d.getMonth() + 1, 2) + '-' + pad(d.getDate(), 2);
 }
+// Calendar-only dates are not instants: never parse them as UTC midnight.
+function localEntryCalendarDate(raw) {
+  var parts = raw.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!parts) return null;
+  var date = new Date(0);
+  date.setHours(0, 0, 0, 0);
+  date.setFullYear(+parts[1], +parts[2] - 1, +parts[3]);
+  return date.getFullYear() === +parts[1] && date.getMonth() === +parts[2] - 1 &&
+    date.getDate() === +parts[3] ? date : null;
+}
+
 function parseEntryDate(input) {
   if (input instanceof Date) return isNaN(input.getTime()) ? null : new Date(input.getTime());
   var raw = String(input || '').trim().replace(/\s*星期[一二三四五六日天]\s*$/, '');
   if (!raw) return null;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return localEntryCalendarDate(raw);
   var d = new Date(raw);
   if (!isNaN(d.getTime())) return d;
   var m = raw.match(/(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?:[ T](\d{1,2}):(\d{2}))?/);
@@ -15339,6 +15351,7 @@ function parseEntryDate(input) {
 }
 
 function formatEntryDate(input) {
+  if (typeof input === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(input)) return input;
   var d = parseEntryDate(input);
   if (!d) return String(input || '—');
   return d.getFullYear() + '-' + pad(d.getMonth() + 1, 2) + '-' + pad(d.getDate(), 2) +
@@ -15350,10 +15363,44 @@ function entryDateText(e) {
   return formatEntryDate(e.date || e.createdAt || e.updatedAt || '');
 }
 
+// Persist new instants as UTC ISO. An unchanged editor value retains its
+// existing exact representation (including a legacy date with no timezone).
+function canonicalEntryDate(input, previous) {
+  var raw = String(input || '').trim();
+  if (previous && raw === formatEntryDate(previous)) return previous;
+  var clean = raw.replace(/\s*星期[一二三四五六日天]\s*$/, '');
+  var wall = clean.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?$/);
+  if (wall) {
+    var day = wall[1]+'-'+pad(+wall[2],2)+'-'+pad(+wall[3],2);
+    var local = localEntryCalendarDate(day);
+    if (!local) throw Error('请填写真实存在的日期');
+    if (wall[4] === undefined) return day;
+    var hour=+wall[4],minute=+wall[5],second=+(wall[6]||0);
+    if(hour>23||minute>59||second>59)throw Error('请填写有效的时间');
+    local.setHours(hour,minute,second,0);
+    if(local.getHours()!==hour||local.getMinutes()!==minute||local.getSeconds()!==second)
+      throw Error('该时间在当前设备时区不存在，请重新选择');
+    return local.toISOString();
+  }
+  // Explicit offset-bearing input identifies a single, stable instant.
+  var iso=clean.match(/^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})$/i);
+  if(iso&&localEntryCalendarDate(iso[1])&&+iso[2]<24&&+iso[3]<60&&+(iso[4]||0)<60){
+    var d=new Date(clean);if(!isNaN(d.getTime()))return d.toISOString();
+  }
+  throw Error('日期格式应为 YYYY-MM-DD，或包含有效的本机时间');
+}
+
 function normalizeEntryDate(e, fallback) {
   if (!e || typeof e !== 'object') return;
   var old = String(e.date || '');
+  if (localEntryCalendarDate(old)) return;
+  // Offset-bearing records already identify a real instant. Never turn it
+  // into a timezone-less display string during hydration on another device.
+  if (/T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})$/i.test(old) && parseEntryDate(old)) return;
   var d = parseEntryDate(e.date);
+  if (!old) { var source = e.createdAt || e.updatedAt || fallback || new Date().toISOString();
+    if (/T\d{2}:\d{2}.*(?:Z|[+-]\d{2}:?\d{2})$/i.test(String(source)) && parseEntryDate(source)) { e.date = parseEntryDate(source).toISOString(); datesMigrated = true; return; }
+  }
   if (!d) d = parseEntryDate(e.createdAt) || parseEntryDate(e.updatedAt) || parseEntryDate(fallback) || new Date();
   var dateOnly = old.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/);
   if (dateOnly) {
@@ -15517,6 +15564,7 @@ function normalizeBookOrder(st) {
 
 function formatDate(iso) {
   if (!iso) return '—';
+  if (typeof iso === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso;
   var d = new Date(iso);
   if (isNaN(d.getTime())) return String(iso);
   return d.getFullYear() + '-' + pad(d.getMonth() + 1, 2) + '-' + pad(d.getDate(), 2) +
@@ -15524,6 +15572,7 @@ function formatDate(iso) {
 }
 function timeAgo(iso) {
   if (!iso) return '';
+  if (typeof iso === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso;
   var t = new Date(iso).getTime();
   if (isNaN(t)) return '';
   var diff = Date.now() - t;
@@ -17149,11 +17198,11 @@ function localHasContent() {
 
 async function initSync() {
   if (PAGES) {
-    setSyncState('local', 'GitHub Pages 静态版 · 本机保存');
+    setSyncState('local', '账号云同步尚未开放');
     return;
   }
   if (!/^https?:$/.test(location.protocol)) {
-    setSyncState('local', '文件打开 · 本机保存');
+    setSyncState('local', '离线文件模式');
     return;
   }
   try {
@@ -17385,7 +17434,7 @@ async function pullSync(manual) {
 function renderSyncStatus() {
   var text = sync.available
     ? (sync.online ? '云端同步 · ' + (sync.lastSync ? timeAgo(sync.lastSync) : '已连接') : (sync.mode === 'locked' ? '需要口令' : '未连接'))
-    : '本机保存';
+    : (PAGES ? '账号云同步尚未开放' : '本机工作区 · 未连接同步');
   if (sync.busy) text = '同步中…';
   qsa('[data-sync-text]').forEach(function (el) { el.textContent = text; });
   qsa('[data-sync-dot]').forEach(function (d) {
@@ -20721,7 +20770,7 @@ function renderHome() {
   var footNote = qs('#homeFootNote');
   if (footNote) {
     footNote.textContent = PAGES
-      ? '数据只保存在本机浏览器，可在设置里导出/导入备份'
+      ? '当前账号云同步尚未开放；可在设置中导出/导入备份'
       : '数据保存在本机浏览器，可在设置里导出或连接同步';
   }
   var wrap = qs('#homeSubjects');
@@ -20814,8 +20863,8 @@ function renderRail() {
   var note = qs('#railNote');
   if (note) {
     note.innerHTML = PAGES
-      ? '<span class="sync-pill"><span class="sync-dot" data-sync-dot></span><span data-sync-text>' + (IS_GITHUB_PAGES ? 'GitHub Pages' : '静态版') + ' · 本机保存</span></span>' +
-        '<br>数据只保存在本机浏览器；换设备请用设置里的导出/导入备份。'
+      ? '<span class="sync-pill"><span class="sync-dot" data-sync-dot></span><span data-sync-text>' + '账号云同步尚未开放</span></span>' +
+        '<br>当前账号云同步尚未开放；换设备请先导出备份，再在另一设备导入。'
       : '<span class="sync-pill"><span class="sync-dot" data-sync-dot></span><span data-sync-text>本机优先</span></span>' +
         '<br>数据保存在本机浏览器；可导出备份，换设备再导入；本机运行 server.js 时可选同步。';
   }
@@ -20943,14 +20992,14 @@ function footSubject() {
 function renderFoot() {
   var left = qs('#footLeft');
   if (left) left.innerHTML = PAGES
-    ? '<span class="sync-pill"><span class="sync-dot" data-sync-dot></span><span data-sync-text>' + (IS_GITHUB_PAGES ? 'GitHub Pages' : '静态版') + ' · 本机保存</span></span> · 可导出/导入备份'
+    ? '<span class="sync-pill"><span class="sync-dot" data-sync-dot></span><span data-sync-text>' + '账号云同步尚未开放</span></span> · 可导出/导入备份'
     : '<span class="sync-pill"><span class="sync-dot" data-sync-dot></span><span data-sync-text>本机优先</span></span> · 可导出/导入备份';
   var right = qs('#footRight');
   if (right) {
     var fs = footSubject();
     right.innerHTML = state.activeView === 'notes'
       ? '笔记 ｜ 多页 · 手写 · 智能扫描 · 导出'
-      : '数据默认保存在本机 · 可在设置导出备份';
+      : '备份与恢复 · 在设置中管理';
   }
 }
 
@@ -23182,7 +23231,7 @@ function blankEntry(subjectId) {
     id: subjectId + '-' + code,
     code: code,
     subject: subjectId,
-    date: formatEntryDate(nowIso()),
+    date: nowIso(),
     weekday: '',
     stars: 2,
     chapter: tpls.length ? tpls[0].chapter : '',
@@ -23266,7 +23315,7 @@ function openEditor(subjectId, entryId, prefill) {
   var form = '' +
     '<div class="field-grid">' +
       field('编号 / CODE', '<input id="f-code" value="' + attr(entry.code) + '">', '条目编号，保持册内唯一') +
-      field('日期 / DATE', '<input id="f-date" value="' + attr(entry.date) + '" placeholder="2026-10-21 22:20 星期三">', '保存时自动补全为「日期 时间 星期」') +
+      field('日期 / DATE', '<input id="f-date" value="' + attr(formatEntryDate(entry.date)) + '" placeholder="2026-10-21 22:20 星期三">', '仅填写日期时保留日期；填写日期和时间时按设备时区保存。') +
       field('章节 / CHAPTER', '<input id="f-chapter" list="chapterList" value="' + attr(entry.chapter) + '">' +
         '<datalist id="chapterList">' + chapters.map(function (c) { return '<option value="' + attr(c) + '"></option>'; }).join('') + '</datalist>') +
       field('模板 / TEMPLATE', '<select id="f-template">' + tplOptions + '</select>') +
@@ -23365,7 +23414,7 @@ function collectEditor() {
   var draft = dlg._draft;
   var e = draft ? deepClone(draft) : blankEntry(subjectId);
   e.code = qs('#f-code').value.trim();
-  e.date = formatEntryDate(qs('#f-date').value.trim() || nowIso());
+  e.date = canonicalEntryDate(qs('#f-date').value.trim() || nowIso(), e.date);
   e.chapter = canonicalChapterFor(subjectId, qs('#f-chapter').value.trim());
   e.points = qs('#f-points').value.split(/[；;、,，|]/).map(function (x) { return x.trim(); }).filter(Boolean);
   e.source = qs('#f-source').value.trim();
@@ -23620,7 +23669,7 @@ languageRow +
       '<button class="btn btn-xs" data-act="figure-tutorial-reset" type="button">恢复提示</button></div>' +
     '</div>' +
 '<div class="settings-section"><div class="settings-section-head"><span class="settings-section-title">同步与数据</span><span class="settings-section-note">SYNC</span></div>' +
-    '<div class="setting-row"><div><div class="st">同步状态</div><div class="sd"><span class="sync-pill"><span class="sync-dot" data-sync-dot></span><span data-sync-text>本机保存</span></span></div></div>' +
+    '<div class="setting-row"><div><div class="st">同步状态</div><div class="sd"><span class="sync-pill"><span class="sync-dot" data-sync-dot></span><span data-sync-text>正在检查同步状态…</span></span></div></div>' +
       '<div class="multi-actions"><button class="btn btn-xs" data-act="pull-sync" type="button">从云端拉取</button>' +
       '<button class="btn btn-xs" data-act="push-sync" type="button">立即推送</button></div></div>' +
     '<div class="setting-row"><div><div class="st">访问口令</div><div class="sd">服务器设置 NOTEBOOK_TOKEN 时填写；区分大小写</div></div>' +
@@ -28091,6 +28140,33 @@ function autoAiPendingCount() {
 var __BUILD_DAY_MATCH = String((typeof window !== 'undefined' && window.__BUILD_ID__) || '').match(/^(\d{4})\.(\d{2})\.(\d{2})/);
 var __BUILD_DAY = __BUILD_DAY_MATCH ? __BUILD_DAY_MATCH[1] + '-' + __BUILD_DAY_MATCH[2] + '-' + __BUILD_DAY_MATCH[3] : '';
 var UPDATE_LOG = [
+  {
+    "date": "2027-01-01",
+    "title": "日期与同步提示修复",
+    "historyTitle": "日期与同步提示修复",
+    "summary": "修正仅日期资料跨时区显示偏移，并准确区分同步未开放与本机工作区。",
+    "notifySummary": "修正仅日期资料跨时区显示偏移，并准确区分同步未开放与本机工作区。",
+    "notifyItems": [
+      {
+        "group": "日期显示",
+        "text": "只填写日期时不凭空添加时刻；新录入的明确时刻按设备时区转换为 ISO 时间，跨设备显示同一瞬间。已知历史日期不改写。"
+      },
+      {
+        "group": "同步提示",
+        "text": "主站明确提示账号云同步尚未开放，页脚不再固定显示本机保存；自托管同步状态照常显示。本次不开放注册、账号云同步或修改后端。"
+      }
+    ],
+    "items": [
+      {
+        "group": "日期显示",
+        "text": "只填写日期时不凭空添加时刻；新录入的明确时刻按设备时区转换为 ISO 时间，跨设备显示同一瞬间。已知历史日期不改写。"
+      },
+      {
+        "group": "同步提示",
+        "text": "主站明确提示账号云同步尚未开放，页脚不再固定显示本机保存；自托管同步状态照常显示。本次不开放注册、账号云同步或修改后端。"
+      }
+    ]
+  },
   {
     "date": "2026-12-09",
     "title": "错因重练与同考点自测",

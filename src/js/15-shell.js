@@ -270,7 +270,7 @@ function renderHome() {
   var footNote = qs('#homeFootNote');
   if (footNote) {
     footNote.textContent = PAGES
-      ? '数据只保存在本机浏览器，可在设置里导出/导入备份'
+      ? '当前账号云同步尚未开放；可在设置中导出/导入备份'
       : '数据保存在本机浏览器，可在设置里导出或连接同步';
   }
   var wrap = qs('#homeSubjects');
@@ -363,8 +363,8 @@ function renderRail() {
   var note = qs('#railNote');
   if (note) {
     note.innerHTML = PAGES
-      ? '<span class="sync-pill"><span class="sync-dot" data-sync-dot></span><span data-sync-text>' + (IS_GITHUB_PAGES ? 'GitHub Pages' : '静态版') + ' · 本机保存</span></span>' +
-        '<br>数据只保存在本机浏览器；换设备请用设置里的导出/导入备份。'
+      ? '<span class="sync-pill"><span class="sync-dot" data-sync-dot></span><span data-sync-text>' + '账号云同步尚未开放</span></span>' +
+        '<br>当前账号云同步尚未开放；换设备请先导出备份，再在另一设备导入。'
       : '<span class="sync-pill"><span class="sync-dot" data-sync-dot></span><span data-sync-text>本机优先</span></span>' +
         '<br>数据保存在本机浏览器；可导出备份，换设备再导入；本机运行 server.js 时可选同步。';
   }
@@ -492,14 +492,14 @@ function footSubject() {
 function renderFoot() {
   var left = qs('#footLeft');
   if (left) left.innerHTML = PAGES
-    ? '<span class="sync-pill"><span class="sync-dot" data-sync-dot></span><span data-sync-text>' + (IS_GITHUB_PAGES ? 'GitHub Pages' : '静态版') + ' · 本机保存</span></span> · 可导出/导入备份'
+    ? '<span class="sync-pill"><span class="sync-dot" data-sync-dot></span><span data-sync-text>' + '账号云同步尚未开放</span></span> · 可导出/导入备份'
     : '<span class="sync-pill"><span class="sync-dot" data-sync-dot></span><span data-sync-text>本机优先</span></span> · 可导出/导入备份';
   var right = qs('#footRight');
   if (right) {
     var fs = footSubject();
     right.innerHTML = state.activeView === 'notes'
       ? '笔记 ｜ 多页 · 手写 · 智能扫描 · 导出'
-      : '数据默认保存在本机 · 可在设置导出备份';
+      : '备份与恢复 · 在设置中管理';
   }
 }
 
