@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 'use strict';
+const { futureExamDate } = require('./qa-calendar-fixtures');
 /*
  * 线上短链接验收：真实 GitHub Pages + 真实 Cloudflare Worker + 上传前挑战 + 真实 D1。
  * 覆盖 P0 四条链路：创建、跨设备读取、撤销、过期。
@@ -15,7 +16,7 @@ const OUT = process.env.ACCEPTANCE_OUT || 'debug/shortlink-online';
 const ALLOW_TEST_TURNSTILE = process.env.ALLOW_TEST_TURNSTILE === '1';
 const LOCAL = /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(PAGE);
 
-const seed = { version: 1, rev: 1, updatedAt: '2026-11-28T01:00:00.000Z', activeSubject: 'gaodai', activeView: 'bank', entries: { gaodai: [], shufen: [], jieji: [], xijing: [] }, notes: { gaodai: [], shufen: [], jieji: [], xijing: [] }, noteBooks: [], knowledgeNotes: [], prefs: { theme: 'auto', autoAi: false, userName: '', lang: 'zh-CN', apiNoticeDismissed: true, lastRoute: '#/gaodai/bank', figureTutorialSeen: true }, notifications: [], finalExam: { date: '2026-12-20', duration: 120, subject: 'gaodai', papers: [], examHistory: [] } };
+const seed = { version: 1, rev: 1, updatedAt: '2026-11-28T01:00:00.000Z', activeSubject: 'gaodai', activeView: 'bank', entries: { gaodai: [], shufen: [], jieji: [], xijing: [] }, notes: { gaodai: [], shufen: [], jieji: [], xijing: [] }, noteBooks: [], knowledgeNotes: [], prefs: { theme: 'auto', autoAi: false, userName: '', lang: 'zh-CN', apiNoticeDismissed: true, lastRoute: '#/gaodai/bank', figureTutorialSeen: true }, notifications: [], finalExam: { date: futureExamDate(), duration: 120, subject: 'gaodai', papers: [], examHistory: [] } };
 
 fs.mkdirSync(OUT, { recursive: true });
 const checks = [];

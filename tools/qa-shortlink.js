@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 'use strict';
+const { futureExamDate } = require('./qa-calendar-fixtures');
 /* 短链接 v1.0 浏览器门禁：本地 mock API + 真实 Chromium/Edge。 */
 const http = require('http');
 const { spawn } = require('child_process');
@@ -9,7 +10,7 @@ const { launchChromium } = require('./browser');
 const PAGE = (process.env.PAGE_URL || 'http://127.0.0.1:4199').replace(/\/$/, '');
 const MOCK = process.env.SHORTLINK_MOCK_URL || 'http://127.0.0.1:8787';
 const WIDTHS = (process.env.SHORTLINK_WIDTHS || '390,768,1440').split(',').map(Number);
-const seed = { version: 1, rev: 1, updatedAt: '2026-11-28T01:00:00.000Z', activeSubject: 'gaodai', activeView: 'bank', entries: { gaodai: [], shufen: [], jieji: [], xijing: [] }, notes: { gaodai: [], shufen: [], jieji: [], xijing: [] }, noteBooks: [], knowledgeNotes: [], prefs: { theme: 'auto', autoAi: false, userName: '', lang: 'zh-CN', apiNoticeDismissed: true, lastRoute: '#/gaodai/bank', figureTutorialSeen: true }, notifications: [], finalExam: { date: '2026-12-20', duration: 120, subject: 'gaodai', papers: [], examHistory: [] } };
+const seed = { version: 1, rev: 1, updatedAt: '2026-11-28T01:00:00.000Z', activeSubject: 'gaodai', activeView: 'bank', entries: { gaodai: [], shufen: [], jieji: [], xijing: [] }, notes: { gaodai: [], shufen: [], jieji: [], xijing: [] }, noteBooks: [], knowledgeNotes: [], prefs: { theme: 'auto', autoAi: false, userName: '', lang: 'zh-CN', apiNoticeDismissed: true, lastRoute: '#/gaodai/bank', figureTutorialSeen: true }, notifications: [], finalExam: { date: futureExamDate(), duration: 120, subject: 'gaodai', papers: [], examHistory: [] } };
 
 fs.mkdirSync('debug', { recursive: true });
 const checks = [];
