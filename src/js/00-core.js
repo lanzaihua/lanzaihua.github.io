@@ -1587,6 +1587,7 @@ function mergeConcurrentState(local, remote) {
   });
   out.knowledgeNotes = unionById(out.knowledgeNotes, remote.knowledgeNotes, 5000);
   out.notifications = unionById(out.notifications, remote.notifications, 5000);
+  out.notifNewYear2027Seen = out.notifNewYear2027Seen === true || remote.notifNewYear2027Seen === true;
   out.noteBooks = unionById(out.noteBooks, remote.noteBooks, 2000);
   out.noteBooks.forEach(function (b) {
     if (!b) return;

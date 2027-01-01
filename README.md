@@ -9,7 +9,7 @@
 <a href="https://github.com/lanzaihua/lanzaihua.github.io"><img src="https://img.shields.io/badge/SOURCE-MIT-C2410C?style=for-the-badge&labelColor=7C2D12" alt="Source MIT"></a>
 <a href="https://lanzaihua.github.io/"><img src="https://img.shields.io/badge/LIVE-online-0F766E?style=for-the-badge&labelColor=134E4A" alt="Site online"></a>
 <a href="https://github.com/lanzaihua/lanzaihua.github.io/releases/tag/v2026.12.09"><img src="https://img.shields.io/badge/RELEASE-v2026.12.09-15803D?style=for-the-badge&labelColor=14532D" alt="Release v2026.12.09"></a>
-<a href="#更新记录"><img src="https://img.shields.io/badge/VERSION-2027.01.01--a69302f5-1D4ED8?style=for-the-badge&labelColor=1E3A8A" alt="Version"></a>
+<a href="#更新记录"><img src="https://img.shields.io/badge/VERSION-2027.01.01--25bf1c5b-1D4ED8?style=for-the-badge&labelColor=1E3A8A" alt="Version"></a>
 <a href="#隐私与限制"><img src="https://img.shields.io/badge/DATA-local%20first-B45309?style=for-the-badge&labelColor=78350F" alt="Local first"></a>
 <a href="#技术说明"><img src="https://img.shields.io/badge/MODE-single%20%2B%20split-6D28D9?style=for-the-badge&labelColor=4C1D95" alt="Single file"></a>
 <a href="https://lanzaihua.github.io/"><img src="https://img.shields.io/badge/HOST-GitHub%20Pages-A21CAF?style=for-the-badge&labelColor=701A75" alt="GitHub Pages"></a>
@@ -160,7 +160,7 @@
 
 ### 2027-01-01 · 日期与同步提示修复
 
-**2 项 · 2 组**
+**3 项 · 3 组**
 
 修正仅日期资料跨时区显示偏移，并准确区分同步未开放与本机工作区。
 
@@ -168,6 +168,7 @@
 |---|---|
 | **日期显示** | 只填写日期时不凭空添加时刻；新录入的明确时刻按设备时区转换为 ISO 时间，跨设备显示同一瞬间。已知历史日期不改写。 |
 | **同步提示** | 主站明确提示账号云同步尚未开放，页脚不再固定显示本机保存；自托管同步状态照常显示。本次不开放注册、账号云同步或修改后端。 |
+| **新年公告** | 2027-01-01 限时系统公告：以设备本机日期判断，仅当天向访问者发送一次新年祝福，次日不再新增；不改变账号、同步或后端。 |
 
 <p>界面示意（2026-12-09 历史截图，本轮未改动更新记录界面）：</p>
 <img src="assets/v2/20261209-changelog.png" alt="2026-12-09 历史更新记录界面" width="820">

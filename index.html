@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>四科错题本</title>
-<script>window.__BUILD_ID__="2027.01.01-a69302f5";</script>
+<script>window.__BUILD_ID__="2027.01.01-25bf1c5b";</script>
   <meta name="application-name" content="四科错题本">
 <meta name="description" content="高等代数、数学分析、解析几何、西方经济学四科错题本合一的在线复习台：掌握标记、考研同型题库、AI 智能录入、期末复习、随时编辑。">
 <meta name="theme-color" content="#f4f1e9">
@@ -16068,6 +16068,7 @@ function mergeConcurrentState(local, remote) {
   });
   out.knowledgeNotes = unionById(out.knowledgeNotes, remote.knowledgeNotes, 5000);
   out.notifications = unionById(out.notifications, remote.notifications, 5000);
+  out.notifNewYear2027Seen = out.notifNewYear2027Seen === true || remote.notifNewYear2027Seen === true;
   out.noteBooks = unionById(out.noteBooks, remote.noteBooks, 2000);
   out.noteBooks.forEach(function (b) {
     if (!b) return;
@@ -28164,6 +28165,10 @@ var UPDATE_LOG = [
       {
         "group": "同步提示",
         "text": "主站明确提示账号云同步尚未开放，页脚不再固定显示本机保存；自托管同步状态照常显示。本次不开放注册、账号云同步或修改后端。"
+      },
+      {
+        "group": "新年公告",
+        "text": "2027-01-01 限时系统公告：以设备本机日期判断，仅当天向访问者发送一次新年祝福，次日不再新增；不改变账号、同步或后端。"
       }
     ]
   },
@@ -38269,13 +38274,13 @@ function i18nCacheForBackup() {
    55-notifications — 全站通知中心
    ========================================================= */
 var NOTIF_MAX = 50;
-var NOTIF_KIND_LABEL = { update: '更新', review: '复习', tip: '提示', warn: '提醒' };
+var NOTIF_KIND_LABEL = { notice: '公告', update: '更新', review: '复习', tip: '提示', warn: '提醒' };
 var NOTIF_CATEGORY_LABEL = { all: '全部', learning: '学习提醒', operation: '操作记录', system: '系统通知' };
 var NOTIF_CATEGORY_ORDER = ['all', 'learning', 'operation', 'system'];
 
 function notifCategory(n) {
   var kind = n && n.kind;
-  if (kind === 'update') return 'system';
+  if (kind === 'update' || kind === 'notice') return 'system';
   if (kind === 'review') return 'learning';
   if (kind === 'warn') return /复习|到期|逾期|掌握|打卡/.test(String((n && (n.title || '')) + (n && n.body) || '')) ? 'learning' : 'system';
   return 'operation';
@@ -38463,6 +38468,7 @@ function notifUpdateDigestHtml(meta, summary, items) {
   return html;
 }
 function notificationItemHtml(n) {
+  n = notifLocalizedCopy(n);
   var expanded = !!(ui.notifOpen && ui.notifOpen[n.id]);
   var selected = !!(ui.notifSelected && ui.notifSelected[n.id]);
   var kind = NOTIF_KIND_LABEL[n.kind] || '提示';
@@ -38668,6 +38674,43 @@ function notifRebuildUpdateBody(n) {
   return n;
 }
 
+
+var NEW_YEAR_2027_NOTICE_ID = 'site-new-year-20270101';
+var NEW_YEAR_2027_COPY = {
+  'zh-CN':['2027 新年快乐！','新的一年，愿每一次认真思考都有收获，每一道错题都成为进步的起点。祝大家学业顺利、生活明朗、平安喜乐！'],
+  'zh-TW':['2027 新年快樂！','新的一年，願每一次認真思考都有收穫，每一道錯題都成為進步的起點。祝大家學業順利、生活明朗、平安喜樂！'],
+  en:['Happy New Year 2027!','May every thoughtful effort bring a reward and every mistake become a starting point for progress. Wishing you success in your studies, bright days, peace and joy!'],
+  de:['Frohes neues Jahr 2027!','Möge sich jedes sorgfältige Nachdenken auszahlen und jeder Fehler zum Ausgangspunkt für Fortschritt werden. Viel Erfolg beim Lernen, Zuversicht, Frieden und Freude!'],
+  fr:['Bonne année 2027 !','Que chaque réflexion attentive porte ses fruits et que chaque erreur devienne un point de départ pour progresser. Réussite dans vos études, sérénité et joie !'],
+  ja:['2027年、明けましておめでとうございます！','一つひとつの真剣な思考が実を結び、間違えた問題が成長の出発点となりますように。学業の充実と、明るく穏やかな日々をお祈りします！'],
+  ko:['2027년 새해 복 많이 받으세요!','깊이 생각하는 모든 순간이 결실을 맺고, 틀린 문제 하나하나가 성장의 출발점이 되기를 바랍니다. 학업에 행운이 함께하고 평안과 기쁨이 가득하시길 바랍니다!'],
+  es:['¡Feliz Año Nuevo 2027!','Que cada esfuerzo de reflexión dé sus frutos y que cada error sea un punto de partida para avanzar. ¡Mucho éxito en tus estudios, paz y alegría!'],
+  ru:['С Новым 2027 годом!','Пусть каждое вдумчивое усилие приносит плоды, а каждая ошибка становится отправной точкой для роста. Успехов в учёбе, светлых дней, мира и радости!'],
+  pt:['Feliz Ano Novo de 2027!','Que cada esforço de reflexão dê frutos e que cada erro se torne um ponto de partida para progredir. Desejamos sucesso nos estudos, dias luminosos, paz e alegria!']
+};
+function notifLocalizedCopy(n) {
+  if (!n || n.id !== NEW_YEAR_2027_NOTICE_ID) return n;
+  var lang = state.prefs && state.prefs.lang || 'zh-CN';
+  var copy = NEW_YEAR_2027_COPY[lang] || NEW_YEAR_2027_COPY['zh-CN'];
+  return Object.assign({},n,{title:copy[0],body:copy[1]});
+}
+function notifNewYear2027(date) {
+  var d = date instanceof Date ? date : new Date();
+  // Local calendar only controls this non-security seasonal message.
+  if (d.getFullYear() !== 2027 || d.getMonth() !== 0 || d.getDate() !== 1) return false;
+  if (state.notifNewYear2027Seen === true) return false;
+  state.notifications = Array.isArray(state.notifications) ? state.notifications : [];
+  if (state.notifications.some(function(n){return n && n.id === NEW_YEAR_2027_NOTICE_ID;})) {
+    state.notifNewYear2027Seen = true;
+    persistLocal();
+    return false;
+  }
+  notifAdd('2027 新年快乐！', '新的一年，愿每一次认真思考都有收获，每一道错题都成为进步的起点。祝大家学业顺利、生活明朗、平安喜乐！\n\n四科错题本', 'notice', {id: NEW_YEAR_2027_NOTICE_ID, time: d.toISOString()});
+  state.notifNewYear2027Seen = true;
+  persistLocal();
+  return true;
+}
+
 function initNotifications() {
   if (!state.notifications) state.notifications = [];
   (state.notifications || []).forEach(function (n) {
@@ -38826,6 +38869,7 @@ function initNotifications() {
   // 欢迎语与“今天已提醒”只属于本机 UI 状态，不能把全新本机标记为有未同步改动。
   if (state.notifVersion || state.notifBuildId || state.notifUpdateItems) markDirty();
   else persistLocal();
+  notifNewYear2027(new Date(nowIso()));
   renderNotifications();
   renderNotificationBadge();
 }
