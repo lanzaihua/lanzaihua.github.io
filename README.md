@@ -9,7 +9,7 @@
 <a href="https://github.com/lanzaihua/lanzaihua.github.io"><img src="https://img.shields.io/badge/SOURCE-MIT-C2410C?style=for-the-badge&labelColor=7C2D12" alt="Source MIT"></a>
 <a href="https://lanzaihua.github.io/"><img src="https://img.shields.io/badge/LIVE-online-0F766E?style=for-the-badge&labelColor=134E4A" alt="Site online"></a>
 <a href="https://github.com/lanzaihua/lanzaihua.github.io/releases/tag/v2026.12.09"><img src="https://img.shields.io/badge/RELEASE-v2026.12.09-15803D?style=for-the-badge&labelColor=14532D" alt="Release v2026.12.09"></a>
-<a href="#更新记录"><img src="https://img.shields.io/badge/VERSION-2027.01.01--4cb36025-1D4ED8?style=for-the-badge&labelColor=1E3A8A" alt="Version"></a>
+<a href="#更新记录"><img src="https://img.shields.io/badge/VERSION-2027.01.02--00cabea5-1D4ED8?style=for-the-badge&labelColor=1E3A8A" alt="Version"></a>
 <a href="#隐私与限制"><img src="https://img.shields.io/badge/DATA-local%20first-B45309?style=for-the-badge&labelColor=78350F" alt="Local first"></a>
 <a href="#技术说明"><img src="https://img.shields.io/badge/MODE-single%20%2B%20split-6D28D9?style=for-the-badge&labelColor=4C1D95" alt="Single file"></a>
 <a href="https://lanzaihua.github.io/"><img src="https://img.shields.io/badge/HOST-GitHub%20Pages-A21CAF?style=for-the-badge&labelColor=701A75" alt="GitHub Pages"></a>
@@ -25,7 +25,7 @@
 
 </div>
 
-管理员可通过站内统一管理入口（/admin）审核、发布及撤回十语言公告；需独立授权凭证，不访问任何用户的私有错题、账号或 API 密钥。自动翻译采用免费模型，支持十种语言、原文保留、长文分组、明确失败原因及译稿保护，须由管理员逐一审阅后发布；通知中心提供独立公告分类。
+管理员可通过站内统一管理入口（/admin）审核、发布及撤回十语言公告；需独立授权凭证，不访问任何用户的私有错题、账号或 API 密钥。自动翻译采用免费模型，支持十种语言、原文保留、长文分组、明确失败原因及译稿保护，须由管理员逐一审阅后发布；通知中心提供独立公告分类。管理页支持跟随系统、浅色和深色主题，并显示服务端核实的翻译额度和按设备时区展示的重置时间。
 
 > 一个单页学习工作台。错题、解答模板、考研同型题库、AI 智能录入和笔记共享同一套编号与复习节奏；当前主站账号云同步尚未开放，Pages 版题库按需加载。
 
@@ -158,7 +158,24 @@
 
 ## 更新记录
 
-<p><sub>仓库更新时间（北京时间，UTC+8）2027-01-01。网页中的复习及通知时间使用设备本地时区。</sub></p>
+<p><sub>仓库更新时间（北京时间，UTC+8）2027-01-02。网页中的复习及通知时间使用设备本地时区。</sub></p>
+
+### 2027-01-02 · 管理外观与翻译
+
+**2 项 · 2 组**
+
+管理页支持深浅主题，并明确公告翻译额度与重置时间。
+
+| 分组 | 本次更新 |
+|---|---|
+| **管理外观** | 管理中心及原公告入口支持跟随系统、浅色和深色，切换后保留当前管理员会话与译稿，外观偏好保存在本机。 |
+| **翻译额度** | 显示服务端核实的剩余尝试次数与按设备时区展示的下一次额度重置时间；额度用完时停用自动翻译，仍可手动填写，刷新额度不丢失已有译稿。不变更每日额度或公开账号服务。 |
+
+<p>界面示意（2026-12-09 历史截图，本轮未改动更新记录界面）：</p>
+<img src="assets/v2/20261209-changelog.png" alt="2026-12-09 历史更新记录界面" width="820">
+
+<details>
+<summary>历史更新 · 2027-01-01 及更早 · 37 个版本</summary>
 
 ### 2027-01-01 · 日期与同步提示修复
 
@@ -174,9 +191,6 @@
 
 <p>界面示意（2026-12-09 历史截图，本轮未改动更新记录界面）：</p>
 <img src="assets/v2/20261209-changelog.png" alt="2026-12-09 历史更新记录界面" width="820">
-
-<details>
-<summary>历史更新 · 2026-12-09 及更早 · 36 个版本</summary>
 
 ### 2026-12-09 · 错因重练与同考点自测
 
@@ -1155,7 +1169,7 @@ AI 排程完成后按钮改为「AI 已排程」，不再和「恢复本地排�
 | `src/styles.css` · `src/index.template.html` | 全站样式与页面模板 |
 | `build.js` · `server.js` · `skills.js` | 构建、局域网同步服务与技能索引 |
 | `tools/` | 题库 QA、站点一致性、构建/技能包校验、8 视口交互与性能测试、发布与源码打包脚本 |
-| `tests/` | 295 项回归测试，覆盖数据保护、公式渲染、通知、进度、界面、模拟考、存储降级、题库拆包、IndexedDB 回退、深链兜底、复习队列与接口安全 |
+| `tests/` | 311 项回归测试，覆盖数据保护、公式渲染、通知、进度、界面、模拟考、存储降级、题库拆包、IndexedDB 回退、深链兜底、复习队列与接口安全 |
 
 仓库内的 `src/` 不含 `src/data/` 题库数据，单独克隆仓库不能直接构建单文件网页；完整构建请先解压 `source.zip`。
 

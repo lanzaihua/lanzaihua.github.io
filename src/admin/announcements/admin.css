@@ -13,3 +13,5 @@
 @media(max-width:500px){.admin-page .home-top{gap:8px;align-items:flex-start}.admin-top-controls{gap:4px;max-width:46%}.admin-page .panel-body{gap:10px}.admin-page .panel{padding:16px!important}}
 
 .admin-page .admin-module-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.admin-page .admin-module{display:flex!important;align-items:center;gap:12px;text-align:left;min-width:0;white-space:normal;overflow-wrap:anywhere}.admin-page .admin-module .hne-main{min-width:0;flex:1}.admin-page .admin-module .hne-action{margin-left:auto}.admin-page .admin-module svg{flex:0 0 24px;color:var(--accent)}@media(max-width:650px){.admin-page .admin-module-grid{grid-template-columns:minmax(0,1fr)}}
+
+.admin-top-controls{flex-wrap:wrap;justify-content:flex-end}.admin-top-controls #uiTheme{max-width:100%;min-height:32px}@media(max-width:500px){.admin-top-controls{max-width:55%;flex:0 1 auto}.admin-top-controls #uiTheme{flex:0 1 auto}}
