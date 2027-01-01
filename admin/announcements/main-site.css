@@ -10270,6 +10270,7 @@ table.data tbody tr:hover { background: var(--wa3-tint); }
 .notif-head,.notif-toolbar,.notif-filters{flex:0 0 auto;}
 .notif-filters{align-items:center;min-height:46px;padding-bottom:8px;}
 .notif-filters .notif-filter{flex:0 0 auto;}
+#notifFilters{flex-wrap:wrap;overflow:visible;}
 @media (max-width:760px){.notif-filters{min-height:50px;padding-bottom:8px;}}
 /* ===== self-contained read-only share pages (2026-11-27) ===== */
 body.share-mode .rail, body.share-mode .topbar, body.share-mode .skip { display:none !important; }
@@ -10470,10 +10471,11 @@ body.share-mode .home-screen { display:none !important; }
   .exam-foot .btn { min-height: 40px; padding-left: 16px; padding-right: 16px; }
 }
 
-/* notification categories: all four stay visible on narrow phones */
+/* notification categories: keep all five reachable; final announcement chip spans the narrow row */
 @media (max-width: 430px) {
   .notif-filters { flex-wrap: wrap !important; overflow: visible !important; gap: 6px !important; }
   .notif-filters .notif-filter { flex: 0 0 calc(50% - 3px) !important; justify-content: center; min-height: 36px !important; }
+  #notifFilters .notif-filter[data-filter=announcement] { flex-basis: 100% !important; }
 }
 .notif-panel { max-width: calc(100vw - 20px); }
 

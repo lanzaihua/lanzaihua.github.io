@@ -259,7 +259,7 @@ async function reading(page, width, failures) {
       overflow: panel ? panel.scrollWidth - panel.clientWidth : 0
     };
   });
-  if (notif.filters.length !== 4 || !notif.filters[0].includes('全部')) push(failures, width, '通知中心缺少四个分类筛选：' + notif.filters.join('|'));
+  if (notif.filters.length !== 5 || !notif.filters[0].includes('全部')) push(failures, width, '通知中心缺少五个分类筛选：' + notif.filters.join('|'));
   if (notif.overflow > 1) push(failures, width, '通知中心横向溢出 ' + notif.overflow + 'px');
   await page.click('.notif-close').catch(() => {});
 

@@ -47,17 +47,19 @@ async function run(width) {
     prefs: { theme: 'auto', autoAi: false, userName: '', lang: 'zh-CN', apiNoticeDismissed: true, finalSection: 'plan', lastRoute: '' } };
   await ctx.addInitScript((s) => { if (!localStorage.getItem('sanke-cuotiben-v1')) localStorage.setItem('sanke-cuotiben-v1', JSON.stringify(s)); }, seed);
   await ctx.route('**/api/state', r => r.abort());
+  await ctx.route('**/api/announcements', r => r.fulfill({status:200,headers:{'Access-Control-Allow-Origin':'*','Content-Type':'application/json'},body:JSON.stringify({version:1,serverTime:Math.floor(Date.now()/1000),notices:[{id:'ann-qa',startsAt:Math.floor(Date.now()/1000)-60,endsAt:Math.floor(Date.now()/1000)+600,copy:Object.fromEntries(['zh-CN','zh-TW','en','de','fr','ja','ko','es','ru','pt'].map(l=>[l,{title:'Synthetic announcement '+l,body:'Synthetic body'}]))}]})}));
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', e => errors.push(String(e)));
   await page.goto((process.env.PAGE_URL||'http://127.0.0.1:4173')+'/#/', { waitUntil: 'domcontentloaded' });
   await openNotifications(page);
+  await page.locator('.notif-filter[data-filter=announcement] span').filter({hasText:'1'}).waitFor({timeout:10000});
 
   const initial = await page.evaluate(() => {
     const f = document.querySelector('#notifFilters');
     const fr = f.getBoundingClientRect(); const tb = document.querySelector('.notif-toolbar').getBoundingClientRect(); const chips = [...document.querySelectorAll('.notif-filter')].map(b => { const r = b.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, right: r.right, h: r.height }; }); return { y: fr.y, h: fr.height, bottom: fr.bottom, toolbarBottom: tb.bottom, chips, buttons: chips.length, panel: document.querySelector('#notifPanel').getBoundingClientRect().height };
   });
-  check(initial.buttons === 4, width + ' 四类筛选没有全部显示');
+  check(initial.buttons === 5, width + ' 五类筛选没有全部显示');
   check(initial.h >= 40, width + ' 筛选栏高度不足 ' + initial.h.toFixed(1) + 'px');
   check(initial.y >= initial.toolbarBottom - 1, width + ' 筛选栏被工具栏遮住');
   check(initial.chips.every(c => c.top >= initial.y - 1 && c.bottom <= initial.bottom + 1), width + ' 分类按钮被筛选栏裁切');
@@ -65,7 +67,7 @@ async function run(width) {
   if (width <= 430) {
     const rows = [...new Set(initial.chips.map(c => Math.round(c.top)))];
     const rowCounts = rows.map(top => initial.chips.filter(c => Math.round(c.top) === top).length);
-    check(rows.length === 2 && rowCounts.every(n => n === 2), width + ' 四类筛选没有排成 2×2（' + rowCounts.join('+') + '）');
+    check(rows.length === 3 && rowCounts.join(',') === '2,2,1', width + ' 五类筛选没有排成 2+2+1（' + rowCounts.join('+') + '）');
   }
   check(initial.panel >= 300, width + ' 通知面板高度不稳定');
 
@@ -76,7 +78,7 @@ async function run(width) {
   check(refreshed.unread, width + ' 同日更新没有重新标为未读');
   check(!!LATEST_SUMMARY && refreshed.text.replace(/\s+/g, '').includes(LATEST_SUMMARY), width + ' 同日更新正文没有刷新到当前摘要');
 
-  for (const key of ['learning', 'operation', 'system', 'all']) {
+  for (const key of ['learning', 'operation', 'system', 'announcement', 'all']) {
     await page.locator('.notif-filter[data-filter="' + key + '"]').click();
     await page.waitForTimeout(180);
     const state = await page.evaluate((filterKey) => {

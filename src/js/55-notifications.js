@@ -3,12 +3,13 @@
    ========================================================= */
 var NOTIF_MAX = 50;
 var NOTIF_KIND_LABEL = { update: '更新', review: '复习', tip: '提示', warn: '提醒' };
-var NOTIF_CATEGORY_LABEL = { all: '全部', learning: '学习提醒', operation: '操作记录', system: '系统通知' };
-var NOTIF_CATEGORY_ORDER = ['all', 'learning', 'operation', 'system'];
+var NOTIF_CATEGORY_LABEL = { all: '全部', learning: '学习提醒', operation: '操作记录', system: '系统通知', announcement: '公告' };
+var NOTIF_CATEGORY_ORDER = ['all', 'learning', 'operation', 'system', 'announcement'];
 
 function notifCategory(n) {
   var kind = n && n.kind;
-  if (kind === 'update' || kind === 'notice') return 'system';
+  if (kind === 'notice') return 'announcement';
+  if (kind === 'update') return 'system';
   if (kind === 'review') return 'learning';
   if (kind === 'warn') return /复习|到期|逾期|掌握|打卡/.test(String((n && (n.title || '')) + (n && n.body) || '')) ? 'learning' : 'system';
   return 'operation';
@@ -21,7 +22,7 @@ function notifFilteredItems(items) {
 }
 
 function notifCategoryCounts(items) {
-  var counts = { all: (items || []).length, learning: 0, operation: 0, system: 0 };
+  var counts = { all: (items || []).length, learning: 0, operation: 0, system: 0, announcement: 0 };
   (items || []).forEach(function (n) { counts[notifCategory(n)]++; });
   return counts;
 }
@@ -31,7 +32,7 @@ function notifFiltersHtml(items) {
   var active = NOTIF_CATEGORY_ORDER.indexOf(ui.notifFilter) >= 0 ? ui.notifFilter : 'all';
   return NOTIF_CATEGORY_ORDER.map(function (key) {
     return '<button class="notif-filter' + (active === key ? ' is-on' : '') + '" data-act="notif-filter" data-filter="' + key + '" type="button" aria-pressed="' + (active === key) + '">' +
-      NOTIF_CATEGORY_LABEL[key] + '<span>' + (counts[key] || 0) + '</span></button>';
+      (key === 'announcement' ? announcementLabel() : NOTIF_CATEGORY_LABEL[key]) + '<span>' + (counts[key] || 0) + '</span></button>';
   }).join('');
 }
 var notifToastLast = '';

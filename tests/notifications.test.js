@@ -127,7 +127,7 @@ test('legacy update notification gets its stored summary and items back without 
   assert.equal((again.body.match(/旧通知缺少正文摘要/g) || []).length, 1, 'item is not duplicated');
 });
 
-test('notification categories keep the four filters meaningful and always render', () => {
+test('notification categories keep the five filters meaningful and always render', () => {
   const ctx = notifications();
   const items = [
     { id: 'u', title: '网页已更新', body: '', kind: 'update' },
@@ -141,8 +141,8 @@ test('notification categories keep the four filters meaningful and always render
   assert.equal(ctx.notifCategory(items[2]), 'operation');
   assert.equal(ctx.notifCategory(items[3]), 'system');
   assert.equal(ctx.notifCategory(items[4]), 'learning');
-  assert.deepEqual(JSON.parse(JSON.stringify(ctx.notifCategoryCounts(items))), { all: 5, learning: 2, operation: 1, system: 2 });
-  assert.equal(ctx.notifFiltersHtml(items).split('data-act="notif-filter"').length - 1, 4);
+  assert.deepEqual(JSON.parse(JSON.stringify(ctx.notifCategoryCounts(items))), { all: 5, learning: 2, operation: 1, system: 2, announcement: 0 });
+  assert.equal(ctx.notifFiltersHtml(items).split('data-act="notif-filter"').length - 1, 5);
   const css = fs.readFileSync(path.join(__dirname, '..', 'src', 'styles.css'), 'utf8');
   assert.match(css, /\.notif-panel\s*\{\s*height:\s*min\(72vh,\s*620px\)/);
   assert.match(css, /\.notif-list\s*\{[^}]*flex:\s*1 1 auto[^}]*min-height:\s*0/);
@@ -183,7 +183,7 @@ test('legacy update notification without metadata rebuilds from the matching edi
   assert.equal((again.body.match(/从更新记录补回的摘要/g) || []).length, 1, 'summary is not duplicated');
 });
 
-test('four notification filters count and isolate each category', () => {
+test('five notification filters count and isolate each category', () => {
   const ctx = notifications();
   const items = [
     { id: 'u1', kind: 'update', title: '网页已更新', body: '版本说明' },
@@ -191,14 +191,14 @@ test('four notification filters count and isolate each category', () => {
     { id: 't1', kind: 'tip', title: '已保存', body: '已保存 1 条错题' },
     { id: 'w1', kind: 'warn', title: '操作未完成', body: '存储空间不足' }
   ];
-  assert.deepEqual(JSON.parse(JSON.stringify(ctx.notifCategoryCounts(items))), { all: 4, learning: 1, operation: 1, system: 2 });
+  assert.deepEqual(JSON.parse(JSON.stringify(ctx.notifCategoryCounts(items))), { all: 4, learning: 1, operation: 1, system: 2, announcement: 0 });
   for (const [filter, ids] of Object.entries({ all: ['u1','r1','t1','w1'], learning: ['r1'], operation: ['t1'], system: ['u1','w1'] })) {
     ctx.ui.notifFilter = filter;
     assert.deepEqual(ctx.notifFilteredItems(items).map(n => n.id), ids, filter);
     assert.match(ctx.notifFiltersHtml(items), new RegExp('data-filter="' + filter + '"'));
   }
   ctx.ui.notifFilter = 'learning';
-  assert.equal((ctx.notifFiltersHtml(items).match(/data-act="notif-filter"/g) || []).length, 4, 'all four chips render');
+  assert.equal((ctx.notifFiltersHtml(items).match(/data-act="notif-filter"/g) || []).length, 5, 'all five chips render');
 });
 
 test('repairing the body of an older same-day notice still marks a new release unread', () => {
@@ -217,4 +217,20 @@ test('repairing the body of an older same-day notice still marks a new release u
   assert.equal(ctx.state.notifications[0].read, false);
   assert.match(ctx.state.notifications[0].body, /新摘要/);
   assert.doesNotMatch(ctx.state.notifications[0].body, /旧摘要/);
+});
+
+test('public announcements have an exclusive localized category, without double counting system', () => {
+  const ctx = notifications();
+  const items = [{id:'ann-test',kind:'notice',title:'Meeting',body:'Reminder'},{id:'u',kind:'update'},{id:'r',kind:'review'},{id:'o',kind:'tip'}];
+  assert.equal(ctx.notifCategory(items[0]),'announcement');
+  assert.deepEqual(JSON.parse(JSON.stringify(ctx.notifCategoryCounts(items))),{all:4,learning:1,operation:1,system:1,announcement:1});
+  ctx.ui.notifFilter='announcement';
+  assert.deepEqual(ctx.notifFilteredItems(items).map(n=>n.id),['ann-test']);
+  ctx.ui.notifFilter='system';
+  assert.deepEqual(ctx.notifFilteredItems(items).map(n=>n.id),['u']);
+  const labels={'zh-CN':'公告','zh-TW':'公告',en:'Announcement',de:'Mitteilung',fr:'Annonce',ja:'お知らせ',ko:'공지',es:'Aviso',ru:'Объявление',pt:'Aviso'};
+  for(const [lang,label] of Object.entries(labels)){
+    ctx.state.prefs={lang};ctx.ui.notifFilter='announcement';
+    assert.ok(ctx.notifFiltersHtml(items).includes('aria-pressed="true">'+label+'<span>1</span>'));
+  }
 });

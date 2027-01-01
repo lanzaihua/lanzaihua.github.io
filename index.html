@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>四科错题本</title>
-<script>window.__BUILD_ID__="2027.01.01-77f18da3";</script>
+<script>window.__BUILD_ID__="2027.01.01-21c07ff6";</script>
   <meta name="application-name" content="四科错题本">
 <meta name="description" content="高等代数、数学分析、解析几何、西方经济学四科错题本合一的在线复习台：掌握标记、考研同型题库、AI 智能录入、期末复习、随时编辑。">
 <meta name="theme-color" content="#f4f1e9">
@@ -10293,6 +10293,7 @@ table.data tbody tr:hover { background: var(--wa3-tint); }
 .notif-head,.notif-toolbar,.notif-filters{flex:0 0 auto;}
 .notif-filters{align-items:center;min-height:46px;padding-bottom:8px;}
 .notif-filters .notif-filter{flex:0 0 auto;}
+#notifFilters{flex-wrap:wrap;overflow:visible;}
 @media (max-width:760px){.notif-filters{min-height:50px;padding-bottom:8px;}}
 /* ===== self-contained read-only share pages (2026-11-27) ===== */
 body.share-mode .rail, body.share-mode .topbar, body.share-mode .skip { display:none !important; }
@@ -10493,10 +10494,11 @@ body.share-mode .home-screen { display:none !important; }
   .exam-foot .btn { min-height: 40px; padding-left: 16px; padding-right: 16px; }
 }
 
-/* notification categories: all four stay visible on narrow phones */
+/* notification categories: keep all five reachable; final announcement chip spans the narrow row */
 @media (max-width: 430px) {
   .notif-filters { flex-wrap: wrap !important; overflow: visible !important; gap: 6px !important; }
   .notif-filters .notif-filter { flex: 0 0 calc(50% - 3px) !important; justify-content: center; min-height: 36px !important; }
+  #notifFilters .notif-filter[data-filter=announcement] { flex-basis: 100% !important; }
 }
 .notif-panel { max-width: calc(100vw - 20px); }
 
@@ -28157,7 +28159,7 @@ var UPDATE_LOG = [
       },
       {
         "group": "公告管理",
-        "text": "独立管理入口 /admin 仅授权管理员可操作，界面沿用主站设计，分设公告管理、公告运行状态和操作记录；支持十语言手动填写、审核、发布与撤回，不访问用户私有资料。原公告入口兼容；凭证仅由提前登记的管理员持有，公开页面不再生成凭证。公告可立即生效或计划生效，明确拒绝后可修改重试。自动翻译暂未开放。"
+        "text": "独立管理入口 /admin 仅授权管理员可操作，界面沿用主站设计，分设公告管理、公告运行状态和操作记录；支持十语言手动填写、审核、发布与撤回，不访问用户私有资料。原公告入口兼容；凭证仅由提前登记的管理员持有，公开页面不再生成凭证。公告可立即生效或计划生效，明确拒绝后可修改重试。自动翻译已接入免费模型，实际可用性仍待故障修复与复测；通知中心新增独立公告分类。"
       }
     ],
     "items": [
@@ -28171,7 +28173,7 @@ var UPDATE_LOG = [
       },
       {
         "group": "公告管理",
-        "text": "独立管理入口 /admin 仅授权管理员可操作，界面沿用主站设计，分设公告管理、公告运行状态和操作记录；支持十语言手动填写、审核、发布与撤回，不访问用户私有资料。原公告入口兼容；凭证仅由提前登记的管理员持有，公开页面不再生成凭证。公告可立即生效或计划生效，明确拒绝后可修改重试。自动翻译暂未开放。"
+        "text": "独立管理入口 /admin 仅授权管理员可操作，界面沿用主站设计，分设公告管理、公告运行状态和操作记录；支持十语言手动填写、审核、发布与撤回，不访问用户私有资料。原公告入口兼容；凭证仅由提前登记的管理员持有，公开页面不再生成凭证。公告可立即生效或计划生效，明确拒绝后可修改重试。自动翻译已接入免费模型，实际可用性仍待故障修复与复测；通知中心新增独立公告分类。"
       }
     ]
   },
@@ -38278,12 +38280,13 @@ function i18nCacheForBackup() {
    ========================================================= */
 var NOTIF_MAX = 50;
 var NOTIF_KIND_LABEL = { update: '更新', review: '复习', tip: '提示', warn: '提醒' };
-var NOTIF_CATEGORY_LABEL = { all: '全部', learning: '学习提醒', operation: '操作记录', system: '系统通知' };
-var NOTIF_CATEGORY_ORDER = ['all', 'learning', 'operation', 'system'];
+var NOTIF_CATEGORY_LABEL = { all: '全部', learning: '学习提醒', operation: '操作记录', system: '系统通知', announcement: '公告' };
+var NOTIF_CATEGORY_ORDER = ['all', 'learning', 'operation', 'system', 'announcement'];
 
 function notifCategory(n) {
   var kind = n && n.kind;
-  if (kind === 'update' || kind === 'notice') return 'system';
+  if (kind === 'notice') return 'announcement';
+  if (kind === 'update') return 'system';
   if (kind === 'review') return 'learning';
   if (kind === 'warn') return /复习|到期|逾期|掌握|打卡/.test(String((n && (n.title || '')) + (n && n.body) || '')) ? 'learning' : 'system';
   return 'operation';
@@ -38296,7 +38299,7 @@ function notifFilteredItems(items) {
 }
 
 function notifCategoryCounts(items) {
-  var counts = { all: (items || []).length, learning: 0, operation: 0, system: 0 };
+  var counts = { all: (items || []).length, learning: 0, operation: 0, system: 0, announcement: 0 };
   (items || []).forEach(function (n) { counts[notifCategory(n)]++; });
   return counts;
 }
@@ -38306,7 +38309,7 @@ function notifFiltersHtml(items) {
   var active = NOTIF_CATEGORY_ORDER.indexOf(ui.notifFilter) >= 0 ? ui.notifFilter : 'all';
   return NOTIF_CATEGORY_ORDER.map(function (key) {
     return '<button class="notif-filter' + (active === key ? ' is-on' : '') + '" data-act="notif-filter" data-filter="' + key + '" type="button" aria-pressed="' + (active === key) + '">' +
-      NOTIF_CATEGORY_LABEL[key] + '<span>' + (counts[key] || 0) + '</span></button>';
+      (key === 'announcement' ? announcementLabel() : NOTIF_CATEGORY_LABEL[key]) + '<span>' + (counts[key] || 0) + '</span></button>';
   }).join('');
 }
 var notifToastLast = '';
