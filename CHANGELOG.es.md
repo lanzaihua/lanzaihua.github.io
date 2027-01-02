@@ -8,7 +8,7 @@
 
 2027-01-02
 
-**10 elementos · 10 grupos**
+**11 elementos · 11 grupos**
 
 Mejora la confirmación de guardado de las notas, la guía detallada y la traducción de avisos. La sincronización formal de cuentas sigue cerrada.
 
@@ -22,6 +22,7 @@ Mejora la confirmación de guardado de las notas, la guía detallada y la traduc
 - **Documentación en diez idiomas** — El README y las notas de versión incluyen chino simplificado y tradicional, inglés, alemán, francés, japonés, coreano, español, portugués y ruso, con selección de idioma independiente dentro del sitio. Se cotejaron todos los grupos históricos de cambios con el original. La sincronización de cuentas sigue cerrada.
 - **Correcciones de navegación** — Corrige las discrepancias entre la URL y la página mostrada durante la carga lenta del banco de preguntas o la actualización de datos locales desde otra pestaña. La guía interna ya no cambia la URL; la gestión de enlaces compartidos, la navegación por asignaturas, atrás/adelante y la recarga conservan la página correspondiente.
 - **Banco de preguntas y figuras** — Corrige las derivaciones y la convergencia en los extremos de nueve ejercicios de series de potencias MA-6582–MA-6590 y añade curvas exactas de las funciones y sumas parciales. Conserva los enunciados y respuestas originales; solo mejora las explicaciones y figuras.
+- **Traducciones integradas del banco** — Añade contenido verificado en diez idiomas para 843 preguntas cuyos hashes de origen coinciden exactamente con los originales. Permite consultar, buscar, ver soluciones, copiar Markdown, compartir enlaces largos y leer sin conexión. Sin traducción verificada, conserva y señala el texto original. Los enunciados, respuestas, cuentas de producción y servidor de sincronización no cambian.
 
 
 ## Fechas y estado de sincronización

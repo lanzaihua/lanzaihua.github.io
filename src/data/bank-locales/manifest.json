@@ -1,0 +1,221 @@
+{
+  "version": 1,
+  "shards": {
+    "gaodai:zh-TW": {
+      "file": "gaodai-zh-TW.json",
+      "sha256": "e75cbcbeecd24c0c6556387fae231e737df6cedde968a6ceadabb67ed7366c46",
+      "bytes": 486005,
+      "count": 233
+    },
+    "gaodai:en": {
+      "file": "gaodai-en.json",
+      "sha256": "b9f4db8308bfa702075bafe888bcde73458506599f698c238056a299fe201878",
+      "bytes": 574689,
+      "count": 233
+    },
+    "gaodai:de": {
+      "file": "gaodai-de.json",
+      "sha256": "25c1da17d55b00b76ea562a1175cb72d830c477c3afed3ba3607c6b343ac3484",
+      "bytes": 622266,
+      "count": 233
+    },
+    "gaodai:fr": {
+      "file": "gaodai-fr.json",
+      "sha256": "a369fef41a72d884affb05587572e80af6d9cd6cf8c55b16f24169d1218f7791",
+      "bytes": 627124,
+      "count": 233
+    },
+    "gaodai:ja": {
+      "file": "gaodai-ja.json",
+      "sha256": "2d617fffc83591ba6fd2e60f9a4f7f3f8e1734cf9fb2dc63960dfece261d6818",
+      "bytes": 567096,
+      "count": 233
+    },
+    "gaodai:ko": {
+      "file": "gaodai-ko.json",
+      "sha256": "e0332601344efe2a4410b2e87b2d7df705af8545a106be1004d38cefc296394a",
+      "bytes": 582519,
+      "count": 233
+    },
+    "gaodai:es": {
+      "file": "gaodai-es.json",
+      "sha256": "da473ace242d49590b9325c2a832db57688466dac8622e826c808f830de304a8",
+      "bytes": 617020,
+      "count": 233
+    },
+    "gaodai:pt": {
+      "file": "gaodai-pt.json",
+      "sha256": "70515217cbe330d02be20bacba2595f51a747bdcbec870c27286e3868329822c",
+      "bytes": 616437,
+      "count": 233
+    },
+    "gaodai:ru": {
+      "file": "gaodai-ru.json",
+      "sha256": "7f6d4189fc88005b290e5177437950629c2a479cf25a219659137684f6f8dc38",
+      "bytes": 876208,
+      "count": 233
+    },
+    "shufen:zh-TW": {
+      "file": "shufen-zh-TW.json",
+      "sha256": "b2dfc311bce473d1a27023d5677bf881b2a802907e0cb17df90f72b83ccf3edd",
+      "bytes": 772882,
+      "count": 384
+    },
+    "shufen:en": {
+      "file": "shufen-en.json",
+      "sha256": "a340e700fc3a874825ca3fff3bf034a5150b6667635105949e23faa376c230f4",
+      "bytes": 833614,
+      "count": 384
+    },
+    "shufen:de": {
+      "file": "shufen-de.json",
+      "sha256": "1df4620df31c4b31e9c3829704f39e360f5fb102c055ab3f6bf33464777a967c",
+      "bytes": 852054,
+      "count": 384
+    },
+    "shufen:fr": {
+      "file": "shufen-fr.json",
+      "sha256": "b009ff3279ce9ccd67a8c23285007e895b73a92f1cb7a9d0a9602e973867421b",
+      "bytes": 881688,
+      "count": 384
+    },
+    "shufen:ja": {
+      "file": "shufen-ja.json",
+      "sha256": "f628cf3f0eb409667a186db0d6928feb897778a68f0534c5128cb9355b7b4bcc",
+      "bytes": 821694,
+      "count": 384
+    },
+    "shufen:ko": {
+      "file": "shufen-ko.json",
+      "sha256": "1824f4e3db914cc2a64d3991fd08c041941a1de393478f99ea86af6f2898d023",
+      "bytes": 820871,
+      "count": 384
+    },
+    "shufen:es": {
+      "file": "shufen-es.json",
+      "sha256": "c870552873475b2d11526b3222053956a9a1a43c3133d0e48953be74ff5ec996",
+      "bytes": 847319,
+      "count": 384
+    },
+    "shufen:pt": {
+      "file": "shufen-pt.json",
+      "sha256": "69d8ecf8030e67ec908fd16058568d92162ea437be9a946961c21f8034c8d8c4",
+      "bytes": 853693,
+      "count": 384
+    },
+    "shufen:ru": {
+      "file": "shufen-ru.json",
+      "sha256": "4144dc9a8273cf5dc55c2145fb3aa9417f7b4297a8e1ba6b36cfdb36f1645953",
+      "bytes": 1094816,
+      "count": 384
+    },
+    "jieji:zh-TW": {
+      "file": "jieji-zh-TW.json",
+      "sha256": "67afc75b158c48b0cd3437d86303569daa77a0a8a791e48fa0fa20ca32aec507",
+      "bytes": 350587,
+      "count": 201
+    },
+    "jieji:en": {
+      "file": "jieji-en.json",
+      "sha256": "908311d08ac8215c487330fb38667aa155a9584733aaa140404fa74d6c040ad9",
+      "bytes": 416295,
+      "count": 201
+    },
+    "jieji:de": {
+      "file": "jieji-de.json",
+      "sha256": "5181418fa154f77dcc86f9bbd1d2cdbb4f6de8e6cc432c6c976396c82e437ac1",
+      "bytes": 439705,
+      "count": 201
+    },
+    "jieji:fr": {
+      "file": "jieji-fr.json",
+      "sha256": "82e4a36bf43b5e2e5fe1828541f1a6e26090660bf29c430342ef31b419df105f",
+      "bytes": 449739,
+      "count": 201
+    },
+    "jieji:ja": {
+      "file": "jieji-ja.json",
+      "sha256": "ee6430edb0c3fc2d26ff5e2eb71cdbfc643c19c45039adda0076e6a85484b931",
+      "bytes": 416025,
+      "count": 201
+    },
+    "jieji:ko": {
+      "file": "jieji-ko.json",
+      "sha256": "a9a813d9aa845f6a39c13c1a7e40dd84096291ede3835b831b8292eb80a100a8",
+      "bytes": 423283,
+      "count": 201
+    },
+    "jieji:es": {
+      "file": "jieji-es.json",
+      "sha256": "1463732f3346b404614a40e448559e863a7891af8391f76dac82085f12dbd7b3",
+      "bytes": 444707,
+      "count": 201
+    },
+    "jieji:pt": {
+      "file": "jieji-pt.json",
+      "sha256": "9bf2fe039ee9a219b6e0a43caa32c12813d8d0058bb740755ea0eb53304b9584",
+      "bytes": 446997,
+      "count": 201
+    },
+    "jieji:ru": {
+      "file": "jieji-ru.json",
+      "sha256": "a13e65c35b541eb285b90de8bdfdaeb30a3a593a1e815201649dabdbd9dba411",
+      "bytes": 665410,
+      "count": 201
+    },
+    "xijing:zh-TW": {
+      "file": "xijing-zh-TW.json",
+      "sha256": "015d6086a427508c22336ae0465f28855311c48f86d835eed1a66254efde0326",
+      "bytes": 42058,
+      "count": 25
+    },
+    "xijing:en": {
+      "file": "xijing-en.json",
+      "sha256": "cf32b064c32e4f27193fe51a5f57c92c3895de060b4383635248168132479a53",
+      "bytes": 49443,
+      "count": 25
+    },
+    "xijing:de": {
+      "file": "xijing-de.json",
+      "sha256": "d6995ea19eba57be835b90962efe154c78b0335e050820c77e46b97fcf0c732a",
+      "bytes": 54928,
+      "count": 25
+    },
+    "xijing:fr": {
+      "file": "xijing-fr.json",
+      "sha256": "91349717a11927c93df9a4843de082e46a1fc2066b5fa78ae24ff399e8e9f217",
+      "bytes": 55254,
+      "count": 25
+    },
+    "xijing:ja": {
+      "file": "xijing-ja.json",
+      "sha256": "55fc272d7cffa949d0d9b1458260547f855566d01e273a840420164c8a827615",
+      "bytes": 50430,
+      "count": 25
+    },
+    "xijing:ko": {
+      "file": "xijing-ko.json",
+      "sha256": "81aee96a4bdb3a7372e890a0a220cccaedfe92ca6abd4e20bb83301b4484ce16",
+      "bytes": 50169,
+      "count": 25
+    },
+    "xijing:es": {
+      "file": "xijing-es.json",
+      "sha256": "119ba542e76c0e36ffeb0fb1cf949d2947fefb468accdd3a7ac20b8068af7080",
+      "bytes": 55419,
+      "count": 25
+    },
+    "xijing:pt": {
+      "file": "xijing-pt.json",
+      "sha256": "56261629697b8d91df976431e58edbf790df7b1b2ff68e7ca9cc2ece7dbadde4",
+      "bytes": 55201,
+      "count": 25
+    },
+    "xijing:ru": {
+      "file": "xijing-ru.json",
+      "sha256": "53096fce97e539f1dbf3204e18bf5b697cb67e0e7b3b5e3845d50597c9d56e79",
+      "bytes": 78791,
+      "count": 25
+    }
+  }
+}

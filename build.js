@@ -90,7 +90,11 @@ if (paperSource.indexOf('+ rubric +') < 0) rubricIssues.push('60-paper-edit.js �
 if (rubricIssues.length) throw new Error('模拟考评分内容不完整: ' + rubricIssues.join(' | '));
 const changelogJson=JSON.stringify(localizedChangelog);
 const changelogPin=crypto.createHash('sha256').update(changelogJson).digest('hex');
-const app = 'var BUILTIN_README_PIN="__README_PIN__";var BUILTIN_README_HASHES=__README_HASHES__;var BUILTIN_README=__README_DATA__;\nvar BUILTIN_CHANGELOG_PIN='+JSON.stringify(changelogPin)+';\nvar BUILTIN_CHANGELOG=__LOCALIZED_CHANGELOG_DATA__;\n'+jsFiles.map(function (f) {
+const localeDir=path.join(SRC,'data','bank-locales');
+const localeManifest=JSON.parse(read(path.join(localeDir,'manifest.json')));
+for(const [key,m] of Object.entries(localeManifest.shards)){const raw=fs.readFileSync(path.join(localeDir,m.file));if(raw.length!==m.bytes||crypto.createHash('sha256').update(raw).digest('hex')!==m.sha256)throw Error('Bank locale integrity: '+key);}
+const offlineLocaleData=PAGES?{}:Object.fromEntries(Object.values(localeManifest.shards).map(m=>[m.file,read(path.join(localeDir,m.file))]));
+const app = 'window.__NOTEBOOK_STATIC_BANK_LOCALES__='+JSON.stringify(localeManifest)+';\nwindow.__NOTEBOOK_OFFLINE_BANK_LOCALES__=__OFFLINE_BANK_LOCALES__;\n'+'var BUILTIN_README_PIN="__README_PIN__";var BUILTIN_README_HASHES=__README_HASHES__;var BUILTIN_README=__README_DATA__;\nvar BUILTIN_CHANGELOG_PIN='+JSON.stringify(changelogPin)+';\nvar BUILTIN_CHANGELOG=__LOCALIZED_CHANGELOG_DATA__;\n'+jsFiles.map(function (f) {
   return '/* ---- ' + f + ' ---- */\n' + read(path.join(jsDir, f));
 }).join('\n\n');
 
@@ -422,7 +426,7 @@ let html = template
   .replace('__BANKS_JSON__', function () { return banksJson; })
   .replace('__MARKED__', function () { return escScript(marked); })
   .replace('__TEMML__', function () { return escScript(temml); })
-  .replace('__APP__', function () { return escScript(app.replace('__LOCALIZED_CHANGELOG_DATA__',()=>PAGES?'{}':changelogJson).replace('__README_DATA__',()=>PAGES?'{}':guideDataJson).replace('__README_PIN__',guidePin).replace('__README_HASHES__',()=>JSON.stringify(guideHashes))); })
+  .replace('__APP__', function () { return escScript(app.replace('__OFFLINE_BANK_LOCALES__',()=>JSON.stringify(offlineLocaleData)).replace('__LOCALIZED_CHANGELOG_DATA__',()=>PAGES?'{}':changelogJson).replace('__README_DATA__',()=>PAGES?'{}':guideDataJson).replace('__README_PIN__',guidePin).replace('__README_HASHES__',()=>JSON.stringify(guideHashes))); })
   .replace('__BUILD_HASH__', buildId);
 
 fs.mkdirSync(path.dirname(OUT), { recursive: true });
@@ -453,6 +457,7 @@ if (splitBanks) {
     console.log('bank shard: bank-' + id + '.json (' + (manifest.subjects[id].bytes / 1024 / 1024).toFixed(1) + ' MB, ' + manifest.subjects[id].count + ' items)');
   });
   fs.writeFileSync(path.join(path.dirname(bankOut), 'bank-index.json'), JSON.stringify(manifest), 'utf8');
+  const localeOut=path.join(path.dirname(bankOut),'bank-locales');fs.mkdirSync(localeOut,{recursive:true});for(const m of Object.values(localeManifest.shards))fs.copyFileSync(path.join(localeDir,m.file),path.join(localeOut,m.file));
 }
 
 // 静态附属文件：robots / sitemap / manifest / 404 / favicon / service worker

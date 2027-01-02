@@ -208,7 +208,8 @@ async function shareBuildPayload(kind, id, index) {
   if (kind === 'bank') {
     var it = (typeof bankOf === 'function' ? bankOf(subject) : []).filter(function (x) { return x.id === id; })[0];
     if (!it) throw new Error('这道题库题不存在');
-    payload.title = shareCleanText(it.title || ('题库 ' + it.id), 200);
+    var localizedBank=staticBankDisplay(it,state.prefs?.lang||'zh-CN');
+    payload.title = shareCleanText(localizedBank.row.title || ('题库 ' + it.id), 200);
     payload.subject = it.subject || subject;
     payload.markdown = String(bankMarkdown(it) || '');
     if (typeof figureForBank === 'function') {

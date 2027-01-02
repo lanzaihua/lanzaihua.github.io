@@ -12,24 +12,28 @@ function templateMarkdown(t) {
 }
 
 function bankMarkdown(it) {
+  var lang=state.prefs?.lang||'zh-CN',display=staticBankDisplay(it,lang);
+  var copyLabels=staticBankMarkdownLabels[lang]||staticBankMarkdownLabels['zh-CN'];
+  if(display.translated)it=display.row;
+  else copyLabels=staticBankMarkdownLabels['zh-CN'];
   var out = ['## ' + (it.id ? it.id + ' · ' : '') + it.title, ''];
   var meta = [];
   if (it.chapter) meta.push(it.chapter);
-  if (it.templateId) meta.push('模板 ' + it.templateId);
-  if (it.difficulty) meta.push('难度 ' + it.difficulty);
+  if (it.templateId) meta.push(copyLabels[0]+' ' + it.templateId);
+  if (it.difficulty) meta.push(copyLabels[1]+' ' + it.difficulty);
   if (meta.length) out.push('> ' + meta.join(' · '), '');
-  if (it.question) out.push('### 题目', '', String(it.question).trim(), '');
-  if (it.standardSolution) out.push('### 考试标准解答', '', String(it.standardSolution).trim(), '');
-  if (it.detailedAnalysis) out.push('### 详细解析', '', String(it.detailedAnalysis).trim(), '');
-  if (it.answer) out.push('### 答案', '', String(it.answer).trim(), '');
+  if (it.question) out.push('### '+copyLabels[2], '', String(it.question).trim(), '');
+  if (it.standardSolution) out.push('### '+copyLabels[3], '', String(it.standardSolution).trim(), '');
+  if (it.detailedAnalysis) out.push('### '+copyLabels[4], '', String(it.detailedAnalysis).trim(), '');
+  if (it.answer) out.push('### '+copyLabels[5], '', String(it.answer).trim(), '');
   if (it.solution && it.solution.length) {
-    out.push('### 解题要点', '');
+    out.push('### '+copyLabels[6], '');
     it.solution.forEach(function (s) { out.push('- ' + String(s).trim()); });
     out.push('');
   }
   var pitfalls = bankPitfallList(it);
   if (pitfalls.length) {
-    out.push('### 易错点', '');
+    out.push('### '+copyLabels[7], '');
     pitfalls.forEach(function (s) { out.push('- ' + String(s).trim()); });
     out.push('');
   }
@@ -452,6 +456,8 @@ function viewTemplates(subjectId) {
 
 function viewBank(subjectId) {
   var items = bankOf(subjectId);
+  var staticLang=state.prefs?.lang||'zh-CN';
+  if(staticLang!=='zh-CN'&&typeof staticBankFetch==='function'){var key=subjectId+':'+staticLang;if(staticBankMeta(subjectId,staticLang)&&staticBankLocaleArrays.get(key)!==BANKS[subjectId]?.items&&!staticBankLocalePending.has(key)&&(staticBankLocaleFailed.get(key)||0)<=Date.now())void staticBankFetch(subjectId,staticLang).then(pack=>{if(pack?.size&&state.activeView==='bank'&&state.activeSubject===subjectId&&state.prefs?.lang===staticLang)render();});}
   var q = searchQuery();
   var f = bankFilterFor(subjectId);
   var chapters = sortChapters(subjectId, uniq((typeof chapterListFor === 'function' ? chapterListFor(subjectId) : []).concat(items.map(function (i) { return i.chapter || '未分章'; }))));
@@ -473,7 +479,7 @@ function viewBank(subjectId) {
     if (f.diff !== 'all' && String(it.difficulty) !== f.diff) return false;
     if (f.origin !== 'all' && bankOriginKey(it) !== f.origin) return false;
     if (q) {
-      var hay = [it.title, it.question, it.chapter, it.templateId, (it.tags || []).join(' '), (it.pointKeys || []).join(' ')].join(' ').toLowerCase();
+      var hay = [it.title, it.question, it.chapter, it.templateId, (it.tags || []).join(' '), (it.pointKeys || []).join(' '),staticBankSearchText(it,staticLang)].join(' ').toLowerCase();
       if (hay.indexOf(q.toLowerCase()) < 0) return false;
     }
     return true;
@@ -569,6 +575,8 @@ function bankTitleHtml(title) {
 }
 
 function renderBankItem(it) {
+  var display=staticBankDisplay(it,state.prefs?.lang||'zh-CN');
+  var staticBuiltin=display.builtin;it=display.row;
   var open = !!ui.bankOpen[it.id];
   var typeLabel = it.type === 'choice' ? '客观题' : it.type === 'fill' ? '填空题' : '主观题';
   var rel = (it.relatedEntries || []).map(function (code) {
@@ -578,15 +586,16 @@ function renderBankItem(it) {
   return '<article class="bank-item' + (open ? ' is-open' : '') + '" id="bank-' + attr(it.id) + '">' +
     '<div class="bank-top">' +
       '<span class="bank-id">' + esc(it.id) + '</span>' +
-      '<h3 class="bank-title">' + bankTitleHtml(it.title) + '</h3>' +
+      (staticBuiltin&&!display.translated?'<span class="chip" data-no-i18n>'+esc(staticBankFallback(it,state.prefs?.lang||'zh-CN'))+'</span>':'') +
+      '<h3 class="bank-title"'+(staticBuiltin?' data-no-i18n':'')+'>' + bankTitleHtml(it.title) + '</h3>' +
       '<span class="bank-meta">' +
         (it.templateId ? '<span class="chip">' + esc(it.templateId) + '</span>' : '') +
         '<span class="chip chip-star">' + stars(it.difficulty) + '</span>' + (String(it.title || '').indexOf(typeLabel) >= 0 ? '' : '<span class="chip">' + esc(typeLabel) + '</span>') + '<span class="chip chip-exam">' + bankOriginLabel(it) + '</span>' +
-        (it.chapter ? '<span class="chip">' + esc(it.chapter) + '</span>' : '') +
+        (it.chapter ? '<span class="chip"'+(staticBuiltin?' data-no-i18n':'')+'>' + esc(it.chapter) + '</span>' : '') +
       '</span>' +
     '</div>' +
-    '<div class="bank-q md">' + renderMarkdown(String(it.question || '').replace(/^【[^】]{1,20}】\s*/, '')) + '</div>' + figureBankHtml(it.id, 'question') +
-    (it.type === 'choice' && Array.isArray(it.options) && it.options.length ? '<div class="bank-options">' + it.options.map(function (o) { return '<div class="bank-option"><b class="bank-option-key">' + esc(o.key) + '．</b><span class="bank-option-text">' + renderInline(o.text) + '</span></div>'; }).join('') + '</div>' : '') +
+    '<div class="bank-q md"'+(staticBuiltin?' data-no-i18n':'')+'>' + renderMarkdown(String(it.question || '').replace(/^【[^】]{1,20}】\s*/, '')) + '</div>' + figureBankHtml(it.id, 'question') +
+    (it.type === 'choice' && Array.isArray(it.options) && it.options.length ? '<div class="bank-options">' + it.options.map(function (o) { return '<div class="bank-option"><b class="bank-option-key">' + esc(o.key) + '．</b><span class="bank-option-text"'+(staticBuiltin?' data-no-i18n':'')+'>' + renderInline(o.text) + '</span></div>'; }).join('') + '</div>' : '') +
     '<div class="bank-actions">' +
       '<button class="btn btn-xs" data-act="toggle-bank-answer" data-bank-id="' + attr(it.id) + '" type="button" aria-expanded="' + open + '" aria-controls="answer-' + attr(it.id) + '">' + (open ? '收起解答' : '显示解答') + '</button>' +
       '<button class="btn btn-xs" data-act="add-from-bank" data-bank-id="' + attr(it.id) + '" type="button">加入错题本</button>' +
@@ -597,18 +606,18 @@ function renderBankItem(it) {
     '</div>' +
     '<div class="bank-answer" id="answer-' + attr(it.id) + '"' + (open ? '' : ' hidden') + '>' +
       (it.standardSolution
-        ? '<section class="bank-sec bank-sec-standard"><h4>考试标准解答过程</h4>' + figureBankHtml(it.id, 'solution') + '<div class="md">' + renderMarkdown(it.standardSolution) + '</div></section>'
+        ? '<section class="bank-sec bank-sec-standard"><h4>考试标准解答过程</h4>' + figureBankHtml(it.id, 'solution') + '<div class="md"'+(staticBuiltin?' data-no-i18n':'')+'>' + renderMarkdown(it.standardSolution) + '</div></section>'
         : '') +
       (it.detailedAnalysis
-        ? '<section class="bank-sec bank-sec-analysis"><h4>详细解析</h4><div class="md">' + renderMarkdown(it.detailedAnalysis) + '</div></section>'
+        ? '<section class="bank-sec bank-sec-analysis"><h4>详细解析</h4><div class="md"'+(staticBuiltin?' data-no-i18n':'')+'>' + renderMarkdown(it.detailedAnalysis) + '</div></section>'
         : '') +
       (it.standardSolution || it.detailedAnalysis
         ? ''
         : '<div class="bank-sec"><h4>解题要点</h4><p class="faint">这道题还没有完整解答数据；可先参考下面的答案与要点。</p></div>') +
-      (it.answer ? '<section class="bank-sec bank-sec-answer"><h4>答案</h4><div class="md bank-answer-text">' + (typeof formatOptionParagraphs === 'function' ? formatOptionParagraphs(renderMarkdown(it.answer)) : renderMarkdown(it.answer)) + '</div></section>' : '') +
-      (it.solution && it.solution.length ? '<section class="bank-sec"><h4>解题要点</h4><ol class="bank-solution">' + it.solution.map(function (s) { return '<li>' + renderMarkdown(s) + '</li>'; }).join('') + '</ol></section>' : '') +
-      (bankPitfallList(it).length ? '<section class="bank-sec bank-sec-pitfalls"><h4>易错点</h4><ul class="bank-pitfalls">' + bankPitfallList(it).map(function (s) { return '<li>' + renderMarkdown(s) + '</li>'; }).join('') + '</ul></section>' : '') +
-      (it.pointKeys && it.pointKeys.length ? '<div class="bank-points multi-actions">' + it.pointKeys.map(function (p) { return '<span class="chip">' + renderInline(p) + '</span>'; }).join('') + rel + '</div>' : rel) +
+      (it.answer ? '<section class="bank-sec bank-sec-answer"><h4>答案</h4><div class="md bank-answer-text"'+(staticBuiltin?' data-no-i18n':'')+'>' + (typeof formatOptionParagraphs === 'function' ? formatOptionParagraphs(renderMarkdown(it.answer)) : renderMarkdown(it.answer)) + '</div></section>' : '') +
+      (it.solution && it.solution.length ? '<section class="bank-sec"><h4>解题要点</h4><ol class="bank-solution"'+(staticBuiltin?' data-no-i18n':'')+'>' + it.solution.map(function (s) { return '<li>' + renderMarkdown(s) + '</li>'; }).join('') + '</ol></section>' : '') +
+      (bankPitfallList(it).length ? '<section class="bank-sec bank-sec-pitfalls"><h4>易错点</h4><ul class="bank-pitfalls"'+(staticBuiltin?' data-no-i18n':'')+'>' + bankPitfallList(it).map(function (s) { return '<li>' + renderMarkdown(s) + '</li>'; }).join('') + '</ul></section>' : '') +
+      (it.pointKeys && it.pointKeys.length ? '<div class="bank-points multi-actions">' + it.pointKeys.map(function (p) { return '<span class="chip"'+(staticBuiltin?' data-no-i18n':'')+'>' + renderInline(p) + '</span>'; }).join('') + rel + '</div>' : rel) +
     '</div>' +
   '</article>';
 }

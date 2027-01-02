@@ -150,7 +150,7 @@ Mitteilungen und Verwaltung sind von privaten Lerndaten getrennt; nur autorisier
 
 ### 2027-01-02 · Notizen und Anleitung
 
-**10 Einträge · 10 Gruppen**
+**11 Einträge · 11 Gruppen**
 
 Verbessert die Speicherbestätigung für Wissensnotizen, die ausführliche Anleitung und Mitteilungsübersetzung. Kontosynchronisierung bleibt geschlossen.
 
@@ -166,6 +166,7 @@ Verbessert die Speicherbestätigung für Wissensnotizen, die ausführliche Anlei
 | **Dokumentation in zehn Sprachen** | README und Versionshinweise enthalten vereinfachtes und traditionelles Chinesisch, Englisch, Deutsch, Französisch, Japanisch, Koreanisch, Spanisch, Portugiesisch und Russisch mit unabhängiger Sprachauswahl innerhalb der Website. Alle historischen Änderungsgruppen wurden mit der Quelle abgeglichen. Die Kontosynchronisierung bleibt geschlossen. |
 | **Navigationskorrekturen** | Behebt Abweichungen zwischen URL und angezeigter Seite beim langsamen Laden der Aufgabenbank oder bei lokalen Aktualisierungen aus einem anderen Tab. Der Leitfaden ändert die URL nicht mehr; Freigabeverwaltung, Fachnavigation, Zurück/Vor und Neuladen behalten die zugehörige Seite bei. |
 | **Aufgabenbank und Grafiken** | Korrigiert Herleitungen und Randkonvergenz bei neun Potenzreihenaufgaben MA-6582–MA-6590 und ergänzt exakte Funktions- und Partialsummenkurven. Aufgaben und Antworten bleiben unverändert; nur Lösungen und Grafiken werden verbessert. |
+| **Integrierte Aufgabenübersetzungen** | Ergänzt geprüfte Inhalte in zehn Sprachen für 843 Aufgaben mit exakt übereinstimmenden Quellprüfsummen. Unterstützt Anzeige, Suche, Lösungen, Markdown-Kopie, Teilen per Langlink und Offline-Lesen. Ohne geprüfte Übersetzung bleibt der Originaltext ausdrücklich gekennzeichnet. Originalaufgaben, Antworten, Produktionskonten und Synchronisierungsbackend bleiben unverändert. |
 
 <details>
 <summary>Frühere Versionen · 37</summary>

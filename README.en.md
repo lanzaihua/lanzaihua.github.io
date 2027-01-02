@@ -150,7 +150,7 @@ Announcements and management are separate from private study records; only autho
 
 ### 2027-01-02 · Note saving and site guide
 
-**10 items · 10 groups**
+**11 items · 11 groups**
 
 Improves knowledge-note save confirmation, the detailed site guide and announcement translation. Formal account sync on the main site remains closed.
 
@@ -166,6 +166,7 @@ Improves knowledge-note save confirmation, the detailed site guide and announcem
 | **Ten-language documentation** | README and release notes include Simplified Chinese, Traditional Chinese, English, German, French, Japanese, Korean, Spanish, Portuguese and Russian, with independent in-site language selection. All historical update groups were checked against the source. Account cloud sync remains closed. |
 | **Navigation fixes** | Fixes mismatches between the URL and displayed page during slow question-bank loading or local-state updates from another tab. The in-site guide no longer changes the URL; share management, subject navigation, back/forward and refresh retain the corresponding page. |
 | **Question bank and figures** | Corrects derivations and endpoint convergence for nine power-series problems MA-6582–MA-6590 and adds exact function and partial-sum curves. Original questions and answers are unchanged; only their explanations and figures are improved. |
+| **Built-in bank translations** | Adds verified ten-language content for 843 questions whose source digests exactly match the existing originals. Supports browsing, search, solutions, Markdown copying, long-link sharing and offline reading. Unverified translations retain the original text with an explicit label. Original questions, answers, production accounts and the sync backend are unchanged. |
 
 <details>
 <summary>Historical releases · 37</summary>
