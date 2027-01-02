@@ -8,7 +8,7 @@
 
 2027-01-02
 
-**11 itens · 11 grupos**
+**12 itens · 12 grupos**
 
 Melhora a confirmação de gravação das notas, o guia detalhado e a tradução de avisos. A sincronização formal de contas permanece fechada.
 
@@ -23,6 +23,7 @@ Melhora a confirmação de gravação das notas, o guia detalhado e a tradução
 - **Correções de navegação** — Corrige divergências entre o URL e a página apresentada durante o carregamento lento do banco de questões ou a atualização de dados locais por outro separador. O guia interno deixa de alterar o URL; a gestão de partilhas, a navegação por disciplina, recuar/avançar e recarregar mantêm a página correspondente.
 - **Banco de questões e figuras** — Corrige as deduções e a convergência nos extremos de nove exercícios de séries de potências MA-6582–MA-6590 e acrescenta curvas exatas das funções e somas parciais. Enunciados e respostas mantêm-se; apenas as explicações e figuras são melhoradas.
 - **Traduções integradas do banco** — Acrescenta conteúdo verificado em dez idiomas para 843 questões cujos hashes de origem coincidem exatamente com os originais. Permite consultar, pesquisar, ver resoluções, copiar Markdown, partilhar ligações longas e ler offline. Sem tradução verificada, conserva e identifica o texto original. Enunciados, respostas, contas de produção e backend de sincronização mantêm-se.
+- **Idiomas integrados unificados** — Altere entre dez idiomas sem configurar IA. O guia, as notas de versão e a administração seguem o idioma do site. O conteúdo sem tradução mantém o original; mudar de idioma e criar cópias não envia conteúdo à IA.
 
 
 ## Datas e estado de sincronização

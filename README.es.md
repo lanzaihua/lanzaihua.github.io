@@ -91,9 +91,8 @@ Configure un modelo e introduzca el enunciado o suba su imagen para obtener junt
 
 - Sin sincronización autoalojada, los datos permanecen en este navegador; exporte una copia antes de cambiar de dispositivo o borrar datos del sitio. Los enlaces largos y cortos son independientes de las cuentas; quien tenga un enlace público puede leer lo compartido. Configure su proveedor y claves de IA, que pueden generar cargos; compruebe las respuestas. Las claves en la nube, papelera de cuentas y textos jurídicos relacionados no están abiertos.
 - Las copias JSON incluyen por defecto errores del usuario, plantillas y preguntas personalizadas, notas y ajustes. La página proporciona 15010 preguntas y 118 plantillas integradas. Se excluyen de las copias y la importación no puede revertirlas. Fusione o sustituya los datos personales.
-- Las copias en el idioma actual pretraducen el contenido según la configuración existente y exportan archivos .json.gz comprimidos.
-- El chino simplificado está integrado y el tradicional parcialmente. Los otros ocho idiomas requieren configurar IA para generar y almacenar traducciones en caché; sin IA el chino simplificado sigue disponible. La selección de idioma se conserva; interfaz, banco, guía, notas y diálogos comparten la caché v11.
-- La guía detallada integrada, el README y las notas de versión incorporan diez idiomas seleccionables de forma independiente sin IA. Los elementos de notificación que coinciden exactamente con las notas utilizan las mismas traducciones. La cobertura de diez idiomas de otras pantallas, preguntas, conceptos y contenidos del usuario aún no está completa.
+- Las copias conservan el contenido original y el idioma en .json.gz comprimido; sin traducción automática.
+- Cambia entre diez idiomas sin configurar IA. La guía, las notas de versión y la administración siguen el idioma del sitio. El contenido sin traducir conserva el original; cambiar de idioma y las copias no transmiten contenido a la IA.
 
 - GitHub Pages requiere conexión en la primera visita. IndexedDB guarda en caché los ejercicios por materia, los actualiza al cambiar de compilación y puede reutilizar la caché anterior sin conexión. Los skills de manuales se descargan cuando la búsqueda de conceptos o la IA necesitan por primera vez su contenido. La edición de archivo único los incluye.
 
@@ -150,7 +149,7 @@ Los avisos y la gestión están separados de los datos privados de estudio; solo
 
 ### 2027-01-02 · Guardado de notas y guía
 
-**11 elementos · 11 grupos**
+**12 elementos · 12 grupos**
 
 Mejora la confirmación de guardado de las notas, la guía detallada y la traducción de avisos. La sincronización formal de cuentas sigue cerrada.
 
@@ -167,6 +166,7 @@ Mejora la confirmación de guardado de las notas, la guía detallada y la traduc
 | **Correcciones de navegación** | Corrige las discrepancias entre la URL y la página mostrada durante la carga lenta del banco de preguntas o la actualización de datos locales desde otra pestaña. La guía interna ya no cambia la URL; la gestión de enlaces compartidos, la navegación por asignaturas, atrás/adelante y la recarga conservan la página correspondiente. |
 | **Banco de preguntas y figuras** | Corrige las derivaciones y la convergencia en los extremos de nueve ejercicios de series de potencias MA-6582–MA-6590 y añade curvas exactas de las funciones y sumas parciales. Conserva los enunciados y respuestas originales; solo mejora las explicaciones y figuras. |
 | **Traducciones integradas del banco** | Añade contenido verificado en diez idiomas para 843 preguntas cuyos hashes de origen coinciden exactamente con los originales. Permite consultar, buscar, ver soluciones, copiar Markdown, compartir enlaces largos y leer sin conexión. Sin traducción verificada, conserva y señala el texto original. Los enunciados, respuestas, cuentas de producción y servidor de sincronización no cambian. |
+| **Idiomas integrados unificados** | Cambia entre diez idiomas sin configurar IA. La guía, las notas de versión y la administración siguen el idioma del sitio. El contenido sin traducir conserva el original; cambiar de idioma y las copias no transmiten contenido a la IA. |
 
 <details>
 <summary>Versiones anteriores · 37</summary>

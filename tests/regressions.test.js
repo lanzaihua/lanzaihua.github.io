@@ -695,8 +695,8 @@ test('every long loading flow reports real counts or stages and stays cancellabl
   assert.match(notes,/longTaskStart\(ocrKey/,'扫描 OCR 必须显示长任务进度');
   assert.match(notes,/ocrController\.abort\(\)/,'扫描 OCR 必须可取消');
   assert.match(notes,/signal: ocrController \? ocrController\.signal : undefined/,'扫描 OCR 服务端请求必须携带取消信号');
-  assert.match(i18n,/longTaskStart\('i18n-backup'/,'翻译必须显示长任务进度');
-  assert.match(i18n,/done \/ missing\.length/,'翻译百分比必须来自真实完成条数');
+  assert.match(i18n,/async function i18nTranslateMany\(\)\{return 0;\}/,'语言和备份不得自动调用 AI');
+  assert.doesNotMatch(i18n,/longTaskStart\('i18n-backup'/,'备份不显示虚假的翻译任务');
   assert.match(kb,/longTaskStart\('kb-ai'/,'知识点 AI 补充必须显示进度');
   assert.match(auto,/longTaskStart\('auto-ai'/,'自动补全必须显示进度');
   assert.match(auto,/onCancel: function \(\) \{ autoAiCancel/,'自动补全必须可取消');
@@ -1805,8 +1805,8 @@ test('every long loading flow reports real counts or stages and stays cancellabl
   assert.match(notes,/longTaskStart\(ocrKey/,'扫描 OCR 必须显示长任务进度');
   assert.match(notes,/ocrController\.abort\(\)/,'扫描 OCR 必须可取消');
   assert.match(notes,/signal: ocrController \? ocrController\.signal : undefined/,'扫描 OCR 服务端请求必须携带取消信号');
-  assert.match(i18n,/longTaskStart\('i18n-backup'/,'翻译必须显示长任务进度');
-  assert.match(i18n,/done \/ missing\.length/,'翻译百分比必须来自真实完成条数');
+  assert.match(i18n,/async function i18nTranslateMany\(\)\{return 0;\}/,'语言和备份不得自动调用 AI');
+  assert.doesNotMatch(i18n,/longTaskStart\('i18n-backup'/,'备份不显示虚假的翻译任务');
   assert.match(kb,/longTaskStart\('kb-ai'/,'知识点 AI 补充必须显示进度');
   assert.match(auto,/longTaskStart\('auto-ai'/,'自动补全必须显示进度');
   assert.match(auto,/onCancel: function \(\) \{ autoAiCancel/,'自动补全必须可取消');

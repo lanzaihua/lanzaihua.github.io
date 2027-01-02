@@ -13,11 +13,11 @@
 <a href="https://github.com/lanzaihua/lanzaihua.github.io"><img src="https://img.shields.io/badge/SOURCE-MIT-C2410C?style=for-the-badge&labelColor=7C2D12" alt="Source MIT"></a>
 <a href="https://lanzaihua.github.io/"><img src="https://img.shields.io/badge/LIVE-online-0F766E?style=for-the-badge&labelColor=134E4A" alt="Site online"></a>
 <a href="https://github.com/lanzaihua/lanzaihua.github.io/releases/tag/v2027.01.02"><img src="https://img.shields.io/badge/RELEASE-v2027.01.02-15803D?style=for-the-badge&labelColor=14532D" alt="Release v2027.01.02"></a>
-<a href="#更新记录"><img src="https://img.shields.io/badge/VERSION-2027.01.02--2aba1c0e-1D4ED8?style=for-the-badge&labelColor=1E3A8A" alt="Version"></a>
+<a href="#更新记录"><img src="https://img.shields.io/badge/VERSION-2027.01.02--f99982ba-1D4ED8?style=for-the-badge&labelColor=1E3A8A" alt="Version"></a>
 <a href="#隐私与限制"><img src="https://img.shields.io/badge/DATA-local%20first-B45309?style=for-the-badge&labelColor=78350F" alt="Local first"></a>
 <a href="#技术说明"><img src="https://img.shields.io/badge/MODE-single%20%2B%20split-6D28D9?style=for-the-badge&labelColor=4C1D95" alt="Single file"></a>
 <a href="https://lanzaihua.github.io/"><img src="https://img.shields.io/badge/HOST-GitHub%20Pages-A21CAF?style=for-the-badge&labelColor=701A75" alt="GitHub Pages"></a>
-<a href="#功能"><img src="https://img.shields.io/badge/UI-中文%2BAI-0E7490?style=for-the-badge&labelColor=155E75" alt="Built-in Chinese, other languages with AI"></a>
+<a href="#功能"><img src="https://img.shields.io/badge/UI-10%20languages-0E7490?style=for-the-badge&labelColor=155E75" alt="Ten built-in language choices"></a>
 <a href="#屏幕适配"><img src="https://img.shields.io/badge/DOCS-3%20DEVICES-492669?style=for-the-badge&labelColor=334155" alt="Three device classes"></a>
 </p>
 
@@ -116,10 +116,9 @@
 
 - 数据默认只在本机浏览器；换设备或清缓存前请先导出备份。
 - JSON 备份默认只含用户错题、用户自建模板/题库、笔记和设置；内置 15010 道题库与 118 张模板由页面自带，不写入备份，导入也不会回滚内置题库。支持合并或覆盖导入。
-- 当前语言备份会预翻译内容并输出 gzip 压缩的 <code>.json.gz</code>，文件更小。
-- 界面内置简体中文；繁體中文部分内置；English、Français、Deutsch、日本語、한국어、Português、Русский、Español 需要在设置里配置 AI 后生成并缓存，未配置时仍可正常使用简体中文。
-- 语言选择持久化；界面、题库、规范、笔记和弹窗使用同一套翻译缓存（v11）。
-- 站内详细介绍、README 与更新记录提供十种内置语言，可独立切换且不依赖 AI；更新通知中与既有记录精确匹配的条目也使用同源译文。其余界面、题库、知识点与用户内容的十语覆盖尚未全部完成。
+- 备份保留原始内容和语言设置，输出压缩 .json.gz；不自动翻译。
+- 十种语言可直接切换，无需配置 AI；站内指南、更新记录及管理界面跟随网站语言。未收录译文保留原文，切换语言和备份不会将内容提交给 AI。
+- 十语言界面和题库覆盖尚未全部完成；已核实的843道题内置译文。
 - GitHub Pages 版首次打开需要联网。题库按科目缓存到 IndexedDB，构建号变化时更新，断网时可回退到上一版题库缓存。教材技能包在知识点搜索或 AI 首次使用教材资料时下载，单文件版内置技能包。
 
 ## 界面
@@ -169,7 +168,7 @@
 
 ### 2027-01-02 · 笔记保存与指南
 
-**11 项 · 11 组**
+**12 项 · 12 组**
 
 完善知识笔记保存确认、详细站内指南及管理公告翻译。主站正式账号同步仍未开放。
 
@@ -186,6 +185,7 @@
 | **导航修复** | 修复题库慢速加载或其他标签页更新本地存档时网址与实际页面不一致的问题；站内指南不再改变网址，分享管理、学科导航、前进后退及刷新均保持对应页面。 |
 | **题库与图形** | 修正数分 MA-6582—MA-6590 九道幂级数题的推导、端点收敛判定及精确函数和部分和曲线；原题及答案不变，仅补充相应九题的解答与图形。 |
 | **题库内置翻译** | 新增843道与现有原题摘要完全一致的十语言题目；支持题目浏览、搜索、解答、Markdown复制、长链接分享和离线阅读。未核实译文的题目保留原文并明确标注。原题、答案、正式账号及同步后台不变。 |
+| **统一内置语言** | 十种语言可直接切换，无需配置 AI；站内指南、更新记录及管理界面跟随网站语言。未收录译文保留原文，切换语言和备份不会将内容提交给 AI。 |
 
 <p>界面示意（2026-12-09 历史截图，本轮未改动更新记录界面）：</p>
 <img src="assets/v2/20261209-changelog.png" alt="2026-12-09 历史更新记录界面" width="820">

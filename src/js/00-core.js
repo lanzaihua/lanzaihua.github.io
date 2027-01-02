@@ -846,6 +846,7 @@ function languageName(id) {
 
 function applyLanguage() {
   var l = languageById((state.prefs && state.prefs.lang) || 'zh-CN');
+  try{safeStorage.set('notebook-ui-locale-v1',l.id);}catch(e){}
   document.documentElement.setAttribute('lang', l.id);
   document.documentElement.setAttribute('data-lang', l.id);
   var homeGuide = document.querySelector('.home-foot a.home-repo-link');

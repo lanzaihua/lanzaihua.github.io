@@ -91,9 +91,8 @@ Modell einrichten und Aufgabe eingeben oder als Bild hochladen. Gemeinsam entste
 
 - Ohne selbst betriebenen Synchronisierungsdienst bleiben Lerndaten in diesem Browser; exportieren Sie eine Sicherung vor Gerätewechsel oder Löschen der Websitedaten. Lange und kurze Freigabelinks sind unabhängig vom Konto; Inhaber eines öffentlichen Links können geteilte Inhalte lesen. Konfigurieren Sie Ihren KI-Dienst und Schlüssel selbst; Gebühren sind möglich. Prüfen Sie Antworten. Cloud-Schlüssel, Papierkorb und die zugehörigen Rechtsfassungen für Konten sind noch nicht freigegeben.
 - JSON-Sicherungen enthalten standardmäßig eigene Fehler, Vorlagen, Aufgaben, Notizen und Einstellungen. Die Seite liefert 15010 integrierte Aufgaben und 118 Vorlagen. Diese fehlen in Sicherungen und werden beim Import nicht zurückgesetzt. Eigene Daten zusammenführen oder ersetzen.
-- Sicherungen in der aktuellen Sprache übersetzen Inhalte gemäß bestehender Konfiguration vorab und exportieren komprimierte .json.gz-Dateien.
-- Vereinfachtes Chinesisch ist eingebaut, traditionelles Chinesisch teilweise. Für die übrigen acht Oberflächensprachen sind konfigurierte KI-Generierung und Caching nötig; ohne KI bleibt vereinfachtes Chinesisch nutzbar. Die Sprachauswahl bleibt erhalten; Oberfläche, Aufgabenbank, Anleitung, Notizen und Dialoge nutzen den v11-Cache.
-- Die ausführliche Anleitung in der App, README und Versionshinweise bieten zehn integrierte Sprachen, die unabhängig und ohne KI auswählbar sind. Exakt übereinstimmende Versionsmeldungen nutzen dieselben Übersetzungen. Die zehnsprachige Abdeckung weiterer Ansichten, Aufgaben, Lerninhalte und eigener Inhalte ist noch nicht vollständig.
+- Sicherungen behalten Originalinhalte und Spracheinstellungen in komprimierten .json.gz-Dateien bei; keine automatische Übersetzung.
+- Wechseln Sie ohne KI-Konfiguration zwischen zehn Sprachen. Anleitung, Versionshinweise und Verwaltung folgen der Seitensprache. Nicht übersetzte Inhalte bleiben im Original; Sprachwechsel und Sicherungen übermitteln keine Inhalte an KI.
 
 - GitHub Pages benötigt beim ersten Besuch eine Verbindung. IndexedDB speichert Aufgaben je Fach, aktualisiert sie bei Buildwechsel und kann offline den vorigen Bestand nutzen. Lehrbuch-Skills werden beim ersten Lehrbuchbedarf der Begriffssuche oder KI geladen. Die Einzeldatei enthält sie bereits.
 
@@ -150,7 +149,7 @@ Mitteilungen und Verwaltung sind von privaten Lerndaten getrennt; nur autorisier
 
 ### 2027-01-02 · Notizen und Anleitung
 
-**11 Einträge · 11 Gruppen**
+**12 Einträge · 12 Gruppen**
 
 Verbessert die Speicherbestätigung für Wissensnotizen, die ausführliche Anleitung und Mitteilungsübersetzung. Kontosynchronisierung bleibt geschlossen.
 
@@ -167,6 +166,7 @@ Verbessert die Speicherbestätigung für Wissensnotizen, die ausführliche Anlei
 | **Navigationskorrekturen** | Behebt Abweichungen zwischen URL und angezeigter Seite beim langsamen Laden der Aufgabenbank oder bei lokalen Aktualisierungen aus einem anderen Tab. Der Leitfaden ändert die URL nicht mehr; Freigabeverwaltung, Fachnavigation, Zurück/Vor und Neuladen behalten die zugehörige Seite bei. |
 | **Aufgabenbank und Grafiken** | Korrigiert Herleitungen und Randkonvergenz bei neun Potenzreihenaufgaben MA-6582–MA-6590 und ergänzt exakte Funktions- und Partialsummenkurven. Aufgaben und Antworten bleiben unverändert; nur Lösungen und Grafiken werden verbessert. |
 | **Integrierte Aufgabenübersetzungen** | Ergänzt geprüfte Inhalte in zehn Sprachen für 843 Aufgaben mit exakt übereinstimmenden Quellprüfsummen. Unterstützt Anzeige, Suche, Lösungen, Markdown-Kopie, Teilen per Langlink und Offline-Lesen. Ohne geprüfte Übersetzung bleibt der Originaltext ausdrücklich gekennzeichnet. Originalaufgaben, Antworten, Produktionskonten und Synchronisierungsbackend bleiben unverändert. |
+| **Einheitliche integrierte Sprachen** | Wechseln Sie ohne KI-Konfiguration zwischen zehn Sprachen. Anleitung, Versionshinweise und Verwaltung folgen der Seitensprache. Nicht übersetzte Inhalte bleiben im Original; Sprachwechsel und Sicherungen übermitteln keine Inhalte an KI. |
 
 <details>
 <summary>Frühere Versionen · 37</summary>

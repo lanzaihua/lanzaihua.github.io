@@ -91,9 +91,8 @@ Configurez un modèle puis saisissez un énoncé ou envoyez son image pour obten
 
 - Sans synchronisation auto-hébergée, les données restent dans ce navigateur ; exportez une sauvegarde avant de changer d’appareil ou d’effacer les données du site. Les liens longs et courts sont indépendants des comptes ; les détenteurs d’un lien public peuvent lire le contenu partagé. Configurez votre service et vos clés IA, qui peuvent entraîner des frais ; vérifiez les réponses. Les clés cloud, la corbeille des comptes et leurs textes juridiques ne sont pas encore ouverts.
 - Les sauvegardes JSON comprennent par défaut erreurs personnelles, modèles et exercices personnalisés, notes et réglages. La page fournit 15010 exercices et 118 modèles intégrés. Exclus des sauvegardes, ils ne reviennent pas à une ancienne version à l’import. Fusionnez ou remplacez les données personnelles.
-- Les sauvegardes dans la langue actuelle prétraduisent le contenu selon la configuration existante et exportent des fichiers .json.gz compressés.
-- Le chinois simplifié est intégré, le chinois traditionnel partiellement. Les huit autres langues nécessitent une IA configurée pour générer et mettre en cache les traductions ; sans IA, le chinois simplifié reste utilisable. La langue est mémorisée ; interface, banque, guide, notes et dialogues partagent le cache v11.
-- Le guide détaillé intégré au site, le README et les notes de version proposent dix langues intégrées, sélectionnables indépendamment sans IA. Les éléments de notification correspondant exactement aux notes utilisent les mêmes traductions. Les autres écrans, questions, notions et contenus utilisateur ne sont pas encore entièrement couverts dans les dix langues.
+- Les sauvegardes conservent le contenu original et la langue dans un fichier .json.gz compressé ; aucune traduction automatique.
+- Changez entre dix langues sans configurer d’IA. Le guide, les notes de version et l’administration suivent la langue du site. Les contenus non traduits restent dans leur langue d’origine ; le changement de langue et les sauvegardes ne transmettent aucun contenu à l’IA.
 
 - GitHub Pages nécessite une connexion à la première visite. IndexedDB met les exercices en cache par matière, les actualise à chaque nouvelle compilation et peut réutiliser le cache précédent hors ligne. Les skills des manuels se téléchargent dès que la recherche de notions ou l’IA a besoin du contenu des manuels. Le fichier unique les intègre.
 
@@ -150,7 +149,7 @@ Les annonces et la gestion sont distinctes des données d’étude privées ; se
 
 ### 2027-01-02 · Notes et guide du site
 
-**11 éléments · 11 groupes**
+**12 éléments · 12 groupes**
 
 Améliore la confirmation d’enregistrement des notes, le guide détaillé et la traduction des annonces. La synchronisation des comptes reste fermée.
 
@@ -167,6 +166,7 @@ Améliore la confirmation d’enregistrement des notes, le guide détaillé et l
 | **Corrections de navigation** | Corrige les écarts entre l’URL et la page affichée lors du chargement lent de la banque de questions ou de la mise à jour des données locales depuis un autre onglet. Le guide interne ne modifie plus l’URL ; gestion des partages, navigation par matière, retour/avance et actualisation conservent la page correspondante. |
 | **Banque de questions et figures** | Corrige les démonstrations et la convergence aux extrémités de neuf exercices de séries entières MA-6582–MA-6590 et ajoute des courbes exactes des fonctions et sommes partielles. Les énoncés et réponses restent inchangés ; seuls les corrigés et figures sont améliorés. |
 | **Traductions intégrées de la banque** | Ajoute des contenus vérifiés en dix langues pour 843 exercices dont les empreintes de source correspondent exactement aux originaux. Consultation, recherche, solutions, copie Markdown, partage par lien long et lecture hors ligne sont pris en charge. Les traductions non vérifiées conservent le texte original avec une mention explicite. Les énoncés, réponses, comptes de production et le serveur de synchronisation restent inchangés. |
+| **Langues intégrées unifiées** | Changez entre dix langues sans configurer d’IA. Le guide, les notes de version et l’administration suivent la langue du site. Les contenus non traduits restent dans leur langue d’origine ; le changement de langue et les sauvegardes ne transmettent aucun contenu à l’IA. |
 
 <details>
 <summary>Versions antérieures · 37</summary>

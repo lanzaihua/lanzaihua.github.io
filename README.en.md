@@ -91,9 +91,8 @@ Configure a model, then type a problem or upload its image to generate an exam-r
 
 - Without a self-hosted sync connection, study records remain in this browser; export a backup before changing devices or clearing site data. Long and short shares are independent of account sync; people holding a public link can read what you share. Configure your own AI provider and keys, which may incur charges; verify model output. Formal account cloud keys, the account recycle bin and their legal versions are not open.
 - Default JSON backups contain user mistakes, custom templates and questions, notes and settings. The page supplies 15010 built-in questions and 118 templates. Backups exclude them and imports cannot roll them back. Merge or replace user data.
-- Current-language backups pretranslate content according to existing configuration and export compressed .json.gz files.
-- Simplified Chinese is built in and Traditional Chinese is partly built in. The other eight interface languages require configured AI generation and caching; without AI, Simplified Chinese still works. Language selection persists; the interface, bank, guide, notes and dialogs share the v11 cache.
-- The in-app detailed guide, README and release notes provide ten built-in languages, independently selectable without AI. Exactly matched release-notification entries use the same translations. Ten-language coverage of other screens, the question bank, concepts and user content is not yet complete.
+- Backups preserve original content and language settings in compressed .json.gz; no automatic translation.
+- Switch between ten languages without configuring AI. The guide, release notes and administration follow the site language. Untranslated content retains its original text; switching languages and backups do not submit content to AI.
 
 - GitHub Pages needs a connection on first visit. IndexedDB caches questions by subject, updates on build changes and can reuse the previous cache offline. Textbook skills download when concept search or AI first needs textbook material. The single file embeds them.
 
@@ -150,7 +149,7 @@ Announcements and management are separate from private study records; only autho
 
 ### 2027-01-02 · Note saving and site guide
 
-**11 items · 11 groups**
+**12 items · 12 groups**
 
 Improves knowledge-note save confirmation, the detailed site guide and announcement translation. Formal account sync on the main site remains closed.
 
@@ -167,6 +166,7 @@ Improves knowledge-note save confirmation, the detailed site guide and announcem
 | **Navigation fixes** | Fixes mismatches between the URL and displayed page during slow question-bank loading or local-state updates from another tab. The in-site guide no longer changes the URL; share management, subject navigation, back/forward and refresh retain the corresponding page. |
 | **Question bank and figures** | Corrects derivations and endpoint convergence for nine power-series problems MA-6582–MA-6590 and adds exact function and partial-sum curves. Original questions and answers are unchanged; only their explanations and figures are improved. |
 | **Built-in bank translations** | Adds verified ten-language content for 843 questions whose source digests exactly match the existing originals. Supports browsing, search, solutions, Markdown copying, long-link sharing and offline reading. Unverified translations retain the original text with an explicit label. Original questions, answers, production accounts and the sync backend are unchanged. |
+| **Unified built-in languages** | Switch between ten languages without configuring AI. The guide, release notes and administration follow the site language. Untranslated content retains its original text; switching languages and backups do not submit content to AI. |
 
 <details>
 <summary>Historical releases · 37</summary>

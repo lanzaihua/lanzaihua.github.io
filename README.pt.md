@@ -91,9 +91,8 @@ Após configurar o modelo, digite o enunciado ou envie uma imagem. A IA pode ger
 
 - Sem sincronização autoalojada, os dados permanecem no navegador; exporte uma cópia antes de trocar de dispositivo ou limpar dados do site. Ligações longas e curtas são independentes das contas; quem possuir uma ligação pública pode ler o conteúdo partilhado. Configure o seu fornecedor e chaves de IA, que podem gerar custos; verifique as respostas. As chaves na nuvem, reciclagem de contas e textos jurídicos relacionados ainda não estão abertos.
 - Por padrão, o JSON inclui erros, modelos e questões criados pelo usuário, notas e configurações. As 15010 questões e os 118 modelos incorporados acompanham a página. A importação permite mesclar ou substituir dados pessoais sem reverter o banco incorporado.
-- As cópias no idioma atual pré-traduzem o conteúdo segundo a configuração existente e exportam ficheiros .json.gz comprimidos.
-- O chinês simplificado está integrado e o tradicional parcialmente. Os restantes oito idiomas exigem IA configurada para gerar traduções e guardá-las em cache; sem IA continua disponível o chinês simplificado. A seleção é persistente; interface, banco, guia, notas e diálogos partilham a cache v11.
-- O guia detalhado integrado, o README e as notas de versão incluem dez idiomas selecionáveis independentemente, sem IA. Os elementos das notificações que correspondem exatamente às notas usam as mesmas traduções. A cobertura em dez idiomas dos restantes ecrãs, questões, conceitos e conteúdos do utilizador ainda não está completa.
+- As cópias preservam o conteúdo original e o idioma em .json.gz comprimido, sem tradução automática.
+- Altere entre dez idiomas sem configurar IA. O guia, as notas de versão e a administração seguem o idioma do site. O conteúdo sem tradução mantém o original; mudar de idioma e criar cópias não envia conteúdo à IA.
 
 - No GitHub Pages, o primeiro acesso exige conexão. O IndexedDB mantém o banco por disciplina e o atualiza quando muda a compilação. Sem rede, é possível usar o cache anterior. Os recursos dos livros são baixados na busca de conceitos ou no primeiro uso desse material pela IA. A versão de arquivo único já os inclui.
 
@@ -150,7 +149,7 @@ Avisos e gestão são separados dos dados privados de estudo; apenas administrad
 
 ### 2027-01-02 · Guardar notas e guia
 
-**11 itens · 11 grupos**
+**12 itens · 12 grupos**
 
 Melhora a confirmação de gravação das notas, o guia detalhado e a tradução de avisos. A sincronização formal de contas permanece fechada.
 
@@ -167,6 +166,7 @@ Melhora a confirmação de gravação das notas, o guia detalhado e a tradução
 | **Correções de navegação** | Corrige divergências entre o URL e a página apresentada durante o carregamento lento do banco de questões ou a atualização de dados locais por outro separador. O guia interno deixa de alterar o URL; a gestão de partilhas, a navegação por disciplina, recuar/avançar e recarregar mantêm a página correspondente. |
 | **Banco de questões e figuras** | Corrige as deduções e a convergência nos extremos de nove exercícios de séries de potências MA-6582–MA-6590 e acrescenta curvas exatas das funções e somas parciais. Enunciados e respostas mantêm-se; apenas as explicações e figuras são melhoradas. |
 | **Traduções integradas do banco** | Acrescenta conteúdo verificado em dez idiomas para 843 questões cujos hashes de origem coincidem exatamente com os originais. Permite consultar, pesquisar, ver resoluções, copiar Markdown, partilhar ligações longas e ler offline. Sem tradução verificada, conserva e identifica o texto original. Enunciados, respostas, contas de produção e backend de sincronização mantêm-se. |
+| **Idiomas integrados unificados** | Altere entre dez idiomas sem configurar IA. O guia, as notas de versão e a administração seguem o idioma do site. O conteúdo sem tradução mantém o original; mudar de idioma e criar cópias não envia conteúdo à IA. |
 
 <details>
 <summary>Versões anteriores · 37</summary>

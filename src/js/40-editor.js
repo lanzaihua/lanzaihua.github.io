@@ -416,7 +416,7 @@ function openSettings() {
   var currentLang = (state.prefs && state.prefs.lang) || 'zh-CN';
   var languageRow =
     '<div class="settings-section"><div class="settings-section-head"><span class="settings-section-title">语言与翻译</span><span class="settings-section-note">LANGUAGE</span></div>' +
-    '<div class="setting-row"><div><div class="st">界面语言</div><div class="sd">当前：' + esc(languageName(currentLang)) + '。界面与内容翻译会按所选语言缓存；未配置 AI 时仅简体中文可用。</div></div>' +
+    '<div class="setting-row"><div><div class="st">界面语言</div><div class="sd">当前：' + esc(languageName(currentLang)) + '。' + esc(i18nIndependentNotice(currentLang)) + '</div></div>' +
       '<div class="multi-actions"><span class="chip">' + esc(languageName(currentLang)) + '</span><button class="btn btn-xs" data-act="open-language" type="button">更改语言</button></div></div>' +
     '</div>';
   var aiCfg = aiConfig();
@@ -516,6 +516,10 @@ languageRow +
   if (typeof aiUpdateModelHint === 'function') aiUpdateModelHint();
 }
 
+var I18N_INDEPENDENT_NOTICE={"zh-CN": "内置语言无需配置 AI。未提供译文的内容保留原文；切换语言不会发送数据。", "zh-TW": "內建語言無需設定 AI。未提供譯文的內容保留原文；切換語言不會傳送資料。", "en": "Built-in languages work without AI. Untranslated content stays in the original language; switching does not send data.", "de": "Integrierte Sprachen benötigen keine KI. Nicht übersetzte Inhalte bleiben im Original; beim Wechsel werden keine Daten gesendet.", "fr": "Les langues intégrées ne nécessitent pas d’IA. Les contenus non traduits restent dans leur langue d’origine ; le changement n’envoie aucune donnée.", "ja": "内蔵言語には AI 設定が不要です。未翻訳の内容は原文を保持し、言語切替でデータを送信しません。", "ko": "내장 언어는 AI 설정이 필요 없습니다. 미번역 콘텐츠는 원문을 유지하며 언어 변경 시 데이터를 전송하지 않습니다.", "es": "Los idiomas integrados no requieren IA. El contenido sin traducir conserva el original; cambiar de idioma no envía datos.", "pt": "Os idiomas integrados não exigem IA. O conteúdo sem tradução permanece no original; mudar o idioma não envia dados.", "ru": "Встроенные языки не требуют ИИ. Непереведённый текст остаётся в оригинале; смена языка не отправляет данные."};
+var I18N_INDEPENDENT_SELECTED={"zh-CN": "语言已切换", "zh-TW": "語言已切換", "en": "Language changed", "de": "Sprache geändert", "fr": "Langue modifiée", "ja": "言語を切り替えました", "ko": "언어가 변경되었습니다", "es": "Idioma cambiado", "pt": "Idioma alterado", "ru": "Язык изменён"};
+function i18nIndependentNotice(id){return I18N_INDEPENDENT_NOTICE[id]||I18N_INDEPENDENT_NOTICE["zh-CN"];}
+function i18nIndependentSelected(id){return I18N_INDEPENDENT_SELECTED[id]||I18N_INDEPENDENT_SELECTED["zh-CN"];}
 function languageBodyHtml() {
   var current = (state.prefs && state.prefs.lang) || 'zh-CN';
   return '<div class="lang-grid">' + LANGUAGES.map(function (l) {
@@ -525,11 +529,7 @@ function languageBodyHtml() {
       '<span class="lang-check" aria-hidden="true">' + (l.id === current ? '✓' : '') + '</span>' +
     '</button>';
   }).join('') + '</div>' +
-  '<p class="form-note lang-status' + (typeof aiConfigReady === 'function' && aiConfigReady() ? '' : ' is-warn') + '">' +
-    (typeof aiConfigReady === 'function' && aiConfigReady()
-      ? '语言按英文名称 A–Z 排列；选择保存在本机，刷新或切换页面后保持。界面与内容翻译由已配置的 AI 生成并缓存；术语按目标语言教材与期刊标准处理；译文还会自动检查公式、漏译与未翻译中文。'
-      : '还没有配置 AI。当前只能使用简体中文；配置 AI 后才能生成其他语言的界面和内容翻译。') +
-  '</p>';
+  '<p class="form-note lang-status" data-no-i18n>' + esc(i18nIndependentNotice(current)) + '</p>';
 }
 
 function openLanguageDialog() {
@@ -544,14 +544,11 @@ function setLanguage(id) {
   if (!LANGUAGES.some(function (l) { return l.id === id; })) return;
   var current = (state.prefs && state.prefs.lang) || 'zh-CN';
   if (id === current) return;
-  if (id !== 'zh-CN' && (typeof aiConfigReady !== 'function' || !aiConfigReady())) {
-    toast('先在设置里配置 AI，才能生成语言界面与内容翻译');
-    return;
-  }
   if (typeof i18nResetForSwitch === 'function') i18nResetForSwitch();
   if (typeof i18nRestoreAll === 'function') i18nRestoreAll();
   state.prefs = state.prefs || {};
   state.prefs.lang = id;
+  try{safeStorage.set("notebook-ui-locale-v1",id);}catch(e){}
   markDirty();
   applyLanguage();
   if (typeof i18nRefreshOpenDialogs === 'function') i18nRefreshOpenDialogs();
@@ -560,7 +557,8 @@ function setLanguage(id) {
     if (body) body.innerHTML = languageBodyHtml();
   }
   render();
-  toast(id === 'zh-CN' ? '已切回简体中文' : '正在生成 ' + languageName(id) + ' 翻译…');
+  if(typeof readmeGuideRender==="function"&&qs("#readmeDialog")?.open)readmeGuideRender();
+  toast(i18nIndependentSelected(id));
 }
 
 function saveUserName() {
@@ -636,13 +634,6 @@ async function exportState() {
     return;
   }
   var libraries = exportLibraryPayload();
-  if (typeof i18nNeeds === 'function' && i18nNeeds() && typeof i18nTranslateMany === 'function') {
-    var strings = i18nBackupStrings(state, libraries);
-    if (strings.length) {
-      toast('正在生成备份翻译 · ' + strings.length + ' 条');
-      await i18nTranslateMany(strings);
-    }
-  }
   state.prefs = state.prefs || {};
   state.prefs.lastBackupAt = nowIso();
   markDirty();
@@ -653,7 +644,7 @@ async function exportState() {
     meta: {
       language: (state.prefs && state.prefs.lang) || 'zh-CN',
       languageName: languageName((state.prefs && state.prefs.lang) || 'zh-CN'),
-      translation: 'AI 生成内容已按导出语言保存；题库与规范内容随语言包更新。',
+      translation: '备份保留原始用户内容和语言设置；内置题库由网站语言包提供。',
       builtinBankExcluded: true,
       final: backupFinalCount(state)
     },

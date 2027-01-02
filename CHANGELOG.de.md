@@ -8,7 +8,7 @@
 
 2027-01-02
 
-**11 Einträge · 11 Gruppen**
+**12 Einträge · 12 Gruppen**
 
 Verbessert die Speicherbestätigung für Wissensnotizen, die ausführliche Anleitung und Mitteilungsübersetzung. Kontosynchronisierung bleibt geschlossen.
 
@@ -23,6 +23,7 @@ Verbessert die Speicherbestätigung für Wissensnotizen, die ausführliche Anlei
 - **Navigationskorrekturen** — Behebt Abweichungen zwischen URL und angezeigter Seite beim langsamen Laden der Aufgabenbank oder bei lokalen Aktualisierungen aus einem anderen Tab. Der Leitfaden ändert die URL nicht mehr; Freigabeverwaltung, Fachnavigation, Zurück/Vor und Neuladen behalten die zugehörige Seite bei.
 - **Aufgabenbank und Grafiken** — Korrigiert Herleitungen und Randkonvergenz bei neun Potenzreihenaufgaben MA-6582–MA-6590 und ergänzt exakte Funktions- und Partialsummenkurven. Aufgaben und Antworten bleiben unverändert; nur Lösungen und Grafiken werden verbessert.
 - **Integrierte Aufgabenübersetzungen** — Ergänzt geprüfte Inhalte in zehn Sprachen für 843 Aufgaben mit exakt übereinstimmenden Quellprüfsummen. Unterstützt Anzeige, Suche, Lösungen, Markdown-Kopie, Teilen per Langlink und Offline-Lesen. Ohne geprüfte Übersetzung bleibt der Originaltext ausdrücklich gekennzeichnet. Originalaufgaben, Antworten, Produktionskonten und Synchronisierungsbackend bleiben unverändert.
+- **Einheitliche integrierte Sprachen** — Wechseln Sie ohne KI-Konfiguration zwischen zehn Sprachen. Anleitung, Versionshinweise und Verwaltung folgen der Seitensprache. Nicht übersetzte Inhalte bleiben im Original; Sprachwechsel und Sicherungen übermitteln keine Inhalte an KI.
 
 
 ## Datum und Synchronisierungsstatus

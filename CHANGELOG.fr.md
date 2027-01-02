@@ -8,7 +8,7 @@
 
 2027-01-02
 
-**11 éléments · 11 groupes**
+**12 éléments · 12 groupes**
 
 Améliore la confirmation d’enregistrement des notes, le guide détaillé et la traduction des annonces. La synchronisation des comptes reste fermée.
 
@@ -23,6 +23,7 @@ Améliore la confirmation d’enregistrement des notes, le guide détaillé et l
 - **Corrections de navigation** — Corrige les écarts entre l’URL et la page affichée lors du chargement lent de la banque de questions ou de la mise à jour des données locales depuis un autre onglet. Le guide interne ne modifie plus l’URL ; gestion des partages, navigation par matière, retour/avance et actualisation conservent la page correspondante.
 - **Banque de questions et figures** — Corrige les démonstrations et la convergence aux extrémités de neuf exercices de séries entières MA-6582–MA-6590 et ajoute des courbes exactes des fonctions et sommes partielles. Les énoncés et réponses restent inchangés ; seuls les corrigés et figures sont améliorés.
 - **Traductions intégrées de la banque** — Ajoute des contenus vérifiés en dix langues pour 843 exercices dont les empreintes de source correspondent exactement aux originaux. Consultation, recherche, solutions, copie Markdown, partage par lien long et lecture hors ligne sont pris en charge. Les traductions non vérifiées conservent le texte original avec une mention explicite. Les énoncés, réponses, comptes de production et le serveur de synchronisation restent inchangés.
+- **Langues intégrées unifiées** — Changez entre dix langues sans configurer d’IA. Le guide, les notes de version et l’administration suivent la langue du site. Les contenus non traduits restent dans leur langue d’origine ; le changement de langue et les sauvegardes ne transmettent aucun contenu à l’IA.
 
 
 ## Dates et synchronisation
