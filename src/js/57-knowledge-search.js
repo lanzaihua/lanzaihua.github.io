@@ -12,7 +12,7 @@ function knowledgeSearchActivateSubject(subject) {
   if (ui.finalExamMode === 'exam' || ui.finalExamMode === 'grading') return;
   if (state.activeSubject === subject) return;
   state.activeSubject = subject;
-  if (state.activeView === 'final' || state.activeView === 'notes') state.activeView = 'overview';
+  if (!VIEWS.some(function (v) { return v.id === state.activeView; })) state.activeView = 'overview';
   if (typeof persistLocal === 'function') persistLocal();
   location.hash = '#/' + subjectRouteId(subject) + '/' + (state.activeView || 'overview');
 }

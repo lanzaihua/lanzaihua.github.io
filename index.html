@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>四科错题本</title>
-<script>window.__BUILD_ID__="2027.01.02-a1bf9e59";</script>
+<script>window.__BUILD_ID__="2027.01.02-ee0c42e1";</script>
   <meta name="application-name" content="四科错题本">
 <meta name="description" content="高等代数、数学分析、解析几何、西方经济学四科错题本合一的在线复习台：掌握标记、考研同型题库、AI 智能录入、期末复习、随时编辑。">
 <meta name="theme-color" content="#f4f1e9">
@@ -1300,7 +1300,7 @@ dialog { border-radius: var(--radius-card); }
 .home-foot span:last-child { text-align: right; }
 .home-foot-actions { display: inline-flex; align-items: center; justify-content: flex-end; gap: 10px; margin-left: auto; flex-wrap: wrap; text-align: right; }
 .home-foot-actions .btn { flex: none; }
-.home-repo-link { flex: none; color: var(--faint); font-size: 10.5px; text-decoration: none; border-bottom: 1px solid var(--line-strong); padding-bottom: 1px; white-space: nowrap; }
+.home-repo-link { appearance: none; background: none; border: 0; padding: 0; font-family: inherit; cursor: pointer; flex: none; color: var(--faint); font-size: 10.5px; text-decoration: none; border-bottom: 1px solid var(--line-strong); padding-bottom: 1px; white-space: nowrap; }
 .home-repo-link:hover { color: var(--accent); border-bottom-color: var(--accent); }
 .home-icon-group { display: inline-flex; align-items: center; gap: 8px; flex: none; margin-left: auto; }
 .home-foot-actions .home-changelog-btn, .home-foot-actions .home-settings-btn { flex: none; width: 36px; height: 36px; }
@@ -10839,6 +10839,8 @@ body.share-mode .home-screen { display:none !important; }
   .rg-bar i,.rs-progress i{transition:none}
 }
 
+.readme-guide-button { appearance: none; background: none; border: 0; padding: 0; font: inherit; text-align: start; }
+
 </style>
 </head>
 <body>
@@ -10899,7 +10901,7 @@ body.share-mode .home-screen { display:none !important; }
       <span>模板和题库都在这儿 按你的节奏来</span>
       <span class="home-foot-actions">
         <span id="homeFootNote">数据默认保存在本机；可在设置里导出备份或连接同步</span>
-        <a class="home-repo-link" href="#readme-dialog" data-act="open-readme-guide" title="查看站内详细介绍">详细介绍 <span aria-hidden="true">↗</span></a>
+        <button class="home-repo-link" type="button" data-act="open-readme-guide" title="查看站内详细介绍">详细介绍 <span aria-hidden="true">↗</span></button>
         <span class="home-icon-group">
         <button class="icon-btn home-changelog-btn" data-act="open-changelog" type="button" title="更新记录" aria-label="更新记录">
           <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -13860,8 +13862,8 @@ body.share-mode .home-screen { display:none !important; }
 <script>
 (function () {
 "use strict";
-var BUILTIN_README_PIN="349836e8e049d25b872f196ec339cddb437a1634bd3842c9659800d416844c26";var BUILTIN_README_HASHES={"zh-CN":"a64e8cb6f967a3e8a6dd2596132971bf8a6e3919b375bef37443c73b4c25ef67","zh-TW":"9a6aae8efcdd0285d07936cd97f3c779f8b726ada7073d63bd99fea26f62ec6b","en":"6951bd398c6e0c3c8d905054162c514973b3087c7194c74d8c7b023a50840b0a","de":"e3a8570742f2b6ec1618065bfdee46cd684c63d11ea7e3550cdb85665f847007","fr":"aaa3b6e0a78a6fab4bc54ab4e6b3b79c8593ebbc708729dbf327bd993b1ab3a5","ja":"c51142efc4b636cf688ce0227f7ea8ee71fbfb05166d1498512a2fcc33cc5644","ko":"3d3a1b574ad3e5f4cf9288f61f8e0dc627c4e9234702fcd20074c8a756a9971e","es":"a743f5652ef6d647e161212c63831ebd8670b9b271b4b461f3586a84ebbc69be","pt":"06490e2ae8cfa6833c57aa02c8c66986f635e30f343479a492b37c405003db0c","ru":"ebfaf53a41937ac36f42df4f07916d773820780a8b7103e7052a0df5dcae5bfc"};var BUILTIN_README={};
-var BUILTIN_CHANGELOG_PIN="fd639c6cd0f727d29edb0dce87c5a98510eb3e14fa1ec3164a778a13c46f62c6";
+var BUILTIN_README_PIN="75f30a056fde8b9d3f0f49cdbaca0efa1dc61c5008db4c362266fc394072e7ef";var BUILTIN_README_HASHES={"zh-CN":"690a7a75afbb581d51636a177f3f1bb00e0fee71e13a5bb35f37b8eb5f5844d0","zh-TW":"21088f5dd6889ac07c3d8002b414613258f5d96d8f5aa08ca3f1937fb99790eb","en":"65e00be5bd8c4d3677e3fad09abc6a38adf9fb136f18230974b9cb0f610f6c91","de":"81e5902943d97afbee7dca8a11360db48c58b04c4035b4697592ad9326b4e72d","fr":"07dc12ff357f20a0fcd88d57462031253443b3f12361405b403779eef497dc63","ja":"015d701874bd48ca07faf1f0ab7a8609ff3f2bb266203555cbaddc52ac7cdc02","ko":"5f56c83be8cc96dbcf3a1d2b49b5a4f585a71b89a4e1726a53868ae9929e837a","es":"bfdd51bea4beb2cb49825e596422cee60f79eaee09c2004f3aaac544ffdb7ee3","pt":"d984ec89d68714dbd5b772ca35de145e2ab18389c2a60528dda862e5c491b63c","ru":"2cda95460135fbaf63e8aca4efbc1b4301def6b9135b708b0ee230abfc3f698f"};var BUILTIN_README={};
+var BUILTIN_CHANGELOG_PIN="49d5dea667ed36e05a9ac6e2e7a092af865ecde2abf5b107b662a2df86e8b1b7";
 var BUILTIN_CHANGELOG={};
 /* ---- 00-chapters.js ---- */
 /* Chapter hint classifier, loaded before core state initialization. */
@@ -14849,6 +14851,14 @@ function storageHydrate() {
       migrateLegacySubjectKeys(parsed);
       parsed.clearEpoch = EMPTY_EPOCH;
       var migrated = migrateState(parsed);
+      if (typeof routeReady !== 'undefined' && routeReady) {
+        migrated.activeView = state.activeView;
+        migrated.activeSubject = state.activeSubject;
+        if (state.prefs && migrated.prefs) {
+          migrated.prefs.lastRoute = state.prefs.lastRoute;
+          migrated.prefs.finalSection = state.prefs.finalSection;
+        }
+      }
       Object.keys(state).forEach(function (k) { delete state[k]; });
       Object.keys(migrated).forEach(function (k) { state[k] = migrated[k]; });
       lastWrittenRaw = rec.raw;
@@ -16045,7 +16055,7 @@ function migrateState(st) {
   normalizeBookOrder(st);
   if (skillRenamed) subjectMigrationPending = true;
   if (!SUBJ_BY_ID[st.activeSubject]) st.activeSubject = 'gaodai';
-  if (!VIEWS.some(function (v) { return v.id === st.activeView; })) st.activeView = 'overview';
+  if (!VIEWS.some(function (v) { return v.id === st.activeView; }) && ['notes','final','shares','share'].indexOf(st.activeView) < 0) st.activeView = 'overview';
   return st;
 }
 
@@ -17163,16 +17173,17 @@ async function shareLoad(kind, token) {
   document.body.classList.add('share-mode');
   document.title = '正在打开分享内容 · 四科错题本';
   var seq = ++shareView.seq;
+  var requestedHash = location.hash;
   shareView = { status: 'loading', kind: kind || '', payload: null, error: '', seq: seq };
   if (typeof render === 'function') render();
   try {
     if (!kind || !SHARE_KIND_LABEL[kind]) throw new Error('分享链接类型未知');
     var payload = await shareDecodePayload(kind, token);
-    if (seq !== shareView.seq) return;
+    if (seq !== shareView.seq || location.hash !== requestedHash) return;
     shareView = { status: 'ready', kind: kind, payload: payload, error: '', seq: seq };
     if (typeof render === 'function') render();
   } catch (e) {
-    if (seq !== shareView.seq) return;
+    if (seq !== shareView.seq || location.hash !== requestedHash) return;
     shareView = { status: 'error', kind: kind || '', payload: null, error: e && e.message ? e.message : '分享链接无法解析', seq: seq };
     if (typeof render === 'function') render();
   }
@@ -17354,6 +17365,8 @@ function adoptRemote(remote, skipRender, skipMigrationPush) {
   var theme = state.prefs ? state.prefs.theme : 'auto';
   var routeView = state.activeView;
   var routeSubject = state.activeSubject;
+  var routeLast = state.prefs && state.prefs.lastRoute;
+  var routeFinal = state.prefs && state.prefs.finalSection;
   state = st;
   if (routeView) {
     state.activeView = routeView;
@@ -17362,6 +17375,8 @@ function adoptRemote(remote, skipRender, skipMigrationPush) {
   isFreshLocal = false;
   state.prefs = state.prefs || {};
   state.prefs.theme = theme;
+  state.prefs.lastRoute = routeLast;
+  state.prefs.finalSection = routeFinal;
   var migratedKeys = subjectMigrationPending;
   persistLocal();
   if (migratedKeys && !skipMigrationPush) schedulePush(1000);
@@ -23156,7 +23171,7 @@ function viewGuide(subjectId) {
       '<li>条目里的 LaTeX 用 <code>$...$</code>（行内）或 <code>$$...$$</code>（独立公式）；网页统一用 Temml 渲染。</li>' +
       '</ul>' +
     '</div></div></section>' +
-    '<section class="panel guide-panel" id="guide-details"><div class="panel-head"><div class="guide-panel-heading"><span class="guide-section-no">04 / GUIDE</span><h2 class="panel-title" data-no-i18n>'+guideLabels[0]+'</h2><p class="guide-panel-lead" data-no-i18n>'+guideLabels[1]+'</p></div></div><div class="panel-body"><a class="linkish" data-no-i18n href="#readme-dialog" data-act="open-readme-guide">'+guideLabels[2]+' <span aria-hidden="true">→</span></a></div></section>';
+    '<section class="panel guide-panel" id="guide-details"><div class="panel-head"><div class="guide-panel-heading"><span class="guide-section-no">04 / GUIDE</span><h2 class="panel-title" data-no-i18n>'+guideLabels[0]+'</h2><p class="guide-panel-lead" data-no-i18n>'+guideLabels[1]+'</p></div></div><div class="panel-body"><button type="button" class="linkish readme-guide-button" data-no-i18n data-act="open-readme-guide">'+guideLabels[2]+' <span aria-hidden="true">→</span></button></div></section>';
   var aside = '<aside class="guide-aside" aria-label="规范速览">' +
     '<div class="guide-card guide-toc"><span class="guide-card-kicker">本页目录</span><h3>从哪里开始</h3>' +
       '<div class="guide-toc-list">' +
@@ -23183,7 +23198,7 @@ function viewGuide(subjectId) {
 /* ---------- navigation helpers ---------- */
 function navSubject(subjectId) {
   state.activeSubject = subjectId;
-  state.activeView = (state.activeView === 'notes' || state.activeView === 'final') ? 'overview' : (state.activeView || 'overview');
+  state.activeView = VIEWS.some(function (v) { return v.id === state.activeView; }) ? state.activeView : 'overview';
   persistLocal();
   location.hash = '#/' + subjectRouteId(subjectId) + '/' + state.activeView;
   render();
@@ -24306,6 +24321,11 @@ function finishMerge(plan, resolution) {
   } else {
     skippedConflict = plan.conflicts.length;
   }
+  plan.state.activeView = state.activeView;
+  plan.state.activeSubject = state.activeSubject;
+  plan.state.prefs = plan.state.prefs || {};
+  plan.state.prefs.lastRoute = state.prefs && state.prefs.lastRoute;
+  plan.state.prefs.finalSection = state.prefs && state.prefs.finalSection;
   state = plan.state;
   state.prefs = state.prefs || { theme: 'auto' };
   state.clearEpoch = EMPTY_EPOCH;
@@ -24347,6 +24367,11 @@ function applyImportMode(mode) {
   if (!sanitizeStateCollections(incoming)) { toast('导入失败：备份结构损坏，已保留当前数据'); return; }
   if (mode === 'replace') {
     storageRecoveryBlocked = false;
+    incoming.activeView = state.activeView;
+    incoming.activeSubject = state.activeSubject;
+    incoming.prefs = incoming.prefs || {};
+    incoming.prefs.lastRoute = state.prefs && state.prefs.lastRoute;
+    incoming.prefs.finalSection = state.prefs && state.prefs.finalSection;
     state = incoming;
     var replaceLibStats = mergeLibraryPayload(state, pendingImport.libraries);
     state.prefs = state.prefs || { theme: 'auto' };
@@ -28236,6 +28261,10 @@ var UPDATE_LOG = [
       {
         "group": "十语言文档",
         "text": "README 与更新记录内置简体中文、繁体中文、英文、德文、法文、日文、韩文、西班牙文、葡萄牙文和俄文，支持站内独立语言切换；核对全部历史更新组与原文。账号云同步仍未开放。"
+      },
+      {
+        "group": "导航修复",
+        "text": "修复题库慢速加载或其他标签页更新本地存档时网址与实际页面不一致的问题；站内指南不再改变网址，分享管理、学科导航、前进后退及刷新均保持对应页面。"
       }
     ],
     "items": [
@@ -28270,6 +28299,10 @@ var UPDATE_LOG = [
       {
         "group": "十语言文档",
         "text": "README 与更新记录内置简体中文、繁体中文、英文、德文、法文、日文、韩文、西班牙文、葡萄牙文和俄文，支持站内独立语言切换；核对全部历史更新组与原文。账号云同步仍未开放。"
+      },
+      {
+        "group": "导航修复",
+        "text": "修复题库慢速加载或其他标签页更新本地存档时网址与实际页面不一致的问题；站内指南不再改变网址，分享管理、学科导航、前进后退及刷新均保持对应页面。"
       }
     ]
   },
@@ -32373,7 +32406,7 @@ function readmeGuideRender(){
 }
 function openReadmeGuide(){
  var d=qs('#readmeDialog');if(!d)return;
- var l=(state.prefs&&state.prefs.lang)||'zh-CN';readmeLocale=Object.prototype.hasOwnProperty.call(README_LABELS,l)?l:'zh-CN';
+ var l=(typeof state!=='undefined'&&state&&state.prefs&&state.prefs.lang)||'zh-CN';readmeLocale=Object.prototype.hasOwnProperty.call(README_LABELS,l)?l:'zh-CN';
  if(!d.open)d.showModal();readmeGuideRender();
 }
 document.addEventListener('change',function(e){if(e.target&&e.target.id==='readmeLocale'&&Object.prototype.hasOwnProperty.call(README_LABELS,e.target.value)){readmeLocale=e.target.value;readmeGuideRender();}});
@@ -32382,6 +32415,14 @@ document.addEventListener('click',function(e){
  if(!t)return;e.preventDefault();if(t.hasAttribute('data-readme-retry')){readmeGuideRender();return;}
  var id=t.getAttribute('href').slice(1),target=document.getElementById(id);
  if(target&&target.closest('#readmeDialog'))target.scrollIntoView({block:'start'});
+});
+
+// The guide does not depend on the bank or persistent storage. Bind before asynchronous boot.
+document.addEventListener('click',function(e){
+ var entry=e.target&&e.target.closest?e.target.closest('[data-act="open-readme-guide"],#readmeDialog [data-act="close-dialog"]'):null;
+ if(!entry)return;e.preventDefault();
+ if(entry.getAttribute('data-act')==='close-dialog'){var d=qs('#readmeDialog');if(d&&d.open)d.close();}
+ else openReadmeGuide();
 });
 
 
@@ -39218,7 +39259,7 @@ function knowledgeSearchActivateSubject(subject) {
   if (ui.finalExamMode === 'exam' || ui.finalExamMode === 'grading') return;
   if (state.activeSubject === subject) return;
   state.activeSubject = subject;
-  if (state.activeView === 'final' || state.activeView === 'notes') state.activeView = 'overview';
+  if (!VIEWS.some(function (v) { return v.id === state.activeView; })) state.activeView = 'overview';
   if (typeof persistLocal === 'function') persistLocal();
   location.hash = '#/' + subjectRouteId(subject) + '/' + (state.activeView || 'overview');
 }
@@ -45754,6 +45795,7 @@ document.addEventListener('drop', function (e) {
    90-init — events, routing, boot
    ========================================================= */
 var suppressHash = false;
+var routeReady = false;
 
 function rememberedHash(hash) {
   var h = String(hash || '').replace(/\?.*$/, '');
@@ -45773,13 +45815,29 @@ function rememberRoute(hash) {
 
 function restoreLastRoute() {
   var raw = String(location.hash || '');
+  var legacyGuide = raw === '#readme-dialog';
+  // Clear the obsolete guide fragment left by a click before old boot completed.
+  if (legacyGuide || raw === '#main' || raw === '#homeMain') { try { history.replaceState(null,'',location.pathname+location.search); } catch(e) { location.hash=''; } raw=''; }
   // 只有真正没有路由时才恢复上次界面；#/home 与 #/welcome 是用户显式选择回到首页，必须尊重。
   if (raw && raw !== '#' && raw !== '#/') return;
   var last = rememberedHash(state && state.prefs && state.prefs.lastRoute);
-  if (!last || last === '#/') return;
-  try { history.replaceState(null, '', location.pathname + location.search + last); }
-  catch (e) { location.hash = last; }
+  if (last && last !== '#/') {
+    try { history.replaceState(null, '', location.pathname + location.search + last); }
+    catch (e) { location.hash = last; }
+  }
+  return legacyGuide;
 }
+
+document.addEventListener('click', function (e) {
+  var skip = e.target && e.target.closest ? e.target.closest('a.skip') : null;
+  if (!skip) return;
+  var target = document.getElementById(isHomeRoute() ? 'homeMain' : 'main');
+  if (!target) return;
+  e.preventDefault();
+  if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex','-1');
+  target.focus();
+  target.scrollIntoView({block:'start'});
+});
 
 function syncModalScrollLock() {
   var open = !!document.querySelector('dialog[open]');
@@ -45788,9 +45846,9 @@ function syncModalScrollLock() {
 }
 
 function setHash(h) {
-  suppressHash = true;
+  suppressHash = h;
   location.hash = h;
-  setTimeout(function () { suppressHash = false; }, 0);
+  setTimeout(function () { if (suppressHash === h) suppressHash = false; }, 0);
 }
 
 function linkedEntryId(hash, warn) {
@@ -45848,7 +45906,7 @@ function parseHash() {
     ui.noteLibrary = true;
     return;
   }
-  if (parts[0] === 'home' || parts[0] === 'welcome') return;
+  if (parts[0] === 'home' || parts[0] === 'welcome') { state.activeView = 'overview'; ui.noteKb = false; ui.noteLibrary = true; return; }
   if (parts[0] === 'final') {
     state.activeView = 'final';
     ui.noteKb = false;
@@ -45893,6 +45951,7 @@ function updateHash() {
   var h;
   if (state.activeView === 'final') h = '#/final/' + finalSectionValue();
   else if (state.activeView === 'notes') h = ui.noteKb ? '#/notes/kb' : '#/notes';
+  else if (state.activeView === 'shares') h = '#/shares';
   else h = '#/' + subjectRouteId(state.activeSubject) + '/' + state.activeView;
   rememberRoute(h);
   setHash(h);
@@ -46489,6 +46548,7 @@ function handleAction(act, el) {
         safeStorage.clearByPrefix('sanke-');
         storageRecoveryBlocked = false;
         state = seedState();
+        setHash('#/home');
         state.rev = oldRev + 1;
         ui = { open: {}, bankOpen: {}, filters: {}, bankFilters: {}, noteLibrary: true, noteFilter: 'all', noteQuery: '' };
         sync.token = '';
@@ -46548,7 +46608,7 @@ function focusRouteHeading() {
 function bindEvents() {
   document.addEventListener('click', function (e) {
     var el = e.target.closest ? e.target.closest('[data-act]') : null;
-    if (!el) return;
+    if (!el || el.getAttribute('data-act') === 'open-readme-guide' || (el.getAttribute('data-act') === 'close-dialog' && el.getAttribute('data-dialog') === 'readmeDialog')) return;
     e.preventDefault();
     handleAction(el.getAttribute('data-act'), el);
   });
@@ -46660,7 +46720,14 @@ document.addEventListener('input', function (e) {
     if (msg && typeof toast === 'function') toast(msg);
   });
   window.addEventListener('hashchange', function () {
-    if (suppressHash) return;
+    if (suppressHash && location.hash === suppressHash) return;
+    if (location.hash === '#readme-dialog') {
+      restoreLastRoute();
+      parseHash();
+      render();
+      openReadmeGuide();
+      return;
+    }
     parseHash();
     rememberRoute(location.hash);
     render();
@@ -46824,12 +46891,23 @@ async function boot() {
   storageEstimate().then(function () { return storageRequestPersist(); });
   applyTheme();
   restoreSpaRedirect();
-  restoreLastRoute();
+  var openLegacyGuide = restoreLastRoute();
+  routeReady = true;
   parseHash();
   rememberRoute(location.hash);
   if (typeof finalExamAutoCollectExpired === 'function') finalExamAutoCollectExpired();
   // 先渲染一次外壳：题库 JSON 有数 MB，慢网下若不先画首页，用户会只看到空白容器。
+  // Navigation must be available while the large question bank is still loading.
+  // Install exactly once, before exposing the first rendered view.
+  var fi = document.createElement('input');
+  fi.type = 'file';
+  fi.accept = 'application/json,application/gzip,.json,.gz';
+  fi.id = 'importFile';
+  fi.style.display = 'none';
+  document.body.appendChild(fi);
+  bindEvents();
   render();
+  if (openLegacyGuide && typeof openReadmeGuide === 'function') openReadmeGuide();
   await loadBankData();
   if (window.__BANK_LOAD_ERROR__) {
     setTimeout(function () { if (typeof toast === 'function') toast('题库加载失败：' + window.__BANK_LOAD_ERROR__ + '；错题与笔记仍可使用'); }, 0);
@@ -46847,7 +46925,6 @@ async function boot() {
     }, 120);
   });
   updateHomeVisibility();
-  bindEvents();
   if ('serviceWorker' in navigator && window.isSecureContext) {
     setTimeout(function () {
       var v = encodeURIComponent(window.__BUILD_ID__ || 'dev');
@@ -46858,12 +46935,6 @@ async function boot() {
   if (apiWelcomeDlg) apiWelcomeDlg.addEventListener('cancel', function (e) { e.preventDefault(); dismissApiWelcome(false); });
   if (typeof initI18n === 'function') initI18n();
   startHomeClock();
-  var fi = document.createElement('input');
-  fi.type = 'file';
-  fi.accept = 'application/json,application/gzip,.json,.gz';
-  fi.id = 'importFile';
-  fi.style.display = 'none';
-  document.body.appendChild(fi);
   initSync().then(function () {
     if (typeof startAutoAi === 'function') startAutoAi();
     scrollToLinkedEntry();

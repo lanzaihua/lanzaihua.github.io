@@ -42,6 +42,10 @@ var UPDATE_LOG = [
       {
         "group": "十语言文档",
         "text": "README 与更新记录内置简体中文、繁体中文、英文、德文、法文、日文、韩文、西班牙文、葡萄牙文和俄文，支持站内独立语言切换；核对全部历史更新组与原文。账号云同步仍未开放。"
+      },
+      {
+        "group": "导航修复",
+        "text": "修复题库慢速加载或其他标签页更新本地存档时网址与实际页面不一致的问题；站内指南不再改变网址，分享管理、学科导航、前进后退及刷新均保持对应页面。"
       }
     ],
     "items": [
@@ -76,6 +80,10 @@ var UPDATE_LOG = [
       {
         "group": "十语言文档",
         "text": "README 与更新记录内置简体中文、繁体中文、英文、德文、法文、日文、韩文、西班牙文、葡萄牙文和俄文，支持站内独立语言切换；核对全部历史更新组与原文。账号云同步仍未开放。"
+      },
+      {
+        "group": "导航修复",
+        "text": "修复题库慢速加载或其他标签页更新本地存档时网址与实际页面不一致的问题；站内指南不再改变网址，分享管理、学科导航、前进后退及刷新均保持对应页面。"
       }
     ]
   },
@@ -4179,7 +4187,7 @@ function readmeGuideRender(){
 }
 function openReadmeGuide(){
  var d=qs('#readmeDialog');if(!d)return;
- var l=(state.prefs&&state.prefs.lang)||'zh-CN';readmeLocale=Object.prototype.hasOwnProperty.call(README_LABELS,l)?l:'zh-CN';
+ var l=(typeof state!=='undefined'&&state&&state.prefs&&state.prefs.lang)||'zh-CN';readmeLocale=Object.prototype.hasOwnProperty.call(README_LABELS,l)?l:'zh-CN';
  if(!d.open)d.showModal();readmeGuideRender();
 }
 document.addEventListener('change',function(e){if(e.target&&e.target.id==='readmeLocale'&&Object.prototype.hasOwnProperty.call(README_LABELS,e.target.value)){readmeLocale=e.target.value;readmeGuideRender();}});
@@ -4188,4 +4196,12 @@ document.addEventListener('click',function(e){
  if(!t)return;e.preventDefault();if(t.hasAttribute('data-readme-retry')){readmeGuideRender();return;}
  var id=t.getAttribute('href').slice(1),target=document.getElementById(id);
  if(target&&target.closest('#readmeDialog'))target.scrollIntoView({block:'start'});
+});
+
+// The guide does not depend on the bank or persistent storage. Bind before asynchronous boot.
+document.addEventListener('click',function(e){
+ var entry=e.target&&e.target.closest?e.target.closest('[data-act="open-readme-guide"],#readmeDialog [data-act="close-dialog"]'):null;
+ if(!entry)return;e.preventDefault();
+ if(entry.getAttribute('data-act')==='close-dialog'){var d=qs('#readmeDialog');if(d&&d.open)d.close();}
+ else openReadmeGuide();
 });

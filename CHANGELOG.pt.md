@@ -8,7 +8,7 @@
 
 2027-01-02
 
-**8 itens · 8 grupos**
+**9 itens · 9 grupos**
 
 Melhora a confirmação de gravação das notas, o guia detalhado e a tradução de avisos. A sincronização formal de contas permanece fechada.
 
@@ -20,6 +20,7 @@ Melhora a confirmação de gravação das notas, o guia detalhado e a tradução
 - **Guia do site** — A introdução detalhada em Convenções usa uma página interna gerada a partir do mesmo README do repositório. Só essa página liga ao original no GitHub, sem ligação direta na página inicial.
 - **Correção do acesso ao guia** — A introdução detalhada na posição e estilo originais da página inicial e o acesso em Convenções abrem uma caixa de diálogo no próprio sítio, sem navegar para uma página separada. O guia provém diretamente do README do repositório; a única ligação ao README do GitHub encontra-se no guia.
 - **Documentação em dez idiomas** — O README e as notas de versão incluem chinês simplificado e tradicional, inglês, alemão, francês, japonês, coreano, espanhol, português e russo, com seleção independente do idioma no sítio. Todos os grupos históricos de alterações foram comparados com a fonte. A sincronização de contas permanece fechada.
+- **Correções de navegação** — Corrige divergências entre o URL e a página apresentada durante o carregamento lento do banco de questões ou a atualização de dados locais por outro separador. O guia interno deixa de alterar o URL; a gestão de partilhas, a navegação por disciplina, recuar/avançar e recarregar mantêm a página correspondente.
 
 
 ## Datas e estado de sincronização

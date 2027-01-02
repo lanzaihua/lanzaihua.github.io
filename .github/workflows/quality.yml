@@ -35,7 +35,7 @@ jobs:
       - name: Verify README guide and knowledge-note regressions
         run: node --test tools/qa-guide-static-parity.test.cjs tools/qa-localized-changelog.test.cjs tools/qa-localized-changelog-loader.test.cjs tools/qa-localized-notification.test.cjs kb-storage-candidate.test.cjs
       - name: Built-in ten-language guide and changelog
-        run: node tools/qa-guide-localized-browser.cjs && node tools/qa-localized-changelog-browser.cjs && node tools/qa-doc-language-selector.cjs && node tools/qa-notification-localized-browser.cjs && node tools/qa-inline-guide-security-browser.cjs
+        run: node tools/qa-guide-localized-browser.cjs && node tools/qa-localized-changelog-browser.cjs && node tools/qa-doc-language-selector.cjs && node tools/qa-notification-localized-browser.cjs && node tools/qa-inline-guide-security-browser.cjs && node tools/qa-route-readiness.cjs
       - name: Page weight and split-bank gate
         run: npm run qa:size
       - name: Split bank, IndexedDB cache and deep links

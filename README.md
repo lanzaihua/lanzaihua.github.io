@@ -13,7 +13,7 @@
 <a href="https://github.com/lanzaihua/lanzaihua.github.io"><img src="https://img.shields.io/badge/SOURCE-MIT-C2410C?style=for-the-badge&labelColor=7C2D12" alt="Source MIT"></a>
 <a href="https://lanzaihua.github.io/"><img src="https://img.shields.io/badge/LIVE-online-0F766E?style=for-the-badge&labelColor=134E4A" alt="Site online"></a>
 <a href="https://github.com/lanzaihua/lanzaihua.github.io/releases/tag/v2027.01.02"><img src="https://img.shields.io/badge/RELEASE-v2027.01.02-15803D?style=for-the-badge&labelColor=14532D" alt="Release v2027.01.02"></a>
-<a href="#更新记录"><img src="https://img.shields.io/badge/VERSION-2027.01.02--a1bf9e59-1D4ED8?style=for-the-badge&labelColor=1E3A8A" alt="Version"></a>
+<a href="#更新记录"><img src="https://img.shields.io/badge/VERSION-2027.01.02--ee0c42e1-1D4ED8?style=for-the-badge&labelColor=1E3A8A" alt="Version"></a>
 <a href="#隐私与限制"><img src="https://img.shields.io/badge/DATA-local%20first-B45309?style=for-the-badge&labelColor=78350F" alt="Local first"></a>
 <a href="#技术说明"><img src="https://img.shields.io/badge/MODE-single%20%2B%20split-6D28D9?style=for-the-badge&labelColor=4C1D95" alt="Single file"></a>
 <a href="https://lanzaihua.github.io/"><img src="https://img.shields.io/badge/HOST-GitHub%20Pages-A21CAF?style=for-the-badge&labelColor=701A75" alt="GitHub Pages"></a>
@@ -169,7 +169,7 @@
 
 ### 2027-01-02 · 笔记保存与指南
 
-**8 项 · 8 组**
+**9 项 · 9 组**
 
 完善知识笔记保存确认、详细站内指南及管理公告翻译。主站正式账号同步仍未开放。
 
@@ -181,11 +181,12 @@
 | **公告翻译** | 公告后端改用新版翻译模型，严格检查十种语言结果；仍按原服务端每日额度限制，管理员核对后自行发布。 |
 | **笔记保存** | 知识笔记区分正在保存、已保存及尚未保存；切换笔记、返回笔记库或页面隐藏时尝试立即保存，写入未确认时提示保留页面。此处确认本地写入，不代表云端同步。 |
 | **站内指南** | 规范页的详细介绍使用与仓库 README 同源的站内阅读页；仅在该页提供 GitHub README 原文入口，不从首页直接跳转。 |
+| **指南入口修复** | 首页原位置与样式的详细介绍入口和规范页入口均打开站内弹窗，不跳转到独立页面；指南直接取自仓库 README，唯一 GitHub README 原文入口保留在指南内。 |
+| **十语言文档** | README 与更新记录内置简体中文、繁体中文、英文、德文、法文、日文、韩文、西班牙文、葡萄牙文和俄文，支持站内独立语言切换；核对全部历史更新组与原文。账号云同步仍未开放。 |
+| **导航修复** | 修复题库慢速加载或其他标签页更新本地存档时网址与实际页面不一致的问题；站内指南不再改变网址，分享管理、学科导航、前进后退及刷新均保持对应页面。 |
 
 <p>界面示意（2026-12-09 历史截图，本轮未改动更新记录界面）：</p>
 <img src="assets/v2/20261209-changelog.png" alt="2026-12-09 历史更新记录界面" width="820">
-| **指南入口修复** | 首页原位置与样式的详细介绍入口和规范页入口均打开站内弹窗，不跳转到独立页面；指南直接取自仓库 README，唯一 GitHub README 原文入口保留在指南内。 |
-| **十语言文档** | README 与更新记录内置简体中文、繁体中文、英文、德文、法文、日文、韩文、西班牙文、葡萄牙文和俄文，支持站内独立语言切换；核对全部历史更新组与原文。账号云同步仍未开放。 |
 
 <details>
 <summary>历史更新 · 2027-01-01 及更早 · 37 个版本</summary>

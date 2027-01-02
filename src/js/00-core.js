@@ -331,6 +331,14 @@ function storageHydrate() {
       migrateLegacySubjectKeys(parsed);
       parsed.clearEpoch = EMPTY_EPOCH;
       var migrated = migrateState(parsed);
+      if (typeof routeReady !== 'undefined' && routeReady) {
+        migrated.activeView = state.activeView;
+        migrated.activeSubject = state.activeSubject;
+        if (state.prefs && migrated.prefs) {
+          migrated.prefs.lastRoute = state.prefs.lastRoute;
+          migrated.prefs.finalSection = state.prefs.finalSection;
+        }
+      }
       Object.keys(state).forEach(function (k) { delete state[k]; });
       Object.keys(migrated).forEach(function (k) { state[k] = migrated[k]; });
       lastWrittenRaw = rec.raw;
@@ -1527,7 +1535,7 @@ function migrateState(st) {
   normalizeBookOrder(st);
   if (skillRenamed) subjectMigrationPending = true;
   if (!SUBJ_BY_ID[st.activeSubject]) st.activeSubject = 'gaodai';
-  if (!VIEWS.some(function (v) { return v.id === st.activeView; })) st.activeView = 'overview';
+  if (!VIEWS.some(function (v) { return v.id === st.activeView; }) && ['notes','final','shares','share'].indexOf(st.activeView) < 0) st.activeView = 'overview';
   return st;
 }
 

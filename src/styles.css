@@ -1277,7 +1277,7 @@ dialog { border-radius: var(--radius-card); }
 .home-foot span:last-child { text-align: right; }
 .home-foot-actions { display: inline-flex; align-items: center; justify-content: flex-end; gap: 10px; margin-left: auto; flex-wrap: wrap; text-align: right; }
 .home-foot-actions .btn { flex: none; }
-.home-repo-link { flex: none; color: var(--faint); font-size: 10.5px; text-decoration: none; border-bottom: 1px solid var(--line-strong); padding-bottom: 1px; white-space: nowrap; }
+.home-repo-link { appearance: none; background: none; border: 0; padding: 0; font-family: inherit; cursor: pointer; flex: none; color: var(--faint); font-size: 10.5px; text-decoration: none; border-bottom: 1px solid var(--line-strong); padding-bottom: 1px; white-space: nowrap; }
 .home-repo-link:hover { color: var(--accent); border-bottom-color: var(--accent); }
 .home-icon-group { display: inline-flex; align-items: center; gap: 8px; flex: none; margin-left: auto; }
 .home-foot-actions .home-changelog-btn, .home-foot-actions .home-settings-btn { flex: none; width: 36px; height: 36px; }
@@ -10815,3 +10815,5 @@ body.share-mode .home-screen { display:none !important; }
 @media (prefers-reduced-motion:reduce){
   .rg-bar i,.rs-progress i{transition:none}
 }
+
+.readme-guide-button { appearance: none; background: none; border: 0; padding: 0; font: inherit; text-align: start; }

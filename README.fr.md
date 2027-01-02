@@ -150,7 +150,7 @@ Les annonces et la gestion sont distinctes des données d’étude privées ; se
 
 ### 2027-01-02 · Notes et guide du site
 
-**8 éléments · 8 groupes**
+**9 éléments · 9 groupes**
 
 Améliore la confirmation d’enregistrement des notes, le guide détaillé et la traduction des annonces. La synchronisation des comptes reste fermée.
 
@@ -164,6 +164,7 @@ Améliore la confirmation d’enregistrement des notes, le guide détaillé et l
 | **Guide interne** | La présentation détaillée dans Conventions utilise une page interne générée à partir du même README du dépôt. Seule cette page renvoie au README original sur GitHub, sans lien direct depuis l’accueil. |
 | **Correction de l’accès au guide** | La présentation détaillée à son emplacement et dans son style d’origine sur l’accueil, ainsi que l’accès sous Conventions, ouvrent une boîte de dialogue intégrée au site sans navigation vers une page distincte. Le guide provient directement du README du dépôt ; son seul lien vers le README GitHub se trouve dans le guide. |
 | **Documentation en dix langues** | Le README et les notes de version incluent le chinois simplifié et traditionnel, l’anglais, l’allemand, le français, le japonais, le coréen, l’espagnol, le portugais et le russe, avec un choix de langue indépendant sur le site. Tous les groupes de modifications historiques ont été vérifiés par rapport à la source. La synchronisation des comptes reste fermée. |
+| **Corrections de navigation** | Corrige les écarts entre l’URL et la page affichée lors du chargement lent de la banque de questions ou de la mise à jour des données locales depuis un autre onglet. Le guide interne ne modifie plus l’URL ; gestion des partages, navigation par matière, retour/avance et actualisation conservent la page correspondante. |
 
 <details>
 <summary>Versions antérieures · 37</summary>

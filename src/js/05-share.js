@@ -612,16 +612,17 @@ async function shareLoad(kind, token) {
   document.body.classList.add('share-mode');
   document.title = '正在打开分享内容 · 四科错题本';
   var seq = ++shareView.seq;
+  var requestedHash = location.hash;
   shareView = { status: 'loading', kind: kind || '', payload: null, error: '', seq: seq };
   if (typeof render === 'function') render();
   try {
     if (!kind || !SHARE_KIND_LABEL[kind]) throw new Error('分享链接类型未知');
     var payload = await shareDecodePayload(kind, token);
-    if (seq !== shareView.seq) return;
+    if (seq !== shareView.seq || location.hash !== requestedHash) return;
     shareView = { status: 'ready', kind: kind, payload: payload, error: '', seq: seq };
     if (typeof render === 'function') render();
   } catch (e) {
-    if (seq !== shareView.seq) return;
+    if (seq !== shareView.seq || location.hash !== requestedHash) return;
     shareView = { status: 'error', kind: kind || '', payload: null, error: e && e.message ? e.message : '分享链接无法解析', seq: seq };
     if (typeof render === 'function') render();
   }

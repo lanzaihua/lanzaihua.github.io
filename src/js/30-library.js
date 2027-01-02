@@ -663,7 +663,7 @@ function viewGuide(subjectId) {
       '<li>条目里的 LaTeX 用 <code>$...$</code>（行内）或 <code>$$...$$</code>（独立公式）；网页统一用 Temml 渲染。</li>' +
       '</ul>' +
     '</div></div></section>' +
-    '<section class="panel guide-panel" id="guide-details"><div class="panel-head"><div class="guide-panel-heading"><span class="guide-section-no">04 / GUIDE</span><h2 class="panel-title" data-no-i18n>'+guideLabels[0]+'</h2><p class="guide-panel-lead" data-no-i18n>'+guideLabels[1]+'</p></div></div><div class="panel-body"><a class="linkish" data-no-i18n href="#readme-dialog" data-act="open-readme-guide">'+guideLabels[2]+' <span aria-hidden="true">→</span></a></div></section>';
+    '<section class="panel guide-panel" id="guide-details"><div class="panel-head"><div class="guide-panel-heading"><span class="guide-section-no">04 / GUIDE</span><h2 class="panel-title" data-no-i18n>'+guideLabels[0]+'</h2><p class="guide-panel-lead" data-no-i18n>'+guideLabels[1]+'</p></div></div><div class="panel-body"><button type="button" class="linkish readme-guide-button" data-no-i18n data-act="open-readme-guide">'+guideLabels[2]+' <span aria-hidden="true">→</span></button></div></section>';
   var aside = '<aside class="guide-aside" aria-label="规范速览">' +
     '<div class="guide-card guide-toc"><span class="guide-card-kicker">本页目录</span><h3>从哪里开始</h3>' +
       '<div class="guide-toc-list">' +
@@ -690,7 +690,7 @@ function viewGuide(subjectId) {
 /* ---------- navigation helpers ---------- */
 function navSubject(subjectId) {
   state.activeSubject = subjectId;
-  state.activeView = (state.activeView === 'notes' || state.activeView === 'final') ? 'overview' : (state.activeView || 'overview');
+  state.activeView = VIEWS.some(function (v) { return v.id === state.activeView; }) ? state.activeView : 'overview';
   persistLocal();
   location.hash = '#/' + subjectRouteId(subjectId) + '/' + state.activeView;
   render();

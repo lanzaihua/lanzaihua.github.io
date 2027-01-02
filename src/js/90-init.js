@@ -2,6 +2,7 @@
    90-init — events, routing, boot
    ========================================================= */
 var suppressHash = false;
+var routeReady = false;
 
 function rememberedHash(hash) {
   var h = String(hash || '').replace(/\?.*$/, '');
@@ -21,13 +22,29 @@ function rememberRoute(hash) {
 
 function restoreLastRoute() {
   var raw = String(location.hash || '');
+  var legacyGuide = raw === '#readme-dialog';
+  // Clear the obsolete guide fragment left by a click before old boot completed.
+  if (legacyGuide || raw === '#main' || raw === '#homeMain') { try { history.replaceState(null,'',location.pathname+location.search); } catch(e) { location.hash=''; } raw=''; }
   // 只有真正没有路由时才恢复上次界面；#/home 与 #/welcome 是用户显式选择回到首页，必须尊重。
   if (raw && raw !== '#' && raw !== '#/') return;
   var last = rememberedHash(state && state.prefs && state.prefs.lastRoute);
-  if (!last || last === '#/') return;
-  try { history.replaceState(null, '', location.pathname + location.search + last); }
-  catch (e) { location.hash = last; }
+  if (last && last !== '#/') {
+    try { history.replaceState(null, '', location.pathname + location.search + last); }
+    catch (e) { location.hash = last; }
+  }
+  return legacyGuide;
 }
+
+document.addEventListener('click', function (e) {
+  var skip = e.target && e.target.closest ? e.target.closest('a.skip') : null;
+  if (!skip) return;
+  var target = document.getElementById(isHomeRoute() ? 'homeMain' : 'main');
+  if (!target) return;
+  e.preventDefault();
+  if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex','-1');
+  target.focus();
+  target.scrollIntoView({block:'start'});
+});
 
 function syncModalScrollLock() {
   var open = !!document.querySelector('dialog[open]');
@@ -36,9 +53,9 @@ function syncModalScrollLock() {
 }
 
 function setHash(h) {
-  suppressHash = true;
+  suppressHash = h;
   location.hash = h;
-  setTimeout(function () { suppressHash = false; }, 0);
+  setTimeout(function () { if (suppressHash === h) suppressHash = false; }, 0);
 }
 
 function linkedEntryId(hash, warn) {
@@ -96,7 +113,7 @@ function parseHash() {
     ui.noteLibrary = true;
     return;
   }
-  if (parts[0] === 'home' || parts[0] === 'welcome') return;
+  if (parts[0] === 'home' || parts[0] === 'welcome') { state.activeView = 'overview'; ui.noteKb = false; ui.noteLibrary = true; return; }
   if (parts[0] === 'final') {
     state.activeView = 'final';
     ui.noteKb = false;
@@ -141,6 +158,7 @@ function updateHash() {
   var h;
   if (state.activeView === 'final') h = '#/final/' + finalSectionValue();
   else if (state.activeView === 'notes') h = ui.noteKb ? '#/notes/kb' : '#/notes';
+  else if (state.activeView === 'shares') h = '#/shares';
   else h = '#/' + subjectRouteId(state.activeSubject) + '/' + state.activeView;
   rememberRoute(h);
   setHash(h);
@@ -737,6 +755,7 @@ function handleAction(act, el) {
         safeStorage.clearByPrefix('sanke-');
         storageRecoveryBlocked = false;
         state = seedState();
+        setHash('#/home');
         state.rev = oldRev + 1;
         ui = { open: {}, bankOpen: {}, filters: {}, bankFilters: {}, noteLibrary: true, noteFilter: 'all', noteQuery: '' };
         sync.token = '';
@@ -796,7 +815,7 @@ function focusRouteHeading() {
 function bindEvents() {
   document.addEventListener('click', function (e) {
     var el = e.target.closest ? e.target.closest('[data-act]') : null;
-    if (!el) return;
+    if (!el || el.getAttribute('data-act') === 'open-readme-guide' || (el.getAttribute('data-act') === 'close-dialog' && el.getAttribute('data-dialog') === 'readmeDialog')) return;
     e.preventDefault();
     handleAction(el.getAttribute('data-act'), el);
   });
@@ -908,7 +927,14 @@ document.addEventListener('input', function (e) {
     if (msg && typeof toast === 'function') toast(msg);
   });
   window.addEventListener('hashchange', function () {
-    if (suppressHash) return;
+    if (suppressHash && location.hash === suppressHash) return;
+    if (location.hash === '#readme-dialog') {
+      restoreLastRoute();
+      parseHash();
+      render();
+      openReadmeGuide();
+      return;
+    }
     parseHash();
     rememberRoute(location.hash);
     render();
@@ -1072,12 +1098,23 @@ async function boot() {
   storageEstimate().then(function () { return storageRequestPersist(); });
   applyTheme();
   restoreSpaRedirect();
-  restoreLastRoute();
+  var openLegacyGuide = restoreLastRoute();
+  routeReady = true;
   parseHash();
   rememberRoute(location.hash);
   if (typeof finalExamAutoCollectExpired === 'function') finalExamAutoCollectExpired();
   // 先渲染一次外壳：题库 JSON 有数 MB，慢网下若不先画首页，用户会只看到空白容器。
+  // Navigation must be available while the large question bank is still loading.
+  // Install exactly once, before exposing the first rendered view.
+  var fi = document.createElement('input');
+  fi.type = 'file';
+  fi.accept = 'application/json,application/gzip,.json,.gz';
+  fi.id = 'importFile';
+  fi.style.display = 'none';
+  document.body.appendChild(fi);
+  bindEvents();
   render();
+  if (openLegacyGuide && typeof openReadmeGuide === 'function') openReadmeGuide();
   await loadBankData();
   if (window.__BANK_LOAD_ERROR__) {
     setTimeout(function () { if (typeof toast === 'function') toast('题库加载失败：' + window.__BANK_LOAD_ERROR__ + '；错题与笔记仍可使用'); }, 0);
@@ -1095,7 +1132,6 @@ async function boot() {
     }, 120);
   });
   updateHomeVisibility();
-  bindEvents();
   if ('serviceWorker' in navigator && window.isSecureContext) {
     setTimeout(function () {
       var v = encodeURIComponent(window.__BUILD_ID__ || 'dev');
@@ -1106,12 +1142,6 @@ async function boot() {
   if (apiWelcomeDlg) apiWelcomeDlg.addEventListener('cancel', function (e) { e.preventDefault(); dismissApiWelcome(false); });
   if (typeof initI18n === 'function') initI18n();
   startHomeClock();
-  var fi = document.createElement('input');
-  fi.type = 'file';
-  fi.accept = 'application/json,application/gzip,.json,.gz';
-  fi.id = 'importFile';
-  fi.style.display = 'none';
-  document.body.appendChild(fi);
   initSync().then(function () {
     if (typeof startAutoAi === 'function') startAutoAi();
     scrollToLinkedEntry();

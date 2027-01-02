@@ -134,6 +134,8 @@ function adoptRemote(remote, skipRender, skipMigrationPush) {
   var theme = state.prefs ? state.prefs.theme : 'auto';
   var routeView = state.activeView;
   var routeSubject = state.activeSubject;
+  var routeLast = state.prefs && state.prefs.lastRoute;
+  var routeFinal = state.prefs && state.prefs.finalSection;
   state = st;
   if (routeView) {
     state.activeView = routeView;
@@ -142,6 +144,8 @@ function adoptRemote(remote, skipRender, skipMigrationPush) {
   isFreshLocal = false;
   state.prefs = state.prefs || {};
   state.prefs.theme = theme;
+  state.prefs.lastRoute = routeLast;
+  state.prefs.finalSection = routeFinal;
   var migratedKeys = subjectMigrationPending;
   persistLocal();
   if (migratedKeys && !skipMigrationPush) schedulePush(1000);

@@ -1065,6 +1065,11 @@ function finishMerge(plan, resolution) {
   } else {
     skippedConflict = plan.conflicts.length;
   }
+  plan.state.activeView = state.activeView;
+  plan.state.activeSubject = state.activeSubject;
+  plan.state.prefs = plan.state.prefs || {};
+  plan.state.prefs.lastRoute = state.prefs && state.prefs.lastRoute;
+  plan.state.prefs.finalSection = state.prefs && state.prefs.finalSection;
   state = plan.state;
   state.prefs = state.prefs || { theme: 'auto' };
   state.clearEpoch = EMPTY_EPOCH;
@@ -1106,6 +1111,11 @@ function applyImportMode(mode) {
   if (!sanitizeStateCollections(incoming)) { toast('导入失败：备份结构损坏，已保留当前数据'); return; }
   if (mode === 'replace') {
     storageRecoveryBlocked = false;
+    incoming.activeView = state.activeView;
+    incoming.activeSubject = state.activeSubject;
+    incoming.prefs = incoming.prefs || {};
+    incoming.prefs.lastRoute = state.prefs && state.prefs.lastRoute;
+    incoming.prefs.finalSection = state.prefs && state.prefs.finalSection;
     state = incoming;
     var replaceLibStats = mergeLibraryPayload(state, pendingImport.libraries);
     state.prefs = state.prefs || { theme: 'auto' };
