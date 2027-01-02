@@ -13,7 +13,7 @@
 <a href="https://github.com/lanzaihua/lanzaihua.github.io"><img src="https://img.shields.io/badge/SOURCE-MIT-C2410C?style=for-the-badge&labelColor=7C2D12" alt="Source MIT"></a>
 <a href="https://lanzaihua.github.io/"><img src="https://img.shields.io/badge/LIVE-online-0F766E?style=for-the-badge&labelColor=134E4A" alt="Site online"></a>
 <a href="https://github.com/lanzaihua/lanzaihua.github.io/releases/tag/v2027.01.02"><img src="https://img.shields.io/badge/RELEASE-v2027.01.02-15803D?style=for-the-badge&labelColor=14532D" alt="Release v2027.01.02"></a>
-<a href="#更新记录"><img src="https://img.shields.io/badge/VERSION-2027.01.02--93c9e01e-1D4ED8?style=for-the-badge&labelColor=1E3A8A" alt="Version"></a>
+<a href="#更新记录"><img src="https://img.shields.io/badge/VERSION-2027.01.02--a1bf9e59-1D4ED8?style=for-the-badge&labelColor=1E3A8A" alt="Version"></a>
 <a href="#隐私与限制"><img src="https://img.shields.io/badge/DATA-local%20first-B45309?style=for-the-badge&labelColor=78350F" alt="Local first"></a>
 <a href="#技术说明"><img src="https://img.shields.io/badge/MODE-single%20%2B%20split-6D28D9?style=for-the-badge&labelColor=4C1D95" alt="Single file"></a>
 <a href="https://lanzaihua.github.io/"><img src="https://img.shields.io/badge/HOST-GitHub%20Pages-A21CAF?style=for-the-badge&labelColor=701A75" alt="GitHub Pages"></a>
@@ -39,7 +39,7 @@
 2. 选择一科，手动新增错题，或者把题目交给 AI 智能录入。
 3. 先自己做一遍，再对照标准解答、详细解析和模板；用题库做同类型变式。
 
-最新正式 Release：<a href="https://github.com/lanzaihua/lanzaihua.github.io/releases/tag/v2027.01.02">Release</a> · <a href="https://github.com/lanzaihua/lanzaihua.github.io/releases/download/v2027.01.02/source.zip">source.zip</a>。
+最新正式 Release：<a href="https://github.com/lanzaihua/lanzaihua.github.io/releases/tag/v2027.01.02">v2027.01.02 Release</a> · <a href="https://github.com/lanzaihua/lanzaihua.github.io/releases/download/v2027.01.02/source.zip">source.zip</a>。
 
 本版沿用同日唯一的 v2027.01.02，包含 2027-01-02 的八组更新。实际正式发布时间、下载包及校验值以 GitHub Release 记录为准；网站构建号见上方徽章。站内详细介绍直接从本 README 生成，在主站内部打开。
 
