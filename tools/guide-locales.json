@@ -1,0 +1,62 @@
+{
+  "zh-CN": {
+    "name": "简体中文",
+    "title": "四科错题本",
+    "back": "返回四科错题本",
+    "source": "GitHub README 原文"
+  },
+  "zh-TW": {
+    "name": "繁體中文",
+    "title": "四科錯題本",
+    "back": "返回四科錯題本",
+    "source": "GitHub README 原文"
+  },
+  "en": {
+    "name": "English",
+    "title": "Four-subject mistake notebook",
+    "back": "Return to the notebook",
+    "source": "GitHub README source"
+  },
+  "de": {
+    "name": "Deutsch",
+    "title": "Vier-Fächer-Fehlerheft",
+    "back": "Zurück zum Fehlerheft",
+    "source": "GitHub-README-Original"
+  },
+  "fr": {
+    "name": "Français",
+    "title": "Carnet d’erreurs de quatre matières",
+    "back": "Retour au carnet",
+    "source": "README original sur GitHub"
+  },
+  "ja": {
+    "name": "日本語",
+    "title": "四科目誤答ノート",
+    "back": "誤答ノートに戻る",
+    "source": "GitHub README 原文"
+  },
+  "ko": {
+    "name": "한국어",
+    "title": "네 과목 오답 노트",
+    "back": "오답 노트로 돌아가기",
+    "source": "GitHub README 원문"
+  },
+  "es": {
+    "name": "Español",
+    "title": "Cuaderno de errores de cuatro materias",
+    "back": "Volver al cuaderno",
+    "source": "README original en GitHub"
+  },
+  "pt": {
+    "name": "Português",
+    "title": "Caderno de erros de quatro disciplinas",
+    "back": "Voltar ao caderno",
+    "source": "README original no GitHub"
+  },
+  "ru": {
+    "name": "Русский",
+    "title": "Тетрадь ошибок по четырём дисциплинам",
+    "back": "Вернуться к тетради",
+    "source": "Оригинал README на GitHub"
+  }
+}

@@ -1065,7 +1065,7 @@ function i18nRefreshOpenDialogs() {
   var changelog = qs('#changelogDialog');
   if (changelog && changelog.open && typeof updateLogHtml === 'function') {
     var cb = qs('#changelogBody');
-    if (cb) { cb.innerHTML = updateLogHtml(); cb.scrollTop = 0; }
+    if (cb) { if(typeof changelogRefreshLocale==='function')changelogRefreshLocale();else {cb.innerHTML=updateLogHtml();cb.scrollTop=0;} }
   }
   var language = qs('#languageDialog');
   if (language && language.open && typeof languageBodyHtml === 'function') {

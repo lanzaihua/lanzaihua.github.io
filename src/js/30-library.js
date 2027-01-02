@@ -638,6 +638,10 @@ function decorateGuideTables(html) {
 }
 
 function viewGuide(subjectId) {
+  var guideLocales = {"zh-CN": ["详细介绍", "站内指南与仓库 README 使用同一份源码。", "阅读详细介绍"], "zh-TW": ["詳細介紹", "站內指南與倉庫 README 使用同一份原始碼。", "閱讀詳細介紹"], "en": ["Detailed guide", "The site guide and repository README share the same source.", "Read the detailed guide"], "de": ["Ausführliche Anleitung", "Anleitung und Repository-README nutzen dieselbe Quelle.", "Ausführliche Anleitung lesen"], "fr": ["Guide détaillé", "Le guide du site et le README du dépôt utilisent la même source.", "Lire le guide détaillé"], "ja": ["詳しいガイド", "サイト内ガイドとリポジトリのREADMEは同じ原文を使用します。", "詳しいガイドを読む"], "ko": ["상세 안내", "사이트 안내와 저장소 README는 같은 원문을 사용합니다.", "상세 안내 읽기"], "es": ["Guía detallada", "La guía del sitio y el README del repositorio comparten la misma fuente.", "Leer la guía detallada"], "pt": ["Guia detalhado", "O guia do site e o README do repositório usam a mesma fonte.", "Ler o guia detalhado"], "ru": ["Подробное руководство", "Руководство сайта и README репозитория имеют один источник.", "Читать подробное руководство"]};
+  var guideLang=(state.prefs&&state.prefs.lang)||'zh-CN';
+  if(!Object.prototype.hasOwnProperty.call(guideLocales,guideLang))guideLang='zh-CN';
+  var guideLabels=guideLocales[guideLang];
   var s = subjectOf(subjectId);
   var conventions = decorateGuideTables(renderMarkdown(s.conventionsMd || ''));
   var example = s.exampleMd ? decorateGuideTables(renderMarkdown(s.exampleMd)) : '';
@@ -659,7 +663,7 @@ function viewGuide(subjectId) {
       '<li>条目里的 LaTeX 用 <code>$...$</code>（行内）或 <code>$$...$$</code>（独立公式）；网页统一用 Temml 渲染。</li>' +
       '</ul>' +
     '</div></div></section>' +
-    '<section class="panel guide-panel" id="guide-details"><div class="panel-head"><div class="guide-panel-heading"><span class="guide-section-no">04 / GUIDE</span><h2 class="panel-title">详细介绍</h2><p class="guide-panel-lead">站内指南与仓库 README 使用同一份源码。</p></div></div><div class="panel-body"><a class="linkish" href="./guide.html">阅读详细介绍 <span aria-hidden="true">→</span></a></div></section>';
+    '<section class="panel guide-panel" id="guide-details"><div class="panel-head"><div class="guide-panel-heading"><span class="guide-section-no">04 / GUIDE</span><h2 class="panel-title" data-no-i18n>'+guideLabels[0]+'</h2><p class="guide-panel-lead" data-no-i18n>'+guideLabels[1]+'</p></div></div><div class="panel-body"><a class="linkish" data-no-i18n href="#readme-dialog" data-act="open-readme-guide">'+guideLabels[2]+' <span aria-hidden="true">→</span></a></div></section>';
   var aside = '<aside class="guide-aside" aria-label="规范速览">' +
     '<div class="guide-card guide-toc"><span class="guide-card-kicker">本页目录</span><h3>从哪里开始</h3>' +
       '<div class="guide-toc-list">' +

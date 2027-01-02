@@ -472,6 +472,7 @@ function handleAction(act, el) {
     case 'add-from-bank': addFromBank(el.getAttribute('data-bank-id')); break;
     case 'add-from-entry': addFromEntry(el.getAttribute('data-id')); break;
     case 'open-changelog': openChangelog(); break;
+    case 'open-readme-guide': openReadmeGuide(); break;
     case 'open-attachment': {
       var attImg = el.querySelector('img');
       if (attImg) openAttachmentLightbox(attImg.src, attImg.alt || '手写作答');

@@ -65,29 +65,33 @@ function readmeGuide(readme,{ref='main',asset=()=>'',sourceFile='README.md'}={})
  }
  return {body:Array.from(holder.childNodes,node).join(''),source,sha256:crypto.createHash('sha256').update(readme).digest('hex')};
 }
-function buildReadmeGuide(root,out,ref){
- const assets=new Map(),readme=fs.readFileSync(path.join(root,'README.md'));
+function buildReadmeGuideData(root){
+ const assets=new Map(),pages={};
  function asset(value){
   const rel=value.replace(/^\.\//,'');
   if(!/^assets\/(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_.-]+\.(?:png|webp|jpe?g|gif)$/i.test(rel))return '';
   const src=path.resolve(root,rel);
   if(fs.lstatSync(src).isSymbolicLink()||!fs.realpathSync(src).startsWith(fs.realpathSync(path.join(root,'assets'))+path.sep))throw Error('README media outside repository assets');
-  const target=rel;
-  assets.set(target,src);return './'+target;
+  assets.set(rel,src);return './'+rel;
  }
- const page=readmeGuide(readme.toString('utf8'),{ref,asset});
- const template=fs.readFileSync(path.join(root,'src','readme-guide.template.html'),'utf8');
- const theme=fs.readFileSync(path.join(root,'src','styles.css'),'utf8').match(/:root\s*\{[^}]+\}/)?.[0];
- if(!theme)throw Error('README guide requires the site theme');
-
- const output=template.replace('__THEME__',()=>theme).replace('__README_SHA__',page.sha256)
-   .replace('__README_SOURCE__',page.source).replace('__GUIDE_TIME_CSP__','').replace('__GUIDE_TIME_SCRIPT__','')
-   .replace('__README_HTML__',()=>page.body);
- for(const [name,original] of assets){
-  const dest=path.join(out,name);
-  fs.mkdirSync(path.dirname(dest),{recursive:true});fs.copyFileSync(original,dest);
+ for(const locale of Object.keys(require('./guide-locales.json'))){
+  const filename=locale==='zh-CN'?'README.md':'README.'+locale+'.md';
+  const p=readmeGuide(fs.readFileSync(path.join(root,filename),'utf8'),{ref:'main',asset,sourceFile:filename});
+  p.body=p.body.replace(/(<h[1-6] id=")([^"]+)"/g,'$1readme-$2"').replace(/href="#([^"]+)"/g,'href="#readme-$1"');
+  pages[locale]=p;
  }
- fs.writeFileSync(path.join(out,'guide.html'),output);
- return page;
+ return {pages,assets};
 }
-module.exports={readmeGuide,buildReadmeGuide};
+function writeGuideData(root,out,{pages,assets},split,pin){
+ for(const [name,original] of assets){
+  const dest=path.join(out,name);fs.mkdirSync(path.dirname(dest),{recursive:true});fs.copyFileSync(original,dest);
+ }
+ // Only delete these known generated, obsolete reading pages from the build output.
+ for(const l of Object.keys(pages)){
+  const old=path.join(out,l==='zh-CN'?'guide.html':'guide-'+l+'.html');
+  if(fs.existsSync(old))fs.rmSync(old,{force:true});
+ }
+ if(split){const dir=path.join(out,'readme');fs.mkdirSync(dir,{recursive:true});
+ for(const [l,page] of Object.entries(pages))fs.writeFileSync(path.join(dir,l+'.json'),JSON.stringify({pin,page}),'utf8');}
+}
+module.exports={readmeGuide,buildReadmeGuideData,writeGuideData};

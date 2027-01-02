@@ -1,3 +1,7 @@
+<!-- locale-links:start -->
+[简体中文](CHANGELOG.md) · [繁體中文](CHANGELOG.zh-TW.md) · [English](CHANGELOG.en.md) · [Deutsch](CHANGELOG.de.md) · [Français](CHANGELOG.fr.md) · [日本語](CHANGELOG.ja.md) · [한국어](CHANGELOG.ko.md) · [Español](CHANGELOG.es.md) · [Português](CHANGELOG.pt.md) · [Русский](CHANGELOG.ru.md)
+<!-- locale-links:end -->
+
 # 更新记录
 
 四科错题本的版本变化。网页内可在「设置与同步 → 更新记录」查看最近版本；更早记录默认折叠。

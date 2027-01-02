@@ -32,7 +32,7 @@ self.addEventListener('fetch', function (event) {
         (isSkillPack && /^(application\/(gzip|x-gzip|octet-stream))\b/i.test(type));
       if (cacheable) {
         const copy = res.clone();
-        const key = isSkillPack ? req : new Request(url.origin + url.pathname);
+        const key = (isSkillPack || /^\/(?:changelog|readme)\/[a-z-]+\.json$/i.test(url.pathname)) ? req : new Request(url.origin + url.pathname);
         event.waitUntil(caches.open(CACHE).then(function (cache) { return cache.put(key, copy); }).catch(function () {}));
       }
     }

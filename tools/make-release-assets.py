@@ -13,7 +13,10 @@ subprocess.run(['git', '-C', ROOT, 'archive', '--format=zip', '-o', source, 'HEA
 
 static = os.path.join(OUT, 'sike-cuotiben-static-' + TAG + '.zip')
 files = ['index.html', '404.html', 'favicon.svg', 'manifest.webmanifest', 'robots.txt', 'sitemap.xml',
-         'sw.js', 'skills.js', '_headers', '.nojekyll', 'guide.html']
+         'sw.js', 'skills.js', '_headers', '.nojekyll']
+import json
+with open(os.path.join(ROOT,'tools','guide-locales.json'),encoding='utf8') as f: locales=json.load(f)
+
 with zipfile.ZipFile(static, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
     for f in files:
         p = os.path.join(ROOT, f)
@@ -32,10 +35,11 @@ with zipfile.ZipFile(static, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
                 if '..' in rel.split('/') or os.path.isabs(rel): raise ValueError('unsafe guide media')
                 self.paths.add(rel)
     guide=GuideImages()
-    with open(os.path.join(ROOT,'guide.html'),encoding='utf8') as f: guide.feed(f.read())
+    for l in locales:
+        with open(os.path.join(ROOT,'readme',l+'.json'),encoding='utf8') as f: guide.feed(json.load(f)['page']['body'])
     for rel in sorted(guide.paths):
         z.write(os.path.join(ROOT,*rel.split('/')),rel)
-    for sub in ('admin',):
+    for sub in ('admin','changelog','readme'):
         for dirpath, _, names in os.walk(os.path.join(ROOT, sub)):
             for n in sorted(names):
                 p = os.path.join(dirpath, n)

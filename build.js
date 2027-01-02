@@ -32,6 +32,7 @@ const jsFiles = fs.readdirSync(jsDir).filter(function (f) { return /\.js$/.test(
 // 更新记录日期完整性：历史日期不允许因新版本构建而消失。
 const REQUIRED_CHANGELOG_DATES = ['2026-11-05','2026-11-04','2026-11-03','2026-11-02','2026-11-01','2026-10-31','2026-10-30','2026-10-29','2026-10-28','2026-10-27','2026-10-26','2026-10-25','2026-10-24','2026-10-23'];
 const changelogSource = read(path.join(SRC, 'js', '48-changelog.js'));
+const localizedChangelog=require('./tools/build-localized-changelog').loadLocalizedChangelog(ROOT,changelogSource);
 const missingDates = REQUIRED_CHANGELOG_DATES.filter(function (d) {
   return changelogSource.indexOf("date: '" + d + "'") < 0 && changelogSource.indexOf('"date": "' + d + '"') < 0;
 });
@@ -87,7 +88,9 @@ if (examSource.indexOf('finalExamRubricHtml(q)') < 0) rubricIssues.push('59-exam
 if (paperSource.indexOf('评分标准与评分细则') < 0) rubricIssues.push('60-paper-edit.js 打印答案缺少评分标准与评分细则');
 if (paperSource.indexOf('+ rubric +') < 0) rubricIssues.push('60-paper-edit.js 打印答案未挂载评分表');
 if (rubricIssues.length) throw new Error('模拟考评分内容不完整: ' + rubricIssues.join(' | '));
-const app = jsFiles.map(function (f) {
+const changelogJson=JSON.stringify(localizedChangelog);
+const changelogPin=crypto.createHash('sha256').update(changelogJson).digest('hex');
+const app = 'var BUILTIN_README_PIN="__README_PIN__";var BUILTIN_README_HASHES=__README_HASHES__;var BUILTIN_README=__README_DATA__;\nvar BUILTIN_CHANGELOG_PIN='+JSON.stringify(changelogPin)+';\nvar BUILTIN_CHANGELOG=__LOCALIZED_CHANGELOG_DATA__;\n'+jsFiles.map(function (f) {
   return '/* ---- ' + f + ' ---- */\n' + read(path.join(jsDir, f));
 }).join('\n\n');
 
@@ -397,9 +400,14 @@ const buildDay = latestUpdateDate[1].replace(/-/g, '.');
 const adminFiles=['index.html','admin.css','admin.js'];
 const adminSource=path.join(SRC,'admin','announcements');
 const adminSignature=crypto.createHash('sha256');for(const f of adminFiles)adminSignature.update(read(path.join(adminSource,f)));adminSignature.update(read(path.join(SRC,'static','sw.js')));adminSignature.update(read(path.join(SRC,'admin','index.html')));
-const guideSource=read(path.join(ROOT,'README.md')).replace(/VERSION-\d{4}\.\d{2}\.\d{2}--[a-f0-9]{8}/g,'VERSION-BUILD');
-const guideSignature=crypto.createHash('sha256').update(guideSource).update(read(path.join(ROOT,'tools','build-readme-guide.js'))).update(read(path.join(SRC,'readme-guide.template.html'))).digest('hex');
-const buildId = buildDay + '-' + crypto.createHash('sha1').update(template + app + styles + seedJson + banksRaw + packSignature + finalPlanKnowledgeJson + bankFiguresJson + shortlinkApiBase + shortlinkTurnstileSiteKey + adminSignature.digest('hex') + guideSignature).digest('hex').slice(0, 8);
+const guideLocales=require('./tools/guide-locales.json');
+const guideSource=Object.keys(guideLocales).map(l=>read(path.join(ROOT,l==='zh-CN'?'README.md':'README.'+l+'.md')).replace(/VERSION-\d{4}\.\d{2}\.\d{2}--[a-f0-9]{8}/g,'VERSION-BUILD')).join('\0');
+const guideSignature=crypto.createHash('sha256').update(guideSource).update(read(path.join(ROOT,'tools','guide-locales.json'))).update(read(path.join(ROOT,'tools','build-readme-guide.js'))).digest('hex');
+const guideData=require('./tools/build-readme-guide').buildReadmeGuideData(ROOT);
+const guidePin=crypto.createHash('sha256').update(JSON.stringify(guideData.pages)).digest('hex');
+const guideDataJson=JSON.stringify(guideData.pages);
+const guideHashes=Object.fromEntries(Object.entries(guideData.pages).map(([l,v])=>[l,crypto.createHash("sha256").update(JSON.stringify(v)).digest("hex")]));
+const buildId = buildDay + '-' + crypto.createHash('sha1').update(template + app + styles + seedJson + banksRaw + packSignature + finalPlanKnowledgeJson + bankFiguresJson + shortlinkApiBase + shortlinkTurnstileSiteKey + adminSignature.digest('hex') + guideSignature + changelogPin).digest('hex').slice(0, 8);
 const adminOutput=path.join(path.dirname(OUT),'admin','announcements');fs.mkdirSync(adminOutput,{recursive:true});for(const f of adminFiles)fs.copyFileSync(path.join(adminSource,f),path.join(adminOutput,f));fs.copyFileSync(path.join(SRC,'styles.css'),path.join(adminOutput,'main-site.css'));fs.copyFileSync(path.join(SRC,'admin','index.html'),path.join(path.dirname(adminOutput),'index.html'));
 
 let html = template
@@ -414,7 +422,7 @@ let html = template
   .replace('__BANKS_JSON__', function () { return banksJson; })
   .replace('__MARKED__', function () { return escScript(marked); })
   .replace('__TEMML__', function () { return escScript(temml); })
-  .replace('__APP__', function () { return escScript(app); })
+  .replace('__APP__', function () { return escScript(app.replace('__LOCALIZED_CHANGELOG_DATA__',()=>PAGES?'{}':changelogJson).replace('__README_DATA__',()=>PAGES?'{}':guideDataJson).replace('__README_PIN__',guidePin).replace('__README_HASHES__',()=>JSON.stringify(guideHashes))); })
   .replace('__BUILD_HASH__', buildId);
 
 fs.mkdirSync(path.dirname(OUT), { recursive: true });
@@ -428,7 +436,8 @@ if (!splitBanks) {
   if (fs.existsSync(staleData)) fs.rmSync(staleData, { recursive: true, force: true });
 }
 fs.writeFileSync(OUT, html, 'utf8');
-require('./tools/build-readme-guide').buildReadmeGuide(ROOT, path.dirname(OUT), 'main');
+require('./tools/build-readme-guide').writeGuideData(ROOT,path.dirname(OUT),guideData,PAGES,guidePin);
+if(PAGES){const dir=path.join(path.dirname(OUT),'changelog');fs.mkdirSync(dir,{recursive:true});for(const [l,logs] of Object.entries(localizedChangelog))fs.writeFileSync(path.join(dir,l+'.json'),JSON.stringify({pin:changelogPin,logs}), 'utf8');}
 if (splitBanks) {
   const bankOut = path.join(path.dirname(OUT), 'data', 'bank.json');
   fs.rmSync(path.dirname(bankOut), { recursive: true, force: true });

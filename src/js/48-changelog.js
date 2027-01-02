@@ -4006,7 +4006,7 @@ function changelogInlineHtml(text) {
   return renderInline(t);
 }
 
-function changelogGroupsHtml(items) {
+function changelogGroupsHtml(items, plainText) {
   var groups = [];
   var byName = {};
   items.forEach(function (it) {
@@ -4019,37 +4019,86 @@ function changelogGroupsHtml(items) {
   });
   return groups.map(function (g) {
     return '<div class="changelog-group"><div class="changelog-group-head"><span class="cl-group">' + esc(g.group) + '</span><span class="cl-count">' + g.items.length + '</span></div>' +
-      '<ul class="changelog-list">' + g.items.map(function (t) { return '<li>' + changelogInlineHtml(t) + '</li>'; }).join('') + '</ul></div>';
+      '<ul class="changelog-list">' + g.items.map(function (t) { return '<li>' + (plainText ? esc(t) : changelogInlineHtml(t)) + '</li>'; }).join('') + '</ul></div>';
   }).join('');
 }
 
+
+var CHANGELOG_UI = {"zh-CN": ["更新记录", "最近更新", "项", "组", "点开查看", "展开全部", "收起，只看最近 8 组", "正在加载更新记录…", "无法加载该语言的更新记录，重试", "关闭"], "zh-TW": ["更新紀錄", "最近更新", "項", "組", "點開查看", "展開全部", "收起，只看最近 8 組", "正在載入更新紀錄…", "無法載入該語言的更新紀錄，重試", "關閉"], "en": ["Release notes", "Latest update", "items", "groups", "Open to read", "Show all", "Collapse to 8 groups", "Loading release notes…", "Could not load release notes. Retry", "Close"], "de": ["Versionshinweise", "Neueste Version", "Einträge", "Gruppen", "Öffnen", "Alle anzeigen", "Auf 8 Gruppen reduzieren", "Versionshinweise werden geladen…", "Laden fehlgeschlagen. Erneut versuchen", "Schließen"], "fr": ["Historique des versions", "Dernière mise à jour", "éléments", "groupes", "Ouvrir", "Tout afficher", "Réduire à 8 groupes", "Chargement de l’historique…", "Chargement impossible. Réessayer", "Fermer"], "ja": ["更新履歴", "最新の更新", "件", "グループ", "開いて読む", "すべて表示", "最新8グループに戻す", "更新履歴を読み込み中…", "読み込みに失敗しました。再試行", "閉じる"], "ko": ["업데이트 기록", "최근 업데이트", "항목", "그룹", "열어서 보기", "모두 펼치기", "최근 8개 그룹만 보기", "업데이트 기록 불러오는 중…", "불러오지 못했습니다. 다시 시도", "닫기"], "es": ["Historial de versiones", "Última actualización", "elementos", "grupos", "Abrir", "Mostrar todo", "Mostrar solo 8 grupos", "Cargando el historial…", "No se pudo cargar. Reintentar", "Cerrar"], "pt": ["Histórico de versões", "Última atualização", "itens", "grupos", "Abrir", "Mostrar todos", "Recolher para 8 grupos", "A carregar o histórico…", "Falha ao carregar. Tentar novamente", "Fechar"], "ru": ["История выпусков", "Последнее обновление", "пунктов", "групп", "Открыть", "Показать все", "Свернуть до 8 групп", "Загрузка истории…", "Не удалось загрузить. Повторить", "Закрыть"]};
+var changelogWait = {};
+var changelogOverride = null;
+var CHANGELOG_LANGUAGE_LABEL = {"zh-CN": "语言", "zh-TW": "語言", "en": "Language", "de": "Sprache", "fr": "Langue", "ja": "言語", "ko": "언어", "es": "Idioma", "pt": "Idioma", "ru": "Язык"};
+function changelogLocale(){
+ var l=changelogOverride||(state.prefs&&state.prefs.lang)||'zh-CN';return Object.prototype.hasOwnProperty.call(CHANGELOG_UI,l)?l:'zh-CN';
+}
+function changelogLabels(){return CHANGELOG_UI[changelogLocale()];}
+function changelogLocalizedLog(l){
+ if(l==='zh-CN')return UPDATE_LOG;
+ return typeof BUILTIN_CHANGELOG!=='undefined'&&BUILTIN_CHANGELOG[l]||null;
+}
+function changelogTranslateTitle(log,l){return l==='zh-CN'?historyTitleFor(log):log.title;}
+function changelogRefreshLocale(){
+ var dlg=qs('#changelogDialog'),body=qs('#changelogBody');if(!dlg||!body)return;
+ body.innerHTML=updateLogHtml();body.scrollTop=0;
+ var labels=changelogLabels(),title=qs('#changelogTitle'),close=dlg.querySelector('[data-act="close-dialog"]');
+ var selector=qs('#changelogLocale'),languageLabel=qs('#changelogLocaleLabel');
+ if(selector)selector.value=changelogLocale();
+ if(languageLabel)languageLabel.textContent=CHANGELOG_LANGUAGE_LABEL[changelogLocale()];
+ if(title){title.setAttribute('data-no-i18n','');title.textContent=labels[0];}
+ if(close){close.setAttribute('data-no-i18n','');close.setAttribute('aria-label',labels[9]);}
+}
+function changelogLoad(l){
+ if(changelogWait[l]||!PAGES||typeof BUILTIN_CHANGELOG_PIN==='undefined')return;
+ changelogWait[l]=true;
+ fetch('./changelog/'+l+'.json?v='+encodeURIComponent(BUILTIN_CHANGELOG_PIN),{credentials:'same-origin'}).then(function(r){
+  if(!r.ok)throw Error('changelog');return r.json();
+ }).then(function(x){
+  if(x.pin!==BUILTIN_CHANGELOG_PIN||!Array.isArray(x.logs)||x.logs.length!==UPDATE_LOG.length)throw Error('changelog pin');
+  x.logs.forEach(function(v,i){var z=UPDATE_LOG[i];if(v.date!==z.date||typeof v.title!=='string'||typeof v.summary!=='string'||!Array.isArray(v.items)||v.items.length!==z.items.length||v.items.some(function(t){return typeof t.group!=='string'||typeof t.text!=='string';}))throw Error('changelog content');});
+  BUILTIN_CHANGELOG[l]=x.logs;
+  delete changelogWait[l];
+  if(changelogLocale()===l&&qs('#changelogDialog')?.open)changelogRefreshLocale();
+  if(typeof notifRefreshLocalizedUpdate==='function')notifRefreshLocalizedUpdate(l);
+ }).catch(function(){
+  changelogWait[l]='failed';
+  if(changelogLocale()===l&&qs('#changelogDialog')?.open)changelogRefreshLocale();
+ });
+}
+
 function updateLogHtml() {
+  var locale=changelogLocale(),labels=changelogLabels(),logs=changelogLocalizedLog(locale);
+  if(!logs){
+    var failed=changelogWait[locale]==='failed';
+    if(!failed)changelogLoad(locale);
+    return '<div role="status" data-no-i18n>'+ (failed?'<button class="btn" type="button" data-changelog-retry>'+esc(labels[8])+'</button>':esc(labels[7]))+'</div>';
+  }
+
   var html = '';
-  UPDATE_LOG.forEach(function (log, index) {
-    var groups = changelogGroupsHtml(log.items);
+  logs.forEach(function (log, index) {
+    var groups = changelogGroupsHtml(log.items,locale!=='zh-CN');
     if (index === 0) {
       var total = log.items.length;
       var groupCount = (log.items.map(function (it) { return it.group; }).filter(function (g, i, arr) { return arr.indexOf(g) === i; })).length;
-      html += '<section class="changelog-recent">' +
+      html += '<section class="changelog-recent" data-no-i18n>' +
         '<header class="changelog-hero">' +
           '<div class="changelog-hero-copy">' +
-            '<div class="changelog-release"><span class="changelog-badge">最近更新</span></div>' +
-            '<h3>' + esc(historyTitleFor(log)) + '</h3>' +
+            '<div class="changelog-release"><span class="changelog-badge">' + esc(labels[1]) + '</span></div>' +
+            '<h3>' + esc(changelogTranslateTitle(log,locale)) + '</h3>' +
             '<p>' + esc(log.summary || '') + '</p>' +
           '</div>' +
-          '<div class="changelog-meta"><time>' + esc(log.date) + '</time><span>' + total + ' 项 · ' + groupCount + ' 组</span></div>' +
+          '<div class="changelog-meta"><time>' + esc(log.date) + '</time><span>' + total + ' ' + esc(labels[2]) + ' · ' + groupCount + ' ' + esc(labels[3]) + '</span></div>' +
         '</header>' +
         ((log.highlights && log.highlights.length) ? '<div class="changelog-highlights">' + log.highlights.map(function (h) { return '<span>' + esc(h) + '</span>'; }).join('') + '</div>' : '') +
         '<div class="changelog-groups' + (groupCount <= 3 ? ' is-single' : '') + (groupCount > 8 ? ' is-collapsed' : '') + '">' + groups + '</div>' +
-        (groupCount > 8 ? '<button class="changelog-more" data-act="changelog-toggle" type="button" aria-expanded="false">展开全部 ' + groupCount + ' 组</button>' : '') +
+        (groupCount > 8 ? '<button class="changelog-more" data-act="changelog-toggle" type="button" aria-expanded="false">' + esc(labels[5]) + ' ' + groupCount + ' ' + esc(labels[3]) + '</button>' : '') +
       '</section>';
     } else {
       var historyGroups = log.items.map(function (it) { return it.group; }).filter(function (g, i, arr) { return arr.indexOf(g) === i; }).length;
-      html += '<details class="changelog-history"><summary>' +
-        '<span class="changelog-summary-title">' + esc(historyTitleFor(log)) + '</span>' +
+      html += '<details class="changelog-history" data-no-i18n><summary>' +
+        '<span class="changelog-summary-title">' + esc(changelogTranslateTitle(log,locale)) + '</span>' +
         '<time>' + esc(log.date) + '</time>' +
-        '<span class="changelog-summary-count">' + log.items.length + ' 项</span>' +
-        '<span class="changelog-summary-hint">点开查看</span>' +
+        '<span class="changelog-summary-count">' + log.items.length + ' ' + esc(labels[2]) + '</span>' +
+        '<span class="changelog-summary-hint">' + esc(labels[4]) + '</span>' +
       '</summary><div class="changelog-groups' + (historyGroups <= 3 ? ' is-single' : '') + '">' + groups + '</div></details>';
     }
   });
@@ -4057,6 +4106,9 @@ function updateLogHtml() {
 }
 
 document.addEventListener('click', function (e) {
+  if(e.target&&e.target.closest&&e.target.closest('[data-changelog-retry]')){
+    var l=changelogLocale();delete changelogWait[l];changelogRefreshLocale();return;
+  }
   var btn = e.target && e.target.closest ? e.target.closest('[data-act="changelog-toggle"]') : null;
   if (!btn) return;
   var section = btn.closest('.changelog-recent');
@@ -4064,14 +4116,60 @@ document.addEventListener('click', function (e) {
   if (!groups) return;
   var collapsed = groups.classList.toggle('is-collapsed');
   btn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
-  btn.textContent = collapsed ? '展开全部 ' + groups.children.length + ' 组' : '收起，只看最近 8 组';
+  var labels=changelogLabels();btn.textContent = collapsed ? labels[5]+' '+groups.children.length+' '+labels[3] : labels[6];
+});
+
+document.addEventListener('change',function(e){
+ var el=e.target;
+ if(!el||el.id!=='changelogLocale'||!Object.prototype.hasOwnProperty.call(CHANGELOG_UI,el.value))return;
+ changelogOverride=el.value;
+ changelogRefreshLocale();
 });
 
 function openChangelog() {
   var dlg = qs('#changelogDialog');
   var body = qs('#changelogBody');
   if (!dlg || !body) return;
-  body.innerHTML = updateLogHtml();
-  body.scrollTop = 0;
+  changelogOverride=null;
+  changelogRefreshLocale();
   dlg.showModal();
 }
+
+var README_LABELS={"zh-CN": {"name": "简体中文", "title": "四科错题本", "back": "返回四科错题本", "source": "GitHub README 原文"}, "zh-TW": {"name": "繁體中文", "title": "四科錯題本", "back": "返回四科錯題本", "source": "GitHub README 原文"}, "en": {"name": "English", "title": "Four-subject mistake notebook", "back": "Return to the notebook", "source": "GitHub README source"}, "de": {"name": "Deutsch", "title": "Vier-Fächer-Fehlerheft", "back": "Zurück zum Fehlerheft", "source": "GitHub-README-Original"}, "fr": {"name": "Français", "title": "Carnet d’erreurs de quatre matières", "back": "Retour au carnet", "source": "README original sur GitHub"}, "ja": {"name": "日本語", "title": "四科目誤答ノート", "back": "誤答ノートに戻る", "source": "GitHub README 原文"}, "ko": {"name": "한국어", "title": "네 과목 오답 노트", "back": "오답 노트로 돌아가기", "source": "GitHub README 원문"}, "es": {"name": "Español", "title": "Cuaderno de errores de cuatro materias", "back": "Volver al cuaderno", "source": "README original en GitHub"}, "pt": {"name": "Português", "title": "Caderno de erros de quatro disciplinas", "back": "Voltar ao caderno", "source": "README original no GitHub"}, "ru": {"name": "Русский", "title": "Тетрадь ошибок по четырём дисциплинам", "back": "Вернуться к тетради", "source": "Оригинал README на GitHub"}};
+
+var readmeLocale='zh-CN',readmeLoadSeq=0;
+function readmeGuideRender(){
+ var body=qs('#readmeDialogBody'),dlg=qs('#readmeDialog'),l=readmeLocale,labels=README_LABELS[l],seq=++readmeLoadSeq;
+ qs('#readmeDialogTitle').textContent=labels.title;qs('#readmeLocale').value=l;
+ qs('#readmeLanguageLabel').textContent=CHANGELOG_LANGUAGE_LABEL[l];
+ dlg.querySelector('[data-act="close-dialog"]').setAttribute('aria-label',CHANGELOG_UI[l][9]);
+ function show(page){
+   if(seq!==readmeLoadSeq||!dlg.open)return;
+   var source='https://github.com/lanzaihua/lanzaihua.github.io/blob/main/README'+(l==='zh-CN'?'':'.'+l)+'.md';
+   if(!page||page.source!==source||typeof page.body!=='string'||! /^[a-f0-9]{64}$/.test(page.sha256))throw Error('guide source');
+   body.innerHTML='<a class="readme-source" href="'+source+'" rel="noopener noreferrer">'+esc(labels.source)+' ↗</a><article lang="'+l+'" data-readme-sha256="'+page.sha256+'">'+page.body+'</article>';
+   body.scrollTop=0;
+ }
+ function failed(){if(seq===readmeLoadSeq&&dlg.open){body.innerHTML='<button type="button" class="btn" data-readme-retry>'+esc(CHANGELOG_UI[l][8])+'</button>';}}
+ if(BUILTIN_README[l]){try{show(BUILTIN_README[l]);}catch(e){failed();}return;}
+ body.textContent=CHANGELOG_UI[l][7];
+ fetch('./readme/'+l+'.json?v='+encodeURIComponent(BUILTIN_README_PIN),{credentials:'same-origin'}).then(function(r){if(!r.ok)throw Error('guide');return r.json();}).then(async function(x){
+   if(x.pin!==BUILTIN_README_PIN||!x.page||!window.crypto||!crypto.subtle)throw Error('guide pin');
+   var digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(x.page)));
+   var hex=Array.from(new Uint8Array(digest),function(b){return b.toString(16).padStart(2,'0');}).join('');
+   if(hex!==BUILTIN_README_HASHES[l])throw Error('guide hash');
+   BUILTIN_README[l]=x.page;show(x.page);
+ }).catch(failed);
+}
+function openReadmeGuide(){
+ var d=qs('#readmeDialog');if(!d)return;
+ var l=(state.prefs&&state.prefs.lang)||'zh-CN';readmeLocale=Object.prototype.hasOwnProperty.call(README_LABELS,l)?l:'zh-CN';
+ if(!d.open)d.showModal();readmeGuideRender();
+}
+document.addEventListener('change',function(e){if(e.target&&e.target.id==='readmeLocale'&&Object.prototype.hasOwnProperty.call(README_LABELS,e.target.value)){readmeLocale=e.target.value;readmeGuideRender();}});
+document.addEventListener('click',function(e){
+ var t=e.target&&e.target.closest?e.target.closest('#readmeDialog a[href^="#readme-"],[data-readme-retry]'):null;
+ if(!t)return;e.preventDefault();if(t.hasAttribute('data-readme-retry')){readmeGuideRender();return;}
+ var id=t.getAttribute('href').slice(1),target=document.getElementById(id);
+ if(target&&target.closest('#readmeDialog'))target.scrollIntoView({block:'start'});
+});

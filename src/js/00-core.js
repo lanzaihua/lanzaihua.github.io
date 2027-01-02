@@ -840,6 +840,15 @@ function applyLanguage() {
   var l = languageById((state.prefs && state.prefs.lang) || 'zh-CN');
   document.documentElement.setAttribute('lang', l.id);
   document.documentElement.setAttribute('data-lang', l.id);
+  var homeGuide = document.querySelector('.home-foot a.home-repo-link');
+  if(homeGuide){
+    var guideNames={"zh-CN": "详细介绍", "zh-TW": "詳細介紹", "en": "Detailed guide", "de": "Ausführliche Anleitung", "fr": "Guide détaillé", "ja": "詳しいガイド", "ko": "상세 안내", "es": "Guía detallada", "pt": "Guia detalhado", "ru": "Подробное руководство"};
+    var guideLocale=Object.prototype.hasOwnProperty.call(guideNames,l.id)?l.id:'zh-CN';
+    homeGuide.setAttribute('data-no-i18n','');
+    homeGuide.setAttribute('title',guideNames[guideLocale]);
+    if(homeGuide.firstChild)homeGuide.firstChild.nodeValue=guideNames[guideLocale]+' ';
+  }
+
   document.documentElement.setAttribute('data-lang-group', ['en','fr','de','pt','ru','es'].indexOf(l.id) >= 0 ? 'latin' : 'cjk');
 }
 

@@ -958,7 +958,7 @@ test('README puts source details after technical notes and before feedback, with
   assert.ok(md.includes('15010'),'bank total');
   assert.ok(md.includes('311 项回归测试'),'current test count');
   assert.ok(!md.includes('126 项回归测试')&&!/(^|[^0-9])92 项回归测试/.test(md)&&!/(^|[^0-9])86 项回归测试/.test(md)&&!/(^|[^0-9])81 项回归测试/.test(md)&&!md.includes('67 项回归测试'),'stale test count');
-  assert.ok(md.includes('v2026.12.09 Release'),'current release link');
+  assert.ok(md.includes('v2027.01.02 Release') && md.includes('/releases/download/v2027.01.02/source.zip'),'verified current release link');
   assert.equal(/\bv?\d{4}\.\d{2}\.\d{2}\.\d+\b/.test(md),false,'README must not keep dotted release versions');
   const badgeColors = [...md.matchAll(/img\.shields\.io\/badge\/[^"]+?-([0-9A-F]{6})\?/g)].map((m) => m[1]);
   assert.equal(badgeColors.length, 9, 'README has nine badges');
@@ -2068,7 +2068,7 @@ test('README puts source details after technical notes and before feedback, with
   assert.ok(md.includes('15010'),'bank total');
   assert.ok(md.includes('311 项回归测试'),'current test count');
   assert.ok(!md.includes('126 项回归测试')&&!/(^|[^0-9])92 项回归测试/.test(md)&&!/(^|[^0-9])86 项回归测试/.test(md)&&!/(^|[^0-9])81 项回归测试/.test(md)&&!md.includes('67 项回归测试'),'stale test count');
-  assert.ok(md.includes('v2026.12.09 Release'),'current release link');
+  assert.ok(md.includes('v2027.01.02 Release') && md.includes('/releases/download/v2027.01.02/source.zip'),'verified current release link');
   assert.equal(/\bv?\d{4}\.\d{2}\.\d{2}\.\d+\b/.test(md),false,'README must not keep dotted release versions');
   const badgeColors = [...md.matchAll(/img\.shields\.io\/badge\/[^"]+?-([0-9A-F]{6})\?/g)].map((m) => m[1]);
   assert.equal(badgeColors.length, 9, 'README has nine badges');

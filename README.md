@@ -1,3 +1,7 @@
+<!-- locale-links:start -->
+[简体中文](README.md) · [繁體中文](README.zh-TW.md) · [English](README.en.md) · [Deutsch](README.de.md) · [Français](README.fr.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Português](README.pt.md) · [Русский](README.ru.md)
+<!-- locale-links:end -->
+
 <div align="center">
 
 <h1>四科错题本</h1>
@@ -8,8 +12,8 @@
 <p>
 <a href="https://github.com/lanzaihua/lanzaihua.github.io"><img src="https://img.shields.io/badge/SOURCE-MIT-C2410C?style=for-the-badge&labelColor=7C2D12" alt="Source MIT"></a>
 <a href="https://lanzaihua.github.io/"><img src="https://img.shields.io/badge/LIVE-online-0F766E?style=for-the-badge&labelColor=134E4A" alt="Site online"></a>
-<a href="https://github.com/lanzaihua/lanzaihua.github.io/releases/tag/v2026.12.09"><img src="https://img.shields.io/badge/RELEASE-v2026.12.09-15803D?style=for-the-badge&labelColor=14532D" alt="Release v2026.12.09"></a>
-<a href="#更新记录"><img src="https://img.shields.io/badge/VERSION-2027.01.02--bd29fd9d-1D4ED8?style=for-the-badge&labelColor=1E3A8A" alt="Version"></a>
+<a href="https://github.com/lanzaihua/lanzaihua.github.io/releases/tag/v2027.01.02"><img src="https://img.shields.io/badge/RELEASE-v2027.01.02-15803D?style=for-the-badge&labelColor=14532D" alt="Release v2027.01.02"></a>
+<a href="#更新记录"><img src="https://img.shields.io/badge/VERSION-2027.01.02--881ad337-1D4ED8?style=for-the-badge&labelColor=1E3A8A" alt="Version"></a>
 <a href="#隐私与限制"><img src="https://img.shields.io/badge/DATA-local%20first-B45309?style=for-the-badge&labelColor=78350F" alt="Local first"></a>
 <a href="#技术说明"><img src="https://img.shields.io/badge/MODE-single%20%2B%20split-6D28D9?style=for-the-badge&labelColor=4C1D95" alt="Single file"></a>
 <a href="https://lanzaihua.github.io/"><img src="https://img.shields.io/badge/HOST-GitHub%20Pages-A21CAF?style=for-the-badge&labelColor=701A75" alt="GitHub Pages"></a>
@@ -35,7 +39,9 @@
 2. 选择一科，手动新增错题，或者把题目交给 AI 智能录入。
 3. 先自己做一遍，再对照标准解答、详细解析和模板；用题库做同类型变式。
 
-上一正式 Release：<a href="https://github.com/lanzaihua/lanzaihua.github.io/releases/tag/v2026.12.09">v2026.12.09 Release</a> · <a href="https://github.com/lanzaihua/lanzaihua.github.io/releases/download/v2026.12.09/source.zip">source.zip</a>。
+最新正式 Release：<a href="https://github.com/lanzaihua/lanzaihua.github.io/releases/tag/v2027.01.02">v2027.01.02 Release</a> · <a href="https://github.com/lanzaihua/lanzaihua.github.io/releases/download/v2027.01.02/source.zip">source.zip</a>。
+
+最新正式 Release 发布于北京时间 2027-01-02 13:03:57，其下载包对应构建 2027.01.02-3189ff17（标签提交 b0af010）；之后主站独立修复不改变该标签或下载包。下方更新记录保留该 Release 的六组原文。站内详细介绍由当前 README 原文直接生成，在主站内部打开。
 
 | 适合 | 现在包含 | 数据方式 |
 |---|---|---|
@@ -113,6 +119,7 @@
 - 当前语言备份会预翻译内容并输出 gzip 压缩的 <code>.json.gz</code>，文件更小。
 - 界面内置简体中文；繁體中文部分内置；English、Français、Deutsch、日本語、한국어、Português、Русский、Español 需要在设置里配置 AI 后生成并缓存，未配置时仍可正常使用简体中文。
 - 语言选择持久化；界面、题库、规范、笔记和弹窗使用同一套翻译缓存（v11）。
+- 站内详细介绍、README 与更新记录提供十种内置语言，可独立切换且不依赖 AI；更新通知中与既有记录精确匹配的条目也使用同源译文。其余界面、题库、知识点与用户内容的十语覆盖尚未全部完成。
 - GitHub Pages 版首次打开需要联网。题库按科目缓存到 IndexedDB，构建号变化时更新，断网时可回退到上一版题库缓存。教材技能包在知识点搜索或 AI 首次使用教材资料时下载，单文件版内置技能包。
 
 ## 界面
@@ -1139,7 +1146,7 @@ AI 排程完成后按钮改为「AI 已排程」，不再和「恢复本地排�
 - AI Key 只存在浏览器；使用本机 server 时，页面携带的配置会发到你自己的服务端。
 - 纯静态页的 AI 直连依赖接口 CORS；被浏览器拦截时请改用本机 server。
 - 题库不伪造缺失字段：当前 verification 与 relatedEntries 为空，数学分析的 templateId 也为空，页面不会显示空标签；需要完整字段时请以教材与标准解答为准。
-- GitHub Pages 版首屏约 3.0MB，题库 data/bank.json 约 12.3MB，在首次进入题库时加载并按科目写入 IndexedDB；dist 离线单文件仍约 15.6MB，适合直接拷走。
+- GitHub Pages 版题库按科目加载并缓存至 IndexedDB，实际构建大小以对应发布产物为准；dist 保留可离线使用的单文件版本。
 - 模型输出可能出错，请对照题干、课本和定理依据核对。
 - 页面是学习辅助工具，不保证 AI 解答正确，也不替代教材、老师和考试要求。
 
@@ -1154,12 +1161,12 @@ AI 排程完成后按钮改为「AI 已排程」，不再和「恢复本地排�
 
 ## 源码、构建与开源
 
-仓库按公开方式维护：<https://github.com/lanzaihua/lanzaihua.github.io>，默认分支 `main`。运行代码直接放在仓库里，方便查看、检索和对照；题库数据体积较大，完整可构建源码随 v2026.12.09 Release 提供。GitHub Pages 已由 Actions 从主分支自动发布，入口为 <https://lanzaihua.github.io>；恢复过程见 [docs/PAGES-RECOVERY.md](docs/PAGES-RECOVERY.md)。
+仓库按公开方式维护：<https://github.com/lanzaihua/lanzaihua.github.io>，默认分支 `main`。运行代码直接放在仓库里，方便查看、检索和对照；题库数据体积较大，完整可构建源码随 v2027.01.02 Release 提供。GitHub Pages 已由 Actions 从主分支自动发布，入口为 <https://lanzaihua.github.io>；恢复过程见 [docs/PAGES-RECOVERY.md](docs/PAGES-RECOVERY.md)。
 
 ### 仓库与许可证
 
 - **许可证**：MIT，允许学习、修改、分发与二次开发；保留版权与许可声明，详见 [LICENSE](LICENSE)。
-- **源码包**：Release 发布后可下载 `source.zip`，解压包含 `src/`（含 `src/data/` 题库）、`build.js`、`server.js`、`skills.js`、`tools/` 与 `Makefile`；同一 Release 的 `SHA256SUMS` 给出校验值，可用 `sha256sum -c SHA256SUMS` 核对；下载 [source.zip](https://github.com/lanzaihua/lanzaihua.github.io/releases/download/v2026.12.09/source.zip) 即可得到该 Release 标签对应的源码快照。
+- **源码包**：Release 发布后可下载 `source.zip`，解压包含 `src/`（含 `src/data/` 题库）、`build.js`、`server.js`、`skills.js`、`tools/` 与 `Makefile`；同一 Release 的 `SHA256SUMS` 给出校验值，可用 `sha256sum -c SHA256SUMS` 核对；下载 [source.zip](https://github.com/lanzaihua/lanzaihua.github.io/releases/download/v2027.01.02/source.zip) 即可得到该 Release 标签对应的源码快照。
 - **数据与部署**：题库与模板数据在 `src/data/`；导出的静态页可直接部署到任意静态托管，不需要 Node 运行时。
 - **问题与建议**：可在仓库 Issues 提交；不接收含个人错题数据、密钥或未授权教材扫描件的 PR。
 - **技能**：四个学科 skill 的入口在 [`skills/`](skills/)，完整内容打包为 [`skills/skills-full.zip`](skills/skills-full.zip)。学科材料仅供个人学习，第三方教材版权归原出版方。
@@ -1169,13 +1176,13 @@ AI 排程完成后按钮改为「AI 已排程」，不再和「恢复本地排�
 
 | 路径 | 内容 |
 |---|---|
-| `src/js/` | 24 个运行模块：题库、错题、模板、Markdown 与公式渲染、AI、笔记、模拟考、通知、更新记录 |
+| `src/js/` | 29 个运行模块：题库、错题、模板、Markdown 与公式渲染、AI、笔记、模拟考、通知、更新记录 |
 | `src/styles.css` · `src/index.template.html` | 全站样式与页面模板 |
 | `build.js` · `server.js` · `skills.js` | 构建、局域网同步服务与技能索引 |
 | `tools/` | 题库 QA、站点一致性、构建/技能包校验、8 视口交互与性能测试、发布与源码打包脚本 |
 | `tests/` | 311 项回归测试，覆盖数据保护、公式渲染、通知、进度、界面、模拟考、存储降级、题库拆包、IndexedDB 回退、深链兜底、复习队列与接口安全 |
 
-仓库内的 `src/` 不含 `src/data/` 题库数据，单独克隆仓库不能直接构建单文件网页；完整构建请先解压 `source.zip`。
+当前仓库含 `src/data/` 题库数据，可从干净的 main 检出直接构建；Release 的源码压缩包对应其标签快照。
 
 ### 构建与本机运行
 

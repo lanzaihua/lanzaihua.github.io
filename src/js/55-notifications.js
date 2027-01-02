@@ -173,22 +173,23 @@ function notifUpdateDate(n) {
   return stamp ? stamp[1] : notifParseUpdateMeta(n.body).date;
 }
 
-function notifUpdateDigestHtml(meta, summary, items) {
+function notifUpdateDigestHtml(meta, summary, items, plainText) {
+  var inline = plainText ? esc : notifRenderInline;
   var html = '<div class="notif-update">';
   if (meta.date || meta.label) {
     html += '<div class="notif-update-head">';
     if (meta.date) html += '<span class="notif-update-date">' + esc(meta.date) + '</span>';
-    if (meta.label) html += '<span class="notif-update-label">' + notifRenderInline(meta.label) + '</span>';
+    if (meta.label) html += '<span class="notif-update-label">' + inline(meta.label) + '</span>';
     html += '</div>';
   }
-  if (summary) html += '<p class="notif-update-summary">' + notifRenderInline(summary) + '</p>';
+  if (summary) html += '<p class="notif-update-summary">' + inline(summary) + '</p>';
   if (items.length) {
     html += '<div class="notif-update-list">';
     items.forEach(function (it, i) {
       html += '<div class="notif-update-item">' +
         '<span class="notif-update-index">' + pad(i + 1, 2) + '</span>' +
         '<div class="notif-update-body"><p class="notif-update-group">' + esc(it.group) + '</p>' +
-        '<p class="notif-update-text">' + notifRenderInline(it.text) + '</p></div>' +
+        '<p class="notif-update-text">' + inline(it.text) + '</p></div>' +
         '</div>';
     });
     html += '</div>';
@@ -196,6 +197,42 @@ function notifUpdateDigestHtml(meta, summary, items) {
   html += '</div>';
   return html;
 }
+// Display only: the canonical Chinese notification and its signature remain unchanged.
+// Translate only exact, uniquely matched rows actually present in this receipt.
+var NOTIF_UPDATE_LANGUAGE_LABELS = {"zh-CN": ["网页已更新", "更新", "条要点"], "zh-TW": ["網頁已更新", "更新", "項要點"], "en": ["Website updated", "Update", "highlights"], "de": ["Website aktualisiert", "Update", "Highlights"], "fr": ["Site mis à jour", "Mise à jour", "points clés"], "ja": ["サイトを更新しました", "更新", "件の要点"], "ko": ["웹사이트 업데이트", "업데이트", "주요 항목"], "es": ["Sitio actualizado", "Actualización", "puntos clave"], "pt": ["Site atualizado", "Atualização", "destaques"], "ru": ["Сайт обновлён", "Обновление", "ключевых пунктов"]};
+function notifUpdateLocale(){
+ var l=(state.prefs&&state.prefs.lang)||'zh-CN';
+ return Object.prototype.hasOwnProperty.call(NOTIF_UPDATE_LANGUAGE_LABELS,l)?l:'zh-CN';
+}
+function notifRefreshLocalizedUpdate(l){
+ var layer=qs('#notifLayer');
+ if(l===notifUpdateLocale()&&layer&&!layer.hidden)renderNotifications();
+}
+function notifLocalizedUpdate(n,meta,summary,items){
+ var l=notifUpdateLocale();
+ if(l==='zh-CN'||typeof UPDATE_LOG==='undefined'||typeof changelogLocalizedLog!=='function')return null;
+ var index=UPDATE_LOG.findIndex(function(u){return u.date===meta.date;});
+ if(index<0)return null;
+ var log=UPDATE_LOG[index];
+ // Do not translate a custom or older title simply by matching the date.
+ if(meta.label!==log.title||n.title!=='网页已更新 · '+meta.date+' · '+log.title)return null;
+ var localized=changelogLocalizedLog(l);
+ if(!localized){
+   if(typeof changelogLoad==='function')changelogLoad(l);
+   return null;
+ }
+ var trans=localized[index], labels=NOTIF_UPDATE_LANGUAGE_LABELS[l];
+ if(!trans||trans.date!==meta.date||trans.items.length!==log.items.length)return null;
+ var translated=items.map(function(it){
+   var matches=[];
+   log.items.forEach(function(row,i){if(row.group===it.group&&row.text===it.text)matches.push(i);});
+   return matches.length===1?trans.items[matches[0]]:it;
+ });
+ return {title:labels[0]+' · '+meta.date+' · '+trans.title,kind:labels[1],label:trans.title,
+   summary:summary&&(summary===log.summary)?trans.summary:summary,items:translated,
+   countLabel:labels[2],complete:(!summary||summary===log.summary)&&items.every(function(it,i){return translated[i]!==it;})};
+}
+
 function notificationItemHtml(n) {
   var expanded = !!(ui.notifOpen && ui.notifOpen[n.id]);
   var selected = !!(ui.notifSelected && ui.notifSelected[n.id]);
@@ -206,15 +243,20 @@ function notificationItemHtml(n) {
   var updateSummary = update ? notifParseUpdateSummary(body) : '';
   var updateMeta = update ? notifParseUpdateMeta(body) : { date: '', label: '' };
   var showDigestHead = update && !/^网页已更新\s*·\s*\d{4}-\d{2}-\d{2}/.test(String(n.title || ''));
+  var localized=update?notifLocalizedUpdate(n,updateMeta,updateSummary,updateItems):null;
+  var title=n.title;
+  if(localized){title=localized.title;kind=localized.kind;updateMeta={date:updateMeta.date,label:localized.label};updateSummary=localized.summary;updateItems=localized.items;}
   var previewText = update ? (updateSummary || (updateItems[0] && updateItems[0].text) || body) : body;
-  var updateCount = update && updateItems.length ? '<span class="notif-update-count">' + updateItems.length + ' 条要点</span>' : '';
+  var pin=localized?' data-no-i18n':'';
+  var bodyPin=localized?' data-no-i18n':'';
+  var updateCount = update && updateItems.length ? '<span class="notif-update-count"'+pin+'>' + updateItems.length + ' '+esc(localized?localized.countLabel:'条要点')+'</span>' : '';
   return '<article class="notif-item' + (n.read ? '' : ' is-unread') + (expanded ? ' is-expanded' : '') + '" data-notif-id="' + attr(n.id) + '">' +
     '<label class="notif-check"><input type="checkbox" data-notif-check data-id="' + attr(n.id) + '"' + (selected ? ' checked' : '') + ' aria-label="选择这条通知"><span></span></label>' +
     '<div class="notif-main">' +
-      '<div class="notif-meta"><span class="notif-kind">' + esc(kind) + '</span><time datetime="' + attr(n.time) + '">' + esc(notifTime(n.time)) + '</time>' + updateCount + '</div>' +
-      '<button class="notif-item-title md" data-act="notif-expand" data-id="' + attr(n.id) + '" type="button" aria-expanded="' + expanded + '">' + esc(n.title) + '</button>' +
-      '<div class="notif-preview md">' + (n.kind==='notice'?esc(previewText):notifRenderInline(previewText)) + '</div>' +
-      (expanded ? '<div class="notif-full md">' + (update && (updateItems.length || updateSummary) ? notifUpdateDigestHtml(showDigestHead ? updateMeta : { date: '', label: '' }, updateSummary, updateItems) : (n.kind==='notice'?'<p>'+esc(body).replace(/\n/g,'<br>')+'</p>':notifRenderMarkdown(body))) + '</div>' : '') +
+      '<div class="notif-meta"><span class="notif-kind"'+pin+'>' + esc(kind) + '</span><time datetime="' + attr(n.time) + '">' + esc(notifTime(n.time)) + '</time>' + updateCount + '</div>' +
+      '<button class="notif-item-title md" data-act="notif-expand" data-id="' + attr(n.id) + '" type="button" aria-expanded="' + expanded + '"'+pin+'>' + esc(title) + '</button>' +
+      '<div class="notif-preview md"'+bodyPin+'>' + (n.kind==='notice'||localized?esc(previewText):notifRenderInline(previewText)) + '</div>' +
+      (expanded ? '<div class="notif-full md"'+bodyPin+'>' + (update && (updateItems.length || updateSummary) ? notifUpdateDigestHtml(showDigestHead ? updateMeta : { date: '', label: '' }, updateSummary, updateItems, !!localized) : (n.kind==='notice'?'<p>'+esc(body).replace(/\n/g,'<br>')+'</p>':notifRenderMarkdown(body))) + '</div>' : '') +
     '</div>' +
     '<button class="notif-delete" data-act="notif-delete" data-id="' + attr(n.id) + '" type="button" aria-label="删除这条通知" title="删除">×</button>' +
   '</article>';
