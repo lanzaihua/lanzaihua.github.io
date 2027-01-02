@@ -8,7 +8,7 @@
 
 2027-01-02
 
-**6 Einträge · 6 Gruppen**
+**8 Einträge · 8 Gruppen**
 
 Verbessert die Speicherbestätigung für Wissensnotizen, die ausführliche Anleitung und Mitteilungsübersetzung. Kontosynchronisierung bleibt geschlossen.
 
@@ -18,6 +18,9 @@ Verbessert die Speicherbestätigung für Wissensnotizen, die ausführliche Anlei
 - **Mitteilungsübersetzung** — Das Mitteilungsbackend nutzt ein neues Übersetzungsmodell und prüft die Ergebnisse in zehn Sprachen streng. Das bisherige serverseitige Tageslimit bleibt bestehen; Administratoren prüfen und veröffentlichen selbst.
 - **Notizen speichern** — Wissensnotizen unterscheiden Speichern, gespeichert und noch nicht gespeichert. Beim Notizwechsel, Rückkehr zur Bibliothek oder Ausblenden der Seite wird sofortiges Speichern versucht. Bleibt die Schreibbestätigung aus, Seite geöffnet lassen. Dies bestätigt lokale Speicherung, keine Cloud-Synchronisierung.
 - **Interne Anleitung** — Die Detailbeschreibung unter Konventionen nutzt eine interne Leseseite aus derselben Repository-README. Nur dort ist das GitHub-Original verlinkt, nicht direkt auf der Startseite.
+- **Korrektur des Anleitungszugangs** — Die ausführliche Einführung an ihrer ursprünglichen Position und im ursprünglichen Stil auf der Startseite sowie der Zugang unter Richtlinien öffnen einen Dialog innerhalb der Website, ohne zu einer separaten Seite zu wechseln. Die Anleitung stammt direkt aus der README des Repositorys; ihr einziger Link zur GitHub-README befindet sich in der Anleitung.
+- **Dokumentation in zehn Sprachen** — README und Versionshinweise enthalten vereinfachtes und traditionelles Chinesisch, Englisch, Deutsch, Französisch, Japanisch, Koreanisch, Spanisch, Portugiesisch und Russisch mit unabhängiger Sprachauswahl innerhalb der Website. Alle historischen Änderungsgruppen wurden mit der Quelle abgeglichen. Die Kontosynchronisierung bleibt geschlossen.
+
 
 ## Datum und Synchronisierungsstatus
 

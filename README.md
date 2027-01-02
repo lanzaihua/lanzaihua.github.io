@@ -13,7 +13,7 @@
 <a href="https://github.com/lanzaihua/lanzaihua.github.io"><img src="https://img.shields.io/badge/SOURCE-MIT-C2410C?style=for-the-badge&labelColor=7C2D12" alt="Source MIT"></a>
 <a href="https://lanzaihua.github.io/"><img src="https://img.shields.io/badge/LIVE-online-0F766E?style=for-the-badge&labelColor=134E4A" alt="Site online"></a>
 <a href="https://github.com/lanzaihua/lanzaihua.github.io/releases/tag/v2027.01.02"><img src="https://img.shields.io/badge/RELEASE-v2027.01.02-15803D?style=for-the-badge&labelColor=14532D" alt="Release v2027.01.02"></a>
-<a href="#更新记录"><img src="https://img.shields.io/badge/VERSION-2027.01.02--f0022bd9-1D4ED8?style=for-the-badge&labelColor=1E3A8A" alt="Version"></a>
+<a href="#更新记录"><img src="https://img.shields.io/badge/VERSION-2027.01.02--93c9e01e-1D4ED8?style=for-the-badge&labelColor=1E3A8A" alt="Version"></a>
 <a href="#隐私与限制"><img src="https://img.shields.io/badge/DATA-local%20first-B45309?style=for-the-badge&labelColor=78350F" alt="Local first"></a>
 <a href="#技术说明"><img src="https://img.shields.io/badge/MODE-single%20%2B%20split-6D28D9?style=for-the-badge&labelColor=4C1D95" alt="Single file"></a>
 <a href="https://lanzaihua.github.io/"><img src="https://img.shields.io/badge/HOST-GitHub%20Pages-A21CAF?style=for-the-badge&labelColor=701A75" alt="GitHub Pages"></a>
@@ -39,9 +39,9 @@
 2. 选择一科，手动新增错题，或者把题目交给 AI 智能录入。
 3. 先自己做一遍，再对照标准解答、详细解析和模板；用题库做同类型变式。
 
-最新正式 Release：<a href="https://github.com/lanzaihua/lanzaihua.github.io/releases/tag/v2027.01.02">v2027.01.02 Release</a> · <a href="https://github.com/lanzaihua/lanzaihua.github.io/releases/download/v2027.01.02/source.zip">source.zip</a>。
+最新正式 Release：<a href="https://github.com/lanzaihua/lanzaihua.github.io/releases/tag/v2027.01.02">Release</a> · <a href="https://github.com/lanzaihua/lanzaihua.github.io/releases/download/v2027.01.02/source.zip">source.zip</a>。
 
-最新正式 Release 发布于北京时间 2027-01-02 13:03:57，其下载包对应构建 2027.01.02-3189ff17（标签提交 b0af010）；之后主站独立修复不改变该标签或下载包。下方更新记录保留该 Release 的六组原文。站内详细介绍由当前 README 原文直接生成，在主站内部打开。
+本版沿用同日唯一的 v2027.01.02，包含 2027-01-02 的八组更新。实际正式发布时间、下载包及校验值以 GitHub Release 记录为准；网站构建号见上方徽章。站内详细介绍直接从本 README 生成，在主站内部打开。
 
 | 适合 | 现在包含 | 数据方式 |
 |---|---|---|
@@ -169,7 +169,7 @@
 
 ### 2027-01-02 · 笔记保存与指南
 
-**6 项 · 6 组**
+**8 项 · 8 组**
 
 完善知识笔记保存确认、详细站内指南及管理公告翻译。主站正式账号同步仍未开放。
 
@@ -184,6 +184,8 @@
 
 <p>界面示意（2026-12-09 历史截图，本轮未改动更新记录界面）：</p>
 <img src="assets/v2/20261209-changelog.png" alt="2026-12-09 历史更新记录界面" width="820">
+| **指南入口修复** | 首页原位置与样式的详细介绍入口和规范页入口均打开站内弹窗，不跳转到独立页面；指南直接取自仓库 README，唯一 GitHub README 原文入口保留在指南内。 |
+| **十语言文档** | README 与更新记录内置简体中文、繁体中文、英文、德文、法文、日文、韩文、西班牙文、葡萄牙文和俄文，支持站内独立语言切换；核对全部历史更新组与原文。账号云同步仍未开放。 |
 
 <details>
 <summary>历史更新 · 2027-01-01 及更早 · 37 个版本</summary>
@@ -1161,7 +1163,7 @@ AI 排程完成后按钮改为「AI 已排程」，不再和「恢复本地排�
 
 ## 源码、构建与开源
 
-仓库按公开方式维护：<https://github.com/lanzaihua/lanzaihua.github.io>，默认分支 `main`。运行代码直接放在仓库里，方便查看、检索和对照；题库数据体积较大，完整可构建源码随 v2027.01.02 Release 提供。GitHub Pages 已由 Actions 从主分支自动发布，入口为 <https://lanzaihua.github.io>；恢复过程见 [docs/PAGES-RECOVERY.md](docs/PAGES-RECOVERY.md)。
+仓库按公开方式维护：<https://github.com/lanzaihua/lanzaihua.github.io>，默认分支 `main`。运行代码直接放在仓库里，方便查看、检索和对照；题库数据体积较大，完整可构建源码随 Release 提供。GitHub Pages 已由 Actions 从主分支自动发布，入口为 <https://lanzaihua.github.io>；恢复过程见 [docs/PAGES-RECOVERY.md](docs/PAGES-RECOVERY.md)。
 
 ### 仓库与许可证
 

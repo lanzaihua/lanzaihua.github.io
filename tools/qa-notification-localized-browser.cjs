@@ -11,7 +11,7 @@ await p.locator('[data-act=open-notifications]:visible').first().click({timeout:
 const expected=JSON.parse(fs.readFileSync(path.join(__dirname,'../changelog/'+l+'.json'),'utf8')).logs[0];
 const row=p.locator('.notif-item').filter({has:p.locator('.notif-item-title').filter({hasText:expected.title})});
 await row.waitFor({timeout:15000});await row.locator('.notif-item-title').click();
-assert.equal(await row.locator('.notif-update-item').count(),6);
+assert.equal(await row.locator('.notif-update-item').count(),8);
 const norm=s=>s.replace(/\s+/g,' ').trim(); const actual=await row.locator('.notif-update-text').nth(4).textContent(); assert.equal(norm(actual),norm(expected.items[4].text),JSON.stringify({l,actual,expected:expected.items[4].text}));
 assert(await row.locator('.notif-item-title').getAttribute('data-no-i18n')!==null);
 assert.deepEqual(errors,[]);count++;console.log(width,l,'OK');await ctx.close();

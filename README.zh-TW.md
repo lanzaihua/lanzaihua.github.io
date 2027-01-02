@@ -12,9 +12,9 @@
 2. 選擇一科，手動新增錯題，或使用 AI 智慧錄入。
 3. 先自行作答，再對照標準解答、詳細解析和範本；從題庫練習同類變式。
 
-發佈記錄: [v2027.01.02 Release](https://github.com/lanzaihua/lanzaihua.github.io/releases/tag/v2027.01.02) · [source.zip](https://github.com/lanzaihua/lanzaihua.github.io/releases/download/v2027.01.02/source.zip).
+發佈記錄: [Release](https://github.com/lanzaihua/lanzaihua.github.io/releases/tag/v2027.01.02) · [source.zip](https://github.com/lanzaihua/lanzaihua.github.io/releases/download/v2027.01.02/source.zip).
 
-最新正式 Release 發布於北京時間 2027-01-02 13:03:57，下載包對應建置 2027.01.02-3189ff17（標籤提交 b0af010）；之後主站獨立修正不改變該標籤或下載包。下方更新紀錄保留該 Release 的六組內容。站內詳細介紹由目前 README 原文直接產生，在主站內部開啟。
+本版沿用同日唯一的 v2027.01.02，包含 2027-01-02 的八組更新。實際正式發布時間、下載包及校驗值以 GitHub Release 紀錄為準；網站建置號見上方徽章。站內詳細介紹直接從本 README 產生，在主站內部開啟。
 
 | 適用對象 | 目前包含 | 資料方式 |
 |---|---|---|
@@ -150,7 +150,7 @@
 
 ### 2027-01-02 · 筆記儲存與指南
 
-**6 項 · 6 組**
+**8 項 · 8 組**
 
 完善知識筆記儲存確認、詳細站內指南及管理公告翻譯。主站正式帳號同步尚未開放。
 
@@ -162,6 +162,8 @@
 | **公告翻譯** | 公告背景改用新版翻譯模型，嚴格檢查十種語言結果；仍遵守原伺服器端每日額度，管理員核對後自行發布。 |
 | **筆記儲存** | 知識筆記區分正在儲存、已儲存及尚未儲存；切換筆記、返回筆記庫或頁面隱藏時嘗試立即儲存，寫入未確認時提示保留頁面。此處確認本機寫入，不代表雲端同步。 |
 | **站內指南** | 規範頁的詳細介紹使用與儲存庫 README 同源的站內閱讀頁；只在該頁提供 GitHub README 原文入口，不從首頁直接跳轉。 |
+| **指南入口修正** | 首頁原位置與樣式的詳細介紹入口及規範頁入口均開啟站內彈窗，不跳轉至獨立頁面；指南直接取自倉庫 README，唯一 GitHub README 原文入口保留於指南內。 |
+| **十語言文件** | README 與更新紀錄內建簡體中文、繁體中文、英文、德文、法文、日文、韓文、西班牙文、葡萄牙文及俄文，支援站內獨立語言切換；核對所有歷史更新組與原文。帳號雲端同步仍未開放。 |
 
 <details>
 <summary>歷史紀錄 · 37</summary>
@@ -1130,7 +1132,7 @@ AI 排程完成後按鈕改為「AI 已排程」，不再和「還原本機排�
 
 ## 原始碼、建置與開放原始碼
 
-儲存庫按公開方式維護：<https://github.com/lanzaihua/lanzaihua.github.io>，預設分支 `main`。執行程式碼直接放在儲存庫裡，方便查看、檢索和對照；題庫資料體積較大，完整可建置原始碼隨 v2027.01.02 Release 提供。GitHub Pages 已由 Actions 從主分支自動發佈，入口為 <https://lanzaihua.github.io>；還原過程見 [docs/PAGES-RECOVERY.md](docs/PAGES-RECOVERY.md)。
+儲存庫按公開方式維護：<https://github.com/lanzaihua/lanzaihua.github.io>，預設分支 `main`。執行程式碼直接放在儲存庫裡，方便查看、檢索和對照；題庫資料體積較大，完整可建置原始碼隨 Release 提供。GitHub Pages 已由 Actions 從主分支自動發佈，入口為 <https://lanzaihua.github.io>；還原過程見 [docs/PAGES-RECOVERY.md](docs/PAGES-RECOVERY.md)。
 
 ### 儲存庫與許可證
 

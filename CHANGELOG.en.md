@@ -8,7 +8,7 @@
 
 2027-01-02
 
-**6 items · 6 groups**
+**8 items · 8 groups**
 
 Improves knowledge-note save confirmation, the detailed site guide and announcement translation. Formal account sync on the main site remains closed.
 
@@ -18,6 +18,9 @@ Improves knowledge-note save confirmation, the detailed site guide and announcem
 - **Announcement translation** — The announcement backend uses a revised translation model and strictly checks results in ten languages. The existing server-side daily quota remains; the administrator reviews and publishes the translations.
 - **Note saving** — Knowledge notes distinguish saving, saved and not yet saved. Switching notes, returning to the library or hiding the page attempts immediate saving. Keep the page open if writing is unconfirmed. This confirms local storage, not cloud sync.
 - **Site guide** — The detailed introduction under Conventions uses an in-site reading page generated from the same repository README. Only that page links to the GitHub README source; the home page does not link directly.
+- **Guide entrance fix** — The detailed introduction at its original home-page position and style, and the entrance under Conventions, both open an in-site dialog without navigating to a separate page. The guide comes directly from the repository README; its only GitHub README source link is inside the guide.
+- **Ten-language documentation** — README and release notes include Simplified Chinese, Traditional Chinese, English, German, French, Japanese, Korean, Spanish, Portuguese and Russian, with independent in-site language selection. All historical update groups were checked against the source. Account cloud sync remains closed.
+
 
 ## Date and sync status fixes
 

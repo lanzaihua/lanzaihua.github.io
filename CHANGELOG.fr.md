@@ -8,7 +8,7 @@
 
 2027-01-02
 
-**6 éléments · 6 groupes**
+**8 éléments · 8 groupes**
 
 Améliore la confirmation d’enregistrement des notes, le guide détaillé et la traduction des annonces. La synchronisation des comptes reste fermée.
 
@@ -18,6 +18,9 @@ Améliore la confirmation d’enregistrement des notes, le guide détaillé et l
 - **Traduction des annonces** — Le serveur d’annonces utilise un nouveau modèle de traduction et contrôle strictement les résultats dans dix langues. Le quota quotidien serveur demeure ; l’administrateur vérifie puis publie lui-même.
 - **Enregistrement des notes** — Les notes de connaissances distinguent enregistrement en cours, enregistré et non enregistré. Un enregistrement immédiat est tenté au changement de note, au retour à la bibliothèque ou au masquage de la page. Garder la page ouverte si l’écriture n’est pas confirmée. Cette confirmation concerne le stockage local, pas la synchronisation cloud.
 - **Guide interne** — La présentation détaillée dans Conventions utilise une page interne générée à partir du même README du dépôt. Seule cette page renvoie au README original sur GitHub, sans lien direct depuis l’accueil.
+- **Correction de l’accès au guide** — La présentation détaillée à son emplacement et dans son style d’origine sur l’accueil, ainsi que l’accès sous Conventions, ouvrent une boîte de dialogue intégrée au site sans navigation vers une page distincte. Le guide provient directement du README du dépôt ; son seul lien vers le README GitHub se trouve dans le guide.
+- **Documentation en dix langues** — Le README et les notes de version incluent le chinois simplifié et traditionnel, l’anglais, l’allemand, le français, le japonais, le coréen, l’espagnol, le portugais et le russe, avec un choix de langue indépendant sur le site. Tous les groupes de modifications historiques ont été vérifiés par rapport à la source. La synchronisation des comptes reste fermée.
+
 
 ## Dates et synchronisation
 

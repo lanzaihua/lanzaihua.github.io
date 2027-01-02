@@ -8,7 +8,7 @@
 
 2027-01-02
 
-**6 elementos · 6 grupos**
+**8 elementos · 8 grupos**
 
 Mejora la confirmación de guardado de las notas, la guía detallada y la traducción de avisos. La sincronización formal de cuentas sigue cerrada.
 
@@ -18,6 +18,9 @@ Mejora la confirmación de guardado de las notas, la guía detallada y la traduc
 - **Traducción de avisos** — El servidor de avisos usa un nuevo modelo de traducción y comprueba estrictamente los resultados en diez idiomas. Se mantiene el límite diario del servidor; el administrador revisa y publica personalmente.
 - **Guardado de notas** — Las notas de conocimiento distinguen guardando, guardado y aún sin guardar. Intenta guardar de inmediato al cambiar de nota, volver a la biblioteca u ocultar la página. Si la escritura no está confirmada, mantenga la página abierta. Confirma almacenamiento local, no sincronización en la nube.
 - **Guía interna** — La introducción detallada de Convenciones usa una página interna generada a partir del mismo README del repositorio. Solo esa página enlaza al original de GitHub, no directamente desde inicio.
+- **Corrección del acceso a la guía** — La introducción detallada en su posición y estilo originales de la página de inicio, y el acceso en Convenciones, abren un diálogo dentro del sitio sin navegar a otra página. La guía procede directamente del README del repositorio; su único enlace al README de GitHub está dentro de la guía.
+- **Documentación en diez idiomas** — El README y las notas de versión incluyen chino simplificado y tradicional, inglés, alemán, francés, japonés, coreano, español, portugués y ruso, con selección de idioma independiente dentro del sitio. Se cotejaron todos los grupos históricos de cambios con el original. La sincronización de cuentas sigue cerrada.
+
 
 ## Fechas y estado de sincronización
 

@@ -12,9 +12,9 @@
 2. Choose a subject and add a mistake manually or use AI-assisted entry.
 3. Attempt the exercise first, then compare the standard solution, detailed explanation and template. Practise similar exercises from the question bank.
 
-Release history: [v2027.01.02 Release](https://github.com/lanzaihua/lanzaihua.github.io/releases/tag/v2027.01.02) · [source.zip](https://github.com/lanzaihua/lanzaihua.github.io/releases/download/v2027.01.02/source.zip).
+Release history: [Release](https://github.com/lanzaihua/lanzaihua.github.io/releases/tag/v2027.01.02) · [source.zip](https://github.com/lanzaihua/lanzaihua.github.io/releases/download/v2027.01.02/source.zip).
 
-The latest published Release was issued on 2027-01-02 at 13:03:57 Beijing time. Its downloads correspond to build 2027.01.02-3189ff17 (tag commit b0af010); later live-site fixes do not change that tag or its downloads. The six release groups are preserved below. The detailed guide is generated from the current README and opens inside the main site.
+This edition retains the single daily version v2027.01.02 and includes eight update groups for 2027-01-02. See the actual GitHub Release record for publication time, downloads and checksums. The site build is shown in the badge above. The detailed guide is generated from this README and opens inside the main site.
 
 | For | Included | Data storage |
 |---|---|---|
@@ -150,7 +150,7 @@ Announcements and management are separate from private study records; only autho
 
 ### 2027-01-02 · Note saving and site guide
 
-**6 items · 6 groups**
+**8 items · 8 groups**
 
 Improves knowledge-note save confirmation, the detailed site guide and announcement translation. Formal account sync on the main site remains closed.
 
@@ -162,6 +162,8 @@ Improves knowledge-note save confirmation, the detailed site guide and announcem
 | **Announcement translation** | The announcement backend uses a revised translation model and strictly checks results in ten languages. The existing server-side daily quota remains; the administrator reviews and publishes the translations. |
 | **Note saving** | Knowledge notes distinguish saving, saved and not yet saved. Switching notes, returning to the library or hiding the page attempts immediate saving. Keep the page open if writing is unconfirmed. This confirms local storage, not cloud sync. |
 | **Site guide** | The detailed introduction under Conventions uses an in-site reading page generated from the same repository README. Only that page links to the GitHub README source; the home page does not link directly. |
+| **Guide entrance fix** | The detailed introduction at its original home-page position and style, and the entrance under Conventions, both open an in-site dialog without navigating to a separate page. The guide comes directly from the repository README; its only GitHub README source link is inside the guide. |
+| **Ten-language documentation** | README and release notes include Simplified Chinese, Traditional Chinese, English, German, French, Japanese, Korean, Spanish, Portuguese and Russian, with independent in-site language selection. All historical update groups were checked against the source. Account cloud sync remains closed. |
 
 <details>
 <summary>Historical releases · 37</summary>
@@ -1130,7 +1132,7 @@ This version has 5 updates covering launch, content, review, data and AI.
 
 ## Source, builds and open source
 
-The public repository <https://github.com/lanzaihua/lanzaihua.github.io> defaults to `main`. Browse, search and compare the runtime code directly. Because of the bank size, the v2027.01.02 Release supplies full buildable source. Actions publishes GitHub Pages from the main branch at <https://lanzaihua.github.io>. See [docs/PAGES-RECOVERY.md](docs/PAGES-RECOVERY.md) for recovery.
+The public repository <https://github.com/lanzaihua/lanzaihua.github.io> defaults to `main`. Browse, search and compare the runtime code directly. Because of the bank size, the Release supplies full buildable source. Actions publishes GitHub Pages from the main branch at <https://lanzaihua.github.io>. See [docs/PAGES-RECOVERY.md](docs/PAGES-RECOVERY.md) for recovery.
 
 ### Repository and license
 

@@ -12,9 +12,9 @@
 2. Elija una materia y añada un error manualmente o utilice la introducción asistida por IA.
 3. Resuelva el ejercicio primero y compare la solución estándar, la explicación detallada y la plantilla. Practique ejercicios análogos del banco.
 
-Historial de versiones: [v2027.01.02 Release](https://github.com/lanzaihua/lanzaihua.github.io/releases/tag/v2027.01.02) · [source.zip](https://github.com/lanzaihua/lanzaihua.github.io/releases/download/v2027.01.02/source.zip).
+Historial de versiones: [Release](https://github.com/lanzaihua/lanzaihua.github.io/releases/tag/v2027.01.02) · [source.zip](https://github.com/lanzaihua/lanzaihua.github.io/releases/download/v2027.01.02/source.zip).
 
-La última versión publicada se lanzó el 2027-01-02 a las 13:03:57, hora de Pekín. Sus descargas corresponden a la compilación 2027.01.02-3189ff17 (commit de etiqueta b0af010); las correcciones posteriores del sitio no cambian esa etiqueta ni sus descargas. Los seis grupos de la versión se conservan abajo. La guía detallada se genera a partir del README actual y se abre dentro del sitio principal.
+Esta edición conserva la única versión diaria v2027.01.02 e incluye ocho grupos de cambios del 2027-01-02. La hora de publicación, las descargas y las sumas de comprobación constan en el registro real de GitHub Release. La compilación del sitio figura en la insignia anterior. La guía detallada se genera a partir de este README y se abre dentro del sitio.
 
 | Para | Contenido | Almacenamiento |
 |---|---|---|
@@ -150,7 +150,7 @@ Los avisos y la gestión están separados de los datos privados de estudio; solo
 
 ### 2027-01-02 · Guardado de notas y guía
 
-**6 elementos · 6 grupos**
+**8 elementos · 8 grupos**
 
 Mejora la confirmación de guardado de las notas, la guía detallada y la traducción de avisos. La sincronización formal de cuentas sigue cerrada.
 
@@ -162,6 +162,8 @@ Mejora la confirmación de guardado de las notas, la guía detallada y la traduc
 | **Traducción de avisos** | El servidor de avisos usa un nuevo modelo de traducción y comprueba estrictamente los resultados en diez idiomas. Se mantiene el límite diario del servidor; el administrador revisa y publica personalmente. |
 | **Guardado de notas** | Las notas de conocimiento distinguen guardando, guardado y aún sin guardar. Intenta guardar de inmediato al cambiar de nota, volver a la biblioteca u ocultar la página. Si la escritura no está confirmada, mantenga la página abierta. Confirma almacenamiento local, no sincronización en la nube. |
 | **Guía interna** | La introducción detallada de Convenciones usa una página interna generada a partir del mismo README del repositorio. Solo esa página enlaza al original de GitHub, no directamente desde inicio. |
+| **Corrección del acceso a la guía** | La introducción detallada en su posición y estilo originales de la página de inicio, y el acceso en Convenciones, abren un diálogo dentro del sitio sin navegar a otra página. La guía procede directamente del README del repositorio; su único enlace al README de GitHub está dentro de la guía. |
+| **Documentación en diez idiomas** | El README y las notas de versión incluyen chino simplificado y tradicional, inglés, alemán, francés, japonés, coreano, español, portugués y ruso, con selección de idioma independiente dentro del sitio. Se cotejaron todos los grupos históricos de cambios con el original. La sincronización de cuentas sigue cerrada. |
 
 <details>
 <summary>Versiones anteriores · 37</summary>

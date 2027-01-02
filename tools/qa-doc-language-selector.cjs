@@ -9,7 +9,7 @@ await p.addInitScript(()=>{if(!localStorage.getItem('sanke-cuotiben-v1'))localSt
 await p.goto(offline?pathToFileURL(path.resolve(__dirname,'../dist/index.html')).href:base+'/',{waitUntil:'domcontentloaded'});
 await p.waitForTimeout(1500);
 await p.locator('[data-act=open-changelog]:visible').first().click({timeout:15000});
-for(const l of locales){await p.locator('#changelogLocale').selectOption(l);await p.locator('#changelogBody .changelog-recent').waitFor({timeout:15000});assert.equal(await p.locator('#changelogBody .changelog-list li').count(),587);assert.equal(await p.locator('#changelogLocale').inputValue(),l);assert(await p.evaluate(()=>{const x=document.querySelector('#changelogBody');return x.scrollWidth<=x.clientWidth+1}));count++;}
+for(const l of locales){await p.locator('#changelogLocale').selectOption(l);await p.locator('#changelogBody .changelog-recent').waitFor({timeout:15000});assert.equal(await p.locator('#changelogBody .changelog-list li').count(),589);assert.equal(await p.locator('#changelogLocale').inputValue(),l);assert(await p.evaluate(()=>{const x=document.querySelector('#changelogBody');return x.scrollWidth<=x.clientWidth+1}));count++;}
 const stored=await p.evaluate(()=>JSON.parse(localStorage.getItem('sanke-cuotiben-v1')).prefs.lang);assert.equal(stored,'zh-CN');assert.deepEqual(errors,[]);await ctx.close();console.log(offline?'offline':'Pages',width,'10 locales OK; global language unchanged; external blocked:',external);
 }
 console.log(JSON.stringify({realBrowser:true,languageSwitchCases:count,offline:true,globalPreferenceUnchanged:true}));}finally{if(b)await b.close();srv.close()}})().catch(e=>{console.error(e);process.exitCode=1});

@@ -12,9 +12,9 @@
 2. Wählen Sie ein Fach und erfassen Sie eine fehlerhaft gelöste Aufgabe manuell oder mit KI-Unterstützung.
 3. Lösen Sie die Aufgabe zunächst selbst. Vergleichen Sie anschließend Musterlösung, ausführliche Erläuterung und Vorlage. Üben Sie ähnliche Aufgaben aus der Aufgabensammlung.
 
-Versionsverlauf: [v2027.01.02 Release](https://github.com/lanzaihua/lanzaihua.github.io/releases/tag/v2027.01.02) · [source.zip](https://github.com/lanzaihua/lanzaihua.github.io/releases/download/v2027.01.02/source.zip).
+Versionsverlauf: [Release](https://github.com/lanzaihua/lanzaihua.github.io/releases/tag/v2027.01.02) · [source.zip](https://github.com/lanzaihua/lanzaihua.github.io/releases/download/v2027.01.02/source.zip).
 
-Die jüngste veröffentlichte Version erschien am 2027-01-02 um 13:03:57 Pekinger Zeit. Ihre Downloads entsprechen dem Build 2027.01.02-3189ff17 (Tag-Commit b0af010); spätere Korrekturen der Website ändern weder Tag noch Downloads. Die sechs Versionsgruppen bleiben unten erhalten. Die ausführliche Anleitung wird aus der aktuellen README erzeugt und innerhalb der Hauptwebsite geöffnet.
+Diese Ausgabe behält die einzige Tagesversion v2027.01.02 bei und enthält acht Änderungsgruppen vom 2027-01-02. Tatsächliche Veröffentlichungszeit, Downloads und Prüfsummen stehen im GitHub-Release. Der Website-Build steht im obigen Abzeichen. Die ausführliche Anleitung wird aus dieser README erzeugt und innerhalb der Hauptwebsite geöffnet.
 
 | Geeignet für | Enthalten | Datenspeicherung |
 |---|---|---|
@@ -150,7 +150,7 @@ Mitteilungen und Verwaltung sind von privaten Lerndaten getrennt; nur autorisier
 
 ### 2027-01-02 · Notizen und Anleitung
 
-**6 Einträge · 6 Gruppen**
+**8 Einträge · 8 Gruppen**
 
 Verbessert die Speicherbestätigung für Wissensnotizen, die ausführliche Anleitung und Mitteilungsübersetzung. Kontosynchronisierung bleibt geschlossen.
 
@@ -162,6 +162,8 @@ Verbessert die Speicherbestätigung für Wissensnotizen, die ausführliche Anlei
 | **Mitteilungsübersetzung** | Das Mitteilungsbackend nutzt ein neues Übersetzungsmodell und prüft die Ergebnisse in zehn Sprachen streng. Das bisherige serverseitige Tageslimit bleibt bestehen; Administratoren prüfen und veröffentlichen selbst. |
 | **Notizen speichern** | Wissensnotizen unterscheiden Speichern, gespeichert und noch nicht gespeichert. Beim Notizwechsel, Rückkehr zur Bibliothek oder Ausblenden der Seite wird sofortiges Speichern versucht. Bleibt die Schreibbestätigung aus, Seite geöffnet lassen. Dies bestätigt lokale Speicherung, keine Cloud-Synchronisierung. |
 | **Interne Anleitung** | Die Detailbeschreibung unter Konventionen nutzt eine interne Leseseite aus derselben Repository-README. Nur dort ist das GitHub-Original verlinkt, nicht direkt auf der Startseite. |
+| **Korrektur des Anleitungszugangs** | Die ausführliche Einführung an ihrer ursprünglichen Position und im ursprünglichen Stil auf der Startseite sowie der Zugang unter Richtlinien öffnen einen Dialog innerhalb der Website, ohne zu einer separaten Seite zu wechseln. Die Anleitung stammt direkt aus der README des Repositorys; ihr einziger Link zur GitHub-README befindet sich in der Anleitung. |
+| **Dokumentation in zehn Sprachen** | README und Versionshinweise enthalten vereinfachtes und traditionelles Chinesisch, Englisch, Deutsch, Französisch, Japanisch, Koreanisch, Spanisch, Portugiesisch und Russisch mit unabhängiger Sprachauswahl innerhalb der Website. Alle historischen Änderungsgruppen wurden mit der Quelle abgeglichen. Die Kontosynchronisierung bleibt geschlossen. |
 
 <details>
 <summary>Frühere Versionen · 37</summary>
