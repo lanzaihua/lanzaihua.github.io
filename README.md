@@ -9,7 +9,7 @@
 <a href="https://github.com/lanzaihua/lanzaihua.github.io"><img src="https://img.shields.io/badge/SOURCE-MIT-C2410C?style=for-the-badge&labelColor=7C2D12" alt="Source MIT"></a>
 <a href="https://lanzaihua.github.io/"><img src="https://img.shields.io/badge/LIVE-online-0F766E?style=for-the-badge&labelColor=134E4A" alt="Site online"></a>
 <a href="https://github.com/lanzaihua/lanzaihua.github.io/releases/tag/v2026.12.09"><img src="https://img.shields.io/badge/RELEASE-v2026.12.09-15803D?style=for-the-badge&labelColor=14532D" alt="Release v2026.12.09"></a>
-<a href="#更新记录"><img src="https://img.shields.io/badge/VERSION-2027.01.02--00cabea5-1D4ED8?style=for-the-badge&labelColor=1E3A8A" alt="Version"></a>
+<a href="#更新记录"><img src="https://img.shields.io/badge/VERSION-2027.01.02--442f6844-1D4ED8?style=for-the-badge&labelColor=1E3A8A" alt="Version"></a>
 <a href="#隐私与限制"><img src="https://img.shields.io/badge/DATA-local%20first-B45309?style=for-the-badge&labelColor=78350F" alt="Local first"></a>
 <a href="#技术说明"><img src="https://img.shields.io/badge/MODE-single%20%2B%20split-6D28D9?style=for-the-badge&labelColor=4C1D95" alt="Single file"></a>
 <a href="https://lanzaihua.github.io/"><img src="https://img.shields.io/badge/HOST-GitHub%20Pages-A21CAF?style=for-the-badge&labelColor=701A75" alt="GitHub Pages"></a>
@@ -162,14 +162,15 @@
 
 ### 2027-01-02 · 管理外观与翻译
 
-**2 项 · 2 组**
+**3 项 · 3 组**
 
-管理页支持深浅主题，并明确公告翻译额度与重置时间。
+管理页支持深浅主题及翻译额度提示，新增站点管理和维护功能。
 
 | 分组 | 本次更新 |
 |---|---|
 | **管理外观** | 管理中心及原公告入口支持跟随系统、浅色和深色，切换后保留当前管理员会话与译稿，外观偏好保存在本机。 |
 | **翻译额度** | 显示服务端核实的剩余尝试次数与按设备时区展示的下一次额度重置时间；额度用完时停用自动翻译，仍可手动填写，刷新额度不丢失已有译稿。不变更每日额度或公开账号服务。 |
+| **管理中心** | 管理员签名验证后可使用八个模块：公告管理、公告运行状态、公告操作记录、版本与题库、公开服务自检、维护控制、维护操作审计与题库结构检查。维护功能仅暂停新的公告发布与自动翻译，不影响已发布公告阅读及紧急撤回；不访问私人账号、错题或 API 密钥。 |
 
 <p>界面示意（2026-12-09 历史截图，本轮未改动更新记录界面）：</p>
 <img src="assets/v2/20261209-changelog.png" alt="2026-12-09 历史更新记录界面" width="820">
