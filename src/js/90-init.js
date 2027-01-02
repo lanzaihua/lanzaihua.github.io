@@ -946,6 +946,7 @@ document.addEventListener('input', function (e) {
     if (sync.available && !document.hidden) pullSync(false);
   });
   document.addEventListener('visibilitychange', function () {
+    if (document.hidden && typeof kbFlushPending === 'function') kbFlushPending();
     if (!document.hidden && sync.available) pullSync(false);
   });
 }

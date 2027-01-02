@@ -13,12 +13,28 @@ subprocess.run(['git', '-C', ROOT, 'archive', '--format=zip', '-o', source, 'HEA
 
 static = os.path.join(OUT, 'sike-cuotiben-static-' + TAG + '.zip')
 files = ['index.html', '404.html', 'favicon.svg', 'manifest.webmanifest', 'robots.txt', 'sitemap.xml',
-         'sw.js', 'skills.js', '_headers', '.nojekyll']
+         'sw.js', 'skills.js', '_headers', '.nojekyll', 'guide.html']
 with zipfile.ZipFile(static, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
     for f in files:
         p = os.path.join(ROOT, f)
         if os.path.exists(p):
             z.write(p, f)
+    # Use the same generated guide and its same-origin repository media.
+    from html.parser import HTMLParser
+    class GuideImages(HTMLParser):
+        def __init__(self):
+            super().__init__(); self.paths=set()
+        def handle_starttag(self, tag, attrs):
+            if tag != 'img': return
+            value=dict(attrs).get('src','')
+            if value.startswith('./assets/'):
+                rel=value[2:]
+                if '..' in rel.split('/') or os.path.isabs(rel): raise ValueError('unsafe guide media')
+                self.paths.add(rel)
+    guide=GuideImages()
+    with open(os.path.join(ROOT,'guide.html'),encoding='utf8') as f: guide.feed(f.read())
+    for rel in sorted(guide.paths):
+        z.write(os.path.join(ROOT,*rel.split('/')),rel)
     for sub in ('admin',):
         for dirpath, _, names in os.walk(os.path.join(ROOT, sub)):
             for n in sorted(names):

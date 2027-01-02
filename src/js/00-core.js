@@ -274,6 +274,7 @@ function storageQueueIdbWrite(raw, quiet) {
     storageUnsaved = false;
     persistQuotaWarned = false;
     storageGuardBanner(false);
+    return true;
   }).catch(function (err) {
     storageIdb.ok = false;
     storageIdb.error = String((err && (err.name || err.message)) || err || '写入失败');
@@ -285,6 +286,7 @@ function storageQueueIdbWrite(raw, quiet) {
         if (typeof toast === 'function') toast('本机大容量存储写入失败：' + storageIdb.error + '；请先导出备份', { title: '未保存' });
       } catch (e) { /* boot */ }
     }
+    return false;
   });
   return true;
 }
@@ -1694,14 +1696,16 @@ function storageGuardBanner(show) {
 
 if (typeof window !== 'undefined' && window.addEventListener) {
   window.addEventListener('beforeunload', function (e) {
-    if (!storageUnsaved) return;
+    if (!storageUnsaved && !(typeof kbHasUnconfirmedSave === 'function' && kbHasUnconfirmedSave())) return;
     e.preventDefault();
     e.returnValue = '';
     return '';
   });
 }
 
+var lastLocalSaveConfirmed = null;
 function persistLocal(quiet) {
+  lastLocalSaveConfirmed = Promise.resolve(false);
   if (storageRecoveryBlocked) {
     if (typeof toast === 'function') toast('原始数据需要恢复，当前改动未保存；请先恢复有效备份');
     return false;
@@ -1741,6 +1745,7 @@ function persistLocal(quiet) {
   }
   var queued = storageQueueIdbWrite(rawOut, quiet);
   if (queued) {
+    lastLocalSaveConfirmed = wroteLS ? Promise.resolve(true) : idbWriteChain;
     lastWrittenRaw = rawOut;
     storageMetaWrite({ bytes: rawOut.length });
     persistQuotaWarned = false;
@@ -1750,6 +1755,7 @@ function persistLocal(quiet) {
     return true;
   }
   if (wroteLS) {
+    lastLocalSaveConfirmed = Promise.resolve(true);
     lastWrittenRaw = rawOut;
     persistQuotaWarned = false;
     storageUnsaved = false;

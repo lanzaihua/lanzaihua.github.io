@@ -658,13 +658,15 @@ function viewGuide(subjectId) {
       '<li>只有在自己的电脑上运行 <code>node server.js</code> 时，页面才会把改动 PUT 到 <code>data/state.json</code>，同一局域网的手机和电脑可共享；GitHub Pages 静态版没有这个接口。</li>' +
       '<li>条目里的 LaTeX 用 <code>$...$</code>（行内）或 <code>$$...$$</code>（独立公式）；网页统一用 Temml 渲染。</li>' +
       '</ul>' +
-    '</div></div></section>';
+    '</div></div></section>' +
+    '<section class="panel guide-panel" id="guide-details"><div class="panel-head"><div class="guide-panel-heading"><span class="guide-section-no">04 / GUIDE</span><h2 class="panel-title">详细介绍</h2><p class="guide-panel-lead">站内指南与仓库 README 使用同一份源码。</p></div></div><div class="panel-body"><a class="linkish" href="./guide.html">阅读详细介绍 <span aria-hidden="true">→</span></a></div></section>';
   var aside = '<aside class="guide-aside" aria-label="规范速览">' +
     '<div class="guide-card guide-toc"><span class="guide-card-kicker">本页目录</span><h3>从哪里开始</h3>' +
       '<div class="guide-toc-list">' +
         '<button type="button" data-act="guide-jump" data-target="guide-fields"><b>01</b><span>条目规范与复习法</span></button>' +
         (example ? '<button type="button" data-act="guide-jump" data-target="guide-example"><b>02</b><span>格式示范</span></button>' : '') +
         '<button type="button" data-act="guide-jump" data-target="guide-data"><b>03</b><span>数据与维护</span></button>' +
+        '<button type="button" data-act="guide-jump" data-target="guide-details"><b>04</b><span>详细介绍</span></button>' +
       '</div></div>' +
     '<div class="guide-card"><span class="guide-card-kicker">五件套</span><h3>缺一不可</h3>' +
       '<ul class="guide-check"><li>考试标准解答过程</li><li>详细解析</li><li>答案</li><li>解题要点</li><li>易错点</li></ul></div>' +

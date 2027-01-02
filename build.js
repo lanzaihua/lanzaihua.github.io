@@ -397,7 +397,9 @@ const buildDay = latestUpdateDate[1].replace(/-/g, '.');
 const adminFiles=['index.html','admin.css','admin.js'];
 const adminSource=path.join(SRC,'admin','announcements');
 const adminSignature=crypto.createHash('sha256');for(const f of adminFiles)adminSignature.update(read(path.join(adminSource,f)));adminSignature.update(read(path.join(SRC,'static','sw.js')));adminSignature.update(read(path.join(SRC,'admin','index.html')));
-const buildId = buildDay + '-' + crypto.createHash('sha1').update(template + app + styles + seedJson + banksRaw + packSignature + finalPlanKnowledgeJson + bankFiguresJson + shortlinkApiBase + shortlinkTurnstileSiteKey + adminSignature.digest('hex')).digest('hex').slice(0, 8);
+const guideSource=read(path.join(ROOT,'README.md')).replace(/VERSION-\d{4}\.\d{2}\.\d{2}--[a-f0-9]{8}/g,'VERSION-BUILD');
+const guideSignature=crypto.createHash('sha256').update(guideSource).update(read(path.join(ROOT,'tools','build-readme-guide.js'))).update(read(path.join(SRC,'readme-guide.template.html'))).digest('hex');
+const buildId = buildDay + '-' + crypto.createHash('sha1').update(template + app + styles + seedJson + banksRaw + packSignature + finalPlanKnowledgeJson + bankFiguresJson + shortlinkApiBase + shortlinkTurnstileSiteKey + adminSignature.digest('hex') + guideSignature).digest('hex').slice(0, 8);
 const adminOutput=path.join(path.dirname(OUT),'admin','announcements');fs.mkdirSync(adminOutput,{recursive:true});for(const f of adminFiles)fs.copyFileSync(path.join(adminSource,f),path.join(adminOutput,f));fs.copyFileSync(path.join(SRC,'styles.css'),path.join(adminOutput,'main-site.css'));fs.copyFileSync(path.join(SRC,'admin','index.html'),path.join(path.dirname(adminOutput),'index.html'));
 
 let html = template
@@ -426,6 +428,7 @@ if (!splitBanks) {
   if (fs.existsSync(staleData)) fs.rmSync(staleData, { recursive: true, force: true });
 }
 fs.writeFileSync(OUT, html, 'utf8');
+require('./tools/build-readme-guide').buildReadmeGuide(ROOT, path.dirname(OUT), 'main');
 if (splitBanks) {
   const bankOut = path.join(path.dirname(OUT), 'data', 'bank.json');
   fs.rmSync(path.dirname(bankOut), { recursive: true, force: true });

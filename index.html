@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>四科错题本</title>
-<script>window.__BUILD_ID__="2027.01.02-442f6844";</script>
+<script>window.__BUILD_ID__="2027.01.02-3189ff17";</script>
   <meta name="application-name" content="四科错题本">
 <meta name="description" content="高等代数、数学分析、解析几何、西方经济学四科错题本合一的在线复习台：掌握标记、考研同型题库、AI 智能录入、期末复习、随时编辑。">
 <meta name="theme-color" content="#f4f1e9">
@@ -10899,7 +10899,6 @@ body.share-mode .home-screen { display:none !important; }
       <span>模板和题库都在这儿 按你的节奏来</span>
       <span class="home-foot-actions">
         <span id="homeFootNote">数据默认保存在本机；可在设置里导出备份或连接同步</span>
-        <a class="home-repo-link" href="https://github.com/lanzaihua/lanzaihua.github.io/blob/main/README.md" target="_blank" rel="noopener noreferrer" title="在 GitHub 查看网页详细介绍">详细介绍 <span aria-hidden="true">↗</span></a>
         <span class="home-icon-group">
         <button class="icon-btn home-changelog-btn" data-act="open-changelog" type="button" title="更新记录" aria-label="更新记录">
           <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -14757,6 +14756,7 @@ function storageQueueIdbWrite(raw, quiet) {
     storageUnsaved = false;
     persistQuotaWarned = false;
     storageGuardBanner(false);
+    return true;
   }).catch(function (err) {
     storageIdb.ok = false;
     storageIdb.error = String((err && (err.name || err.message)) || err || '写入失败');
@@ -14768,6 +14768,7 @@ function storageQueueIdbWrite(raw, quiet) {
         if (typeof toast === 'function') toast('本机大容量存储写入失败：' + storageIdb.error + '；请先导出备份', { title: '未保存' });
       } catch (e) { /* boot */ }
     }
+    return false;
   });
   return true;
 }
@@ -16177,14 +16178,16 @@ function storageGuardBanner(show) {
 
 if (typeof window !== 'undefined' && window.addEventListener) {
   window.addEventListener('beforeunload', function (e) {
-    if (!storageUnsaved) return;
+    if (!storageUnsaved && !(typeof kbHasUnconfirmedSave === 'function' && kbHasUnconfirmedSave())) return;
     e.preventDefault();
     e.returnValue = '';
     return '';
   });
 }
 
+var lastLocalSaveConfirmed = null;
 function persistLocal(quiet) {
+  lastLocalSaveConfirmed = Promise.resolve(false);
   if (storageRecoveryBlocked) {
     if (typeof toast === 'function') toast('原始数据需要恢复，当前改动未保存；请先恢复有效备份');
     return false;
@@ -16224,6 +16227,7 @@ function persistLocal(quiet) {
   }
   var queued = storageQueueIdbWrite(rawOut, quiet);
   if (queued) {
+    lastLocalSaveConfirmed = wroteLS ? Promise.resolve(true) : idbWriteChain;
     lastWrittenRaw = rawOut;
     storageMetaWrite({ bytes: rawOut.length });
     persistQuotaWarned = false;
@@ -16233,6 +16237,7 @@ function persistLocal(quiet) {
     return true;
   }
   if (wroteLS) {
+    lastLocalSaveConfirmed = Promise.resolve(true);
     lastWrittenRaw = rawOut;
     persistQuotaWarned = false;
     storageUnsaved = false;
@@ -23101,13 +23106,15 @@ function viewGuide(subjectId) {
       '<li>只有在自己的电脑上运行 <code>node server.js</code> 时，页面才会把改动 PUT 到 <code>data/state.json</code>，同一局域网的手机和电脑可共享；GitHub Pages 静态版没有这个接口。</li>' +
       '<li>条目里的 LaTeX 用 <code>$...$</code>（行内）或 <code>$$...$$</code>（独立公式）；网页统一用 Temml 渲染。</li>' +
       '</ul>' +
-    '</div></div></section>';
+    '</div></div></section>' +
+    '<section class="panel guide-panel" id="guide-details"><div class="panel-head"><div class="guide-panel-heading"><span class="guide-section-no">04 / GUIDE</span><h2 class="panel-title">详细介绍</h2><p class="guide-panel-lead">站内指南与仓库 README 使用同一份源码。</p></div></div><div class="panel-body"><a class="linkish" href="./guide.html">阅读详细介绍 <span aria-hidden="true">→</span></a></div></section>';
   var aside = '<aside class="guide-aside" aria-label="规范速览">' +
     '<div class="guide-card guide-toc"><span class="guide-card-kicker">本页目录</span><h3>从哪里开始</h3>' +
       '<div class="guide-toc-list">' +
         '<button type="button" data-act="guide-jump" data-target="guide-fields"><b>01</b><span>条目规范与复习法</span></button>' +
         (example ? '<button type="button" data-act="guide-jump" data-target="guide-example"><b>02</b><span>格式示范</span></button>' : '') +
         '<button type="button" data-act="guide-jump" data-target="guide-data"><b>03</b><span>数据与维护</span></button>' +
+        '<button type="button" data-act="guide-jump" data-target="guide-details"><b>04</b><span>详细介绍</span></button>' +
       '</div></div>' +
     '<div class="guide-card"><span class="guide-card-kicker">五件套</span><h3>缺一不可</h3>' +
       '<ul class="guide-check"><li>考试标准解答过程</li><li>详细解析</li><li>答案</li><li>解题要点</li><li>易错点</li></ul></div>' +
@@ -28144,10 +28151,10 @@ var __BUILD_DAY = __BUILD_DAY_MATCH ? __BUILD_DAY_MATCH[1] + '-' + __BUILD_DAY_M
 var UPDATE_LOG = [
   {
     "date": "2027-01-02",
-    "title": "管理外观与翻译",
-    "historyTitle": "管理外观与翻译",
-    "summary": "管理页支持深浅主题及翻译额度提示，新增站点管理和维护功能。",
-    "notifySummary": "管理页支持深浅主题及翻译额度提示，新增站点管理和维护功能。",
+    "title": "笔记保存与指南",
+    "historyTitle": "笔记保存与指南",
+    "summary": "完善知识笔记保存确认、详细站内指南及管理公告翻译。主站正式账号同步仍未开放。",
+    "notifySummary": "完善知识笔记保存确认、详细站内指南及管理公告翻译。主站正式账号同步仍未开放。",
     "notifyItems": [
       {
         "group": "管理外观",
@@ -28160,6 +28167,18 @@ var UPDATE_LOG = [
       {
         "group": "管理中心",
         "text": "管理员签名验证后可使用八个模块：公告管理、公告运行状态、公告操作记录、版本与题库、公开服务自检、维护控制、维护操作审计与题库结构检查。维护功能仅暂停新的公告发布与自动翻译，不影响已发布公告阅读及紧急撤回；不访问私人账号、错题或 API 密钥。"
+      },
+      {
+        "group": "公告翻译",
+        "text": "公告后端改用新版翻译模型，严格检查十种语言结果；仍按原服务端每日额度限制，管理员核对后自行发布。"
+      },
+      {
+        "group": "笔记保存",
+        "text": "知识笔记区分正在保存、已保存及尚未保存；切换笔记、返回笔记库或页面隐藏时尝试立即保存，写入未确认时提示保留页面。此处确认本地写入，不代表云端同步。"
+      },
+      {
+        "group": "站内指南",
+        "text": "规范页的详细介绍使用与仓库 README 同源的站内阅读页；仅在该页提供 GitHub README 原文入口，不从首页直接跳转。"
       }
     ],
     "items": [
@@ -28174,6 +28193,18 @@ var UPDATE_LOG = [
       {
         "group": "管理中心",
         "text": "管理员签名验证后可使用八个模块：公告管理、公告运行状态、公告操作记录、版本与题库、公开服务自检、维护控制、维护操作审计与题库结构检查。维护功能仅暂停新的公告发布与自动翻译，不影响已发布公告阅读及紧急撤回；不访问私人账号、错题或 API 密钥。"
+      },
+      {
+        "group": "公告翻译",
+        "text": "公告后端改用新版翻译模型，严格检查十种语言结果；仍按原服务端每日额度限制，管理员核对后自行发布。"
+      },
+      {
+        "group": "笔记保存",
+        "text": "知识笔记区分正在保存、已保存及尚未保存；切换笔记、返回笔记库或页面隐藏时尝试立即保存，写入未确认时提示保留页面。此处确认本地写入，不代表云端同步。"
+      },
+      {
+        "group": "站内指南",
+        "text": "规范页的详细介绍使用与仓库 README 同源的站内阅读页；仅在该页提供 GitHub README 原文入口，不从首页直接跳转。"
       }
     ]
   },
@@ -36321,6 +36352,7 @@ function kbFiltered() {
 }
 
 function kbOpen(id) {
+  kbFlushPending();
   ui.noteKb = true; ui.noteLibrary = false; ui.kbGraph = false; ui.kbId = id;
   if (typeof setHash === 'function') setHash('#/notes/kb');
   render();
@@ -36336,8 +36368,8 @@ function kbNew() {
 }
 
 function kbBack() {
+  kbFlushPending();
   ui.noteKb = false; ui.noteLibrary = true;
-  markDirty();
   if (typeof setHash === 'function') setHash('#/notes');
   render();
 }
@@ -36360,15 +36392,38 @@ function kbOpenLink(title) {
 }
 
 var kbSaveTimer = null;
+var kbSaveGeneration = 0, kbWritePending = false, kbWriteUnconfirmed = false;
+function kbHasUnconfirmedSave() { return kbSaveTimer !== null || kbWritePending || kbWriteUnconfirmed; }
+function kbSavedText() {
+  if (kbSaveTimer !== null || kbWritePending) return '正在保存…';
+  if (kbWriteUnconfirmed || storageUnsaved || storageRecoveryBlocked) return '尚未保存，请保留页面';
+  return '已保存';
+}
+function kbRefreshSavedText() {
+  var status = qs('#kbSaved'); if (status) status.textContent = kbSavedText();
+}
 function kbQueueSave() {
   var n = kbCurrent(); if (!n) return;
   n.updatedAt = nowIso();
-  var status = qs('#kbSaved'); if (status) status.textContent = '正在保存…';
-  if (kbSaveTimer) clearTimeout(kbSaveTimer);
-  kbSaveTimer = setTimeout(function () {
-    markDirty(); kbSaveTimer = null;
-    var st = qs('#kbSaved'); if (st) st.textContent = '已保存';
-  }, 500);
+  kbSaveGeneration++;
+  if (kbSaveTimer !== null) clearTimeout(kbSaveTimer);
+  kbSaveTimer = setTimeout(kbFlushPending, 500);
+  kbRefreshSavedText();
+}
+function kbFlushPending() {
+  if (kbSaveTimer === null) return;
+  clearTimeout(kbSaveTimer); kbSaveTimer = null;
+  var generation = ++kbSaveGeneration;
+  kbWritePending = true;
+  var ok = markDirty();
+  var confirmation = lastLocalSaveConfirmed;
+  kbRefreshSavedText();
+  return Promise.resolve(ok && confirmation).catch(function(){return false;}).then(function(saved){
+    if (generation !== kbSaveGeneration) return;
+    kbWritePending = false;
+    kbWriteUnconfirmed = saved !== true || storageUnsaved || storageRecoveryBlocked;
+    kbRefreshSavedText();
+  });
 }
 
 function kbSidebarHtml() {
@@ -36406,7 +36461,7 @@ function kbEditorHtml(note) {
   return '<section class="kb-main">' +
     '<div class="kb-editor-head"><input id="kbTitle" class="kb-title-input" value="' + attr(note.title || '未命名笔记') + '" aria-label="笔记标题" placeholder="笔记标题">' +
       '<div class="kb-head-actions"><button class="btn btn-xs" data-act="share" data-share-kind="kb" data-share-id="' + attr(note.id) + '" type="button">复制链接</button><button class="btn btn-xs" data-act="kb-insert-figure" type="button">插入图形</button><button class="btn btn-xs" data-act="kb-mode" type="button">' + (preview ? '编辑' : '预览') + '</button><button class="btn btn-xs btn-danger" data-act="kb-delete" data-id="' + attr(note.id) + '" type="button">删除</button></div></div>' +
-    '<div class="kb-editor-meta"><span id="kbSaved">已保存</span><span>' + String(note.body || '').length + ' 字符</span><span>' + esc(timeAgo(note.updatedAt)) + '</span></div>' +
+    '<div class="kb-editor-meta"><span id="kbSaved" role="status">' + esc(kbSavedText()) + '</span><span>' + String(note.body || '').length + ' 字符</span><span>' + esc(timeAgo(note.updatedAt)) + '</span></div>' +
     '<div class="kb-editor-body">' + body + '</div>' +
     (preview ? '' : '<div class="kb-figures-wrap"><div class="kb-detail-label">配图</div>' + kbFiguresHtml(note, true) + '</div>') +
     '<div class="kb-detail-row"><div><span class="kb-detail-label">双链</span><div class="kb-chips">' + (linkChips || '<span class="kb-empty-line">输入 [[标题]] 连接另一条笔记</span>') + '</div></div>' +
@@ -46438,6 +46493,7 @@ document.addEventListener('input', function (e) {
     if (sync.available && !document.hidden) pullSync(false);
   });
   document.addEventListener('visibilitychange', function () {
+    if (document.hidden && typeof kbFlushPending === 'function') kbFlushPending();
     if (!document.hidden && sync.available) pullSync(false);
   });
 }

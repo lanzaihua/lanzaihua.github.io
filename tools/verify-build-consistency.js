@@ -19,6 +19,8 @@ const distHtml = text('dist/index.html');
 const pagesHtml = text('dist-pages/index.html');
 const ids = { root: buildId(rootHtml, 'index.html'), dist: buildId(distHtml, 'dist/index.html'), pages: buildId(pagesHtml, 'dist-pages/index.html') };
 if (!ids.root || ids.root !== ids.dist || ids.root !== ids.pages) problems.push('构建号不一致: ' + JSON.stringify(ids));
+const guides=['guide.html','dist/guide.html','dist-pages/guide.html'].map(read);
+if(guides.every(Boolean)&&(!guides[0].equals(guides[1])||!guides[0].equals(guides[2]))) problems.push('README guide artifacts differ');
 const rootBuf = read('index.html');
 const pagesBuf = read('dist-pages/index.html');
 if (rootBuf && pagesBuf && !rootBuf.equals(pagesBuf)) problems.push('根 index.html 与 dist-pages/index.html 字节不一致');

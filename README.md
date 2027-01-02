@@ -9,7 +9,7 @@
 <a href="https://github.com/lanzaihua/lanzaihua.github.io"><img src="https://img.shields.io/badge/SOURCE-MIT-C2410C?style=for-the-badge&labelColor=7C2D12" alt="Source MIT"></a>
 <a href="https://lanzaihua.github.io/"><img src="https://img.shields.io/badge/LIVE-online-0F766E?style=for-the-badge&labelColor=134E4A" alt="Site online"></a>
 <a href="https://github.com/lanzaihua/lanzaihua.github.io/releases/tag/v2026.12.09"><img src="https://img.shields.io/badge/RELEASE-v2026.12.09-15803D?style=for-the-badge&labelColor=14532D" alt="Release v2026.12.09"></a>
-<a href="#更新记录"><img src="https://img.shields.io/badge/VERSION-2027.01.02--442f6844-1D4ED8?style=for-the-badge&labelColor=1E3A8A" alt="Version"></a>
+<a href="#更新记录"><img src="https://img.shields.io/badge/VERSION-2027.01.02--3189ff17-1D4ED8?style=for-the-badge&labelColor=1E3A8A" alt="Version"></a>
 <a href="#隐私与限制"><img src="https://img.shields.io/badge/DATA-local%20first-B45309?style=for-the-badge&labelColor=78350F" alt="Local first"></a>
 <a href="#技术说明"><img src="https://img.shields.io/badge/MODE-single%20%2B%20split-6D28D9?style=for-the-badge&labelColor=4C1D95" alt="Single file"></a>
 <a href="https://lanzaihua.github.io/"><img src="https://img.shields.io/badge/HOST-GitHub%20Pages-A21CAF?style=for-the-badge&labelColor=701A75" alt="GitHub Pages"></a>
@@ -160,17 +160,20 @@
 
 <p><sub>仓库更新时间（北京时间，UTC+8）2027-01-02。网页中的复习及通知时间使用设备本地时区。</sub></p>
 
-### 2027-01-02 · 管理外观与翻译
+### 2027-01-02 · 笔记保存与指南
 
-**3 项 · 3 组**
+**6 项 · 6 组**
 
-管理页支持深浅主题及翻译额度提示，新增站点管理和维护功能。
+完善知识笔记保存确认、详细站内指南及管理公告翻译。主站正式账号同步仍未开放。
 
 | 分组 | 本次更新 |
 |---|---|
 | **管理外观** | 管理中心及原公告入口支持跟随系统、浅色和深色，切换后保留当前管理员会话与译稿，外观偏好保存在本机。 |
 | **翻译额度** | 显示服务端核实的剩余尝试次数与按设备时区展示的下一次额度重置时间；额度用完时停用自动翻译，仍可手动填写，刷新额度不丢失已有译稿。不变更每日额度或公开账号服务。 |
 | **管理中心** | 管理员签名验证后可使用八个模块：公告管理、公告运行状态、公告操作记录、版本与题库、公开服务自检、维护控制、维护操作审计与题库结构检查。维护功能仅暂停新的公告发布与自动翻译，不影响已发布公告阅读及紧急撤回；不访问私人账号、错题或 API 密钥。 |
+| **公告翻译** | 公告后端改用新版翻译模型，严格检查十种语言结果；仍按原服务端每日额度限制，管理员核对后自行发布。 |
+| **笔记保存** | 知识笔记区分正在保存、已保存及尚未保存；切换笔记、返回笔记库或页面隐藏时尝试立即保存，写入未确认时提示保留页面。此处确认本地写入，不代表云端同步。 |
+| **站内指南** | 规范页的详细介绍使用与仓库 README 同源的站内阅读页；仅在该页提供 GitHub README 原文入口，不从首页直接跳转。 |
 
 <p>界面示意（2026-12-09 历史截图，本轮未改动更新记录界面）：</p>
 <img src="assets/v2/20261209-changelog.png" alt="2026-12-09 历史更新记录界面" width="820">
@@ -1131,8 +1134,8 @@ AI 排程完成后按钮改为「AI 已排程」，不再和「恢复本地排�
 
 ## 隐私与限制
 
-- 不需要注册，没有账号系统，也没有云端用户数据。
-- 错题默认只存在当前浏览器；换浏览器、换设备或清缓存不会自动迁移。
+- 当前主站学习功能无需注册；正式账号与云同步尚未开放。已授权的短链分享及公开公告使用独立后端，不代表个人学习资料已云同步。
+- 未开启自建同步时，错题与笔记默认保存在当前浏览器；更换浏览器、设备或清除站点数据前请导出备份。
 - AI Key 只存在浏览器；使用本机 server 时，页面携带的配置会发到你自己的服务端。
 - 纯静态页的 AI 直连依赖接口 CORS；被浏览器拦截时请改用本机 server。
 - 题库不伪造缺失字段：当前 verification 与 relatedEntries 为空，数学分析的 templateId 也为空，页面不会显示空标签；需要完整字段时请以教材与标准解答为准。
