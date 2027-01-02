@@ -14,7 +14,7 @@
 
 Histórico de versões: [Release](https://github.com/lanzaihua/lanzaihua.github.io/releases/tag/v2027.01.02) · [source.zip](https://github.com/lanzaihua/lanzaihua.github.io/releases/download/v2027.01.02/source.zip).
 
-Esta edição mantém a única versão diária v2027.01.02 e inclui oito grupos de alterações de 2027-01-02. A hora de publicação, os downloads e as somas de verificação constam do registo efetivo do GitHub Release. A compilação do sítio é indicada no selo acima. O guia detalhado é gerado a partir deste README e abre dentro do sítio.
+Esta edição mantém a única versão diária v2027.01.02 e inclui as alterações abaixo de 2027-01-02. A hora de publicação, os downloads e as somas de verificação constam do registo efetivo do GitHub Release. A compilação do sítio é indicada no selo acima. O guia detalhado é gerado a partir deste README e abre dentro do sítio.
 
 | Para | Conteúdo | Armazenamento |
 |---|---|---|
@@ -150,7 +150,7 @@ Avisos e gestão são separados dos dados privados de estudo; apenas administrad
 
 ### 2027-01-02 · Guardar notas e guia
 
-**9 itens · 9 grupos**
+**10 itens · 10 grupos**
 
 Melhora a confirmação de gravação das notas, o guia detalhado e a tradução de avisos. A sincronização formal de contas permanece fechada.
 
@@ -165,6 +165,7 @@ Melhora a confirmação de gravação das notas, o guia detalhado e a tradução
 | **Correção do acesso ao guia** | A introdução detalhada na posição e estilo originais da página inicial e o acesso em Convenções abrem uma caixa de diálogo no próprio sítio, sem navegar para uma página separada. O guia provém diretamente do README do repositório; a única ligação ao README do GitHub encontra-se no guia. |
 | **Documentação em dez idiomas** | O README e as notas de versão incluem chinês simplificado e tradicional, inglês, alemão, francês, japonês, coreano, espanhol, português e russo, com seleção independente do idioma no sítio. Todos os grupos históricos de alterações foram comparados com a fonte. A sincronização de contas permanece fechada. |
 | **Correções de navegação** | Corrige divergências entre o URL e a página apresentada durante o carregamento lento do banco de questões ou a atualização de dados locais por outro separador. O guia interno deixa de alterar o URL; a gestão de partilhas, a navegação por disciplina, recuar/avançar e recarregar mantêm a página correspondente. |
+| **Banco de questões e figuras** | Corrige as deduções e a convergência nos extremos de nove exercícios de séries de potências MA-6582–MA-6590 e acrescenta curvas exatas das funções e somas parciais. Enunciados e respostas mantêm-se; apenas as explicações e figuras são melhoradas. |
 
 <details>
 <summary>Versões anteriores · 37</summary>

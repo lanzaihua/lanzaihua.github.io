@@ -8,7 +8,7 @@
 
 2027-01-02
 
-**9 items · 9 groups**
+**10 items · 10 groups**
 
 Improves knowledge-note save confirmation, the detailed site guide and announcement translation. Formal account sync on the main site remains closed.
 
@@ -21,6 +21,7 @@ Improves knowledge-note save confirmation, the detailed site guide and announcem
 - **Guide entrance fix** — The detailed introduction at its original home-page position and style, and the entrance under Conventions, both open an in-site dialog without navigating to a separate page. The guide comes directly from the repository README; its only GitHub README source link is inside the guide.
 - **Ten-language documentation** — README and release notes include Simplified Chinese, Traditional Chinese, English, German, French, Japanese, Korean, Spanish, Portuguese and Russian, with independent in-site language selection. All historical update groups were checked against the source. Account cloud sync remains closed.
 - **Navigation fixes** — Fixes mismatches between the URL and displayed page during slow question-bank loading or local-state updates from another tab. The in-site guide no longer changes the URL; share management, subject navigation, back/forward and refresh retain the corresponding page.
+- **Question bank and figures** — Corrects derivations and endpoint convergence for nine power-series problems MA-6582–MA-6590 and adds exact function and partial-sum curves. Original questions and answers are unchanged; only their explanations and figures are improved.
 
 
 ## Date and sync status fixes

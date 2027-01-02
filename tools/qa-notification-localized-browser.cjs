@@ -12,7 +12,7 @@ const expected=JSON.parse(fs.readFileSync(path.join(__dirname,'../changelog/'+l+
 const row=p.locator('.notif-item').filter({has:p.locator('.notif-item-title').filter({hasText:expected.title})});
 await row.waitFor({timeout:15000});await row.locator('.notif-item-title').click();
 assert.equal(await row.locator('.notif-update-item').count(),canonical.notifyItems.length);
-const norm=s=>s.replace(/\s+/g,' ').trim(); const actual=await row.locator('.notif-update-text').nth(4).textContent(); assert.equal(norm(actual),norm(expected.items[4].text),JSON.stringify({l,actual,expected:expected.items[4].text}));
+const norm=s=>s.replace(/\s+/g,' ').trim();const groups=await row.locator('.notif-update-group').allTextContents(),texts=await row.locator('.notif-update-text').allTextContents();assert.deepEqual(groups.map(norm),expected.items.map(x=>norm(x.group)),l+' every notification group');assert.deepEqual(texts.map(norm),expected.items.map(x=>norm(x.text)),l+' every notification text');
 assert(await row.locator('.notif-item-title').getAttribute('data-no-i18n')!==null);
 assert.deepEqual(errors,[]);count++;console.log(width,l,'OK');await ctx.close();
 }

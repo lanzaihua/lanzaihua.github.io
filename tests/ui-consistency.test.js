@@ -39,7 +39,7 @@ test('latest update block and README share the same date, counts and current fac
   assert.deepEqual(Array.from(january1.items, row => row.group), ['日期显示', '同步提示', '公告管理']);
   const january2 = sandbox.__UPDATE_LOG__.find(row => row.date === '2027-01-02');
   assert.strictEqual(january2.title, '笔记保存与指南');
-  assert.deepEqual(Array.from(january2.items, row => row.group), ['管理外观', '翻译额度', '管理中心', '公告翻译', '笔记保存', '站内指南', '指南入口修复', '十语言文档', '导航修复']);
+  assert.deepEqual(Array.from(january2.items, row => row.group), ['管理外观', '翻译额度', '管理中心', '公告翻译', '笔记保存', '站内指南', '指南入口修复', '十语言文档', '导航修复', '题库与图形']);
   const november30 = sandbox.__UPDATE_LOG__.find(row => row.date === '2026-11-30');
   assert.deepEqual(Array.from(november30.items, row => row.group), ['复习合并', '通知修复', '分享修复', '首屏', '出卷去重', '本地服务', '错题定位']);
   const prior = sandbox.__UPDATE_LOG__.find(row => row.date === '2026-11-29');

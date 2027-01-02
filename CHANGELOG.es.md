@@ -8,7 +8,7 @@
 
 2027-01-02
 
-**9 elementos · 9 grupos**
+**10 elementos · 10 grupos**
 
 Mejora la confirmación de guardado de las notas, la guía detallada y la traducción de avisos. La sincronización formal de cuentas sigue cerrada.
 
@@ -21,6 +21,7 @@ Mejora la confirmación de guardado de las notas, la guía detallada y la traduc
 - **Corrección del acceso a la guía** — La introducción detallada en su posición y estilo originales de la página de inicio, y el acceso en Convenciones, abren un diálogo dentro del sitio sin navegar a otra página. La guía procede directamente del README del repositorio; su único enlace al README de GitHub está dentro de la guía.
 - **Documentación en diez idiomas** — El README y las notas de versión incluyen chino simplificado y tradicional, inglés, alemán, francés, japonés, coreano, español, portugués y ruso, con selección de idioma independiente dentro del sitio. Se cotejaron todos los grupos históricos de cambios con el original. La sincronización de cuentas sigue cerrada.
 - **Correcciones de navegación** — Corrige las discrepancias entre la URL y la página mostrada durante la carga lenta del banco de preguntas o la actualización de datos locales desde otra pestaña. La guía interna ya no cambia la URL; la gestión de enlaces compartidos, la navegación por asignaturas, atrás/adelante y la recarga conservan la página correspondiente.
+- **Banco de preguntas y figuras** — Corrige las derivaciones y la convergencia en los extremos de nueve ejercicios de series de potencias MA-6582–MA-6590 y añade curvas exactas de las funciones y sumas parciales. Conserva los enunciados y respuestas originales; solo mejora las explicaciones y figuras.
 
 
 ## Fechas y estado de sincronización

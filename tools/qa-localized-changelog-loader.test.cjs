@@ -7,5 +7,5 @@ test('version-pinned localized loader rejects stale data and permits retry',asyn
  sandbox.changelogRefreshLocale=()=>{refresh++;body.innerHTML=sandbox.updateLogHtml()};
  assert.match(sandbox.updateLogHtml(),/Loading release notes/);
  await new Promise(r=>setImmediate(r));assert.match(body.innerHTML,/Retry/);assert.equal(n,1);assert.equal(sandbox.BUILTIN_CHANGELOG.en,undefined);
- response=good;delete sandbox.changelogWait.en;sandbox.updateLogHtml();await new Promise(r=>setImmediate(r));assert.equal(n,2);assert.equal(sandbox.BUILTIN_CHANGELOG.en.length,38);assert.match(body.innerHTML,/Note saving and site guide/);assert.equal(refresh,2);
+ response=structuredClone(good);response.logs[0].items.pop();delete sandbox.changelogWait.en;sandbox.updateLogHtml();await new Promise(r=>setImmediate(r));assert.equal(n,2);assert.match(body.innerHTML,/Retry/);assert.equal(sandbox.BUILTIN_CHANGELOG.en,undefined);response=good;delete sandbox.changelogWait.en;sandbox.updateLogHtml();await new Promise(r=>setImmediate(r));assert.equal(n,3);assert.equal(sandbox.BUILTIN_CHANGELOG.en.length,good.logs.length);assert(body.innerHTML.includes(good.logs[0].title));assert.equal(refresh,3);
 });

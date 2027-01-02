@@ -14,7 +14,7 @@
 
 Historique des versions: [Release](https://github.com/lanzaihua/lanzaihua.github.io/releases/tag/v2027.01.02) · [source.zip](https://github.com/lanzaihua/lanzaihua.github.io/releases/download/v2027.01.02/source.zip).
 
-Cette édition conserve l’unique version quotidienne v2027.01.02 et comprend huit groupes de modifications du 2027-01-02. L’heure de publication, les téléchargements et les sommes de contrôle figurent dans l’enregistrement GitHub Release effectif. Le build du site figure dans le badge ci-dessus. Le guide détaillé est généré à partir de ce README et s’ouvre dans le site principal.
+Cette édition conserve l’unique version quotidienne v2027.01.02 et comprend les modifications ci-dessous du 2027-01-02. L’heure de publication, les téléchargements et les sommes de contrôle figurent dans l’enregistrement GitHub Release effectif. Le build du site figure dans le badge ci-dessus. Le guide détaillé est généré à partir de ce README et s’ouvre dans le site principal.
 
 | Pour | Contenu | Stockage |
 |---|---|---|
@@ -150,7 +150,7 @@ Les annonces et la gestion sont distinctes des données d’étude privées ; se
 
 ### 2027-01-02 · Notes et guide du site
 
-**9 éléments · 9 groupes**
+**10 éléments · 10 groupes**
 
 Améliore la confirmation d’enregistrement des notes, le guide détaillé et la traduction des annonces. La synchronisation des comptes reste fermée.
 
@@ -165,6 +165,7 @@ Améliore la confirmation d’enregistrement des notes, le guide détaillé et l
 | **Correction de l’accès au guide** | La présentation détaillée à son emplacement et dans son style d’origine sur l’accueil, ainsi que l’accès sous Conventions, ouvrent une boîte de dialogue intégrée au site sans navigation vers une page distincte. Le guide provient directement du README du dépôt ; son seul lien vers le README GitHub se trouve dans le guide. |
 | **Documentation en dix langues** | Le README et les notes de version incluent le chinois simplifié et traditionnel, l’anglais, l’allemand, le français, le japonais, le coréen, l’espagnol, le portugais et le russe, avec un choix de langue indépendant sur le site. Tous les groupes de modifications historiques ont été vérifiés par rapport à la source. La synchronisation des comptes reste fermée. |
 | **Corrections de navigation** | Corrige les écarts entre l’URL et la page affichée lors du chargement lent de la banque de questions ou de la mise à jour des données locales depuis un autre onglet. Le guide interne ne modifie plus l’URL ; gestion des partages, navigation par matière, retour/avance et actualisation conservent la page correspondante. |
+| **Banque de questions et figures** | Corrige les démonstrations et la convergence aux extrémités de neuf exercices de séries entières MA-6582–MA-6590 et ajoute des courbes exactes des fonctions et sommes partielles. Les énoncés et réponses restent inchangés ; seuls les corrigés et figures sont améliorés. |
 
 <details>
 <summary>Versions antérieures · 37</summary>
